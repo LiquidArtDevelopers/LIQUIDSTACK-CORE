@@ -20,6 +20,125 @@ use Symfony\Component\Filesystem\Filesystem;
 
 final class BlogPublicIndexTest extends TestCase
 {
+    public function testDevelopmentRobotsOverrideIsConsistentForReadyQueryEmptyAndHead(): void
+    {
+        foreach ([false, true] as $forceNoIndex) {
+            foreach ([
+                ['cards' => $this->cards(1), 'query' => [], 'state' => 'ready', 'robots' => 'index, follow'],
+                ['cards' => $this->cards(1), 'query' => ['q' => 'club'], 'state' => 'ready', 'robots' => 'noindex, follow'],
+                ['cards' => [], 'query' => [], 'state' => 'empty', 'robots' => 'noindex, follow'],
+            ] as $case) {
+                $service = $this->service(
+                    new PublicIndexFeedFake(queryCards: $case['cards']),
+                    forceNoIndex: $forceNoIndex
+                );
+                foreach (['GET', 'HEAD'] as $method) {
+                    $page = $service->resolve($this->input(
+                        'es', '/es/noticias', $case['query'], [],
+                        ['REQUEST_METHOD' => $method]
+                    ), $this->copy())->page();
+                    self::assertSame($case['state'], $page->state());
+                    self::assertSame(200, $page->statusCode());
+                    $expected = $forceNoIndex ? 'noindex, nofollow' : $case['robots'];
+                    self::assertSame($expected, $page->robotsDirective());
+                    self::assertSame($expected, $page->headers()['X-Robots-Tag']);
+                }
+            }
+        }
+    }
+
+    public function testContextForcesNoindexOnlyForValidatedDevelopmentLoopback(): void
+    {
+        $filesystem = new Filesystem();
+        $root = sys_get_temp_dir() . '/liquidstack-blog-index-robots-' . bin2hex(random_bytes(8));
+        $filesystem->mkdir($root . '/App/config');
+        $filesystem->dumpFile($root . '/App/config/langs.php', "<?php return ['es'];\n");
+        $profiles = [
+            [['RAIZ' => 'http://localhost:1309', 'DEV_MODE' => '1'], 'noindex, nofollow'],
+            [['RAIZ' => 'https://example.test', 'DEV_MODE' => '0'], 'index, follow'],
+            [['RAIZ' => 'https://example.test', 'DEV_MODE' => '1'], 'index, follow'],
+            [[BlogPublicOrigin::ENV => 'https://legacy.test'], 'index, follow'],
+        ];
+        try {
+            foreach ($profiles as [$environment, $expected]) {
+                $config = new BlogConfig(['es' => '/blog'], '/blog-sitemap.xml', 'ls_blog_', 'fixture');
+                $catalog = $this->createMockForIntersectionOfInterfaces([
+                    \App\Core\Blog\PublicFeed\BlogPublicCatalogRepositoryInterface::class,
+                    \App\Core\Blog\PublicFeed\BlogPublicDiscoveryRepositoryInterface::class,
+                ]);
+                $catalog->method('archivePeriods')->willReturn([]);
+                $catalog->method('search')->willReturn([new \App\Core\Blog\PublishedPostCard(
+                    'es', 'club', 'Noticias del club', 'Actualidad deportiva del club.',
+                    new DateTimeImmutable('2026-08-01T10:00:00Z'),
+                    new DateTimeImmutable('2026-08-01T10:00:00Z')
+                )]);
+                $categories = $this->createMock(\App\Core\Blog\Categories\Persistence\BlogCategoryRepositoryInterface::class);
+                $categories->method('publicFilters')->willReturn([]);
+                $runtime = new \App\Core\Blog\Http\BlogPublicHttpRuntime(
+                    $config, BlogPublicOrigin::fromEnvironment($environment),
+                    new \App\Core\Blog\BlogService($this->createMock(\App\Core\Blog\Persistence\BlogRepositoryInterface::class)),
+                    categoryProjection: new \App\Core\Blog\Categories\BlogCategoryPublicProjectionService($config, $categories),
+                    catalogRepository: $catalog
+                );
+                $factory = $this->createMock(BlogPublicHttpRuntimeFactoryInterface::class);
+                $factory->expects(self::once())->method('create')->willReturn($runtime);
+                $page = BlogPublicIndex::fromContext(
+                    new ModuleRuntimeContext($root, $environment, true), $factory
+                )->resolve($this->input('es', '/blog'), $this->copy())->page();
+                self::assertSame('ready', $page->state());
+                self::assertSame($expected, $page->robotsDirective());
+                self::assertSame($expected, $page->headers()['X-Robots-Tag']);
+            }
+        } finally {
+            $filesystem->remove($root);
+        }
+    }
+
+    public function testExplicitCategoryArchiveUsesCanonicalPathAndFixedPublishedCategory(): void
+    {
+        $archives = new \App\Core\Blog\Configuration\BlogCategoryArchiveRoutes([
+            ['locale'=>'es','slug'=>'natacion','path'=>'/category/natacion/','pagination_path'=>'/category/natacion/page/{page}/'],
+        ], ['es']);
+        $feed = new PublicIndexFeedFake(queryCards:$this->cards(13), filters:[['locale'=>'es','slug'=>'natacion','name'=>'Natación','count'=>13]]);
+        $config = new BlogConfig(['es'=>'/blog'],'/blog-sitemap.xml','ls_blog_','fixture',
+            publicIndex:new BlogPublicIndexConfig(['es'=>'/blog/page/{page}'], categoryArchives:$archives),
+            publicUrlPolicy:new \App\Core\Routing\PublicUrlPolicy(['URL_TRAILING_SLASH'=>'1']));
+        $index = new BlogPublicIndex($config, BlogPublicOrigin::fromEnvironment(['RAIZ'=>'https://example.test','URL_TRAILING_SLASH'=>'1']), $feed);
+        $page = $index->resolve($this->input('es','/category/natacion/'),$this->copy())->page();
+        self::assertSame('ready',$page->state());
+        self::assertSame(['natacion'],$feed->queryCalls[0]->categorySlugs());
+        self::assertSame('Natación',$page->title());
+        self::assertSame('https://example.test/category/natacion/',$page->canonicalUrl());
+        self::assertSame('/category/natacion/page/2/#blog-results',$page->nextUrl());
+        self::assertSame('index, follow',$page->robotsDirective());
+        self::assertSame(['es'=>'https://example.test/category/natacion/'],$page->pageMeta()['alternates']);
+        self::assertSame([],$page->filters());
+        $second = $index->resolve($this->input('es','/category/natacion/page/2/',[],['page'=>'2']),$this->copy())->page();
+        self::assertSame(200,$second->statusCode());
+        self::assertSame('https://example.test/category/natacion/page/2/',$second->canonicalUrl());
+        self::assertSame('/category/natacion/#blog-results',$second->previousUrl());
+        self::assertSame(404,$index->resolve($this->input('es','/category/natacion/',['category'=>'tenis']),$this->copy())->page()->statusCode());
+        self::assertSame(404,$index->resolve($this->input('es','/category/unknown/'),$this->copy())->page()->statusCode());
+    }
+
+    public function testRegisteredEmptyArchivePreservesItsNoindexPageAndIndependentPageSize(): void
+    {
+        $archives = new \App\Core\Blog\Configuration\BlogCategoryArchiveRoutes([
+            ['locale'=>'es','slug'=>'empty','path'=>'/category/empty/','pagination_path'=>'/category/empty/page/{page}/','allow_empty'=>true,'title'=>'Sin categoría','page_size'=>6],
+        ],['es']);
+        $feed = new PublicIndexFeedFake();
+        $config = new BlogConfig(['es'=>'/blog'],'/blog-sitemap.xml','ls_blog_','fixture', publicIndex:new BlogPublicIndexConfig(['es'=>'/blog/page/{page}'],categoryArchives:$archives), publicUrlPolicy:new \App\Core\Routing\PublicUrlPolicy(['URL_TRAILING_SLASH'=>'1']));
+        $index = new BlogPublicIndex($config,BlogPublicOrigin::fromEnvironment(['RAIZ'=>'https://example.test','URL_TRAILING_SLASH'=>'1']),$feed);
+        $page = $index->resolve($this->input('es','/category/empty/'),$this->copy())->page();
+        self::assertSame(200,$page->statusCode());self::assertSame('empty',$page->state());
+        self::assertSame('Sin categoría',$page->title());self::assertSame('noindex, follow',$page->robotsDirective());
+        self::assertSame(7,$feed->queryCalls[0]->limit());
+        self::assertSame(404,$index->resolve($this->input('es','/category/empty/page/2/',[],['page'=>'2']),$this->copy())->page()->statusCode());
+        self::assertSame(6,$config->publicIndex()->pageSizeForBase('es','/category/empty/'));
+        self::assertSame(12,$config->publicIndex()->pageSizeForBase('es','/blog/'));
+        self::assertSame('/blog/',$config->publicIndexPath('es'));
+    }
+
     public function testCardCtaCopyIsLocalizedAndHasASafeFallback(): void
     {
         $localizedCopy = BlogPublicIndexTextCatalog::fromGlobals([
@@ -752,8 +871,29 @@ final class BlogPublicIndexTest extends TestCase
         );
     }
 
+    public function testOptInPolicyKeepsCleanPaginationQueryRedirectsAndHeadCanonical(): void
+    {
+        $service = $this->service(new PublicIndexFeedFake(queryCards: $this->cards(25)), true);
+        $page = $service->resolve($this->input('es', '/noticias/'), $this->copy())->page();
+        self::assertSame(200, $page->statusCode());
+        self::assertSame('/noticias/', $page->basePath());
+        self::assertSame('https://example.test/noticias/', $page->canonicalUrl());
+        self::assertSame('/noticias/pagina/2/#blog-results', $page->nextUrl());
+        $second = $service->resolve($this->input('es', '/noticias/pagina/2/', [], ['page' => '2']), $this->copy())->page();
+        self::assertSame(200, $second->statusCode());
+        self::assertSame('https://example.test/noticias/pagina/2/', $second->canonicalUrl());
+        $redirect = $service->resolve($this->input('es', '/noticias/', ['page' => '2']), $this->copy())->redirectResponse();
+        self::assertSame(301, $redirect->status());
+        self::assertSame('/noticias/pagina/2/', $redirect->headers()['Location']);
+        $head = $service->resolve($this->input('es', '/noticias/', [], [], ['REQUEST_METHOD' => 'HEAD']), $this->copy())->page();
+        self::assertTrue($head->isHeadRequest());
+        self::assertSame($page->canonicalUrl(), $head->canonicalUrl());
+    }
+
     private function service(
-        ?BlogPublicIndexFeedInterface $feed
+        ?BlogPublicIndexFeedInterface $feed,
+        bool $urlPolicy = false,
+        bool $forceNoIndex = false
     ): BlogPublicIndex {
         return new BlogPublicIndex(
             new BlogConfig(
@@ -768,12 +908,17 @@ final class BlogPublicIndexTest extends TestCase
                 publicIndex: new BlogPublicIndexConfig([
                     'es' => '/es/noticias/pagina/{page}',
                     'en' => '/en/news/page/{page}',
-                ])
+                ]),
+                publicUrlPolicy: new \App\Core\Routing\PublicUrlPolicy($urlPolicy ? [
+                    'LANG_DEFAULT_PREFIX' => '0', 'URL_TRAILING_SLASH' => '1',
+                ] : [])
             ),
             BlogPublicOrigin::fromEnvironment([
                 BlogPublicOrigin::ENV => 'https://example.test',
+                'URL_TRAILING_SLASH' => $urlPolicy ? '1' : '0',
             ]),
-            $feed
+            $feed,
+            $forceNoIndex
         );
     }
 

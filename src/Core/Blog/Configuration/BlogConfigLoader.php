@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Core\Blog\Configuration;
 
 use App\Core\Database\DatabaseConnectionProfile;
+use App\Core\Routing\PublicUrlPolicy;
 use Throwable;
+use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 
 final class BlogConfigLoader
 {
     private const ROOT_KEYS = [
         'public_paths',
+        'external_article_paths',
         'sitemap_path',
         'public_article_view',
         'preview_asset_adapter',
@@ -27,7 +30,7 @@ final class BlogConfigLoader
         'session_timeout_seconds',
         'collect_in_dev',
     ];
-    private const PUBLIC_INDEX_KEYS = ['page_size', 'pagination_paths'];
+    private const PUBLIC_INDEX_KEYS = ['page_size', 'pagination_paths', 'category_archives', 'tag_archives'];
 
     public function databaseConnection(string $projectRoot): string
     {
@@ -88,7 +91,7 @@ final class BlogConfigLoader
     }
 
     /** @param list<string> $languages */
-    public function load(string $projectRoot, array $languages): BlogConfig
+    public function load(string $projectRoot, array $languages, array $environment = []): BlogConfig
     {
         $root = rtrim($projectRoot, '/\\');
         if ($root === '' || !is_dir($root)) {
@@ -105,7 +108,7 @@ final class BlogConfigLoader
 
         $path = $root . '/' . BlogConfig::PROJECT_CONFIG_PATH;
         if (!file_exists($path) && !is_link($path)) {
-            return BlogConfig::defaults($languages);
+            return BlogConfig::defaults($languages, new PublicUrlPolicy($environment));
         }
         if (!is_file($path) || is_link($path) || !is_readable($path)) {
             throw new BlogConfigException(
@@ -177,6 +180,13 @@ final class BlogConfigLoader
             $publicPaths,
             $languages
         );
+        $policy = new PublicUrlPolicy($environment);
+        // Validate the effective namespaces too; opt-in must not create root,
+        // duplicate or overlapping public namespaces from distinct declarations.
+        $this->validatePublicPaths(array_map(
+            fn (string $path): string => $policy->moduleBasePath($path, $languages[0]),
+            $normalizedPaths
+        ), $languages);
         $publicIndex = $this->validatePublicIndex(
             $raw['public_index'] ?? [],
             $normalizedPaths
@@ -197,6 +207,28 @@ final class BlogConfigLoader
             }
         }
         $this->validateTablePrefix($tablePrefix);
+        $external = new BlogExternalArticlePaths($raw['external_article_paths'] ?? [], $languages);
+        if ($external->toArray() !== [] || $publicIndex->categoryArchives()->toArray() !== [] || $publicIndex->tagArchives()->toArray() !== []) {
+            $privatePrefix = (new WebAdminConfigLoader())->load($root, $environment)->basePath();
+            $claimedPaths = array_merge(array_column($external->routes(),'path'), array_column($publicIndex->categoryArchives()->toArray(),'path'), array_column($publicIndex->tagArchives()->toArray(),'path'));
+            foreach ($claimedPaths as $claimed) if (rtrim($claimed,'/') === $privatePrefix || str_starts_with($claimed,rtrim($privatePrefix,'/').'/')) {
+                throw new BlogConfigException('config.webadmin_route_collision','external_article_paths');
+            }
+        }
+        $reserved = array_map(static fn(string $path): string => rtrim($path,'/'), array_merge(array_values($normalizedPaths), [$sitemapPath]));
+        $allArchives = array_merge($publicIndex->categoryArchives()->toArray(), $publicIndex->tagArchives()->toArray());
+        $seenArchives = [];
+        foreach ($allArchives as $archive) {
+            if (in_array(rtrim($archive['path'],'/'), $reserved, true)) throw new BlogConfigException('config.duplicate_route','public_index.category_archives');
+            $archiveKey = rtrim($archive['path'],'/');
+            if (isset($seenArchives[$archiveKey])) throw new BlogConfigException('config.duplicate_route','public_index');
+            $seenArchives[$archiveKey] = true;
+        }
+        $archivePrefixes = array_map(static fn(array $archive): string => rtrim($archive['path'],'/'), $allArchives);
+        foreach ($external->routes() as $article) {
+            if (in_array(rtrim($article['path'],'/'), $reserved, true)) throw new BlogConfigException('config.duplicate_route','external_article_paths');
+            foreach ($archivePrefixes as $prefix) if (rtrim($article['path'],'/') === $prefix || str_starts_with($article['path'], $prefix.'/')) throw new BlogConfigException('config.duplicate_route','external_article_paths');
+        }
 
         return new BlogConfig(
             $normalizedPaths,
@@ -209,7 +241,9 @@ final class BlogConfigLoader
             $sitemapCache,
             $analytics,
             $previewAssetAdapter,
-            $publicIndex
+            $publicIndex,
+            new PublicUrlPolicy($environment),
+            $external
         );
     }
 
@@ -264,7 +298,9 @@ final class BlogConfigLoader
             }
         }
 
-        return new BlogPublicIndexConfig($paginationPaths, $pageSize);
+        return new BlogPublicIndexConfig($paginationPaths, $pageSize,
+            categoryArchives: new BlogCategoryArchiveRoutes($value['category_archives'] ?? [], array_keys($publicPaths)),
+            tagArchives: new BlogTagArchiveRoutes($value['tag_archives'] ?? [], array_keys($publicPaths)));
     }
 
     private function validatePublicIndexShape(mixed $value): void

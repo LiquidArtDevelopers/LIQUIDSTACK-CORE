@@ -6,6 +6,7 @@ namespace App\Core\Modules\WebAdmin;
 
 use App\Core\Modules\Migrations\MigrationDefinition;
 use App\Core\Modules\Migrations\MigrationProviderInterface;
+use App\Core\Modules\Migrations\MySqlConstraintNames;
 
 final class WebAdminMigrationProvider implements MigrationProviderInterface
 {
@@ -98,7 +99,12 @@ final class WebAdminMigrationProvider implements MigrationProviderInterface
                 '0002_webadmin_media_library',
                 '0003_webadmin_media_avif_source',
                 '0004_webadmin_profile_preferences',
-            ]
+            ],
+            mySqlConstraintNames: new MySqlConstraintNames(aliases: [
+                'c_mq_asset_version' => 'c_mq_version',
+                'c_mq_manifest_json' => 'c_mq_json',
+                'c_mq_manifest_hash' => 'c_mq_hash',
+            ])
         );
     }
 

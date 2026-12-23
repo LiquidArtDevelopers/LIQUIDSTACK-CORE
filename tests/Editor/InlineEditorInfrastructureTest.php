@@ -509,6 +509,41 @@ final class InlineEditorInfrastructureTest extends TestCase
      *
      * @return array<string, mixed>
      */
+    public function testPhotoAttributeRoundtripPreservesNumericBooleanAndNullSourceTypes(): void
+    {
+        $languageFile = $this->fixtureRoot . '/App/config/languages/templates/es.json';
+        $this->filesystem->dumpFile($languageFile, json_encode([
+            'photo' => ['src' => 'assets/before.avif', 'alt' => 'Before', 'width' => 1600, 'height' => 900, 'ratio' => 1.5, 'ratio_whole' => 2.0, 'hidden' => false, 'optional' => null],
+            'scalar_width' => 1200,
+        ], JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION));
+        $values = ['src' => 'assets/after.avif', 'alt' => 'Changed ALT', 'width' => '1600', 'height' => '900', 'ratio' => '1.5', 'ratio_whole' => '2', 'hidden' => 'false', 'optional' => ''];
+        $result = $this->runEndpoint(['lang' => 'es', 'scope' => 'templates', 'updates' => [
+            ['key' => 'photo', 'values' => $values], ['key' => 'scalar_width', 'values' => '1400'],
+        ]]);
+        self::assertSame('ok', $result['status']);
+        $saved = json_decode((string) file_get_contents($languageFile), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(1600, $saved['photo']['width']);self::assertSame(900, $saved['photo']['height']);
+        self::assertSame(1.5, $saved['photo']['ratio']);self::assertSame(false, $saved['photo']['hidden']);
+        self::assertSame(2.0, $saved['photo']['ratio_whole']);
+        self::assertNull($saved['photo']['optional']);self::assertSame(1400, $saved['scalar_width']);
+        $values['width'] = 'not-a-width';
+        $before = file_get_contents($languageFile);
+        $invalid = $this->runEndpoint(['lang' => 'es', 'scope' => 'templates', 'updates' => [
+            ['key' => 'photo', 'values' => $values], ['key' => 'scalar_width', 'values' => '1500'],
+        ]]);
+        self::assertSame('error', $invalid['status']);self::assertSame($before, file_get_contents($languageFile));
+    }
+
+    public function testTypedAttributesProjectAsNumbersAndBooleanPropertiesWithoutClearingDimensions(): void
+    {
+        $script = dirname(__DIR__, 2) . '/tests/Editor/fixtures/inline-typed-attributes-harness.mjs';
+        exec('node ' . escapeshellarg($script) . ' ' . escapeshellarg(dirname(__DIR__, 2)) . ' 2>&1', $output, $status);
+        self::assertSame(0, $status, implode("\n", $output));
+        $result = json_decode(implode("\n", $output), true, 512, JSON_THROW_ON_ERROR);
+        self::assertTrue($result['dimensions']);self::assertTrue($result['booleanFalse']);self::assertTrue($result['booleanTrue']);self::assertTrue($result['zero']);
+        self::assertTrue($result['readonlyDisplay']);
+    }
+
     private function runEndpoint(array $payload, bool $devMode = true): array
     {
         $endpoint = $this->fixtureRoot . '/App/app/updateLanguage.php';

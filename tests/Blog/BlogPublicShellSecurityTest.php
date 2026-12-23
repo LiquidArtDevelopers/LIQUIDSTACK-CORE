@@ -193,7 +193,42 @@ PHP);
         );
 
         self::assertFalse($config->isConfigured());
+        self::assertFalse($config->privateCache());
         self::assertSame($policy, $config->securityPolicy());
+    }
+
+    public function testPrivateCacheOptInCoexistsWithSourcesWithoutEnteringSecurityHeaders(): void
+    {
+        $this->writeConfig(<<<'PHP'
+<?php
+return [
+    'private_cache' => true,
+    'security_sources' => [
+        'script' => ['https://webda.eus'],
+        'style' => ['https://webda.eus'],
+        'connect' => ['https://webda.eus'],
+    ],
+];
+PHP);
+        $config = BlogPublicShellSecurityConfig::fromProject(
+            $this->fixtureRoot,
+            BlogPublicShellDefaultSecurityPolicy::fromEnvironment([
+                'RAIZ' => 'http://localhost:1309', 'DEV_MODE' => '1',
+            ])
+        );
+        $context = $config->securityPolicy()->context();
+        self::assertTrue($config->privateCache());
+        self::assertArrayNotHasKey('Cache-Control', $context->headers());
+        $csp = $context->headers()['Content-Security-Policy'];
+        self::assertStringContainsString("'nonce-{$context->nonce()}'", $csp);
+        self::assertStringContainsString('https://webda.eus', $csp);
+        self::assertStringContainsString('http://localhost:5173', $csp);
+        self::assertStringContainsString('ws://localhost:5173', $csp);
+
+        $this->writeConfig("<?php return ['private_cache' => false];\n");
+        self::assertFalse(BlogPublicShellSecurityConfig::fromProject(
+            $this->fixtureRoot
+        )->privateCache());
     }
 
     public function testProjectCanInjectTheSharedPolicyInterface(): void
@@ -231,6 +266,11 @@ PHP);
     {
         yield 'list' => ["<?php return ['invalid'];\n"];
         yield 'unknown key' => ["<?php return ['secret' => true];\n"];
+        yield 'private cache integer' => ["<?php return ['private_cache' => 1];\n"];
+        yield 'private cache string' => ["<?php return ['private_cache' => '1'];\n"];
+        yield 'private cache null' => ["<?php return ['private_cache' => null];\n"];
+        yield 'private cache list' => ["<?php return ['private_cache' => []];\n"];
+        yield 'private cache object' => ["<?php return ['private_cache' => new stdClass()];\n"];
         yield 'invalid policy' => [
             "<?php return ['security_policy' => new stdClass()];\n",
         ];

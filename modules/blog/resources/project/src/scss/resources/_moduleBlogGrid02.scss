@@ -1,4 +1,5 @@
 @use '../config' as c;
+@use 'sass:color';
 
 .moduleBlogGrid02 {
     font-family: c.$fuente02;
@@ -9,8 +10,24 @@
     justify-content: stretch;
     justify-items: stretch;
     gap: clamp(1.5rem, 4vw, 3rem);
-    color: c.$color01;
-    background: c.$color00bis;
+    color: var(--moduleBlogGrid02-text-color, var(--_blog-grid-text, #{c.$color01}));
+    background: var(--moduleBlogGrid02-background, var(--_blog-grid-background, #{c.$color00bis}));
+
+    // Private palette defaults leave public tokens available for inheritance.
+    &--surface-dark {
+        --_blog-grid-background: #{c.$color01};
+        --_blog-grid-text: #{c.$color00};
+        --_blog-grid-muted: #{c.$color00bis1};
+        --_blog-grid-card: #{color.mix(c.$color01bis, c.$color01, 30%)};
+        --_blog-grid-border: #{c.$color00bis2};
+        --_blog-grid-link: #{c.$color00};
+        --_blog-grid-focus: #{c.$color00};
+        --_blog-grid-category-background: #{c.$color00bis3};
+        --_blog-grid-icon-color: #{c.$color00};
+        --_blog-grid-icon-background: #{c.$color00bis3};
+        --_blog-grid-next-hover-color: #{c.$color00};
+        --_blog-grid-next-hover-background: #{color.mix(c.$color01, c.$color02, 20%)};
+    }
 
     .moduleBlogGrid02-grid,
     .moduleBlogGrid02-pagination {
@@ -35,10 +52,10 @@
         display: flex;
         flex-direction: column;
         gap: 1rem;
-        border: 1px solid c.$color01bis4;
+        border: 1px solid var(--moduleBlogGrid02-border-color, var(--_blog-grid-border, #{c.$color01bis4}));
         border-radius: 1.25rem;
-        color: c.$color01;
-        background: c.$color00;
+        color: var(--moduleBlogGrid02-text-color, var(--_blog-grid-text, #{c.$color01}));
+        background: var(--moduleBlogGrid02-card-background, var(--_blog-grid-card, #{c.$color00}));
         box-shadow: 0 1rem 2.5rem c.$color01bis4;
         transition:
             border-color 180ms ease,
@@ -46,7 +63,7 @@
             transform 180ms ease;
 
         &:focus-within {
-            border-color: c.$color02;
+            border-color: var(--moduleBlogGrid02-link-color, var(--_blog-grid-link, #{c.$color02}));
             box-shadow: 0 1.25rem 3rem c.$color01bis4;
         }
 
@@ -63,7 +80,7 @@
 
             a {
                 display: inline-block;
-                color: c.$color02;
+                color: var(--moduleBlogGrid02-link-color, var(--_blog-grid-link, #{c.$color02}));
                 font-size: inherit;
                 font-weight: inherit;
                 letter-spacing: inherit;
@@ -73,14 +90,14 @@
 
                 &:hover,
                 &:focus-visible {
-                    color: c.$color02;
+                    color: var(--moduleBlogGrid02-link-color, var(--_blog-grid-link, #{c.$color02}));
                     text-decoration-line: underline;
                     text-decoration-color: currentColor;
                 }
 
                 &:focus-visible {
                     border-radius: 0.15rem;
-                    outline: 0.18rem solid c.$color02;
+                    outline: 0.18rem solid var(--moduleBlogGrid02-focus-color, var(--_blog-grid-focus, #{c.$color02}));
                     outline-offset: 0.2rem;
                 }
             }
@@ -89,7 +106,7 @@
 
     .moduleBlogGrid02-date {
         order: -1;
-        color: c.$color01bis;
+        color: var(--moduleBlogGrid02-muted-color, var(--_blog-grid-muted, #{c.$color01bis}));
         font-family: c.$fuente02;
         font-size: 0.8rem;
         letter-spacing: 0.06em;
@@ -132,20 +149,20 @@
             padding: 0.25rem 0.55rem;
             display: inline-flex;
             border-radius: 999px;
-            color: c.$color02;
-            background: c.$color00bis;
+            color: var(--moduleBlogGrid02-link-color, var(--_blog-grid-link, #{c.$color02}));
+            background: var(--moduleBlogGrid02-category-background, var(--_blog-grid-category-background, #{c.$color00bis}));
             font-size: 0.75rem;
             text-decoration: none;
         }
 
         a:focus-visible {
-            outline: 0.15rem solid c.$color02;
+            outline: 0.15rem solid var(--moduleBlogGrid02-focus-color, var(--_blog-grid-focus, #{c.$color02}));
             outline-offset: 0.12rem;
         }
     }
 
     .moduleBlogGrid02-excerpt {
-        color: c.$color01bis;
+        color: var(--moduleBlogGrid02-muted-color, var(--_blog-grid-muted, #{c.$color01bis}));
         overflow-wrap: anywhere;
     }
 
@@ -161,8 +178,8 @@
         justify-content: center;
         gap: 0.75rem;
         border-radius: 999px;
-        color: c.$color00;
-        background: c.$color02;
+        color: var(--moduleBlogGrid02-cta-color, #{c.$color00});
+        background: var(--moduleBlogGrid02-cta-background, #{c.$color02});
         font-family: c.$fuente02;
         font-size: 0.9rem;
         font-weight: 600;
@@ -184,8 +201,8 @@
             justify-content: center;
             flex: 0 0 1.85rem;
             border-radius: 50%;
-            color: c.$color02;
-            background: c.$color00;
+            color: var(--moduleBlogGrid02-icon-color, var(--_blog-grid-icon-color, #{c.$color02}));
+            background: var(--moduleBlogGrid02-icon-background, var(--_blog-grid-icon-background, #{c.$color00}));
             font-size: 1.05rem;
             transition: transform 180ms ease;
         }
@@ -195,7 +212,7 @@
         }
 
         &:focus-visible {
-            outline: 0.18rem solid c.$color03;
+            outline: 0.18rem solid var(--moduleBlogGrid02-focus-color, var(--_blog-grid-focus, #{c.$color03}));
             outline-offset: 0.25rem;
         }
 
@@ -216,20 +233,20 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        border: 1px solid c.$color02;
+        border: 1px solid var(--moduleBlogGrid02-cta-background, #{c.$color02});
         border-radius: 999px;
-        color: c.$color00;
-        background: c.$color02;
+        color: var(--moduleBlogGrid02-cta-color, #{c.$color00});
+        background: var(--moduleBlogGrid02-cta-background, #{c.$color02});
         font-weight: 700;
         text-decoration: none;
 
         &:hover {
-            color: c.$color02;
-            background: c.$color00;
+            color: var(--moduleBlogGrid02-next-hover-color, var(--_blog-grid-next-hover-color, #{c.$color02}));
+            background: var(--moduleBlogGrid02-next-hover-background, var(--_blog-grid-next-hover-background, #{c.$color00}));
         }
 
         &:focus-visible {
-            outline: 0.18rem solid c.$color02;
+            outline: 0.18rem solid var(--moduleBlogGrid02-focus-color, var(--_blog-grid-focus, #{c.$color02}));
             outline-offset: 0.2rem;
         }
 
@@ -242,17 +259,17 @@
     .moduleBlogGrid02-status {
         min-height: 1.5em;
         margin: 0;
-        color: c.$color01bis;
+        color: var(--moduleBlogGrid02-muted-color, var(--_blog-grid-muted, #{c.$color01bis}));
         text-align: center;
 
         &[data-state='error'] {
-            color: c.$color02;
+            color: var(--moduleBlogGrid02-link-color, var(--_blog-grid-link, #{c.$color02}));
         }
     }
 
     @media (hover: hover) and (pointer: fine) {
         .moduleBlogGrid02-item:hover {
-            border-color: c.$color02;
+            border-color: var(--moduleBlogGrid02-link-color, var(--_blog-grid-link, #{c.$color02}));
             box-shadow: 0 1.25rem 3rem c.$color01bis4;
             transform: translateY(-0.2rem);
         }
@@ -344,6 +361,17 @@
                     min-height: 16rem;
                 }
             }
+        }
+    }
+
+    // The compositor owns its gutter and surface; cards retain their palette.
+    &--spacing-flush {
+        padding: 0;
+        background: transparent;
+
+        .moduleBlogGrid02-grid,
+        .moduleBlogGrid02-pagination {
+            width: 100%;
         }
     }
 }

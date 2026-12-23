@@ -1,0 +1,50 @@
+@use '../config' as c;
+
+.sectionDocumentLibrary01 {
+  width: min(calc(100% - clamp(2rem, 7vw, 8rem)), 84rem);
+  margin-inline: auto;
+  padding-block: clamp(4rem, 7vw, 8rem);
+  color: c.$color01;
+  overflow-wrap: anywhere;
+
+  > h2, > h3, > h4, > h5, > h6 { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.14; }
+  &-intro { max-width: 70ch; margin-block: 1.5rem 3rem; line-height: 1.7; }
+  &-groups { display: grid; gap: 1.4rem; }
+  &-group {
+    min-width: 0;
+    border: 1px solid rgba(c.$color01, .18);
+    border-radius: .5rem;
+    overflow: clip;
+    background: c.$color00;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    cursor: pointer;
+    padding: clamp(1.4rem, 3vw, 2.5rem);
+    background: rgba(c.$color02, .05);
+    list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &::after { content: '+'; flex: 0 0 auto; font-size: 1.8rem; line-height: 1; }
+    > h3, > h4, > h5, > h6 { margin: 0; font-size: clamp(1.35rem, 3vw, 2rem); }
+    &:focus-visible { outline: 3px solid c.$color02; outline-offset: -4px; }
+    &:hover { background: rgba(c.$color02, .09); }
+  }
+  details[open] > summary::after { content: '−'; }
+  &-periods { display: grid; gap: 2.5rem; padding: clamp(1.4rem, 3vw, 2.5rem); }
+  &-period > h4, &-period > h5, &-period > h6 { margin: 0 0 1.25rem; font-size: 1.2rem; }
+  &-entry + &-entry { margin-top: 1.75rem; }
+  &-date { margin: 0 0 .65rem; font-weight: 700; }
+  ul { margin: 0; padding-left: 1.3rem; display: grid; gap: 1rem; }
+  li { line-height: 1.6; overflow-wrap: anywhere; padding-left: .25rem; }
+  a {
+    color: c.$color02;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    &:focus-visible { outline: 3px solid c.$color02; outline-offset: .25rem; }
+    &:hover { color: c.$color01; }
+  }
+  @media (min-width: c.$tablet) { &-periods { gap: 3rem; } }
+}

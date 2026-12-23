@@ -146,9 +146,11 @@ function liquidstack_blog_resource_context(
         : min($maximumItems, count($rawItems));
     $language = strtolower((string) ($GLOBALS['lang'] ?? 'es'));
     $stableItemIds = ($params['stable_item_ids'] ?? false) === true;
+    // Optional catalog binding for editorial arrays; DB projections stay unbound.
+    $catalogItemsKey = liquidstack_blog_resource_catalog_key($params['catalog_items_key'] ?? null);
     $items = [];
 
-    foreach (array_slice($rawItems, 0, $limit) as $rawItem) {
+    foreach (array_slice($rawItems, 0, $limit) as $sourceIndex => $rawItem) {
         $value = static function (string $field) use ($rawItem) {
             if (is_array($rawItem)) {
                 return $rawItem[$field] ?? null;
@@ -227,6 +229,10 @@ function liquidstack_blog_resource_context(
             'key' => $cardKey,
             'categories' => $categories,
             'media' => $media,
+            'catalog_item_key' => $catalogItemsKey === '' ? '' : $catalogItemsKey . '.' . $sourceIndex,
+            'catalog_title_field' => $value('h1') === null ? 'title' : 'h1',
+            'catalog_date_field' => trim((string) $value('published_text')) === '' ? 'published_at' : 'published_text',
+            'catalog_media_field' => liquidstack_blog_resource_media($value('thumbnail')) === null ? 'media' : 'thumbnail',
         ];
     }
 
@@ -242,6 +248,18 @@ function liquidstack_blog_resource_context(
         'class_var' => $classVar,
         'items' => $items,
     ];
+}
+
+/** A catalog path is data only; it never becomes HTML or an executable selector. */
+function liquidstack_blog_resource_catalog_key(mixed $value): string
+{
+    if (!is_string($value) || strlen($value) > 200
+        || preg_match('/\A[A-Za-z_][A-Za-z0-9_-]*(?:\.(?:[A-Za-z_][A-Za-z0-9_-]*|[0-9]+))*\z/', $value) !== 1
+        || array_intersect(explode('.', $value), ['__proto__', 'prototype', 'constructor']) !== []) {
+        return '';
+    }
+
+    return $value;
 }
 
 function liquidstack_blog_resource_escape(string $value): string
@@ -591,12 +609,15 @@ function liquidstack_blog_resource_preferred_media(
 /** @param null|array<string, mixed> $media */
 function liquidstack_blog_resource_media_markup(
     string $resource,
-    ?array $media
+    ?array $media,
+    string $catalogKey = ''
 ): string {
     if ($media === null) {
         return '';
     }
     $escape = 'liquidstack_blog_resource_escape';
+    $catalogKey = liquidstack_blog_resource_catalog_key($catalogKey);
+    $catalogAttribute = $catalogKey === '' ? '' : ' data-lang="' . $escape($catalogKey) . '"';
     $srcset = ($media['srcset'] ?? '') === ''
         ? ''
         : ' srcset="' . $escape((string) $media['srcset']) . '"';
@@ -616,7 +637,7 @@ function liquidstack_blog_resource_media_markup(
         . (int) $media['width'] . '" height="'
         . (int) $media['height']
         . '" loading="lazy" decoding="async"'
-        . $draggable . '></figure>';
+        . $draggable . $catalogAttribute . '></figure>';
 }
 
 /** @param array<string, mixed> $item */
@@ -633,10 +654,15 @@ function liquidstack_blog_resource_card(
         $modifier
     ) === 1 ? ' ' . $modifier : '';
     $escape = 'liquidstack_blog_resource_escape';
+    $catalogKey = liquidstack_blog_resource_catalog_key($item['catalog_item_key'] ?? null);
+    $bind = static function (string $field, string $attribute = 'data-lang') use ($catalogKey, $escape): string {
+        return $catalogKey === '' ? '' : ' ' . $attribute . '="' . $escape($catalogKey . '.' . $field) . '"';
+    };
 
     $media = liquidstack_blog_resource_media_markup(
         $resource,
-        is_array($item['media'] ?? null) ? $item['media'] : null
+        is_array($item['media'] ?? null) ? $item['media'] : null,
+        $catalogKey === '' ? '' : $catalogKey . '.' . ($item['catalog_media_field'] ?? 'media')
     );
     $categories = '';
     if (is_array($item['categories'] ?? null) && $item['categories'] !== []) {
@@ -672,12 +698,18 @@ function liquidstack_blog_resource_card(
         . '" data-blog-card-key="' . $escape((string) ($item['key'] ?? ''))
         . '" aria-labelledby="' . $escape($item['id']) . '">' . $media
         . '<p class="' . $escape($resource . '-date') . '"><time datetime="'
-        . $escape($item['datetime']) . '">' . $escape($item['date_text'])
+        . $escape($item['datetime']) . '"'
+        . $bind((string) ($item['catalog_date_field'] ?? 'published_at'))
+        . $bind('published_at', 'data-lang-datetime')
+        . ($catalogKey !== '' && ($item['catalog_date_field'] ?? '') !== 'published_text' ? ' data-lang-format="date"' : '')
+        . '>' . $escape($item['date_text'])
         . '</time></p>' . $categories . '<' . $tag . ' id="'
         . $escape($item['id']) . '">'
-        . '<a href="' . $escape($item['url']) . '">'
+        . '<a href="' . $escape($item['url']) . '"'
+        . $bind((string) ($item['catalog_title_field'] ?? 'title'))
+        . $bind('url', 'data-lang-href') . '>'
         . $escape($item['title']) . '</a></' . $tag . '>'
-        . '<p class="' . $escape($resource . '-excerpt') . '">'
+        . '<p class="' . $escape($resource . '-excerpt') . '"' . $bind('excerpt') . '>'
         . $escape($item['excerpt']) . '</p>' . $cta . '</article>';
 }
 

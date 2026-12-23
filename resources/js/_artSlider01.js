@@ -1,70 +1,75 @@
 import gsap from 'gsap';
 import {Draggable, InertiaPlugin} from 'gsap/all';
 
-export default function initArtSlider01(){
-  
+const instances = new Map();
+
+function initInstance(root) {
+  instances.get(root)?.();
+  const track = root.querySelector('.artSlider01-track');
+  const slides = [...root.querySelectorAll('.artSlider01-card')];
+  const prevButton = root.querySelector('.artSlider01-nav .prev');
+  const nextButton = root.querySelector('.artSlider01-nav .next');
+  if (!track || slides.length < 2 || !prevButton || !nextButton) return () => {};
+
   gsap.registerPlugin(Draggable, InertiaPlugin);
 
-  /* ---------------- CONFIGURACIÓN ---------------- */
-  const slideDelay    = 6;   // segundos de inactividad antes del autoplay
-  const slideDuration = 2;   // segundos que tarda un slide en animarse
-  const wrap          = true; // true = bucle infinito
-
-  /* ---------------- REFERENCIAS DOM -------------- */
-  const track       = document.querySelector(".artSlider01-track");
-  const slides      = document.querySelectorAll(".artSlider01-card");
-  const prevButton  = document.querySelector("#prev");
-  const nextButton  = document.querySelector("#next");
+  // Original artSlider01 algorithm. Only DOM ownership and
+  // teardown are scoped, since a global footer can coexist with another slider.
+  const slideDelay = 6;
+  const slideDuration = 2;
+  const wrap = true;
   const progressWrap = gsap.utils.wrap(0, 1);
+  const numSlides = slides.length;
+  const originalTrackStyle = track.getAttribute('style');
+  const originalStyles = slides.map(slide => slide.getAttribute('style'));
+  const wasReady = root.hasAttribute('data-art-slider-ready');
+  root.setAttribute('data-art-slider-ready', '');
 
-
-  const numSlides   = slides.length;
-
-  /* -------------- POSICIONAMIENTO INICIAL -------- */
-  gsap.set(slides, { xPercent: i => i * 100 });
-
+  gsap.set(slides, {xPercent: i => i * 100});
   const wrapX = gsap.utils.wrap(-100, (numSlides - 1) * 100);
-
-  /* -------------- TIMELINE INFINITO -------------- */
   const animation = gsap.to(slides, {
-    xPercent: "+=" + (numSlides * 100),
-    duration : 1,
-    ease     : "none",
-    paused   : true,
-    repeat   : -1,
-    modifiers: { xPercent: wrapX },
+    xPercent: '+=' + (numSlides * 100),
+    duration: 1,
+    ease: 'none',
+    paused: true,
+    repeat: -1,
+    modifiers: {xPercent: wrapX},
   });
 
-  /* -------------- DRAGGABLE PROXY ---------------- */
-  const proxy      = document.createElement("div");
-  let   slideAnimation = gsap.to({}, {});   // se reasigna en animateSlides()
-  let   slideWidth     = 0;                 // px de una tarjeta
-  let   wrapWidth      = 0;                 // loop completo en px
+  const proxy = document.createElement('div');
+  let disposed = false;
+  let slideAnimation = gsap.to({}, {});
+  let slideWidth = 0;
+  let wrapWidth = 0;
 
   const draggable = new Draggable(proxy, {
-    trigger       : track,
-    inertia       : true,
-    type          : "x",
-    onPress       : updateDraggable,
-    onDrag        : updateProgress,
-    onThrowUpdate : updateProgress,
-    snap          : { x: snapX }
+    trigger: track,
+    inertia: true,
+    type: 'x',
+    onPress: updateDraggable,
+    onDrag: updateProgress,
+    onThrowUpdate: updateProgress,
+    snap: {x: snapX},
   });
 
-  /* -------------- AUTOPLAY ----------------------- */
   const timer = gsap.delayedCall(slideDelay, autoPlay);
-
-  /* -------------- LISTENERS ---------------------- */
-  prevButton.addEventListener("click", () => animateSlides( 1));
-  nextButton.addEventListener("click", () => animateSlides(-1));
-  window.addEventListener("resize", resize);
-  window.addEventListener("load",   resize); // asegura altura tras cargar img
-
-  /* -------------- INIT --------------------------- */
+  const previous = () => animateSlides(1);
+  const next = () => animateSlides(-1);
+  prevButton.addEventListener('click', previous);
+  nextButton.addEventListener('click', next);
+  window.addEventListener('resize', resize);
+  window.addEventListener('load', resize);
   resize();
+  // Captions can change height after translation, inline editing or font load.
+  // Updating only the height leaves the current drag and its inertia intact.
+  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (disposed) return;
+    if (slideWidth !== slides[0].offsetWidth) resize();
+    else syncHeight();
+  }) : null;
+  slides.forEach(slide => observer?.observe(slide));
 
-  /* ============= FUNCIONES INTERNAS ============== */
-  function autoPlay () {
+  function autoPlay() {
     if (draggable.isPressed || draggable.isDragging || draggable.isThrowing) {
       timer.restart(true);
     } else {
@@ -72,55 +77,72 @@ export default function initArtSlider01(){
     }
   }
 
-  function animateSlides (direction) {
+  function animateSlides(direction) {
     timer.restart(true);
     slideAnimation.kill();
-
-    const x = snapX(gsap.getProperty(proxy, "x") + direction * slideWidth);
-
+    const x = snapX(gsap.getProperty(proxy, 'x') + direction * slideWidth);
     slideAnimation = gsap.to(proxy, {
       x,
-      duration : slideDuration,
-      onUpdate : updateProgress
+      duration: slideDuration,
+      onUpdate: updateProgress,
     });
   }
 
-  function updateDraggable () {
+  function updateDraggable() {
     timer.restart(true);
     slideAnimation.kill();
     this.update();
   }
 
-  function updateProgress () {
-    const progress = (gsap.getProperty(proxy, "x") / wrapWidth) || 0;
+  function updateProgress() {
+    const progress = (gsap.getProperty(proxy, 'x') / wrapWidth) || 0;
     animation.progress(progressWrap(progress));
   }
 
-  function snapX (value) {
+  function snapX(value) {
     const snapped = gsap.utils.snap(slideWidth, value);
     return wrap ? snapped : gsap.utils.clamp(-slideWidth * (numSlides - 1), 0, snapped);
   }
 
-  function resize () {
-    /* 1. Altura automática del track para que no colapse */
-    const slideHeight = slides[0].offsetHeight; // incluye imagen + textos
-    track.style.height = `${slideHeight}px`;
+  function syncHeight() {
+    const height = Math.max(...slides.map(slide => slide.offsetHeight));
+    if (height && track.style.height !== height + 'px') track.style.height = height + 'px';
+  }
 
-    /* 2. Recalcular medidas físicas */
-    const norm = (gsap.getProperty(proxy, "x") / wrapWidth) || 0; // progreso 0–1
+  function resize() {
+    syncHeight();
+    if (!slides[0].offsetWidth) return;
+    const norm = (gsap.getProperty(proxy, 'x') / wrapWidth) || 0;
     slideWidth = slides[0].offsetWidth;
-    wrapWidth  = slideWidth * numSlides;
-
-    if (!wrap) {
-      draggable.applyBounds({ minX: -slideWidth * (numSlides - 1), maxX: 0 });
-      // console.log("dasd")
-    }
-
-    gsap.set(proxy, { x: norm * wrapWidth }); // reubica proxy al mismo progreso
-
-    /* 3. Sincronizar timeline */
-    animateSlides(0);      // nudge
+    wrapWidth = slideWidth * numSlides;
+    if (!wrap) draggable.applyBounds({minX: -slideWidth * (numSlides - 1), maxX: 0});
+    gsap.set(proxy, {x: norm * wrapWidth});
+    animateSlides(0);
     slideAnimation.progress(1);
   }
 
+  const cleanup = () => {
+    if (disposed) return;
+    disposed = true;
+    observer?.disconnect();
+    prevButton.removeEventListener('click', previous);
+    nextButton.removeEventListener('click', next);
+    window.removeEventListener('resize', resize);
+    window.removeEventListener('load', resize);
+    timer.kill(); slideAnimation.kill(); animation.kill(); draggable.kill();
+    gsap.killTweensOf(proxy);
+    originalTrackStyle === null ? track.removeAttribute('style') : track.setAttribute('style', originalTrackStyle);
+    slides.forEach((slide, index) => originalStyles[index] === null ? slide.removeAttribute('style') : slide.setAttribute('style', originalStyles[index]));
+    if (!wasReady) root.removeAttribute('data-art-slider-ready');
+    if (instances.get(root) === cleanup) instances.delete(root);
+  };
+  instances.set(root, cleanup);
+  return cleanup;
+}
+
+export default function initArtSlider01(scope = document) {
+  const roots = [...scope.querySelectorAll('.artSlider01')];
+  if (scope.matches?.('.artSlider01')) roots.unshift(scope);
+  const cleanups = roots.map(initInstance);
+  return () => cleanups.forEach(cleanup => cleanup());
 }

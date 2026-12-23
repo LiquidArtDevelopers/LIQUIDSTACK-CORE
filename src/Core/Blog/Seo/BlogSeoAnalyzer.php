@@ -32,7 +32,8 @@ final class BlogSeoAnalyzer
         string $locale,
         string $publicPath,
         ?array $candidates = [],
-        bool $competitionComplete = true
+        bool $competitionComplete = true,
+        ?string $articlePath = null
     ): BlogSeoAnalysis {
         $locale = $this->locale($locale);
         $publicPath = $this->publicPath($publicPath);
@@ -93,7 +94,9 @@ final class BlogSeoAnalyzer
         $preview = new BlogSeoSerpPreview(
             $locale,
             $draft->seoTitle() ?? $draft->h1(),
-            rtrim($publicPath, '/') . '/' . $slug,
+            $articlePath === null
+                ? rtrim($publicPath, '/') . '/' . $slug
+                : $this->publicPath($articlePath),
             $draft->metaDescription() ?? $draft->excerpt() ?? ''
         );
 

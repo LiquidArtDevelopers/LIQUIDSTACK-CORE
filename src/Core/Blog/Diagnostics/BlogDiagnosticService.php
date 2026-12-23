@@ -130,7 +130,7 @@ final class BlogDiagnosticService
         $publicArticleViewInvalid = false;
 
         try {
-            $config = $this->configLoader->load($projectRoot, $languages);
+            $config = $this->configLoader->load($projectRoot, $languages, $environment);
             $configurationReady = true;
             $sitemapCacheEnabled = $config->sitemapCache()->enabled();
             $analyticsEnabled = $config->analytics()->enabled();

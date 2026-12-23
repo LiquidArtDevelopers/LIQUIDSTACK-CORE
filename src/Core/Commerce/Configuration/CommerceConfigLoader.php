@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Commerce\Configuration;
 
 use App\Core\Database\DatabaseConnectionProfile;
+use App\Core\Routing\PublicUrlPolicy;
 use Throwable;
 
 final class CommerceConfigLoader
@@ -46,7 +47,7 @@ final class CommerceConfigLoader
     }
 
     /** @param list<string> $languages */
-    public function load(string $projectRoot, array $languages): CommerceConfig
+    public function load(string $projectRoot, array $languages, array $environment = []): CommerceConfig
     {
         $languages = $this->normalizeLanguages($languages);
         if ($languages === []) {
@@ -55,7 +56,7 @@ final class CommerceConfigLoader
                 'public_paths'
             );
         }
-        $defaults = CommerceConfig::defaults($languages);
+        $defaults = CommerceConfig::defaults($languages, new PublicUrlPolicy($environment));
         $raw = $this->loadRawProjectConfig($projectRoot);
         if ($raw === null) {
             return $defaults;
@@ -89,6 +90,11 @@ final class CommerceConfigLoader
             $raw['public_paths'] ?? $defaults->publicPaths(),
             $languages
         );
+        $policy = new PublicUrlPolicy($environment);
+        $this->validatePublicPaths(array_map(
+            fn (string $path): string => $policy->moduleBasePath($path, $languages[0]),
+            $publicPaths
+        ), $languages);
         $defaultInquiryPaths = [];
         foreach ($publicPaths as $locale => $publicPath) {
             $defaultInquiryPaths[$locale] = $publicPath . '/inquiry';
@@ -184,7 +190,8 @@ final class CommerceConfigLoader
             $socialEnabled,
             $minimumCount,
             'project',
-            $languages[0]
+            $languages[0],
+            new PublicUrlPolicy($environment)
         );
     }
 

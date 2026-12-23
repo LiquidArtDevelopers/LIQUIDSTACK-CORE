@@ -1,13 +1,16 @@
-# Integración real de WebAdmin y Blog con MySQL/MariaDB
+# Integración de WebAdmin, Calendar, Forms y Blog con MySQL/MariaDB
 
-CORE incluye pruebas de contrato opt-in que ejecutan los ciclos mínimos de
-WebAdmin y Blog contra un servidor MySQL/MariaDB real. El arnés WebAdmin:
+CORE incluye cuatro pruebas de contrato que se ejecutan bajo demanda contra
+un servidor MySQL/MariaDB real. La prueba de WebAdmin recorre el ciclo completo.
 
 1. comprueba que la conexión apunta a una base aislada y vacía;
 2. crea una colisión ajena dentro del namespace y demuestra que el runner no
    crea registro, tablas ni semillas y preserva definición y datos byte a byte;
 3. retira solo esa fixture y aplica el catálogo mediante `MigrationRunner`;
-4. verifica el registro, la postcondición y las semillas canónicas;
+4. verifica el registro y las postcondiciones hasta la migración `0008`.
+   Comprueba las siete tablas de Calendar, las dos de Forms y sus seis
+   capacidades de lectura, gestión y publicación. Valida su asignación a
+   `system_superadmin` y `site_admin`;
 5. comprueba que una segunda aplicación no modifica nada;
 6. ejecuta dos veces el bootstrap y confirma su idempotencia;
 7. reclama y confirma mediante ACK las dos invitaciones bootstrap, comprobando
@@ -32,10 +35,10 @@ WebAdmin y Blog contra un servidor MySQL/MariaDB real. El arnés WebAdmin:
 16. vuelve a comprobar postcondiciones y gate, y elimina exclusivamente las
     tablas conocidas que creó en esa base.
 
-El arnés Blog usa la misma conexión aislada y, además:
+La prueba de Blog usa la misma base aislada para estas operaciones.
 
 1. genera prefijos efímeros aleatorios y validados para WebAdmin y Blog;
-2. aplica el catálogo requerido de WebAdmin y Blog `0001`–`0025`, verificando
+2. aplica el catálogo de WebAdmin `0001`–`0008` y Blog `0001`–`0025`, verificando
    que `0002`, `0004` y `0025` registran sus capacidades Blog contra el scope
    WebAdmin;
 3. comprueba postcondiciones, capacidades, idempotencia y gates HTTP reales,
@@ -56,18 +59,36 @@ El arnés Blog usa la misma conexión aislada y, además:
 9. elimina solo el registro, las tablas y los marcadores efímeros pertenecientes
    a sus dos prefijos y workers.
 
-La suite normal no abre ninguna conexión y muestra esta prueba como omitida.
-Solo se habilita cuando
-`LIQUIDSTACK_TEST_MYSQL_INTEGRATION` vale exactamente `1`.
+Una prueba de Calendar reproduce una actualización desde WebAdmin `0007` con datos
+de eventos, traducciones y excepciones. Interrumpe `0008` después del primer
+ALTER confirmado y comprueba que la reanudación conserva las filas y solo
+ejecuta el ALTER pendiente. Comprueba las horas finales opcionales e iguales
+al inicio, los rechazos ante fechas incoherentes y la detección de una
+columna inesperada. Verifica los accesos a Calendar, Forms, WebAdmin y Media.
+
+Otra instala WebAdmin con el prefijo más largo que admite la configuración.
+Comprueba que las claves foráneas y las restricciones CHECK de Calendar
+conservan el prefijo, son únicas y caben en el límite de 64 caracteres.
+La segunda ejecución de las migraciones debe dejar el esquema intacto.
+
+La suite portable incluye `WebAdminBootstrapServiceTest` para comprobar
+también la actualización de instalaciones con administradores existentes.
+Al aplicar `0006` y `0007`, cada rol protegido conserva sus usuarios, recibe
+los permisos de la nueva función y mantiene las invitaciones anteriores.
+El arranque rechaza por separado esquemas parciales, permisos ausentes,
+etiquetas incompatibles y cambios de delegación o de módulo.
+
+La suite normal omite las cuatro pruebas MySQL sin abrir conexiones. Se habilitan
+juntas cuando `LIQUIDSTACK_TEST_MYSQL_INTEGRATION` vale exactamente `1`.
 
 ## Barreras de seguridad
 
 - La prueba no carga ni inspecciona `.env`.
 - Solo lee variables con el prefijo `LIQUIDSTACK_TEST_MYSQL_`.
-- La conexión de esta fixture pasa por el wrapper legacy
-  `SharedPdoConnectionFactory`, que delega en la misma factoría PDO estricta
-  usada por ambos perfiles y activa las mismas invariantes UTC, strict mode,
-  claves foráneas, unicidad y checks que el runtime real.
+- Las cuatro pruebas comparten la configuración y las protecciones de
+  `tests/Integration/MySqlTestDatabase.php`. La conexión de control se
+  obtiene con `SharedPdoConnectionFactory`. Calendar usa una segunda
+  conexión con `MySqlSessionContract` para simular la interrupción del DDL.
 - El nombre de la base debe cumplir
   `liquidstack_core_test_[a-z0-9_]{1,32}`; cualquier otro se rechaza antes de
   construir PDO.
@@ -75,10 +96,11 @@ Solo se habilita cuando
   rutinas, triggers ni eventos.
 - Se toma un lock exclusivo por base para impedir dos ejecuciones simultáneas.
 - PHPUnit no crea ni elimina la propia base de datos.
-- La limpieza se limita a `ls_module_migrations` y a las tablas exactas de los
-  contratos. El arnés Blog usa prefijos `lsit_web_<token>_` y
-  `lsit_blog_<token>_` nuevos en cada ejecución; no elimina otros objetos ni
-  usa comodines.
+- La limpieza solo elimina `ls_module_migrations` y las tablas enumeradas en
+  los contratos. WebAdmin usa `ls_webadmin_`, Calendar usa `wa_` o el
+  prefijo máximo generado para esa prueba, y Blog usa
+  prefijos efímeros `lsit_web_<token>_` y `lsit_blog_<token>_`. Si quedan
+  tablas desconocidas, la prueba falla y las conserva.
 - Los workers de la carrera de etiquetas validan tanto el nombre de la base y
   el prefijo como cada ruta de barrera temporal; no aceptan paths libres ni
   pueden apuntar a un stack consumidor.
@@ -96,7 +118,7 @@ CREATE DATABASE liquidstack_core_test_webadmin
 CREATE USER 'liquidstack_test'@'localhost'
     IDENTIFIED BY '<contraseña-exclusiva-de-pruebas>';
 
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP, INDEX, REFERENCES
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES
     ON liquidstack_core_test_webadmin.*
     TO 'liquidstack_test'@'localhost';
 ```

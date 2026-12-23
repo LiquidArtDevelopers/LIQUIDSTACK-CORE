@@ -1,0 +1,30 @@
+.accountsAdmin { max-width: 90rem; margin-inline: auto; }
+.accountsAdmin h1 { margin-top: 0; }
+.accountsAdmin-tabs, .accountsAdmin-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-block: 1.2rem; }
+.accountsAdmin-search { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-block: 1.5rem; }
+.accountsAdmin-search label, .accountsAdmin-form > label { display: grid; gap: .4rem; }
+.accountsAdmin input:not([type='checkbox']), .accountsAdmin select { width: 100%; min-width: 0; padding: .7rem; border: 1px solid #647384; border-radius: .35rem; color: inherit; background: #fff; font: inherit; }
+.accountsAdmin-search input { min-width: min(18rem, 70vw); }
+.accountsAdmin-tableScroll { overflow-x: auto; max-width: 100%; margin-block: 1rem; }
+.accountsAdmin table { border-collapse: collapse; width: 100%; min-width: 38rem; }
+.accountsAdmin th, .accountsAdmin td { padding: .9rem; text-align: left; vertical-align: top; border-bottom: 1px solid #cad3dd; overflow-wrap: anywhere; }
+.accountsAdmin-form { display: grid; gap: 1rem; padding: 1.2rem; margin-block: 1.3rem; background: #fff; border: 1px solid #cad3dd; border-radius: .5rem; }
+.accountsAdmin-form fieldset { display: grid; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.accountsAdmin-form legend { font-weight: 700; margin-bottom: 1rem; }
+.accountsAdmin-check { display: flex; align-items: flex-start; gap: .75rem; line-height: 1.5; cursor: pointer; }
+.accountsAdmin-check input { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; margin-top: .2rem; }
+.accountsAdmin small { display: block; font-size: .85rem; font-weight: 400; }
+.accountsAdmin-permission { padding-block: .8rem; border-bottom: 1px solid #dbe2e9; }
+.accountsAdmin-permission p { margin: .5rem 0 0 2rem; overflow-wrap: anywhere; }
+.accountsAdmin-roleLayout { display: grid; grid-template-columns: minmax(14rem, .6fr) minmax(0, 1.4fr); gap: 2rem; }
+.accountsAdmin-roleList { display: grid; gap: 1rem; padding-left: 1.2rem; }
+.accountsAdmin-account { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; }
+.accountsAdmin-account dt { font-weight: 650; }
+.accountsAdmin-account dd { margin: 0; overflow-wrap: anywhere; }
+.accountsAdmin-feedback { padding: 1rem; margin-block: 1rem; background: #e9f0f7; border-radius: .35rem; }
+.accountsAdmin [data-accounts-admin-feedback] { margin: 0; overflow-wrap: anywhere; }
+.accountsAdmin [data-accounts-admin-feedback]:empty { display: none; }
+.accountsAdmin [role='alert'] { color: #9b2020; }
+.accountsAdmin button:disabled { opacity: .6; cursor: wait; }
+.accountsAdmin :focus-visible { outline: 3px solid #0065a8; outline-offset: 3px; }
+@media (max-width: 48rem) { .accountsAdmin-roleLayout { grid-template-columns: 1fr; } .accountsAdmin-search { align-items: stretch; flex-direction: column; } .accountsAdmin-account { grid-template-columns: 1fr; } .accountsAdmin-form { padding: 1rem; } }

@@ -19,7 +19,8 @@ final class BlogPublicOrigin
 
     private function __construct(
         private readonly string $value,
-        private readonly string $source
+        private readonly string $source,
+        private readonly bool $allowsTrailingSlash = false
     ) {
     }
 
@@ -93,7 +94,7 @@ final class BlogPublicOrigin
             );
         }
 
-        return new self($origin, $source);
+        return new self($origin, $source, ($environment['URL_TRAILING_SLASH'] ?? null) === '1');
     }
 
     public function value(): string
@@ -118,10 +119,13 @@ final class BlogPublicOrigin
 
     public function absoluteUrl(string $path): string
     {
+        $validationPath = $this->allowsTrailingSlash && str_ends_with($path, '/')
+            ? substr($path, 0, -1)
+            : $path;
         if (
             preg_match(
                 '#\A/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?:/[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)*\z#',
-                $path
+                $validationPath
             ) !== 1
         ) {
             throw new BlogConfigException(

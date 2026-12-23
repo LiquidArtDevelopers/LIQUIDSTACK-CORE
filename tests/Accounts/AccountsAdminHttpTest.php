@@ -1,0 +1,221 @@
+<?php
+declare(strict_types=1);
+namespace Tests\Accounts;
+use App\Core\Accounts\AccountsRoleService;
+use App\Core\Accounts\Configuration\AccountsConfig;
+use App\Core\Accounts\Http\Admin\{AccountsAccessCatalog,AccountsAccessCatalogLoader,AccountsAdminAccess,AccountsAdminActor,AccountsAdminController,AccountsAdminDenied,AccountsAdminRequestPolicy,AccountsAdminRuntime,AccountsAdminRuntimeFactoryInterface};
+use App\Core\Accounts\Persistence\{AccountsRepository,AccountsRoleRepository};
+use App\Core\Http\{Request,Response};
+use App\Core\Modules\Accounts\{AccountsAdminRouteProvider,AccountsAdminNavigationProvider,AccountsMigrationProvider};
+use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Routing\ModuleRouteCollection;
+use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Http\{WebAdminPageAssets,WebAdminShellContext};
+use PDO;
+use PHPUnit\Framework\TestCase;
+
+final class AccountsAdminTestAccess implements AccountsAdminAccess
+{
+    public bool $manage = true; public bool $suspend = true; public bool $mutationAllowed = true; public int $mutations = 0;
+    public string $sid; public string $csrf;
+    public function __construct(private readonly PDO $pdo) { $this->sid = str_repeat('a', 43); $this->csrf = str_repeat('b', 43); }
+    public function resolve(Request $request): AccountsAdminActor|Response
+    {
+        if ($request->cookie('LS_WEBADMIN_SID') !== $this->sid) return new Response(303, '', ['Location' => '/admin/login']);
+        if (!$this->manage) return new Response(403, 'Forbidden');
+        return new AccountsAdminActor($this->sid, $request->method() === 'HEAD' ? '' : $this->csrf);
+    }
+    public function can(AccountsAdminActor $actor, string $capability): bool { return $capability === self::SUSPEND ? $this->suspend : $this->manage; }
+    public function authorizeMutation(AccountsAdminActor $actor, array $capabilities): void
+    {
+        if (!$this->pdo->inTransaction()) throw new \LogicException('Operator gate must run inside the mutation.');
+        $this->mutations++;
+        if (!$this->mutationAllowed) throw new AccountsAdminDenied();
+    }
+    public function shell(AccountsAdminActor $actor, string $activePath): WebAdminShellContext
+    {
+        return new WebAdminShellContext('/admin', $actor->csrfToken(), $activePath, moduleNavigation: [(new AccountsAdminNavigationProvider())->webAdminNavigationItem()], assets: new WebAdminPageAssets(['/assets/modules/accounts/accounts-admin.css'], ['/assets/modules/accounts/accounts-admin.js']));
+    }
+}
+final class AccountsAdminHttpTest extends TestCase
+{
+    private PDO $pdo;
+    private AccountsRepository $accounts;
+    private AccountsRoleService $roles;
+    private AccountsAdminTestAccess $access;
+    private AccountsAdminRuntime $runtime;
+    private AccountsAdminController $controller;
+    private string $id = '11111111-1111-4111-8111-111111111111';
+    protected function setUp(): void
+    {
+        $this->pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]); $this->pdo->exec('PRAGMA foreign_keys=ON');
+        foreach (AccountsMigrationProvider::migrations() as $migration) foreach ($migration->statementsFor('sqlite', MigrationScope::forTablePrefix('accounts', 'ls_accounts_')) as $sql) $this->pdo->exec($sql);
+        $this->accounts = new AccountsRepository($this->pdo);
+        $this->accounts->provision($this->id, 'member@example.invalid', 'Member <script>', null, [], time());
+        $catalog = new AccountsAccessCatalog(['portal' => ['label' => 'Área de socios', 'description' => 'Acceso al portal', 'paths' => ['es' => ['/area-socio/', '/area-socio/segunda-zona/'], 'eu' => ['/eu/bazkide-gunea/', '/eu/bazkide-gunea/beste-gunea/']]], 'documents.read' => ['label' => 'Documentos', 'paths' => ['es' => '/area-socio/documentos-club/']], 'communications.read' => ['label' => 'Comunicados']]);
+        $this->roles = new AccountsRoleService(new AccountsRoleRepository($this->pdo), $catalog->codes());
+        $this->access = new AccountsAdminTestAccess($this->pdo);
+        $this->runtime = new AccountsAdminRuntime(WebAdminConfig::defaults(), new AccountsConfig(), $this->roles, $this->access, $catalog);
+        $this->controller = new AccountsAdminController($this->runtime);
+    }
+    private function request(string $method, string $path, array $form = [], array $query = [], array $headers = [], ?array $cookies = null): Request
+    {
+        return Request::fromInput(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $path, 'HTTP_HOST' => 'portal.example.invalid', 'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1'], $query, $form, $cookies ?? ['LS_WEBADMIN_SID' => $this->access->sid], $headers + ($method === 'POST' ? ['content-type' => 'application/x-www-form-urlencoded', 'origin' => 'https://portal.example.invalid'] : []), $method === 'POST' ? http_build_query($form) : '');
+    }
+    private function post(string $operation, array $input, bool $json = false): Response
+    {
+        return $this->controller->handle($operation, $this->request('POST', '/admin/accounts/action', ['csrf' => $this->access->csrf] + $input, headers: $json ? ['accept' => 'application/json', 'x-liquidstack-accounts-admin' => 'async'] : []));
+    }
+    private function role(string $code = 'socio', array $permissions = ['portal']): void { $this->roles->createRole($code, 'Socio', $permissions); }
+    public function testListFiltersPaginationEscapingAndNativeShell(): void
+    {
+        $response = $this->controller->handle('index', $this->request('GET', '/admin/accounts', query: ['q' => 'member', 'status' => 'pending']));
+        self::assertSame(200, $response->status()); self::assertStringContainsString('Member &lt;script&gt;', $response->body()); self::assertStringNotContainsString('Member <script>', $response->body());
+        self::assertStringContainsString('1 cuenta encontrada', $response->body()); self::assertStringContainsString('accountsAdmin-tableScroll', $response->body());
+        self::assertStringContainsString('webadminShell', $response->body()); self::assertStringContainsString('/assets/modules/accounts/accounts-admin.js', $response->body());
+        self::assertStringContainsString('no-store', $response->headers()['Cache-Control']);
+        $empty = $this->controller->handle('index', $this->request('GET', '/admin/accounts', query: ['q' => 'missing'])); self::assertStringContainsString('No hay cuentas', $empty->body());
+    }
+    public function testNativeRoleCreateEditAndDeleteRoundTrip(): void
+    {
+        $created = $this->post('saveRole', ['code' => 'socio', 'revision' => '0', 'label' => 'Socio', 'permissions' => ['portal', 'documents.read']]);
+        self::assertSame(303, $created->status()); self::assertSame('/admin/accounts/roles?role=socio&saved=1', $created->headers()['Location']);
+        self::assertSame(['documents.read', 'portal'], $this->roles->role('socio')->permissions());
+        $edit = $this->controller->handle('roles', $this->request('GET', '/admin/accounts/roles', query: ['role' => 'socio']));
+        self::assertStringContainsString('value="1"', $edit->body()); self::assertStringContainsString('/area-socio/documentos-club/', $edit->body());
+        self::assertStringContainsString('name="confirm"', $edit->body());
+        self::assertStringContainsString('/area-socio/segunda-zona/', $edit->body());
+        self::assertStringContainsString('/eu/bazkide-gunea/beste-gunea/', $edit->body());
+        $updated = $this->post('saveRole', ['code' => 'socio', 'revision' => '1', 'label' => 'Socio nuevo', 'permissions' => ['portal']]); self::assertSame(303, $updated->status());
+        self::assertSame('Socio nuevo', $this->roles->role('socio')->label()); self::assertSame(2, $this->roles->role('socio')->revision());
+        $unconfirmed = $this->post('deleteRole', ['code' => 'socio', 'revision' => '2']); self::assertSame(422, $unconfirmed->status()); self::assertNotNull($this->roles->role('socio'));
+        $deleted = $this->post('deleteRole', ['code' => 'socio', 'revision' => '2', 'confirm' => 'delete']); self::assertSame(303, $deleted->status()); self::assertNull($this->roles->role('socio'));
+        self::assertSame(3, $this->access->mutations);
+    }
+    public function testAssignRolesShowsEffectiveAndIndividualPermissionsAndRejectsStaleWrite(): void
+    {
+        $this->role();
+        $saved = $this->post('assign', ['id' => $this->id, 'version' => '1', 'roles' => ['socio']]); self::assertSame(303, $saved->status());
+        $state = $this->roles->accountRoles($this->id); self::assertSame(['socio'], $state->roles()); self::assertSame(['portal'], $state->effectivePermissions());
+        $page = $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $this->id]));
+        self::assertSame(200, $page->status()); self::assertStringContainsString('Accesos efectivos', $page->body()); self::assertStringContainsString('Accesos individuales', $page->body());
+        $stale = $this->post('assign', ['id' => $this->id, 'version' => '1', 'roles' => []], true);
+        self::assertSame(409, $stale->status()); $data = json_decode($stale->body(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertFalse($data['ok']); self::assertStringContainsString($this->id, $data['reload_url']); self::assertSame(['socio'], $this->roles->accountRoles($this->id)->roles());
+    }
+    public function testIndividualPermissionCanBeManagedSeparatelyAndNeverGrantsAdmin(): void
+    {
+        $this->role(); $this->roles->assignRoles($this->id, ['socio'], 1); $version = $this->roles->accountRoles($this->id)->authVersion();
+        $direct = $this->post('direct', ['id' => $this->id, 'version' => (string)$version, 'permissions' => ['documents.read']]); self::assertSame(303, $direct->status());
+        $state = $this->roles->accountRoles($this->id); self::assertSame(['socio'], $state->roles()); self::assertSame(['documents.read'], $state->directPermissions()); self::assertSame(['documents.read', 'portal'], $state->effectivePermissions());
+        $bad = $this->post('direct', ['id' => $this->id, 'version' => (string)$state->authVersion(), 'permissions' => ['webadmin.access']], true); self::assertSame(422, $bad->status());
+        self::assertSame(['documents.read'], $this->roles->accountRoles($this->id)->directPermissions());
+    }
+    public function testSuspensionRequiresItsOwnOperatorCapabilityAndCanResumePendingAccount(): void
+    {
+        $this->access->suspend = false;
+        $denied = $this->post('suspend', ['id' => $this->id, 'version' => '1']); self::assertSame(403, $denied->status()); self::assertSame('pending', $this->roles->account($this->id)['status']);
+        $this->access->suspend = true;
+        $saved = $this->post('suspend', ['id' => $this->id, 'version' => '1']); self::assertSame(303, $saved->status()); self::assertSame('suspended', $this->roles->account($this->id)['status']);
+        $version = $this->roles->accountRoles($this->id)->authVersion();
+        $resumed = $this->post('resume', ['id' => $this->id, 'version' => (string)$version]); self::assertSame(303, $resumed->status()); self::assertSame('pending', $this->roles->account($this->id)['status']);
+    }
+    public function testRoleInUseCannotBeDeletedAndSsrConflictRetainsSubmittedLabelAndRevision(): void
+    {
+        $this->role(); $this->roles->assignRoles($this->id, ['socio'], 1);
+        $delete = $this->post('deleteRole', ['code' => 'socio', 'revision' => '1', 'confirm' => 'delete']); self::assertSame(409, $delete->status()); self::assertNotNull($this->roles->role('socio'));
+        $this->roles->updateRole('socio', 1, 'Cambio externo', ['portal']);
+        $stale = $this->post('saveRole', ['code' => 'socio', 'revision' => '1', 'label' => 'Mi <b>cambio</b>', 'permissions' => ['portal']]);
+        self::assertSame(409, $stale->status()); self::assertStringContainsString('value="Mi &lt;b&gt;cambio&lt;/b&gt;"', $stale->body()); self::assertStringContainsString('name="revision" value="1"', $stale->body());
+        self::assertStringContainsString('Cargar la versión guardada', $stale->body()); self::assertSame('Cambio externo', $this->roles->role('socio')->label());
+    }
+    public function testInvalidCsrfAndInTransactionRevocationNeverChangeRoles(): void
+    {
+        $bad = $this->controller->handle('saveRole', $this->request('POST', '/admin/accounts/roles/save', ['csrf' => 'wrong', 'code' => 'newrole', 'revision' => '0', 'label' => 'Conservar este nombre', 'permissions' => ['portal']]));
+        self::assertSame(403, $bad->status()); self::assertStringContainsString('value="Conservar este nombre"', $bad->body()); self::assertNull($this->roles->role('newrole')); self::assertSame(0, $this->access->mutations);
+        $this->access->mutationAllowed = false;
+        $revoked = $this->post('saveRole', ['code' => 'newrole', 'revision' => '0', 'label' => 'Conservar', 'permissions' => ['portal']], true);
+        self::assertSame(403, $revoked->status()); self::assertNull($this->roles->role('newrole')); self::assertSame(1, $this->access->mutations);
+    }
+    public function testHeadIsReadOnlyAndReflectsMissingDetailWithoutBody(): void
+    {
+        $head = $this->controller->handle('user', $this->request('HEAD', '/admin/accounts/user', query: ['id' => $this->id])); self::assertSame(200, $head->status()); self::assertSame('', $head->body());
+        $missing = $this->controller->handle('user', $this->request('HEAD', '/admin/accounts/user', query: ['id' => '33333333-3333-4333-8333-333333333333'])); self::assertSame(404, $missing->status()); self::assertSame('', $missing->body()); self::assertSame(0, $this->access->mutations);
+    }
+    public function testPortalAndPhpSessionsCannotEnterTheAdminSurface(): void
+    {
+        $request = $this->request('GET', '/admin/accounts', cookies: ['LS_ACCOUNTS_SID' => str_repeat('c', 43), 'PHPSESSID' => 'legacy']);
+        $response = $this->controller->handle('index', $request); self::assertSame(303, $response->status()); self::assertSame('/admin/login', $response->headers()['Location']); self::assertStringNotContainsString('member@example.invalid', $response->body());
+        $this->access->manage = false;
+        $denied = $this->controller->handle('index', $this->request('GET', '/admin/accounts')); self::assertSame(403, $denied->status());
+    }
+    public function testCatalogRejectsPublicUrlsAdminCapabilitiesAndOutputWithoutExposingIt(): void
+    {
+        foreach ([['webadmin.access' => ['label' => 'Bad']], ['portal' => ['label' => 'Bad', 'paths' => ['es' => 'https://external.example/']]] ] as $data) {
+            try { new AccountsAccessCatalog($data); self::fail('Unsafe catalog accepted.'); } catch (\InvalidArgumentException) { self::assertTrue(true); }
+        }
+    }
+    public function testEveryAccountsAdminHtmlResponseKeepsNativeHeadersAndAllowsOnlySameOriginFetch(): void
+    {
+        $this->role();
+        $responses = [
+            $this->controller->handle('index', $this->request('GET', '/admin/accounts')),
+            $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $this->id])),
+            $this->controller->handle('roles', $this->request('GET', '/admin/accounts/roles')),
+            $this->controller->handle('roles', $this->request('GET', '/admin/accounts/roles', query: ['role' => 'missing'])),
+            $this->controller->handle('user', $this->request('HEAD', '/admin/accounts/user', query: ['id' => $this->id])),
+            $this->controller->handle('user', $this->request('HEAD', '/admin/accounts/user', query: ['id' => '33333333-3333-4333-8333-333333333333'])),
+            $this->controller->handle('saveRole', $this->request('POST', '/admin/accounts/roles/save', ['csrf' => 'wrong', 'code' => 'newrole', 'revision' => '0', 'label' => 'Draft', 'permissions' => ['portal']])),
+            $this->post('saveRole', ['code' => 'socio', 'revision' => '0', 'label' => 'Duplicate', 'permissions' => ['portal']]),
+            $this->post('saveRole', ['code' => 'newrole', 'revision' => '0', 'label' => '', 'permissions' => ['portal']]),
+        ];
+        $this->pdo->exec('DROP TABLE ls_accounts_account_roles');
+        $responses[] = $this->controller->handle('index', $this->request('GET', '/admin/accounts'));
+        $responses[] = $this->controller->handle('user', $this->request('HEAD', '/admin/accounts/user', query: ['id' => $this->id]));
+        self::assertSame([200, 200, 200, 404, 200, 404, 403, 409, 422, 503, 503], array_map(static fn(Response $response): int => $response->status(), $responses));
+        foreach ($responses as $response) {
+            $headers = $response->headers();
+            self::assertStringContainsString('text/html', $headers['Content-Type']);
+            self::assertSame("default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", $headers['Content-Security-Policy']);
+            self::assertSame('same-origin', $headers['Referrer-Policy']);
+            self::assertStringContainsString('no-store', $headers['Cache-Control']);
+            self::assertSame('nosniff', $headers['X-Content-Type-Options']);
+        }
+        self::assertSame('', $responses[4]->body()); self::assertSame('', $responses[5]->body()); self::assertSame('', $responses[10]->body());
+        // The native global response factory remains closed to fetch by default.
+        $native = (new \App\Core\WebAdmin\Http\WebAdminHttpResponseFactory(WebAdminConfig::defaults()))->html(200, '');
+        self::assertStringNotContainsString('connect-src', $native->headers()['Content-Security-Policy']);
+        self::assertSame('no-referrer', $native->headers()['Referrer-Policy']);
+    }
+    public function testSameOriginHtmlFormsStillRejectAnExplicitNullOrigin(): void
+    {
+        $policy = new AccountsAdminRequestPolicy();
+        $form = ['csrf' => $this->access->csrf, 'code' => 'draft', 'revision' => '0', 'label' => 'Draft', 'permissions' => ['portal']];
+        $headers = ['referer' => 'https://portal.example.invalid/admin/accounts/roles', 'sec-fetch-site' => 'same-origin'];
+        $nullOrigin = $this->request('POST', '/admin/accounts/roles/save', $form, headers: ['origin' => 'null'] + $headers);
+        // The native route provider applies this origin gate before creating its runtime.
+        self::assertTrue($policy->accepts('saveRole', $nullOrigin));
+        self::assertFalse($policy->sameOrigin($nullOrigin, 'https://portal.example.invalid', 'portal.example.invalid'));
+        $sameOrigin = $this->request('POST', '/admin/accounts/roles/save', $form, headers: ['origin' => 'https://portal.example.invalid'] + $headers);
+        self::assertTrue($policy->accepts('saveRole', $sameOrigin));
+        self::assertTrue($policy->sameOrigin($sameOrigin, 'https://portal.example.invalid', 'portal.example.invalid'));
+        self::assertSame(0, $this->access->mutations);
+        self::assertNull($this->roles->role('draft'));
+    }
+    public function testRoleCodePatternCompilesWithTheBrowserUnicodeSetsFlagAndAcceptsNativeCodes(): void
+    {
+        $response = $this->controller->handle('roles', $this->request('GET', '/admin/accounts/roles'));
+        $document = new \DOMDocument(); $document->loadHTML($response->body(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $inputs = (new \DOMXPath($document))->query('//input[@name="code"]'); self::assertCount(1, $inputs);
+        $pattern = $inputs[0]->getAttribute('pattern'); self::assertSame('[a-z][a-z0-9._\\-]{0,63}', $pattern);
+        if (!class_exists(\Symfony\Component\Process\Process::class)) self::markTestSkipped('Node process support is not available.');
+        $version = new \Symfony\Component\Process\Process(['node', '--version']);
+        try { $version->run(); } catch (\Throwable) { self::markTestSkipped('Node is not available to validate the browser v flag.'); }
+        if (!$version->isSuccessful()) self::markTestSkipped('Node is not available to validate the browser v flag.');
+        $script = 'const pattern=JSON.parse(process.argv[1]);const re=new RegExp("^(?:"+pattern+")$","v");const values=["socio","qa-documents","member.basic","customer_2026","a".repeat(64),"a".repeat(65),"Socio","role/name","role name","1role",""];process.stdout.write(JSON.stringify(values.map(value=>re.test(value))));';
+        $process = new \Symfony\Component\Process\Process(['node', '-e', $script, json_encode($pattern, JSON_THROW_ON_ERROR)]); $process->run();
+        self::assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        self::assertSame([true, true, true, true, true, false, false, false, false, false, false], json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR));
+    }
+}

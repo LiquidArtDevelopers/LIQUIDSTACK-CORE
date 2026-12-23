@@ -241,12 +241,38 @@ $showroomCategoryDescription = static function (
         )
     );
 };
+
+// Optional demonstrations. Do not start a form session on unrelated pages.
+// Calendar is shipped by WebAdmin and renders synthetic events without SQL.
+unset($showroomUniversalFormState, $showroomCalendar);
+if ($showroomCategory === 'forms-interactive'
+    && is_file(__DIR__ . '/../config/forms.php')
+    && is_file(__DIR__ . '/../app/_moduleFormPublic.php')
+    && !headers_sent()
+) {
+    $showroomDefinitions = (static fn () => require __DIR__ . '/../config/forms.php')();
+    if (isset($showroomDefinitions['conditional_example'])) {
+        require_once __DIR__ . '/../app/_moduleFormPublic.php';
+        $showroomUniversalFormState = module_form_public_state('conditional_example', $showroomLanguage);
+    }
+    unset($showroomDefinitions);
+}
+if ($showroomCategory === 'modules-sections'
+    && is_file(__DIR__ . '/../app/showroom/calendarDemo.php')
+    && is_file(__DIR__ . '/../controllers/heroCalendar01.php')
+) {
+    require_once __DIR__ . '/../app/showroom/calendarDemo.php';
+    $showroomCalendar = showroom_calendar_demo($showroomLanguage, $showroomBasePath, $_GET, $showroomCatalogText);
+}
 ?>
 <!DOCTYPE html>
 <html lang="<?= htmlspecialchars($showroomLanguage, ENT_QUOTES) ?>">
 
 <head>
     <?php include_once __DIR__ . '/../includes/_globalHead.php' ?>
+    <?php if (isset($showroomCalendar)): ?>
+        <style data-calendar-category-colors data-calendar-color-owner="showroom-calendar"<?= $headScriptNonceAttribute ?? '' ?>><?= $showroomCalendar['css'] ?></style>
+    <?php endif; ?>
 </head>
 
 <body data-showroom-category="<?= htmlspecialchars($showroomCategory ?? 'index', ENT_QUOTES) ?>">
@@ -255,6 +281,13 @@ $showroomCategoryDescription = static function (
 
     <div id="smooth-wrapper">
         <div id="smooth-content">
+            <?php
+            if (isset($showroomCalendar)) {
+                echo controller('heroCalendar01', 86, [
+                    '{content}' => controller('moduleH1Type04', 86, ['{eyebrow}' => '', '{intro}' => '']),
+                ]);
+            }
+            ?>
             <main class="showroomCatalog">
                 <div class="showroomCatalog-header">
                     <p

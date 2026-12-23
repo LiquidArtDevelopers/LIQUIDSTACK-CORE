@@ -29,6 +29,7 @@ use App\Core\WebAdmin\Media\MediaQuarantineManifest;
 use App\Core\WebAdmin\Media\MediaQuarantineLease;
 use App\Core\WebAdmin\Media\MediaRepositoryInterface;
 use App\Core\WebAdmin\Media\MediaService;
+use App\Core\WebAdmin\Media\MediaUploadRateLimits;
 use App\Core\WebAdmin\Media\MediaStorageInterface;
 use App\Core\WebAdmin\Media\MediaStoredVariant;
 use App\Core\WebAdmin\Media\Http\WebAdminMediaHttpController;
@@ -129,6 +130,9 @@ final class MediaServiceTest extends TestCase
         );
 
         self::assertSame(self::ASSET_ID, $publicId);
+        self::assertSame([
+            ['media.upload.user', 3600, 20], ['media.upload.ip', 3600, 40],
+        ], $this->repository->rateLimitCalls);
         self::assertSame([
             'storage.stage',
             'processor.process',
@@ -487,7 +491,46 @@ final class MediaServiceTest extends TestCase
         );
     }
 
-    private function service(): MediaService
+    public function testConfiguredThroughputStillUsesBothNativeLimits(): void
+    {
+        $this->service(new MediaUploadRateLimits(120, 240))->upload(
+            $this->upload(), 'Portada', $this->sessionToken, $this->csrfToken, '127.0.0.1'
+        );
+        self::assertSame([
+            ['media.upload.user', 3600, 120], ['media.upload.ip', 3600, 240],
+        ], $this->repository->rateLimitCalls);
+    }
+
+    public function testConfiguredPolicyCannotBypassAnExhaustedNativeLimit(): void
+    {
+        $this->repository->rateLimitAccepted = false;
+        try {
+            $this->service(new MediaUploadRateLimits(120, 240))->upload(
+                $this->upload(), 'Portada', $this->sessionToken, $this->csrfToken, '127.0.0.1'
+            );
+            self::fail('Exhausted native limit accepted.');
+        } catch (MediaException $error) {
+            self::assertSame('webadmin.media.upload_rate_limited', $error->issueCode());
+        }
+        self::assertNotContains('repository.asset.insert', $this->events->all());
+    }
+
+    public function testConfiguredPolicyAlsoRejectsTheIpLimitAfterUserAcceptance(): void
+    {
+        $this->repository->deniedRateAction = 'media.upload.ip';
+        try {
+            $this->service(new MediaUploadRateLimits(120, 240))->upload(
+                $this->upload(), 'Portada', $this->sessionToken, $this->csrfToken, '127.0.0.1'
+            );
+            self::fail('Exhausted IP limit accepted.');
+        } catch (MediaException $error) {
+            self::assertSame('webadmin.media.upload_rate_limited', $error->issueCode());
+        }
+        self::assertCount(2, $this->repository->rateLimitCalls);
+        self::assertNotContains('repository.asset.insert', $this->events->all());
+    }
+
+    private function service(?MediaUploadRateLimits $limits = null): MediaService
     {
         return new MediaService(
             $this->repository,
@@ -502,7 +545,8 @@ final class MediaServiceTest extends TestCase
             ),
             $this->securityKey,
             $this->clock,
-            new MediaTestUuidGenerator([self::ASSET_ID, self::REQUEST_ID])
+            new MediaTestUuidGenerator([self::ASSET_ID, self::REQUEST_ID]),
+            uploadRateLimits: $limits ?? new MediaUploadRateLimits()
         );
     }
 
@@ -661,6 +705,9 @@ final class MediaTestEventLog
 
 final class MediaTestRepository implements MediaPickerCatalogRepositoryInterface
 {
+    public array $rateLimitCalls = [];
+    public bool $rateLimitAccepted = true;
+    public ?string $deniedRateAction = null;
     public int $usedBytes = 0;
     public bool $failVariantInsert = false;
     public bool $failList = false;
@@ -740,7 +787,7 @@ final class MediaTestRepository implements MediaPickerCatalogRepositoryInterface
         return $this->createdRequest['public_id'];
     }
     public function consumeRateLimit(string $action, string $subjectHash, DateTimeImmutable $now, int $windowSeconds, int $maximumAttempts): bool
-    { self::assertTransaction($this->pdo); $this->events->add('repository.rate.' . $action); return true; }
+    { self::assertTransaction($this->pdo); $this->events->add('repository.rate.' . $action); $this->rateLimitCalls[] = [$action, $windowSeconds, $maximumAttempts]; return $this->rateLimitAccepted && $this->deniedRateAction !== $action; }
     public function insertAsset(string $publicId, string $label, ProcessedMediaUpload $processed, int $authorUserId, DateTimeImmutable $createdAt): int
     { $this->events->add('repository.asset.insert'); $this->catalogLabels[$publicId] = $label; return 99; }
     public function insertVariant(int $assetId, ProcessedMediaVariant $variant, string $storageKey, DateTimeImmutable $createdAt): void

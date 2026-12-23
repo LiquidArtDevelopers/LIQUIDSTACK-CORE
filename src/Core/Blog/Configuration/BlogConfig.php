@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Blog\Configuration;
 
 use App\Core\Database\DatabaseConnectionProfile;
+use App\Core\Routing\PublicUrlPolicy;
 
 final class BlogConfig
 {
@@ -38,7 +39,9 @@ final class BlogConfig
             new BlogAnalyticsConfig(),
         private readonly ?BlogPreviewAssetAdapterPath
             $previewAssetAdapter = null,
-        ?BlogPublicIndexConfig $publicIndex = null
+        ?BlogPublicIndexConfig $publicIndex = null,
+        private readonly PublicUrlPolicy $publicUrlPolicy = new PublicUrlPolicy([]),
+        private readonly BlogExternalArticlePaths $externalArticlePaths = new BlogExternalArticlePaths()
     ) {
         $defaultLocale ??= array_key_first($publicPaths);
         if (
@@ -51,15 +54,17 @@ final class BlogConfig
             );
         }
         $this->defaultLocale = $defaultLocale;
-        $this->publicIndex = $publicIndex
-            ?? BlogPublicIndexConfig::defaults($publicPaths);
+        $index = $publicIndex ?? BlogPublicIndexConfig::defaults($publicPaths);
+        $this->publicIndex = $publicUrlPolicy->isExplicit()
+            ? $index->withPublicUrlPolicy($publicUrlPolicy, $this->defaultLocale)
+            : $index;
     }
 
     private readonly string $defaultLocale;
     private readonly BlogPublicIndexConfig $publicIndex;
 
     /** @param list<string> $languages */
-    public static function defaults(array $languages): self
+    public static function defaults(array $languages, ?PublicUrlPolicy $urlPolicy = null): self
     {
         $paths = [];
         foreach (array_values($languages) as $index => $language) {
@@ -74,19 +79,50 @@ final class BlogConfig
             self::DEFAULT_TABLE_PREFIX,
             'defaults',
             DatabaseConnectionProfile::SHARED,
-            array_key_first($paths)
+            array_key_first($paths),
+            publicUrlPolicy: $urlPolicy ?? new PublicUrlPolicy([])
         );
     }
 
     /** @return array<string, string> */
     public function publicPaths(): array
     {
-        return $this->publicPaths;
+        return array_map(
+            fn (string $path): string => $this->publicUrlPolicy->moduleBasePath($path, $this->defaultLocale),
+            $this->publicPaths
+        );
     }
 
     public function publicPath(string $locale): ?string
     {
-        return $this->publicPaths[strtolower($locale)] ?? null;
+        return $this->publicPaths()[strtolower($locale)] ?? null;
+    }
+
+    public function externalArticlePaths(): BlogExternalArticlePaths { return $this->externalArticlePaths; }
+
+    public function publicIndexPath(string $locale): ?string
+    {
+        $base = $this->publicPath($locale);
+        return $base === null ? null : $this->publicUrlPath($base);
+    }
+
+    /** Central article URL projection for publication, cards and SEO. */
+    public function articlePath(string $locale, string $slug): ?string
+    {
+        $external = $this->externalArticlePaths->pathFor($locale, $slug);
+        if ($external !== null) return $external;
+        $base = $this->publicPath($locale);
+        return $base === null ? null : $this->publicUrlPath($base . '/' . $slug);
+    }
+
+    public function publicUrlPath(string $path): string
+    {
+        return $this->publicUrlPolicy->publicPath($path, $this->defaultLocale);
+    }
+
+    public function publicLookupPath(string $path): string
+    {
+        return $this->publicUrlPolicy->lookupPath($path);
     }
 
     public function sitemapPath(): string
@@ -154,7 +190,7 @@ final class BlogConfig
     {
         $safe = [
             'source' => $this->source,
-            'public_paths' => $this->publicPaths,
+            'public_paths' => $this->publicPaths(),
             'sitemap_path' => $this->sitemapPath,
             'database' => [
                 'connection' => $this->databaseConnection(),
@@ -162,9 +198,10 @@ final class BlogConfig
             ],
             'sitemap_cache' => $this->sitemapCache->toSafeArray(),
             'analytics' => $this->analytics->toSafeArray(),
-            'public_index' => $this->publicIndex->toSafeArray(),
+            'public_index' => $this->publicIndex()->toSafeArray(),
         ];
 
+        if ($this->externalArticlePaths->toArray() !== []) $safe['external_article_paths'] = $this->externalArticlePaths->toArray();
         if ($this->publicArticleView !== null) {
             $safe['public_article_view'] =
                 $this->publicArticleView->relativePath();

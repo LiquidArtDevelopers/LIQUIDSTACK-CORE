@@ -44,7 +44,8 @@ final class CommerceInquiryHttpRuntimeFactory
             }
             $config = (new CommerceConfigLoader())->load(
                 $root,
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
             if (!$config->publicEnabled()) {
                 throw new CommercePublicHttpRuntimeException(

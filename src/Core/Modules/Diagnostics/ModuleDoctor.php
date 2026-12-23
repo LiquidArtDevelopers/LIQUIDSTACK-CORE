@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Modules\Diagnostics;
 
 use App\Core\Blog\Configuration\BlogPublicOrigin;
+use App\Core\Accounts\Diagnostics\AccountsDiagnosticService;
 use App\Core\Blog\Diagnostics\BlogDiagnosticService;
 use App\Core\Composer\MigrationCommandRuntimeFactory;
 use App\Core\Composer\MigrationCommandRuntimeFactoryInterface;
@@ -264,6 +265,25 @@ final class ModuleDoctor
                     $checks,
                     $inspectDatabase
                 );
+            }
+            if ($selection->isEnabled('accounts')) {
+                // Accounts-only installations have no WebAdmin diagnostic to
+                // open the native migration runtime. Inspect the same scope.
+                if ($inspectDatabase && !$databaseConnection instanceof PDO && $migrationCatalog !== null) {
+                    try {
+                        $runtime = ($this->migrationRuntimeFactory ?? new MigrationCommandRuntimeFactory())->create($projectRoot, $coreRoot);
+                        $runtime->preview();
+                        $databaseConnection = $runtime->connection();
+                    } catch (\Throwable) {
+                        $databaseConnection = null;
+                    }
+                }
+                $accounts = (new AccountsDiagnosticService())->inspect($projectRoot, $environment, $inspectDatabase,
+                    $databaseConnection instanceof PDO ? $databaseConnection : null);
+                $moduleDiagnostics['accounts'] = $accounts;
+                $checks[] = $accounts['issues'] === []
+                    ? DiagnosticCheck::ok('accounts.runtime', 'Accounts configurado; diagnóstico de solo lectura correcto.')
+                    : DiagnosticCheck::warning('accounts.runtime', 'Accounts necesita completar configuración o esquema; consultar diagnóstico del módulo.');
             }
         } catch (\Throwable) {
             $checks[] = DiagnosticCheck::error(

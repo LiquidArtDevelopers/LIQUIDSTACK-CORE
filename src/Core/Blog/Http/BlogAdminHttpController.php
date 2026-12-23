@@ -260,7 +260,8 @@ final class BlogAdminHttpController
                     BlogStructuredEditorHttpRuntimeInterface,
             canManageRobots: $canAddLocalization
                 && $this->runtime instanceof
-                    BlogStructuredEditorHttpRuntimeInterface
+                    BlogStructuredEditorHttpRuntimeInterface,
+            urlConfig: $this->runtime->blogConfig()
         ));
     }
 

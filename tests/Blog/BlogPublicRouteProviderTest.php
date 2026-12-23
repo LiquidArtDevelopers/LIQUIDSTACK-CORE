@@ -157,8 +157,10 @@ PHP
         );
     }
 
-    public function testProviderBuildsRendererWithConfiguredProjectView(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('publicUrlPolicies')]
+    public function testProviderBuildsRendererWithConfiguredProjectView(bool $optIn, bool $external = false): void
     {
+        $environment = $optIn ? ['LANG_DEFAULT_PREFIX' => '0', 'URL_TRAILING_SLASH' => '1'] : [];
         $view = $this->root . '/App/views/blog/public-article.php';
         $this->filesystem->dumpFile($view, <<<'PHP'
 <?php
@@ -194,6 +196,12 @@ return [
 PHP
         );
 
+        if ($external) {
+            $file = $this->root . '/App/config/modules/blog.php';
+            $configuration = require $file;
+            $configuration['external_article_paths'] = ['es'=>['matrix'=>'/historical-matrix/']];
+            $this->filesystem->dumpFile($file, '<?php return '.var_export($configuration,true).';');
+        }
         $pdo = new PDO('sqlite::memory:');
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->setAttribute(
@@ -247,14 +255,15 @@ PHP
             $created->lockVersion()
         );
         $runtime = new BlogPublicHttpRuntime(
-            (new BlogConfigLoader())->load($this->root, ['es', 'en']),
+            (new BlogConfigLoader())->load($this->root, ['es', 'en'], $environment),
             BlogPublicOrigin::fromEnvironment([
                 BlogPublicOrigin::ENV => 'https://example.test',
+                'URL_TRAILING_SLASH' => $optIn ? '1' : '0',
             ]),
             $service
         );
         $factory = new CountingBlogPublicRuntimeFactoryFixture($runtime);
-        $context = new ModuleRuntimeContext($this->root);
+        $context = new ModuleRuntimeContext($this->root, $environment);
         $routes = new ModulePublicRouteCollection(
             'blog',
             BlogPublicRouteProvider::publicRoutePrefixes($context)
@@ -266,7 +275,7 @@ PHP
 
         $response = $routes->dispatch(Request::fromServer([
             'REQUEST_METHOD' => 'GET',
-            'REQUEST_URI' => '/noticias/matrix',
+            'REQUEST_URI' => $external ? '/historical-matrix/' : '/noticias/matrix' . ($optIn ? '/' : ''),
             'HTTPS' => 'on',
         ]));
 
@@ -282,7 +291,7 @@ PHP
             $response->body()
         );
         self::assertStringContainsString(
-            'data-language="en" href="https://example.test/en/news"',
+            'data-language="en" href="https://example.test/en/news' . ($optIn ? '/' : '') . '"',
             $response->body()
         );
         $getCsp = $response->headers()['Content-Security-Policy'] ?? '';
@@ -299,7 +308,7 @@ PHP
 
         $articleHead = $routes->dispatch(Request::fromServer([
             'REQUEST_METHOD' => 'HEAD',
-            'REQUEST_URI' => '/noticias/matrix',
+            'REQUEST_URI' => $external ? '/historical-matrix/' : '/noticias/matrix' . ($optIn ? '/' : ''),
             'HTTPS' => 'on',
         ]));
         self::assertNotNull($articleHead);
@@ -319,7 +328,6 @@ PHP
             $headNonceMatch[1] ?? ''
         );
         self::assertSame(1, $factory->calls);
-
         $sitemap = $routes->dispatch(Request::fromServer([
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => '/news-sitemap.xml',
@@ -339,6 +347,21 @@ PHP
         self::assertSame('', $conditionalHead->body());
         self::assertSame($etag, $conditionalHead->headers()['ETag']);
         self::assertSame(1, $factory->calls);
+        if ($external) {
+            self::assertStringContainsString('https://example.test/historical-matrix/', $sitemap->body());
+            $oldNamespace = $routes->dispatch(Request::fromServer(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>'/noticias/matrix/']));
+            self::assertSame(301,$oldNamespace->status());
+            self::assertSame('/historical-matrix/',$oldNamespace->headers()['Location']);
+            foreach (['/unknown/','/historical-matrix/unregistered-child/'] as $path) self::assertNull($routes->dispatch(Request::fromServer(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>$path])));
+            $published = $service->loadPost($created->postPublicId(),'es');
+            $service->unpublish($actor,$created->postPublicId(),'es',$published->lockVersion());
+            self::assertNull($routes->dispatch(Request::fromServer(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>'/historical-matrix/'])));
+        }
+    }
+
+    public static function publicUrlPolicies(): array
+    {
+        return ['legacy' => [false], 'opt-in' => [true], 'explicit-historical' => [true,true]];
     }
 
     public function testInvalidOrTraversingMediaRequestsNeverOpenRuntime(): void

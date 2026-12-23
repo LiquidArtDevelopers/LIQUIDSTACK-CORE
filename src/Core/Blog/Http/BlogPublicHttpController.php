@@ -8,6 +8,7 @@ use App\Core\Blog\BlogException;
 use App\Core\Blog\BlogPostVariant;
 use App\Core\Blog\PublicFeed\BlogPublicRelatedQuery;
 use App\Core\Blog\PublicShell\BlogPublicShellSecurityContext;
+use App\Core\Blog\PublicShell\BlogPublicShellCachePolicy;
 use App\Core\Blog\Seo\BlogPublicRobotsPolicy;
 use App\Core\Blog\Seo\BlogRobotsPreferences;
 use App\Core\Blog\Seo\BlogUrlResolution;
@@ -61,7 +62,7 @@ final class BlogPublicHttpController
             if ($canonicalSlug === null) {
                 throw new BlogPublicHttpRuntimeException();
             }
-            $canonicalPath = $base . '/' . $canonicalSlug;
+            $canonicalPath = $this->runtime->config()->articlePath($locale, $canonicalSlug);
             $articleTaxonomies = $this->runtime->publicFeed()
                 ->taxonomiesForArticle($locale, $canonicalSlug);
             $analyticsPageGrant = $this->runtime->analyticsPageGrant(
@@ -188,7 +189,7 @@ final class BlogPublicHttpController
             }
 
             return new Response(301, '', [
-                'Location' => $base . '/' . $targetSlug,
+                'Location' => $this->runtime->config()->articlePath($locale, $targetSlug),
                 'Cache-Control' => 'public, max-age=300, must-revalidate',
                 'X-Robots-Tag' => 'noindex, follow',
                 'X-Content-Type-Options' => 'nosniff',
@@ -328,7 +329,10 @@ final class BlogPublicHttpController
                 throw new BlogPublicHttpRuntimeException();
             }
 
-            return array_replace($headers, $projectSecurity->headers());
+            return BlogPublicShellCachePolicy::apply(
+                array_replace($headers, $projectSecurity->headers()),
+                $this->runtime->publicShellPrivateCache()
+            );
         }
 
         // The standalone shell may compose the managed hero00 resource.
@@ -399,7 +403,7 @@ final class BlogPublicHttpController
         $paths = [];
         foreach ($this->runtime->config()->publicPaths() as $locale => $base) {
             if (isset($slugs[$locale])) {
-                $paths[$locale] = $base . '/' . $slugs[$locale];
+                $paths[$locale] = $this->runtime->config()->articlePath($locale, $slugs[$locale]);
             }
         }
         $xDefaultPath = $paths[$this->runtime->config()->defaultLocale()]
@@ -411,8 +415,8 @@ final class BlogPublicHttpController
         $languageNavigationPaths = [];
         foreach ($this->runtime->config()->publicPaths() as $locale => $base) {
             $languageNavigationPaths[$locale] = isset($slugs[$locale])
-                ? $base . '/' . $slugs[$locale]
-                : $base;
+                ? $this->runtime->config()->articlePath($locale, $slugs[$locale])
+                : $this->runtime->config()->publicUrlPath($base);
         }
 
         return [$paths, $xDefaultPath, $languageNavigationPaths];

@@ -7,6 +7,9 @@ namespace App\Core\WebAdmin\Http;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\WebAdmin\Authentication\PreAuthenticationRateLimited;
+use DateTimeImmutable;
+use DateTimeZone;
+use Throwable;
 
 /**
  * Coordinates the authenticated shell, login and logout HTTP flows.
@@ -62,6 +65,16 @@ final class WebAdminAuthenticationHttpCoordinator
             );
         }
 
+        $profile = null;
+        if ($this->runtime->profilesReady()) {
+            try { $profile = $this->runtime->profiles()->current($token); } catch (Throwable) { /* Profile is optional. */ }
+        }
+        $zone = new DateTimeZone($profile?->timeZone()->value() ?? 'UTC');
+        $summary = $this->runtime->dashboard()->summary(
+            fn(string $capability): bool => $this->runtime->authorization()->hasCapability($token, $capability),
+            new DateTimeImmutable('now', new DateTimeZone('UTC')),
+            $zone
+        );
         return $this->responses->html(200, $this->renderer->dashboard(
             basePath: $this->responses->rootPath(),
             csrf: $csrf->csrfToken(),
@@ -70,7 +83,10 @@ final class WebAdminAuthenticationHttpCoordinator
                 $csrf->csrfToken(),
                 ''
             ),
-            showProfileLink: $this->runtime->profilesReady()
+            showProfileLink: $this->runtime->profilesReady(),
+            summary: $summary,
+            viewerName: $profile?->displayName(),
+            timeZone: $zone->getName()
         ));
     }
 

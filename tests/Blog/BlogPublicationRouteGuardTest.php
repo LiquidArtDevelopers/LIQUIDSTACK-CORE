@@ -50,6 +50,20 @@ final class BlogPublicationRouteGuardTest extends TestCase
         self::addToAssertionCount(1);
     }
 
+    public function testExplicitHistoricalUrlCannotOverwriteStaticPrivateOrArchiveRoutes(): void
+    {
+        foreach (['/existing/','/admin/hidden/','/category/swimming/'] as $path) {
+            $this->writeRoutes('get.php',['/existing/']);
+            $config = new BlogConfig(['es'=>'/blog'],'/blog-sitemap.xml','ls_blog_','fixture',
+                publicIndex:new \App\Core\Blog\Configuration\BlogPublicIndexConfig(['es'=>'/blog/page/{page}'],categoryArchives:new \App\Core\Blog\Configuration\BlogCategoryArchiveRoutes([
+                    ['locale'=>'es','slug'=>'swimming','path'=>'/category/swimming/','pagination_path'=>'/category/swimming/page/{page}/'],
+                ],['es'])),
+                externalArticlePaths:new \App\Core\Blog\Configuration\BlogExternalArticlePaths(['es'=>['matrix'=>$path]],['es']));
+            try { (new BlogPublicationRouteGuard())->assertAvailable($this->root,$config,'es','matrix'); self::fail('External path collision accepted'); }
+            catch (BlogException $exception) { self::assertSame(BlogException::SLUG_CONFLICT,$exception->issueCode()); }
+        }
+    }
+
     public function testExactStaticGetOrPostAndPublicFileConflict(): void
     {
         foreach (['get.php', 'post.php'] as $file) {

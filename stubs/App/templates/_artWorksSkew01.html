@@ -1,4 +1,4 @@
-<article class="artWorksSkew01 {classVar}"
+<article class="artWorksSkew01 {classVar} artWorksSkew01--{width} artWorksSkew01--{surface} artWorksSkew01--fit-{image-fit}"
   data-works-skew
   data-works-skew-max="{skew-max}"
   data-works-skew-factor="{skew-factor}"
@@ -11,12 +11,8 @@
   <div class="artWorksSkew01-inner">
     <div class="artWorksSkew01-head">
       {header-primary}
-      <p class="artWorksSkew01-intro" data-lang="{intro-dl}">{intro-text}</p>
+      {intro}
     </div>
-
-    <div class="artWorksSkew01-list" data-works-list>
-      {items}
-    </div>
+    <div class="artWorksSkew01-list" data-works-list>{items}</div>
   </div>
-
 </article>

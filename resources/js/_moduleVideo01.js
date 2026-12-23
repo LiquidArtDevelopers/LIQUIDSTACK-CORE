@@ -17,6 +17,7 @@ const TRACK_KINDS = [
 const activeInstances = new Map();
 let consentController = null;
 let languageRequestController = null;
+const backgroundPauseKey = Symbol.for('liquidstack.moduleVideo01.backgroundPaused');
 
 function readCookie(name) {
   const prefix = `${encodeURIComponent(name)}=`;
@@ -164,6 +165,10 @@ function collectRoots(scope) {
 }
 
 function syncInstance(instance) {
+  if (instance.isBackground) {
+    instance.syncLabels();
+    return;
+  }
   const {
     root,
     slot,
@@ -233,8 +238,8 @@ function syncInstance(instance) {
   if (
     currentIframe
     && currentIframe.dataset.moduleVideoSource === src
-    && currentIframe.getAttribute('title') === title
   ) {
+    if (currentIframe.getAttribute('title') !== title) currentIframe.setAttribute('title', title);
     if (consent) {
       consent.hidden = true;
     }
@@ -302,6 +307,10 @@ function initInstance(root) {
   const existing = activeInstances.get(root);
   if (existing) {
     return existing;
+  }
+
+  if (root.hasAttribute('data-module-video-background')) {
+    return initBackgroundInstance(root);
   }
 
   const slot = root.querySelector(SLOT_SELECTOR);
@@ -379,7 +388,25 @@ function setOptionalAttribute(element, name, value) {
   }
 }
 
+function updateLocalSources(video, catalog) {
+  let changed = false;
+  video?.querySelectorAll('source[data-lang]').forEach(source => {
+    const entry = readCatalogEntry(catalog, source);
+    if (!entry || typeof entry.src !== 'string') return;
+    const next = normalizeLocalAssetUrl(entry.src, source.type === 'video/webm' ? ['webm'] : ['mp4']);
+    if (source.src === next || (source.getAttribute('src') || '') === next) return;
+    setOptionalAttribute(source, 'src', next);
+    changed = true;
+  });
+  return changed;
+}
+
 function applyLanguageCatalog(instance, catalog) {
+  if (instance.root.closest('[data-language-inactive]')) return;
+  if (instance.isBackground) {
+    instance.applyLanguageCatalog(catalog);
+    return;
+  }
   const {
     root,
     slot,
@@ -423,19 +450,7 @@ function applyLanguageCatalog(instance, catalog) {
     setOptionalAttribute(localVideo, 'title', video.title);
   }
 
-  localVideo?.querySelectorAll('source[data-lang]').forEach((source) => {
-    const sourceEntry = readCatalogEntry(catalog, source);
-    if (!sourceEntry) {
-      return;
-    }
-
-    const extensions = source.type === 'video/webm' ? ['webm'] : ['mp4'];
-    setOptionalAttribute(
-      source,
-      'src',
-      normalizeLocalAssetUrl(sourceEntry.src, extensions),
-    );
-  });
+  const sourceChanged = updateLocalSources(localVideo, catalog);
 
   localVideo?.querySelectorAll('track[data-lang]').forEach((track) => {
     const trackEntry = readCatalogEntry(catalog, track);
@@ -464,15 +479,152 @@ function applyLanguageCatalog(instance, catalog) {
   });
 
   syncInstance(instance);
-  if (root.dataset.videoType === 'local' && localWasVisible) {
+  if (sourceChanged && root.dataset.videoType === 'local' && localWasVisible) {
     localVideo.load();
   }
+}
+
+function initBackgroundInstance(root) {
+  const video = root.querySelector(LOCAL_SELECTOR);
+  const toggle = root.querySelector('[data-module-video-toggle]');
+  if (!video || !toggle) return null;
+
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let disposed = false;
+  let visible = !('IntersectionObserver' in window);
+  let observer = null;
+  let playRequest = null;
+  const failedSources = new Set();
+
+  const syncLabels = () => {
+    for (const name of ['play', 'pause']) {
+      const label = root.querySelector(`[data-module-video-label="${name}"]`);
+      if (label) toggle.dataset[`${name}Label`] = label.textContent;
+    }
+    const playing = !video.paused;
+    toggle.textContent = playing ? toggle.dataset.pauseLabel : toggle.dataset.playLabel;
+    toggle.dataset.lang = playing ? toggle.dataset.pauseKey : toggle.dataset.playKey;
+    toggle.setAttribute('aria-pressed', String(playing));
+  };
+  const play = () => {
+    if (disposed) return;
+    if (video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) {
+      failedSources.clear();
+      video.load();
+    }
+    video.muted = true;
+    const request = video.play();
+    playRequest = request;
+    request?.catch(() => {
+      if (!disposed && playRequest === request) {
+        video.pause();
+        syncLabels();
+      }
+    });
+  };
+  const syncPlayback = () => {
+    if (disposed) return;
+    if (!visible || document.hidden || motion.matches || root[backgroundPauseKey] === true) {
+      video.pause();
+    } else {
+      play();
+    }
+    syncLabels();
+  };
+  const onToggle = () => {
+    if (video.paused) {
+      root[backgroundPauseKey] = false;
+      // An explicit play action is permitted even with reduced motion enabled.
+      play();
+    } else {
+      root[backgroundPauseKey] = true;
+      video.pause();
+    }
+    syncLabels();
+  };
+
+  video.muted = true;
+  toggle.hidden = false;
+  video.addEventListener('play', syncLabels, options);
+  video.addEventListener('pause', syncLabels, options);
+  video.addEventListener('error', () => { video.pause(); syncLabels(); }, options);
+  video.addEventListener('loadeddata', () => failedSources.clear(), options);
+  video.querySelectorAll('source').forEach(source => {
+    source.addEventListener('error', () => {
+      failedSources.add(source);
+      if ([...video.querySelectorAll('source')].every(candidate => failedSources.has(candidate))) {
+        video.pause();
+        syncLabels();
+      }
+    }, options);
+  });
+  toggle.addEventListener('click', onToggle, options);
+  document.addEventListener('visibilitychange', syncPlayback, options);
+  if (typeof motion.addEventListener === 'function') motion.addEventListener('change', syncPlayback, options);
+  else motion.addListener(syncPlayback);
+  if ('IntersectionObserver' in window) {
+    observer = new IntersectionObserver((entries) => {
+      visible = entries.some(entry => entry.isIntersecting);
+      syncPlayback();
+    }, { threshold: 0.01 });
+    observer.observe(root);
+  }
+
+  const instance = {
+    root,
+    localVideo: video,
+    isBackground: true,
+    syncLabels,
+    refreshInline() {
+      failedSources.clear();
+      syncPlayback();
+    },
+    applyLanguageCatalog(catalog) {
+      for (const name of ['play', 'pause']) {
+        const entry = catalog?.[toggle.dataset[`${name}Key`]];
+        if (entry && typeof entry.text === 'string') toggle.dataset[`${name}Label`] = entry.text;
+      }
+      const videoEntry = readCatalogEntry(catalog, video);
+      if (videoEntry) {
+        setOptionalAttribute(video, 'poster', normalizeLocalAssetUrl(videoEntry.poster, ['avif', 'gif', 'jpeg', 'jpg', 'png', 'webp']));
+        setOptionalAttribute(video, 'title', videoEntry.title);
+      }
+      if (updateLocalSources(video, catalog)) {
+        failedSources.clear();
+        video.load();
+        syncPlayback();
+      } else {
+        syncLabels();
+      }
+    },
+    destroy() {
+      if (disposed) return;
+      disposed = true;
+      observer?.disconnect();
+      controller.abort();
+      if (typeof motion.removeEventListener !== 'function') motion.removeListener(syncPlayback);
+      video.pause();
+      toggle.hidden = true;
+      activeInstances.delete(root);
+    },
+  };
+  activeInstances.set(root, instance);
+  syncPlayback();
+  return instance;
 }
 
 async function syncLanguage(event) {
   const detail = event?.detail && typeof event.detail === 'object'
     ? event.detail
     : {};
+  languageRequestController?.abort();
+  if (detail.catalog && typeof detail.catalog === 'object' && !Array.isArray(detail.catalog)) {
+    // The reactive loader already merged global and route catalogues.
+    activeInstances.forEach(instance => applyLanguageCatalog(instance, detail.catalog));
+    return;
+  }
   const lang = String(
     detail.lang
     || window.__APP_CONFIG__?.lang
@@ -492,7 +644,6 @@ async function syncLanguage(event) {
     return;
   }
 
-  languageRequestController?.abort();
   const requestController = new AbortController();
   languageRequestController = requestController;
 
@@ -544,6 +695,18 @@ function ensureConsentListener() {
   document.addEventListener(CONSENT_EVENT, syncAllInstances, options);
   window.addEventListener(CONSENT_EVENT, syncAllInstances, options);
   window.addEventListener(LANGUAGE_EVENT, syncLanguage, options);
+  document.addEventListener('liquidstack:inlineupdated', (event) => {
+    activeInstances.forEach((instance) => {
+      if (!event.detail?.elements?.some(element => instance.root === element || instance.root.contains(element))) return;
+      // Source projection schedules a load microtask. Restore the existing
+      // playback preference only after that load, preserving reduced motion.
+      queueMicrotask(() => {
+        if (activeInstances.get(instance.root) !== instance) return;
+        if (instance.isBackground) instance.refreshInline();
+        else syncInstance(instance);
+      });
+    });
+  }, options);
 }
 
 export default function initModuleVideo01(scope = document) {

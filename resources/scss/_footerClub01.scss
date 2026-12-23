@@ -1,0 +1,82 @@
+@use '../config' as c;
+
+.footerClub01 {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: c.$fuente02;
+  &-inner { width: calc(100% - 2.4rem); max-width: 120rem; margin-inline: auto; }
+  &-sponsors, &-contact { padding-block: clamp(3.5rem, 6vw, 7rem); }
+  &-sponsors {
+    background: c.$color00;
+    h2, p { color: c.$color01; }
+    h2 { font: 400 clamp(2.2rem, 4vw, 4.5rem)/1.15 c.$fuente01; }
+    p { max-width: 68rem; margin-top: 1.5rem; font-size: clamp(1rem, 1.2vw, 1.2rem); line-height: 1.8; }
+    a:focus-visible { outline: 3px solid c.$color01; outline-offset: 4px; }
+  }
+  &-logos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(1rem, 2vw, 2rem);
+    list-style: none;
+    margin: clamp(2.5rem, 5vw, 4rem) 0 0;
+    padding: 0;
+    li { flex: 0 1 calc(50% - .5rem); min-width: 0; max-width: 14rem; }
+    a, li > div { display: flex; justify-content: center; align-items: center; min-height: 8rem; padding: 1rem; background: c.$color00; border-radius: .5rem; }
+    img { display: block; width: 100%; height: 6rem; object-fit: contain; }
+  }
+  &-contact {
+    background: c.$color01;
+    color: c.$color00;
+    scroll-margin-top: 6rem;
+    > .footerClub01-inner > h2 { color: c.$color00; font: 400 clamp(2.2rem, 4vw, 4.5rem)/1.15 c.$fuente01; }
+  }
+  &-intro { color: c.$color00; margin-top: 1.5rem; max-width: 68rem; font-size: clamp(1rem, 1.2vw, 1.2rem); line-height: 1.8; }
+  &-contact-layout { display: grid; gap: clamp(2rem, 4vw, 4rem); margin-top: clamp(2rem, 4vw, 4rem); align-items: start; }
+  &-contact-layout > :only-child { grid-column: 1 / -1; }
+  &-form { min-width: 0; }
+  &-map-editor { position: relative; }
+  &-map-editor > [hidden] + &-editor-handle { position: static; }
+  &-editor-handle {
+    position: absolute;
+    z-index: 1;
+    top: .75rem;
+    right: .75rem;
+    max-width: calc(100% - 1.5rem);
+    padding: .6rem .8rem;
+    border: 1px solid c.$color00;
+    border-radius: .35rem;
+    background: c.$color02;
+    color: c.$color00;
+    font: .8rem/1.4 c.$fuente02;
+    cursor: pointer;
+    &:focus-visible { outline: 3px solid c.$color03; outline-offset: 3px; }
+  }
+  &-details { display: grid; gap: 1.5rem; font-style: normal; min-width: 0; padding: clamp(1.5rem, 3vw, 2.5rem); border: 1px solid c.$color00bis2; border-radius: .7rem; }
+  &-details a, &-details span { color: c.$color00; font-size: 1rem; line-height: 1.8; overflow-wrap: anywhere; }
+  &-details a { text-decoration: underline; text-underline-offset: .2em; }
+  &-details a:focus-visible, &-navigation a:focus-visible, &-credits a:focus-visible { outline: 3px solid c.$color00; outline-offset: 4px; }
+  &-navigation { background: c.$color01; padding-block: clamp(2.5rem, 5vw, 5rem); }
+  &-nav-grid { display: grid; gap: clamp(2rem, 3vw, 3rem); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  &-nav-group {
+    min-width: 0;
+    h2 { color: c.$color00; font: 400 clamp(1.5rem, 2vw, 2rem)/1.2 c.$fuente01; }
+    ul { display: grid; gap: 1rem; list-style: none; padding: 0; margin: 1.6rem 0 0; }
+    a, span { display: block; color: c.$color00; font-size: .9rem; line-height: 1.65; overflow-wrap: anywhere; }
+    a { text-decoration: underline; text-underline-offset: .22em; }
+    .footerClub01-nav-link--icon { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; padding-block: .2rem; }
+    .footerClub01-nav-icon { display: block; width: 2.5rem; height: 2.5rem; flex: 0 0 2.5rem; object-fit: contain; filter: none; }
+    .footerClub01-nav-text { min-width: 0; }
+  }
+  &-credits { padding-block: 2rem; background: c.$color01; }
+  &-credits &-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 3rem; }
+  &-credits p, &-credits a { color: c.$color00; font-size: .85rem; line-height: 1.7; }
+  &-legal { display: flex; flex-wrap: wrap; gap: 1rem; }
+  @media (min-width: c.$tablet) {
+    &-inner { width: c.$anchoMedio; }
+    &-logos li { flex-basis: 12rem; }
+    &-contact-layout { grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 1fr); }
+  }
+}

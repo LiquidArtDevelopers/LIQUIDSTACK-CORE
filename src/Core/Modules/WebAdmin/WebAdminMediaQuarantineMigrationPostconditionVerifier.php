@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Modules\WebAdmin;
 
+use App\Core\Database\MySqlCheckConstraints;
 use App\Core\Modules\Migrations\MigrationDatabaseDriver;
 use App\Core\Modules\Migrations\MigrationPostconditionVerifierInterface;
 use App\Core\Modules\Migrations\MigrationScope;
@@ -224,23 +225,21 @@ final class WebAdminMediaQuarantineMigrationPostconditionVerifier implements
         $statement->execute(['name' => $scope->tableName('media_quarantines')]);
         $sql = $statement->fetchColumn();
 
-        return is_string($sql) && $this->checksAreValid($sql, false);
+        return is_string($sql) && $this->sqliteDefinitionIsValid($sql);
     }
 
     private function mysqlChecksAreValid(
         PDO $pdo,
         MigrationScope $scope
     ): bool {
-        $row = $pdo->query(
-            'SHOW CREATE TABLE '
-            . $scope->quotedTable('media_quarantines', 'mysql')
-        )->fetch(PDO::FETCH_NUM);
-        $sql = is_array($row) ? ($row[1] ?? null) : null;
-
-        return is_string($sql) && $this->checksAreValid($sql, true);
+        // SHOW CREATE TABLE adds engine-specific parentheses and cannot
+        // reliably attest that each CHECK is actually enforced.
+        return MySqlCheckConstraints::match($pdo, [
+            $scope->tableName('media_quarantines') => $this->expectedChecks('char_length'),
+        ]);
     }
 
-    private function checksAreValid(string $sql, bool $mysql): bool
+    private function sqliteDefinitionIsValid(string $sql): bool
     {
         $normalized = strtolower($sql);
         $normalized = str_replace(
@@ -253,8 +252,18 @@ final class WebAdminMediaQuarantineMigrationPostconditionVerifier implements
             || preg_match_all('/check\(/', $normalized) !== 10) {
             return false;
         }
-        $length = $mysql ? 'char_length' : 'length';
-        foreach ([
+        foreach ($this->expectedChecks('length') as $expression) {
+            if (!str_contains($normalized, 'check(' . $expression . ')')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** @return list<string> */
+    private function expectedChecks(string $length): array
+    {
+        return [
             $length . '(public_id)=36',
             "state='quarantined'",
             $length . '(asset_version)=64',
@@ -265,13 +274,7 @@ final class WebAdminMediaQuarantineMigrationPostconditionVerifier implements
             $length . '(manifest_sha256)=64',
             $length . '(request_id)=36',
             'lock_version>0',
-        ] as $expression) {
-            if (!str_contains($normalized, 'check(' . $expression . ')')) {
-                return false;
-            }
-        }
-
-        return true;
+        ];
     }
 
     private function indexesAreValid(

@@ -1,0 +1,106 @@
+<?php
+declare(strict_types=1);
+
+namespace LiquidStack\Core\Tests\WebAdmin\Calendar;
+
+use App\Core\WebAdmin\Calendar\Http\CalendarHtmlRenderer;
+use App\Core\WebAdmin\Http\WebAdminShellContext;
+use DOMDocument;
+use DOMXPath;
+use PHPUnit\Framework\TestCase;
+
+final class CalendarAdminWorkspacePresentationTest extends TestCase
+{
+    private function event(array $event = [], array $errors = [], bool $manage = true, bool $publish = true): DOMXPath
+    {
+        $html = (new CalendarHtmlRenderer())->event('/admin', 'fixture-token', $event,
+            ['categories'=>[], 'organizers'=>[], 'venues'=>[]], ['es','eu'], 'UTC', $manage, $publish, false, false,
+            new WebAdminShellContext('/admin', 'fixture-token', '/calendar'), $errors,
+            $errors === [] ? '' : 'Revisa los campos indicados.');
+        return $this->xpath($html);
+    }
+
+    public function testNewWorkspaceKeepsOneNativeFormAndItsCompleteFieldContract(): void
+    {
+        $xpath = $this->event();
+        self::assertSame(1, $xpath->query('//form[@id="calendar-event-form"]')->length);
+        foreach (['csrf','public_id','lock_version','timezone','status','starts_local','ends_local','end_mode','all_day',
+            'venue_id','organizer_id','category_ids[]','phone','website','featured_media_id','featured_alt',
+            'recurrence[frequency]','recurrence[interval]','recurrence[until]','recurrence[count]',
+            'localizations[es][title]','localizations[es][slug]','localizations[es][description]','localizations[es][description_format]',
+            'localizations[eu][title]','localizations[eu][slug]','localizations[eu][description]','localizations[eu][description_format]'] as $name) {
+            self::assertSame(1, $xpath->query('//form[@id="calendar-event-form"]//*[@name="'.$name.'"]')->length, $name);
+        }
+        self::assertSame(1, $xpath->query('//form[@id="calendar-event-form"]//button[@type="submit"]')->length);
+        self::assertSame(1, $xpath->query('//details[@data-calendar-locale-panel="es"][@open]')->length);
+        self::assertSame(0, $xpath->query('//details[@data-calendar-locale-panel="eu"][@open]')->length);
+        self::assertSame(0, $xpath->query('//details[contains(@class,"calendarAdmin-recurrencePanel")][@open]')->length);
+        self::assertSame(1, $xpath->query('//div[contains(@class,"calendarAdmin-editorSide")]//select[@name="status"]')->length);
+        self::assertSame(1, $xpath->query('//p[@data-calendar-event-status][following-sibling::fieldset]')->length);
+        self::assertStringContainsString('compartirás', $xpath->query('//p[@class="calendarAdmin-intro"]')->item(0)->textContent);
+        $ids = [];
+        foreach ($xpath->query('//*[@id]') as $node) {
+            self::assertArrayNotHasKey($node->getAttribute('id'), $ids, 'Duplicate document id');
+            $ids[$node->getAttribute('id')] = true;
+        }
+    }
+
+    public function testServerErrorsKeepEveryAffectedCollapsiblePanelOpenAndAssociated(): void
+    {
+        $xpath = $this->event([], [
+            'localizations.eu.slug'=>'published_slug_immutable',
+            'localizations.eu.description_format'=>'invalid',
+            'timezone'=>'invalid', 'phone'=>'invalid', 'recurrence.count'=>'invalid',
+        ]);
+        foreach (['localizations[eu][slug]', 'localizations[eu][description_format]', 'timezone', 'phone', 'recurrence[count]'] as $name) {
+            self::assertSame(1, $xpath->query('//form[@id="calendar-event-form"]//*[@name="'.$name.'"][@aria-invalid="true"]')->length, $name);
+            self::assertSame(0, $xpath->query('//form[@id="calendar-event-form"]//*[@name="'.$name.'"]/ancestor::details[not(@open)]')->length, $name.' hidden error');
+        }
+        self::assertSame(1, $xpath->query('//*[@class="calendarAdmin-errors"][@role="alert"]')->length);
+    }
+
+    public function testSavedPlainAndHtmlDescriptionsAreNotRewrittenByTheNewPresentation(): void
+    {
+        $html = '<p>Una descripción <strong>con HTML</strong>.</p>';
+        $xpath = $this->event(['localizations'=>[
+            'es'=>['title'=>'Evento de prueba', 'slug'=>'evento-de-prueba', 'description'=>$html],
+            'eu'=>['title'=>'Proba', 'slug'=>'proba', 'description'=>'Texto sencillo'],
+        ]]);
+        self::assertSame($html, $xpath->query('//textarea[@name="localizations[es][description]"]')->item(0)->textContent);
+        self::assertSame(1, $xpath->query('//select[@name="localizations[es][description_format]"]/option[@value="html"][@selected]')->length);
+        self::assertSame('Texto sencillo', $xpath->query('//textarea[@name="localizations[eu][description]"]')->item(0)->textContent);
+    }
+
+    public function testPublishedEventWithoutPublicationPermissionRetainsItsReadOnlyGate(): void
+    {
+        $xpath = $this->event(['lock_version'=>4, 'status'=>'published', 'first_published_at'=>'2030-01-01T00:00:00Z',
+            'localizations'=>['es'=>['title'=>'Publicado', 'slug'=>'publicado', 'description'=>'Contenido']]], [], true, false);
+        self::assertSame(1, $xpath->query('//form[@id="calendar-event-form"]/fieldset[@disabled]')->length);
+        self::assertSame(0, $xpath->query('//form[@id="calendar-event-form"]//button[@type="submit"]')->length);
+        self::assertSame(1, $xpath->query('//input[@name="localizations[es][slug]"][@readonly]')->length);
+        self::assertSame(0, $xpath->query('//dialog[@data-calendar-directory-dialog]')->length);
+    }
+
+    public function testIndexShowsRealPageCountActiveTabAndEscapedEventWithReadableDate(): void
+    {
+        $html = (new CalendarHtmlRenderer())->index('/admin', 'fixture-token', [[
+            'public_id'=>'00000000-0000-4000-8000-000000000001', 'status'=>'published', 'starts_local'=>'2030-02-05T17:30',
+            'timezone'=>'UTC', 'localizations'=>['es'=>['title'=>'<script>title</script>']],
+        ]], [], 'events', '', 2, true, true, new WebAdminShellContext('/admin', 'fixture-token', '/calendar'));
+        $xpath = $this->xpath($html);
+        self::assertSame(1, $xpath->query('//nav[contains(@class,"calendarAdmin-tabs")]/a[@aria-current="page"]')->length);
+        self::assertSame('1 en esta página', $xpath->query('//*[contains(@class,"calendarAdmin-count")]')->item(0)->textContent);
+        self::assertSame('<script>title</script>', $xpath->query('//a[@class="calendarAdmin-eventTitle"]')->item(0)->textContent);
+        self::assertSame(0, $xpath->query('//script[not(@src)]')->length);
+        self::assertStringContainsString('05/02/2030 · 17:30', $html);
+        self::assertSame(2, $xpath->query('//nav[@aria-label="Paginación de eventos"]/a')->length);
+    }
+
+    private function xpath(string $html): DOMXPath
+    {
+        $document = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        try { $document->loadHTML($html); } finally { libxml_clear_errors(); libxml_use_internal_errors($previous); }
+        return new DOMXPath($document);
+    }
+}

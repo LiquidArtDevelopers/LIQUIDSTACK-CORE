@@ -34,9 +34,11 @@ final class ModuleCatalogTest extends TestCase
         $catalog = ModuleCatalog::fromCoreRoot($coreRoot);
 
         self::assertSame(
-            ['blog', 'commerce', 'webadmin'],
+            ['accounts', 'blog', 'commerce', 'webadmin'],
             array_keys($catalog->all())
         );
+        self::assertSame([], $catalog->get('accounts')->dependencies());
+        self::assertSame(['accounts'], ModuleSelection::fromRequirementNames($catalog, ['liquidstack/accounts'])->enabledIds());
         self::assertSame(
             'liquidstack/webadmin',
             $catalog->get('webadmin')->packageName()

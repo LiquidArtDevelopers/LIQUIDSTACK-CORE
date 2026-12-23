@@ -240,7 +240,7 @@ final class CommerceInquiryHttpController
     private function redirect(string $path, ?string $cookie = null): Response
     {
         $headers = [
-            'Location' => $path,
+            'Location' => $this->runtime->config()->publicUrlPath($path),
             'Cache-Control' => 'no-store',
             'X-Robots-Tag' => 'noindex, nofollow',
             'X-Content-Type-Options' => 'nosniff',

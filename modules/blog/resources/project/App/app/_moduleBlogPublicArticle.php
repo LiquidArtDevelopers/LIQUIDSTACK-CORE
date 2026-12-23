@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Blog\Http\BlogPublicArticleShellContext;
 use App\Core\Blog\Http\BlogPublicArticleTaxonomyRenderer;
+use App\Core\Blog\Http\BlogPublicArticleTaxonomyLinksResolver;
 use App\Core\Blog\Http\BlogPublicArticleViewModel;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentTemplateRegistry;
 use App\Core\Environment\ProjectEnvironmentLoader;
@@ -210,10 +211,11 @@ if (!is_file(Paths::publicPath() . $blogPublicRuntimeUrl)) {
     throw new RuntimeException('The public Blog runtime is unavailable.');
 }
 
-$lastPathSeparator = strrpos($url, '/');
-$indexPath = $lastPathSeparator === false || $lastPathSeparator === 0
-    ? '/'
-    : substr($url, 0, $lastPathSeparator);
+$articleBlogConfiguration = (new \App\Core\Blog\Configuration\BlogConfigLoader())->load(
+    $projectRoot, require Paths::appPath() . '/config/langs.php', $environment->values()
+);
+$indexPath = $articleBlogConfiguration->publicIndexPath($lang)
+    ?? throw new RuntimeException('The public Blog index is unavailable.');
 $articleTemplate = $blogArticle->template();
 $articleModifier = BlogDocumentTemplateRegistry::hasCover($articleTemplate)
     ? 'cover'
@@ -248,7 +250,11 @@ $articleTaxonomies = [
 ];
 $articleTaxonomiesHtml = (new BlogPublicArticleTaxonomyRenderer())->render(
     $blogArticle,
-    $articleTaxonomyLabels
+    $articleTaxonomyLabels,
+    (new BlogPublicArticleTaxonomyLinksResolver())->resolve(
+        $articleBlogConfiguration,
+        $blogArticle
+    )
 );
 $relatedArticles = $blogArticle->relatedArticles();
 

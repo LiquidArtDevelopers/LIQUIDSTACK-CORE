@@ -56,11 +56,11 @@ final class BlogPublicFeed
         }
 
         return array_map(
-            static function (PublishedPostCard $card) use ($basePath): array {
+            function (PublishedPostCard $card) use ($basePath): array {
                 return [
                     'locale' => $card->locale(),
                     'slug' => $card->slug(),
-                    'url' => $basePath . '/' . $card->slug(),
+                    'url' => $this->config->articlePath($card->locale(), $card->slug()),
                     'h1' => $card->h1(),
                     'excerpt' => $card->excerpt(),
                     'published_at' => $card->publishedAt()->format(DATE_ATOM),
@@ -309,7 +309,7 @@ final class BlogPublicFeed
         }
 
         return array_map(
-            static function (PublishedPostCard $card) use (
+            function (PublishedPostCard $card) use (
                 $basePath,
                 $categoriesBySlug,
                 $tagsBySlug,
@@ -320,7 +320,7 @@ final class BlogPublicFeed
                 $item = [
                     'locale' => $card->locale(),
                     'slug' => $card->slug(),
-                    'url' => $basePath . '/' . $card->slug(),
+                    'url' => $this->config->articlePath($card->locale(), $card->slug()),
                     'h1' => $card->h1(),
                     'excerpt' => $card->excerpt(),
                     'published_at' => $card->publishedAt()->format(DATE_ATOM),

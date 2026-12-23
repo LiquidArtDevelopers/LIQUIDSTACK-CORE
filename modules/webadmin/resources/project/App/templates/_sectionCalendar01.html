@@ -1,0 +1,13 @@
+<section id="{id}" class="sectionCalendar01" aria-labelledby="{id}-heading" data-calendar-region data-language-ssr-region{collection-attributes}>
+    <div class="sectionCalendar01-heading"{inline-group}>{heading}{intro}</div>
+    <nav class="sectionCalendar01-navigation" aria-labelledby="{id}-heading">{navigation}</nav>
+    <div class="sectionCalendar01-toolbar">
+        <nav class="sectionCalendar01-views">{views}</nav>
+        <form method="get" action="{index-url}" data-calendar-form{filter-hidden}>
+            <input type="hidden" name="view" value="{view}"><input type="hidden" name="date" value="{date}">
+            <label for="{id}-category">{category-label}</label><select id="{id}-category" name="category">{category-options}</select><button type="submit">{filter-label}</button>
+        </form>
+    </div>
+    <p role="status" aria-live="polite" class="sectionCalendar01-status" data-calendar-status data-loading="{loading}" data-error="{error}"></p>
+    {grid}
+</section>

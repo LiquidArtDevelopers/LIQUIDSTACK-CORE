@@ -227,7 +227,8 @@ final class WebAdminMediaHttpRuntimeFactory implements
                 $securityKey,
                 $clock,
                 $uuid,
-                usageProviders: $usageProviders
+                usageProviders: $usageProviders,
+                uploadRateLimits: $config->mediaUploadRateLimits()
             );
 
             return new WebAdminMediaHttpRuntime(

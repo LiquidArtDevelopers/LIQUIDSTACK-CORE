@@ -21,13 +21,19 @@ final class CommercePublicItemPage
         private readonly string $catalogPath,
         private readonly string $inquiryPath,
         private readonly ?int $inquiryCount,
-        private readonly array $basketProductIds = []
+        private readonly array $basketProductIds = [],
+        private readonly ?string $publicProductPath = null
     ) {
     }
 
     public function product(): LocalizedProduct
     {
         return $this->detail->product();
+    }
+
+    public function publicProductPath(): ?string
+    {
+        return $this->publicProductPath ?? $this->product()->publicPath();
     }
 
     public function detail(): CommercePublicProduct

@@ -107,6 +107,38 @@ final class CommercePublicHttpControllerTest extends TestCase
         );
     }
 
+    public function testOptInCanonicalPathsPreserveStoredProductLookupAndHistory(): void
+    {
+        file_put_contents($this->root . '/App/views/commerce-item.php', '<?php echo json_encode([$commerceItemPage->canonicalUrl(), $commerceItemPage->publicProductPath(), $commerceItemPage->catalogPath(), $commerceItemPage->inquiryPath(), $commerceItemPage->alternatePaths()]);');
+        $stored = '/es/comercio/mesas/mesa-modular';
+        $product = $this->product($stored);
+        $catalog = $this->createMock(CommerceCatalogRepositoryInterface::class);
+        $lookups = [];
+        $catalog->method('resolvePublicPath')->willReturnCallback(function (string $path) use (&$lookups, $stored, $product): ?ProductPathResolution {
+            $lookups[] = $path;
+            return $path === $stored ? ProductPathResolution::found($product, $stored) : null;
+        });
+        $catalog->method('publicProduct')->willReturn($this->projection($product));
+        $catalog->method('localizedProduct')->willReturn($product);
+        $controller = $this->controller($catalog, urlPolicy: ['LANG_DEFAULT_PREFIX' => '0', 'URL_TRAILING_SLASH' => '1']);
+        $response = $controller->item('es', '/comercio/mesas/mesa-modular/');
+        self::assertSame(200, $response->status());
+        self::assertSame(['/comercio/mesas/mesa-modular', $stored], $lookups);
+        self::assertSame([
+            'https://example.test/comercio/mesas/mesa-modular/',
+            '/comercio/mesas/mesa-modular/',
+            '/comercio/',
+            '/comercio/lista-interes/',
+            ['es' => '/comercio/mesas/mesa-modular/'],
+        ], json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR));
+        $catalog->method('listPublished')->willReturn([$product]);
+        $xml = $controller->sitemap(Request::fromServer(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/commerce-sitemap.xml']))->body();
+        self::assertStringContainsString('<loc>https://example.test/comercio/</loc>', $xml);
+        self::assertStringContainsString('<loc>https://example.test/comercio/mesas/mesa-modular/</loc>', $xml);
+        self::assertStringNotContainsString('/es/comercio', $xml);
+        self::assertSame($stored, $product->publicPath());
+    }
+
     public function testItProjectsTheOpaqueServerBasketWithoutPublicCaching(): void
     {
         $product = $this->product('/es/comercio/mesas/mesa-modular');
@@ -208,7 +240,8 @@ final class CommercePublicHttpControllerTest extends TestCase
     private function controller(
         CommerceCatalogRepositoryInterface $catalog,
         ?CommerceBasketService $baskets = null,
-        ?CommerceBasketCookie $basketCookie = null
+        ?CommerceBasketCookie $basketCookie = null,
+        array $urlPolicy = []
     ): CommercePublicHttpController {
         $config = new CommerceConfig(
             true,
@@ -223,7 +256,8 @@ final class CommercePublicHttpControllerTest extends TestCase
             false,
             5,
             'test',
-            'es'
+            'es',
+            new \App\Core\Routing\PublicUrlPolicy($urlPolicy)
         );
 
         return new CommercePublicHttpController(
@@ -239,10 +273,26 @@ final class CommercePublicHttpControllerTest extends TestCase
         );
     }
 
-    private function product(string $path): LocalizedProduct
+    public function testOptInNeverSelectsOneOfTwoDistinctProductsSharingACanonicalPath(): void
+    {
+        $new = $this->product('/comercio/mesas/mesa-modular');
+        $old = $this->product('/es/comercio/mesas/mesa-modular', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+        $catalog = $this->createMock(CommerceCatalogRepositoryInterface::class);
+        $catalog->method('resolvePublicPath')->willReturnCallback(
+            static fn (string $path): ProductPathResolution => ProductPathResolution::found(
+                str_starts_with($path, '/es/') ? $old : $new,
+                $path
+            )
+        );
+        $this->expectException(\App\Core\Commerce\Http\CommercePublicHttpRuntimeException::class);
+        $this->controller($catalog, urlPolicy: ['LANG_DEFAULT_PREFIX' => '0', 'URL_TRAILING_SLASH' => '1'])
+            ->item('es', '/comercio/mesas/mesa-modular/');
+    }
+
+    private function product(string $path, string $publicId = '6de1c2cc-c4e0-4df2-a950-4fb9cd756ca7'): LocalizedProduct
     {
         return new LocalizedProduct(
-            '6de1c2cc-c4e0-4df2-a950-4fb9cd756ca7',
+            $publicId,
             'MESA-01',
             'es',
             'es',

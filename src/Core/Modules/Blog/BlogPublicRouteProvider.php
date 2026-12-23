@@ -22,6 +22,8 @@ use App\Core\Modules\ModulePreBootstrapPublicRoutePrefixProviderInterface;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Routing\ModulePublicRouteCollection;
 use Throwable;
+use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
+use App\Core\Blog\Configuration\BlogConfigException;
 
 final class BlogPublicRouteProvider implements
     ModulePublicRouteProviderInterface,
@@ -31,6 +33,7 @@ final class BlogPublicRouteProvider implements
     private ?BlogPublicHttpController $controller = null;
     private ?BlogSitemapHttpController $sitemapController = null;
     private ?ModuleRuntimeContext $context = null;
+    private ?\App\Core\Blog\Configuration\BlogConfig $config = null;
     private readonly BlogSitemapDeliveryFactoryInterface
         $sitemapDeliveryFactory;
     private readonly bool $useDedicatedSitemapDelivery;
@@ -64,11 +67,13 @@ final class BlogPublicRouteProvider implements
         try {
             $config = (new BlogConfigLoader())->load(
                 $context->projectRoot(),
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
 
             return array_values(array_unique(array_merge(
                 array_values($config->publicPaths()),
+                $config->externalArticlePaths()->prefixes(),
                 [
                     $config->sitemapPath(),
                     BlogPublicMediaRoute::PREFIX,
@@ -86,7 +91,8 @@ final class BlogPublicRouteProvider implements
         try {
             $config = (new BlogConfigLoader())->load(
                 $context->projectRoot(),
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
 
             return [$config->sitemapPath()];
@@ -108,9 +114,19 @@ final class BlogPublicRouteProvider implements
     ): void {
         $config = $this->configLoader->load(
             $context->projectRoot(),
-            $context->languages()
+            $context->languages(),
+            $context->environment()
         );
         $this->context = $context;
+        $this->config = $config;
+        if ($config->externalArticlePaths()->toArray() !== []) {
+            $privatePrefix = (new WebAdminConfigLoader())->load($context->projectRoot(), $context->environment())->basePath();
+            foreach ($config->externalArticlePaths()->routes() as $external) {
+                if (rtrim($external['path'],'/') === $privatePrefix || str_starts_with($external['path'],rtrim($privatePrefix,'/').'/')) {
+                    throw new BlogConfigException('config.webadmin_route_collision','external_article_paths');
+                }
+            }
+        }
 
         foreach ($config->publicPaths() as $locale => $base) {
             $routes->addGet(
@@ -119,6 +135,19 @@ final class BlogPublicRouteProvider implements
                 fn (Request $request): ?Response =>
                     $this->article($request, $locale, $base)
             );
+        }
+        foreach ($config->externalArticlePaths()->routes() as $external) {
+            $prefix = rtrim($external['path'], '/');
+            if (in_array($prefix, $config->publicPaths(), true)) continue;
+            $routes->addGet(self::moduleId(), $prefix,
+                function (Request $request) use ($external): ?Response {
+                    if (rtrim($request->path(), '/') !== rtrim($external['path'], '/')) return null;
+                    $response = $this->controller()->article($external['locale'], $external['slug']);
+                    if ($response?->status() === 200 && $request->path() !== $external['path']) {
+                        return new Response(301, '', ['Location'=>$external['path']]);
+                    }
+                    return $response;
+                });
         }
         $routes->addGet(
             self::moduleId(),
@@ -137,7 +166,7 @@ final class BlogPublicRouteProvider implements
         string $locale,
         string $base
     ): ?Response {
-        $path = $request->path();
+        $path = $this->config?->publicLookupPath($request->path()) ?? $request->path();
         if ($path === $base || !str_starts_with($path, $base . '/')) {
             return null;
         }
@@ -150,7 +179,10 @@ final class BlogPublicRouteProvider implements
             return null;
         }
 
-        return $this->controller()->article($locale, $slug);
+        $response = $this->controller()->article($locale, $slug);
+        $external = $this->config?->externalArticlePaths()->pathFor($locale, $slug);
+        return $response?->status() === 200 && $external !== null && $request->path() !== $external
+            ? new Response(301, '', ['Location' => $external]) : $response;
     }
 
     private function sitemap(Request $request): ?Response
@@ -158,7 +190,8 @@ final class BlogPublicRouteProvider implements
         $context = $this->requiredContext();
         $config = $this->configLoader->load(
             $context->projectRoot(),
-            $context->languages()
+            $context->languages(),
+            $context->environment()
         );
         if ($request->path() !== $config->sitemapPath()) {
             return null;

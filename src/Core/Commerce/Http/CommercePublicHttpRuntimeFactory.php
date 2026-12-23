@@ -64,7 +64,8 @@ final class CommercePublicHttpRuntimeFactory
             }
             $config = $this->configLoader->load(
                 $projectRoot,
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
             if (!$config->publicEnabled()) {
                 throw new CommercePublicHttpRuntimeException(

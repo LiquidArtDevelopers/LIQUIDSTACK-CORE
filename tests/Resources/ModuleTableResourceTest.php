@@ -95,6 +95,28 @@ final class ModuleTableResourceTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/\{[^}]+\}/', $html);
     }
 
+    public function testOnlySelectedTableLabelsReceiveTheSsrBinding(): void
+    {
+        $html = controller_moduleTable01(0, [
+            'ssr_keys' => [
+                'moduleTable01_00_caption',
+                'moduleTable01_00_header_02',
+                'moduleTable01_00_a_list_b',
+            ],
+            '{caption-format}' => ' data-lang-format="invalid"',
+        ]);
+        self::assertSame(3, substr_count($html, 'data-lang-format="ssr"'));
+        foreach (['caption', 'header_02', 'a_list_b'] as $binding) {
+            self::assertStringContainsString(
+                'data-lang="moduleTable01_00_' . $binding . '" data-lang-format="ssr">',
+                $html
+            );
+        }
+        self::assertStringContainsString('data-lang="moduleTable01_00_a_list_c">', $html);
+        self::assertStringNotContainsString('data-lang-format="invalid"', $html);
+        self::assertDoesNotMatchRegularExpression('/\{[^}]+\}/', $html);
+    }
+
     public function testRowAndColumnCountsAreClampedToTheirMaximums(): void
     {
         $html = controller_moduleTable01(1, [

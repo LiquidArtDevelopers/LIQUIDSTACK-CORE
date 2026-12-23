@@ -562,7 +562,7 @@ final class BlogTagSchemaMigrationPostconditionVerifier implements
                 return false;
             }
             $actual[strtolower((string) ($row['CONSTRAINT_NAME'] ?? ''))] =
-                SqlCheckExpressionCanonicalizer::canonicalize(
+                SqlCheckExpressionCanonicalizer::canonicalizeMySql(
                     (string) ($row['CHECK_CLAUSE'] ?? '')
                 );
         }
@@ -655,7 +655,7 @@ final class BlogTagSchemaMigrationPostconditionVerifier implements
             };
 
         return array_map(
-            [SqlCheckExpressionCanonicalizer::class, 'canonicalize'],
+            [SqlCheckExpressionCanonicalizer::class, $driver === 'mysql' ? 'canonicalizeMySql' : 'canonicalize'],
             $expressions
         );
     }

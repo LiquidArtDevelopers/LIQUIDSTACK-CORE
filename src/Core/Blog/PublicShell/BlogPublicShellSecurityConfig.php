@@ -14,7 +14,8 @@ final class BlogPublicShellSecurityConfig
 
     private function __construct(
         private readonly BlogPublicShellSecurityPolicyInterface $securityPolicy,
-        private readonly bool $configured
+        private readonly bool $configured,
+        private readonly bool $privateCache = false
     ) {
     }
 
@@ -77,11 +78,19 @@ final class BlogPublicShellSecurityConfig
             if (!is_string($key) || !in_array($key, [
                 'security_policy',
                 'security_sources',
+                'private_cache',
             ], true)) {
                 throw new RuntimeException(
                     'Blog public-shell security config contains an unknown key.'
                 );
             }
+        }
+
+        if (array_key_exists('private_cache', $value)
+            && !is_bool($value['private_cache'])) {
+            throw new RuntimeException(
+                'Blog public-shell private_cache must be boolean.'
+            );
         }
 
         $security = $value['security_policy']
@@ -119,7 +128,7 @@ final class BlogPublicShellSecurityConfig
             }
         }
 
-        return new self($security, true);
+        return new self($security, true, $value['private_cache'] ?? false);
     }
 
     public function securityPolicy(): BlogPublicShellSecurityPolicyInterface
@@ -130,5 +139,10 @@ final class BlogPublicShellSecurityConfig
     public function isConfigured(): bool
     {
         return $this->configured;
+    }
+
+    public function privateCache(): bool
+    {
+        return $this->privateCache;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\Configuration;
 
 use App\Core\Database\DatabaseConnectionProfile;
+use App\Core\WebAdmin\Media\MediaUploadRateLimits;
 use InvalidArgumentException;
 
 final class WebAdminConfig
@@ -66,7 +67,8 @@ final class WebAdminConfig
         private readonly string $source,
         private readonly string $databaseConnection =
             DatabaseConnectionProfile::SHARED,
-        ?string $developmentProjectId = null
+        ?string $developmentProjectId = null,
+        private readonly MediaUploadRateLimits $mediaUploadRateLimits = new MediaUploadRateLimits()
     ) {
         if (
             $developmentProjectId !== null
@@ -102,6 +104,11 @@ final class WebAdminConfig
     public function basePath(): string
     {
         return $this->basePath;
+    }
+
+    public function mediaUploadRateLimits(): MediaUploadRateLimits
+    {
+        return $this->mediaUploadRateLimits;
     }
 
     public function tablePrefix(): string
@@ -187,6 +194,12 @@ final class WebAdminConfig
                 'environment_names' => DatabaseConnectionProfile::environmentNames(
                     $this->databaseConnection()
                 ),
+            ],
+            'media' => [
+                'upload_limits' => [
+                    'user_per_hour' => $this->mediaUploadRateLimits->userPerHour(),
+                    'ip_per_hour' => $this->mediaUploadRateLimits->ipPerHour(),
+                ],
             ],
             'session' => [
                 'cookie_name' => $this->cookieName(),

@@ -50,7 +50,10 @@ final class WebAdminHtmlRenderer
         bool $showUsersLink = false,
         array $moduleNavigation = [],
         ?WebAdminShellContext $shell = null,
-        bool $showProfileLink = false
+        bool $showProfileLink = false,
+        array $summary = [],
+        ?string $viewerName = null,
+        string $timeZone = 'UTC'
     ): string {
         if (!array_is_list($moduleNavigation)) {
             throw new InvalidArgumentException(
@@ -74,19 +77,15 @@ final class WebAdminHtmlRenderer
             moduleNavigation: $moduleNavigation
         );
 
-        return $this->shellRenderer->render(
-            'Gesti&oacute;n web',
-            '<article aria-labelledby="webadmin-title">'
-            . '<h1 id="webadmin-title">Gesti&oacute;n web</h1>'
-            . '<p id="webadmin-dashboard-description">La sesi&oacute;n segura '
-            . 'est&aacute; activa.</p>'
-            . ($showProfileLink
-                ? '<p><a href="' . $this->path($basePath, '/profile')
-                    . '">Mi perfil</a></p>'
-                : '')
-            . '</article>',
-            $shell
+        $assets = $shell->assets();
+        $dashboardShell = new WebAdminShellContext(
+            $shell->basePath(), $shell->logoutCsrf(), $shell->activePath(),
+            $shell->showUsersLink(), $shell->moduleNavigation(), $shell->inspectorHtml(),
+            new WebAdminPageAssets([...$assets->stylesheets(), '/assets/modules/webadmin/webadmin-dashboard.css'], $assets->scripts())
         );
+        return $this->shellRenderer->render('Gestión web',
+            (new WebAdminDashboardHtmlRenderer())->render($basePath, $summary, $showProfileLink, $viewerName, $timeZone),
+            $dashboardShell);
     }
 
     public function profile(

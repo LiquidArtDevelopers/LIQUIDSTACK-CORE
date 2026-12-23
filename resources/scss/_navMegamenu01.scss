@@ -1,508 +1,139 @@
-
 @use '../config' as c;
 
-/* NAVEGADOR */
 #toggle {
-    display: none;
+  position: fixed;
+  width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 #toggleLabel {
-    position: relative;
-    z-index: 110;
-    width: 35px;
-    height: 35px;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
+  position: relative; z-index: 2;
+  width: 35px; height: 35px; display: flex; flex-direction: column;
+  justify-content: space-around; cursor: pointer;
+  span { width: 100%; height: 4px; border-radius: 2px; background: c.$color03; transition: transform .2s, opacity .2s; }
+  &:focus-visible { outline: 3px solid c.$color03; outline-offset: 5px; }
+}
+#toggle:focus-visible ~ nav #toggleLabel { outline: 3px solid c.$color03; outline-offset: 5px; }
+#toggle:checked ~ nav #toggleLabel {
+  span:nth-child(1) { transform: translateY(11.7px) rotate(45deg); }
+  span:nth-child(2) { opacity: 0; }
+  span:nth-child(3) { transform: translateY(-11.7px) rotate(-45deg); }
+}
+#toggle:checked ~ nav .megamenu { display: grid; }
+.navMegamenu01-shell {
+  // Keep deferred conditional items out of layout and keyboard navigation.
+  .megamenu [data-menu-when][hidden] { display: none; }
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  width: 100%; margin-inline: auto; padding: .5rem 1rem;
+  background: c.$color00; color: c.$color03;
+  > div:first-child {
+    position: relative; width: 100%; min-height: 2.25rem;
+    display: flex; align-items: center; justify-content: space-between;
     cursor: pointer;
-    transition: 0.5s;
-    -webkit-transition: 0.5s;
-    -o-transition: 0.5s;
-    -moz-transition: 0.5s;
-    span {
+    .logoPrimary {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      height: clamp(2rem, 4vw, 3rem); max-width: 40%; color: c.$color03;
+      img { display: block; width: 100%; height: 100%; object-fit: contain; filter: brightness(0) c.$color03SVG; }
+    }
+    .idiomas ul { display: flex; gap: 1rem; }
+    .idiomas a {
+      color: c.$color03;
+      &.idioma_select, &[aria-current='page'] { color: c.$color03 !important; font-weight: 800; text-decoration: underline; text-underline-offset: .25em; }
+    }
+    a:focus-visible { outline: 3px solid c.$color03; outline-offset: 4px; }
+  }
+  .megamenu {
+    --navMegamenu01-submenu-floating: 0;
+    position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+    display: none; width: 100%;
+    max-height: calc(100dvh - var(--site-navigation-height, 4.25rem));
+    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+    padding: clamp(1.5rem, 3vw, 3rem); gap: clamp(2.5rem, 4vw, 4rem);
+    background: c.$color01; color: c.$color00;
+    scrollbar-width: thin; scrollbar-color: c.$color00bis2 c.$color01;
+    .col { display: flex; flex-direction: column; gap: 1.4rem; min-width: 0; }
+    .col > p { color: c.$color00; font-size: .95rem; font-weight: 700; letter-spacing: .06em; line-height: 1.5; }
+    ul { display: flex; flex-direction: column; gap: .35rem; min-width: 0; list-style: none; }
+    li { min-width: 0; }
+    a, span, p { color: c.$color00; }
+    a { display: flex; align-items: flex-start; gap: .65rem; width: fit-content; max-width: 100%; min-height: 2.5rem; padding-block: .45rem; text-decoration: none; }
+    a > span { min-width: 0; font-size: clamp(.9rem, 1.05vw, 1rem); line-height: 1.55; overflow-wrap: anywhere; }
+    img { width: 1rem; height: 1.5rem; object-fit: contain; flex-shrink: 0; filter: c.$color00SVG; }
+    img.navMegamenu01-link-icon { width: 2.5rem; height: 2.5rem; filter: none; }
+    a.menu-link--icon, .menu-group-label--icon { align-items: center; }
+    a:hover { text-decoration: underline; text-underline-offset: .2em; }
+    a:focus-visible, button:focus-visible { outline: 3px solid c.$color00; outline-offset: 3px; }
+    .menu-group { position: relative; min-width: 0; }
+    .menu-group-row { display: flex; gap: .5rem; align-items: center; }
+    .menu-group-row > a, .menu-group-label { flex: 0 1 auto; }
+    .menu-group-label {
+      display: flex; align-items: flex-start; gap: .65rem; min-width: 0;
+      min-height: 2.5rem; padding-block: .45rem;
+      border: 0; background: transparent; color: c.$color00; font: inherit;
+      text-align: start; cursor: pointer;
+      &:hover { text-decoration: underline; text-underline-offset: .2em; }
+    }
+    .menu-group-label > span { font-size: clamp(.9rem, 1.05vw, 1rem); line-height: 1.55; overflow-wrap: anywhere; }
+    .menu-disclosure { display: none; width: 2.75rem; height: 2.75rem; flex: 0 0 2.75rem; background: transparent; color: c.$color00; border: 0; cursor: pointer; }
+    .menu-disclosure span { font: 1.4rem/1 c.$fuente02; transition: transform .15s; }
+    .menu-disclosure[aria-expanded='true'] span { transform: rotate(90deg); }
+    .submenu { padding: .35rem 0 .6rem 1.2rem; }
+    .submenu[hidden] { display: none; }
+    .submenu a > span { font-size: .9rem; }
+    .megamenu-office { display: grid; gap: .3rem; padding-block: .35rem 1rem; }
+    .megamenu-office + .megamenu-office { padding-top: 1rem; border-top: 1px solid c.$color00bis2; }
+    .megamenu-office-label { font-size: 1rem; line-height: 1.5; font-weight: 700; color: c.$color00; }
+    .megamenu-office > span { display: flex; align-items: flex-start; gap: .65rem; }
+    .megamenu-office > span > span { font-size: .95rem; line-height: 1.65; }
+    .megamenu-office a { min-height: 2.5rem; }
+    .rrss { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .megamenu-business-logo img { width: 10rem; height: auto; }
+    > .megamenu-business-logo { grid-column: 1 / -1; justify-self: center; }
+  }
+  &[data-menu-enhanced] .megamenu .menu-disclosure { display: grid; place-items: center; }
+  // The native desktop pattern is a floating child panel on hover/focus.
+  // On touch and without JS the same tree keeps a readable vertical layout.
+  @media (min-width: c.$tablet) and (hover: hover) and (pointer: fine) {
+    &[data-menu-enhanced] .megamenu {
+      --navMegamenu01-submenu-floating: 1;
+      .menu-disclosure { display: none; }
+      .menu-group { width: fit-content; max-width: 100%; }
+      .menu-group > .submenu {
+        position: absolute; z-index: 5;
+        top: var(--submenu-top, -.75rem); left: var(--submenu-left, 100%);
+        width: max-content; min-width: 13rem;
+        max-width: min(30rem, calc(100vw - 5rem));
+        max-height: var(--submenu-max-height, calc(100dvh - 7rem));
+        padding: 0 0 0 .5rem;
+        opacity: 0; visibility: hidden; pointer-events: none;
+        transform: translateX(-.4rem);
+        transition: opacity 180ms ease, transform 180ms ease;
+        > ul {
+          max-height: inherit; overflow-y: auto; overscroll-behavior: contain;
+          padding: clamp(.9rem, 1.4vw, 1.4rem);
+          border-radius: .625rem; background: c.$color01bis;
+          box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .25);
+        }
+        &.is-flipped { left: auto; right: 100%; padding-inline: 0 .5rem; }
+      }
+      .menu-group.is-expanded > .submenu {
+        opacity: 1; visibility: visible; pointer-events: auto;
+        transform: translateX(0);
+      }
+      .submenu .menu-group {
         width: 100%;
-        height: 4px;
-        border-radius: 2px;
-        backdrop-filter: invert(1);
-        -webkit-backdrop-filter: invert(1);
-        /* background-color: c.$color00; */
-        transition: all 250ms ease-out;
-        -webkit-transition: all 250ms ease-out;
-        -moz-transition: all 250ms ease-out;
-        -o-transition: all 250ms ease-out;
-        transform-origin: 0 0;
-        -webkit-transform-origin: 0 0;
-        -moz-transform-origin: 0 0;
-        -o-transform-origin: 0 0;
+        > .submenu {
+          position: static; width: 100%; min-width: 0; max-width: 100%;
+          max-height: none; padding: .35rem 0 .35rem .75rem;
+          > ul { padding: .5rem; box-shadow: none; }
+        }
+      }
     }
+  }
+  @media (min-width: c.$tablet) {
+    padding: 1rem 2rem;
+    > div:first-child .idiomas ul { gap: 2rem; }
+    .megamenu { width: calc(100% - 2rem); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: c.$desktop) { .megamenu { width: 90%; } }
+  @media (prefers-reduced-motion: reduce) { #toggleLabel span, .menu-disclosure span, .submenu { transition: none !important; } }
 }
-#toggle:checked ~ nav #toggleLabel span:nth-child(3) {
-    transform: rotate(-45deg) translate(-1px, 0px);
-    -webkit-transform: rotate(-45deg) translate(-1px, 0px);
-    -moz-transform: rotate(-45deg) translate(-1px, 0px);
-    -o-transform: rotate(-45deg) translate(-1px, 0px);
-}
-#toggle:checked ~ nav #toggleLabel span:nth-child(2) {
-    transform: rotate(0deg) scale(0.2, 0.2);
-    -webkit-transform: rotate(0deg) scale(0.2, 0.2);
-    -moz-transform: rotate(0deg) scale(0.2, 0.2);
-    -o-transform: rotate(0deg) scale(0.2, 0.2);
-    opacity: 0;
-}
-#toggle:checked ~ nav #toggleLabel span:nth-child(1) {
-    transform: rotate(45deg) translate(0px, -2px);
-    -webkit-transform: rotate(45deg) translate(0px, -1px);
-    -moz-transform: rotate(45deg) translate(0px, -2px);
-    -o-transform: rotate(45deg) translate(0px, -2px);
-}
-#toggle:checked ~ nav .megamenu{
-    display: flex;
-    height: 100vh;
-    min-height: 430px;
-    opacity: 1;
-    pointer-events: initial;
-    overflow: scroll;
-    @media only screen and (min-width:c.$tablet){
-        &{
-            height: 85vh;
-        }
-    }
-    @media only screen and (min-width:c.$desktop){
-        &{
-            height: auto;
-            overflow: visible;
-        }
-    }
-}
-nav{
-    background-color: c.$color01bis5;
-    width: c.$anchoFull;
-    // height: 8dvh;
-    transition: height .2s ease;
-    padding: 0.5rem 1rem;
-    position: fixed;
-    top: 0;
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    @media only screen and (min-width:c.$tablet){
-        padding: 1rem 2rem;
-    }
-    >:nth-child(1){
-        width: 100%;
-        height: 100%;
-        display: flex;
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-        .idiomas{
-            position: relative;
-            //  position: absolute;
-            // z-index: 110;
-            // right: 6rem;
-            // transform: translateY(-50%);
-            // -webkit-transform: translateY(-50%);
-            // top: 50%;
-            display: flex;
-            flex-direction: column;
-            row-gap: 1.2rem;
-            cursor: crosshair;
-            @media only screen and (min-width:c.$tablet){
-                // right: 10rem;
-            }
-            ul{
-                display: flex;
-                flex-direction: row;
-                column-gap: 1rem;
-                @media only screen and (min-width:c.$tablet){
-                    column-gap: 2rem;
-                }
-                a{
-                    color:c.$color03;
-                    &:hover{
-                        color: c.$color02;
-                    }
-                }
-            }
-        }
-        .logoPrimary{
-            height: 60%;
-            // position: relative;
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            filter: invert(1);
-            transform: translate(-50%, -50%);
-            z-index: 110;
-            @media only screen and (min-width:c.$tablet){
-                height: 90%;
-
-            }
-            img{
-                width: 100%;
-                height: 100%;
-                object-fit: contain;
-            }
-        }
-    }
-    a, p, span{
-        color: c.$color00;
-    }
-}
-
-// Estado reducido al hacer scroll
-nav.is-scrolled{
-    // height: 6dvh;
-    // background-color: c.$color01bis;
-}
-
-.megamenu{
-    position: absolute;
-    width: c.$anchoFull;
-    height: 0vh;
-    opacity: 0;
-    overflow: hidden;
-    pointer-events: none;
-    padding: 6rem 1.5rem 4rem;
-    transition: 0.4s;
-    -webkit-transition: 0.4s;
-    -o-transition: 0.4s;
-    -moz-transition: 0.4s;
-    // transition-behavior: allow-discrete;
-    background-color: c.$color01;
-    top: 50px;
-    display: none;
-    flex-direction: row;
-    justify-content: center;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: clamp(1rem, 2vw, 5rem);
-    padding-bottom: 10rem;
-    @media only screen and (min-width:c.$tablet){
-        &{
-            top: 51px;
-            padding: 4rem 1.5rem;
-            width: 98%;
-            border-radius: 2px;
-            flex-wrap: nowrap;
-        }
-    }
-    @media only screen and (min-width:c.$desktop){
-        &{
-            top: 100px;
-            width: 90%;
-        }
-    }
-    &::-webkit-scrollbar {
-        display: none;
-    }
-    img{
-        user-select: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-    }
-    .col{
-        width: 100%;
-        min-width: 0;
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: flex-start;
-        row-gap: 2rem;
-        @media only screen and (min-width:c.$tablet){
-            width: auto;
-            flex: 1 1 0;
-            &:not(:last-child)::after{
-                content: '';
-                position: absolute;
-                top: 0;
-                left: calc(100% + clamp(0.75rem, 1vw, 2.5rem));
-                width: 2px;
-                height: 15rem;
-                background-color: c.$color00;
-                pointer-events: none;
-            }
-        }
-        >p{
-            font-size: clamp(1.1rem, 1vw, 1.3rem);
-            font-family: c.$fuente02;
-            letter-spacing: 2px;
-            @media only screen and (min-width:c.$tablet){
-                max-width: 100%;
-                font-size: clamp(0.68rem, 1.05vw, 1rem);
-                letter-spacing: clamp(0.03rem, 0.1vw, 0.1rem);
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-        }
-        >span{
-            font-family: c.$fuente02;
-            @media only screen and (min-width:c.$tablet){
-                max-width: 100%;
-                font-size: clamp(0.68rem, 0.9vw, 0.95rem);
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-            }
-        }
-        >ul{
-            width: c.$anchoFull;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            justify-content: flex-start;
-            row-gap: 1rem;
-            li{
-                width: 100%;
-                min-width: 0;
-                display: flex;
-                flex-direction: column;
-                row-gap: 1rem;
-                >div{
-                    width: 100%;
-                    display: flex;
-                    flex-direction: column;
-                    row-gap: 1rem;
-                    @media only screen and (min-width: c.$tablet){
-                        flex-direction: row;
-                        column-gap: 2rem;
-                    }
-                }
-                a, >span{
-                    max-width: 100%;
-                    min-width: 0;
-                    display: flex;
-                    flex-direction: row;
-                    justify-content: flex-start;
-                    align-items: center;
-                    column-gap: 1rem;
-                    transition: 0.1s;
-                    -webkit-transition: 0.1s;
-                    -o-transition: 0.1s;
-                    -moz-transition: 0.1s;
-
-                    &:hover{
-                        filter: c.$color02SVG;
-                        -webkit-filter: c.$color02SVG;
-                    }
-
-                }
-                a >span{
-                    font-size: clamp(0.8rem, 1vw, 1rem);
-                    @media only screen and (min-width:c.$tablet){
-                        min-width: 0;
-                        font-size: clamp(0.66rem, 0.85vw, 0.92rem);
-                        white-space: nowrap;
-                        overflow: hidden;
-                        text-overflow: ellipsis;
-                    }
-                }
-
-                .linkReducido{
-                    width: 100%;
-                    >span{
-                        font-size: clamp(0.7rem, 1vw, 1.1rem);
-                        @media only screen and (min-width:c.$tablet){
-                            font-size: clamp(0.64rem, 0.82vw, 0.88rem);
-                        }
-                    }
-                }
-            }
-
-            img{
-                width: 20px;
-                filter: invert(1);
-                -webkit-filter: invert(1);
-                @media only screen and (min-width:c.$tablet){
-                    width: clamp(0.8rem, 1.4vw, 1.2rem);
-                }
-            }
-        }
-        .boton{
-            padding: 0.7rem 1.5rem 0.6rem;
-            font-size: 1rem;
-            font-size: 0.9rem;
-        }
-    }
-    // Las columnas 1 y 2 comparten el mismo árbol recursivo (hasta 3 niveles).
-    // En móvil se despliega en vertical; desde tablet cada padre abre solo su
-    // hijo directo para no revelar simultáneamente todos los descendientes.
-    >:nth-child(-n + 2){
-        > ul > li > .menu-group{
-            @media only screen and (min-width:c.$tablet){
-                width: fit-content;
-                max-width: 100%;
-                align-self: flex-start;
-            }
-        }
-
-        li > div{
-            width: 100%;
-            min-width: 0;
-            position: relative;
-            display: flex;
-            flex-direction: column;
-            justify-content: flex-start;
-            align-items: stretch;
-            row-gap: 0.5rem;
-            cursor: crosshair;
-            color: c.$color00;
-
-            > a{
-                width: 100%;
-            }
-
-            > .submenu{
-                width: 100%;
-                min-width: 0;
-
-                > ul{
-                    width: 100%;
-                    min-width: 0;
-                    padding: 0.4rem 0 0.25rem clamp(0.75rem, 4vw, 1.5rem);
-                    border-left: 1px solid c.$color00;
-                    display: flex;
-                    flex-direction: column;
-                    justify-content: flex-start;
-                    align-items: flex-start;
-                    row-gap: 0.75rem;
-                }
-            }
-
-            @media only screen and (min-width:c.$tablet){
-                flex-direction: row;
-                align-items: center;
-                column-gap: clamp(0.4rem, 0.8vw, 1rem);
-                row-gap: 0;
-
-                > .submenu{
-                    position: absolute;
-                    z-index: 110;
-                    top: -0.75rem;
-                    left: 100%;
-                    width: max-content;
-                    min-width: clamp(12rem, 18vw, 14rem);
-                    max-width: min(32rem, calc(100vw - 2rem));
-                    box-sizing: border-box;
-                    padding-left: clamp(0.2rem, 0.5vw, 0.5rem);
-                    opacity: 0;
-                    visibility: hidden;
-                    pointer-events: none;
-                    transform: translateX(-0.4rem);
-                    transition: opacity 180ms ease, transform 180ms ease,
-                        visibility 0s linear 180ms;
-
-                    > ul{
-                        width: 100%;
-                        box-sizing: border-box;
-                        padding: clamp(0.75rem, 1.3vw, 1.25rem);
-                        border: 0;
-                        border-radius: 10px;
-                        backdrop-filter: blur(5px);
-                        -webkit-backdrop-filter: blur(5px);
-                        background-color: c.$color01bis;
-                    }
-
-                    a > span{
-                        white-space: normal;
-                        overflow: visible;
-                        overflow-wrap: anywhere;
-                        text-overflow: clip;
-                    }
-
-                    &.is-flipped{
-                        right: 100%;
-                        left: auto;
-                        padding-right: clamp(0.2rem, 0.5vw, 0.5rem);
-                        padding-left: 0;
-                    }
-                }
-
-                &:hover > .submenu,
-                &:focus-within > .submenu{
-                    opacity: 1;
-                    visibility: visible;
-                    pointer-events: initial;
-                    transform: translateX(0);
-                    transition-delay: 0s;
-                }
-            }
-        }
-    }
-    >:nth-child(2){
-        row-gap: 2.5rem;
-        .rrss{
-            width: 100%;
-            display: flex;
-            flex-direction: row;
-            justify-content: center;
-            align-items: center;
-            column-gap: clamp(0.75rem, 1.5vw, 3rem);
-            img{
-                width: clamp(1.25rem, 2vw, 2rem);
-                transition: 0.1s;
-                -webkit-transition: 0.1s;
-                -o-transition: 0.1s;
-                -moz-transition: 0.1s;
-                filter: invert(1);
-                -webkit-filter: invert(1);
-                &:hover{
-                    filter: c.$color02SVG;
-                    -webkit-filter: c.$color02SVG;
-                }
-            }
-        }
-        .megamenu-business-logo{
-            width: 100%;
-            position: relative;
-            display: flex;
-            justify-content: center;
-            >img{
-                width: clamp(7rem, 16vw, 12.5rem);
-                max-width: 100%;
-                filter: invert(1);
-            }
-        }
-    }
-    >:nth-child(3){
-        border-right: none;
-        height: auto;
-    }
-}
-
-/* FOOTER */
-footer{
-
-    .megamenu{
-        position: relative;
-        display: flex;
-        z-index: 90;
-        pointer-events: initial;
-        height: 100%;
-        opacity: 1;
-        overflow: scroll;
-        position: static;
-        background-color: initial;
-        padding: 0 1.5rem;
-        @media only screen and (min-width:c.$desktop){
-            &{
-                overflow: visible;
-            }
-        }
-        &::-webkit-scrollbar {
-            display: none;
-        }
-        .idiomas{
-            display: none;
-        }
-    }
-}
-
-// TODO: PENDIENTE INDEPENDIZAR ESTILSO DEL FOOTER A OTROS CONTROLADORES PARA EL FOOTER

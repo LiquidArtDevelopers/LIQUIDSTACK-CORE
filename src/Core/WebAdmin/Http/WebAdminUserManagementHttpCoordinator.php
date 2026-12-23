@@ -465,6 +465,12 @@ final class WebAdminUserManagementHttpCoordinator
                 'Consultar la biblioteca de medios',
             'webadmin.capabilities.media_upload' =>
                 'Subir imágenes a la biblioteca',
+            'webadmin.capabilities.forms_view' =>
+                'Consultar formularios',
+            'webadmin.capabilities.forms_manage' =>
+                'Crear y editar borradores de formularios',
+            'webadmin.capabilities.forms_publish' =>
+                'Publicar formularios y sus textos en línea',
             'blog.capabilities.articles_view' =>
                 'Consultar artículos del Blog',
             'blog.capabilities.articles_edit' =>

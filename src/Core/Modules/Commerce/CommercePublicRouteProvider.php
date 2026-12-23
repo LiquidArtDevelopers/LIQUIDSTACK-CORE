@@ -51,7 +51,8 @@ final class CommercePublicRouteProvider implements
         try {
             $config = (new CommerceConfigLoader())->load(
                 $context->projectRoot(),
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
             if (!$config->publicEnabled()) {
                 return [];
@@ -74,7 +75,8 @@ final class CommercePublicRouteProvider implements
         try {
             $config = (new CommerceConfigLoader())->load(
                 $context->projectRoot(),
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
 
             return $config->publicEnabled()
@@ -92,7 +94,8 @@ final class CommercePublicRouteProvider implements
         try {
             $config = (new CommerceConfigLoader())->load(
                 $context->projectRoot(),
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
 
             return $config->publicEnabled() ? [$config->sitemapPath()] : [];
@@ -107,7 +110,8 @@ final class CommercePublicRouteProvider implements
     ): void {
         $config = $this->configLoader->load(
             $context->projectRoot(),
-            $context->languages()
+            $context->languages(),
+            $context->environment()
         );
         if (!$config->publicEnabled()) {
             return;
@@ -159,7 +163,7 @@ final class CommercePublicRouteProvider implements
         string $locale,
         string $basePath
     ): ?Response {
-        $path = $request->path();
+        $path = $this->config?->publicLookupPath($request->path()) ?? $request->path();
         $basketToken = $this->basketToken($request);
         if ($path === $basePath) {
             return $this->shellResponse(

@@ -140,7 +140,12 @@ final class PdoBlogPublicCatalogRepository implements
                         . $this->casefoldExpression('search_t.name') . ' LIKE '
                         . $this->casefoldExpression(':search_tag_name')
                         . " ESCAPE '!' OR "
-                        . $this->casefoldExpression('search_t.slug') . ' LIKE '
+                        // ASCII slugs must accept Unicode search patterns.
+                        . $this->casefoldExpression(
+                            $this->driver === 'mysql'
+                                ? 'CONVERT(search_t.slug USING utf8mb4)'
+                                : 'search_t.slug'
+                        ) . ' LIKE '
                         . $this->casefoldExpression(':search_tag_slug')
                         . " ESCAPE '!'))";
                     $parameters['search_tag_name'] = [
@@ -175,6 +180,25 @@ final class PdoBlogPublicCatalogRepository implements
                 );
             }
 
+            if ($query->tagSlugs() !== []) {
+                if (!$this->tagsReady) throw new BlogPersistenceException();
+                $tagHolders = [];
+                foreach ($query->tagSlugs() as $index => $slug) {
+                    $key = 'catalog_tag_' . $index; $tagHolders[] = ':' . $key;
+                    $parameters[$key] = [$slug, PDO::PARAM_STR];
+                }
+                $sql .= ' AND EXISTS (SELECT 1 FROM ' . $this->tagRelations . ' filter_lt JOIN ' . $this->tags
+                    . ' filter_t ON filter_t.id = filter_lt.tag_id WHERE filter_lt.localization_id = l.id'
+                    . ' AND filter_t.locale = l.locale AND filter_t.slug IN (' . implode(', ', $tagHolders) . '))';
+            }
+            if ($query->articleSlugs() !== null) {
+                $articleHolders = [];
+                foreach ($query->articleSlugs() as $index => $slug) {
+                    $key = 'catalog_article_' . $index; $articleHolders[] = ':' . $key;
+                    $parameters[$key] = [$slug, PDO::PARAM_STR];
+                }
+                $sql .= $articleHolders === [] ? ' AND 1 = 0' : ' AND l.slug IN (' . implode(', ', $articleHolders) . ')';
+            }
             if ($query->excludeSlug() !== null) {
                 $sql .= ' AND l.slug <> :exclude_slug';
                 $parameters['exclude_slug'] = [

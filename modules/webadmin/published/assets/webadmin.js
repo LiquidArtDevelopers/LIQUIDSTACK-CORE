@@ -591,8 +591,10 @@
         var inspector = root.querySelector('.webadminShell-inspector');
         var sidebarClose = root.querySelector('[data-webadmin-sidebar-close]');
         var inspectorClose = root.querySelector('[data-webadmin-inspector-close]');
+        var backdrop = root.querySelector('[data-webadmin-shell-backdrop]');
+        var main = root.querySelector('.webadminShell-main');
         var desktop = typeof window.matchMedia === 'function'
-            ? window.matchMedia('(min-width: 64rem)')
+            ? window.matchMedia('(min-width: 80rem)')
             : null;
         var inspectorReturnFocus = inspectorToggle instanceof HTMLElement
             ? inspectorToggle
@@ -600,6 +602,27 @@
 
         function isDesktop() {
             return desktop === null || desktop.matches;
+        }
+
+        function activeDrawer() {
+            if (isDesktop()) return null;
+            if (root.dataset.webadminSidebarOpen === 'true') return sidebar;
+            if (root.dataset.webadminInspectorOpen === 'true') return inspector;
+            return null;
+        }
+
+        function syncShellOverlay() {
+            var open = activeDrawer() instanceof HTMLElement;
+            if (backdrop instanceof HTMLButtonElement) backdrop.hidden = !open;
+            if (main instanceof HTMLElement) {
+                if (open) {
+                    main.setAttribute('inert', '');
+                    main.setAttribute('aria-hidden', 'true');
+                } else {
+                    main.removeAttribute('inert');
+                    main.removeAttribute('aria-hidden');
+                }
+            }
         }
 
         function updateToggle(button, open, kind) {
@@ -639,6 +662,7 @@
                     sidebar.setAttribute('inert', '');
                 }
             }
+            syncShellOverlay();
             if (restoreFocus && menuToggle instanceof HTMLButtonElement) {
                 window.requestAnimationFrame(function () {
                     menuToggle.focus();
@@ -666,6 +690,7 @@
                     inspector.setAttribute('inert', '');
                 }
             }
+            syncShellOverlay();
             if (
                 restoreFocus
                 && returnFocus instanceof HTMLElement
@@ -729,6 +754,20 @@
                     focusDrawer(sidebar, sidebarClose);
                 }
             });
+        }
+        if (backdrop instanceof HTMLButtonElement) {
+            backdrop.addEventListener('click', function () {
+                var returnFocus = root.dataset.webadminInspectorOpen === 'true'
+                    ? inspectorReturnFocus : menuToggle;
+                setSidebar(false);
+                setInspector(false);
+                if (returnFocus instanceof HTMLElement
+                    && document.contains(returnFocus)
+                    && returnFocus.closest('[inert]') === null) returnFocus.focus();
+            });
+            backdrop.addEventListener('wheel', function (event) {
+                event.preventDefault();
+            }, { passive: false });
         }
         if (inspectorToggle instanceof HTMLButtonElement) {
             inspectorToggle.addEventListener('click', function () {
@@ -795,6 +834,34 @@
         }
 
         root.addEventListener('keydown', function (event) {
+            // A nested native dialog owns its keyboard and focus until closed.
+            var nestedDialog = Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'))
+                .some(function (dialog) {
+                    return dialog instanceof HTMLElement && dialog.getClientRects().length > 0
+                        && window.getComputedStyle(dialog).visibility !== 'hidden';
+                });
+            if (event.defaultPrevented || nestedDialog) {
+                return;
+            }
+            var drawer = activeDrawer();
+            if (event.key === 'Tab' && drawer instanceof HTMLElement) {
+                var candidates = Array.from(drawer.querySelectorAll(
+                    'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), '
+                    + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                )).filter(function (element) {
+                    return element instanceof HTMLElement
+                        && element.getClientRects().length > 0
+                        && element.closest('[inert]') === null;
+                });
+                var first = candidates[0];
+                var last = candidates[candidates.length - 1];
+                if (first && last && (event.shiftKey
+                    ? document.activeElement === first || !drawer.contains(document.activeElement)
+                    : document.activeElement === last || !drawer.contains(document.activeElement))) {
+                    event.preventDefault();
+                    (event.shiftKey ? last : first).focus();
+                }
+            }
             if (event.key !== 'Escape' || isDesktop()) {
                 return;
             }
@@ -858,7 +925,27 @@
         }
     }
 
+    function bindTableViewport(region) {
+        const table = region.querySelector('table');
+        if (!table || !window.ResizeObserver) return;
+        const hint = document.createElement('p');
+        hint.className = 'webadminShell-scrollHint';
+        hint.textContent = 'Desplaza la tabla horizontalmente para ver más columnas ↔';
+        hint.hidden = true;
+        region.before(hint);
+        const observer = new ResizeObserver(function () {
+            hint.hidden = region.scrollWidth <= region.clientWidth + 1;
+        });
+        observer.observe(region);
+        observer.observe(table);
+        window.addEventListener('pagehide', function (event) {
+            if (!event.persisted) observer.disconnect();
+        });
+    }
+
     function init() {
+        document.querySelectorAll('.webadminShell-main :is(.formsAdmin-table, .calendarAdmin-list, .accountsAdmin-tableScroll, .blogAdminPage__tableViewport)')
+            .forEach(bindTableViewport);
         document.querySelectorAll('[data-auth-password-toggle]')
             .forEach(bindPasswordToggle);
         document.querySelectorAll('[data-auth02-password-toggle]')

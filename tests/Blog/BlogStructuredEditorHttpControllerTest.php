@@ -335,9 +335,7 @@ final class BlogStructuredEditorHttpControllerTest extends TestCase
         ));
         self::assertSame(200, $editor->status());
         self::assertStringContainsString(
-            '<h1 id="blog-editor-title" '
-                . 'class="webadminShell-visuallyHidden">'
-                . 'Editor visual del Blog</h1>',
+            '<h1 id="blog-editor-title">Editor de art&iacute;culos</h1>',
             $editor->body()
         );
         self::assertStringContainsString('Legacy first paragraph.', $editor->body());

@@ -626,7 +626,8 @@ final class BlogStructuredEditorHttpController
             canAssignTags: $tagPresentation['enabled'],
             tagOptions: $tagPresentation['options'],
             tagWorkspaceVersion: $tagPresentation['workspace_version'],
-            canViewTags: $tagPresentation['visible']
+            canViewTags: $tagPresentation['visible'],
+            urlConfig: $this->runtime->blogConfig()
         );
     }
 
@@ -905,11 +906,13 @@ final class BlogStructuredEditorHttpController
             throw new BlogException(BlogException::INVALID_INPUT);
         }
 
+        $slug = $draft->compatibilityDraft()->slug();
         return $service->analyze(
             $draft,
             $postPublicId,
             $locale,
-            $publicPath
+            $publicPath,
+            $slug === null ? null : $this->runtime->blogConfig()->articlePath($locale, $slug)
         );
     }
 

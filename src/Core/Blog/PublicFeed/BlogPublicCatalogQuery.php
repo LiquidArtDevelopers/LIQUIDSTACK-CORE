@@ -33,6 +33,8 @@ final class BlogPublicCatalogQuery
     private readonly int $offset;
     private readonly ?string $excludeSlug;
     private readonly string $order;
+    private readonly array $tagSlugs;
+    private readonly ?array $articleSlugs;
 
     /** @param list<string> $categorySlugs */
     public function __construct(
@@ -44,9 +46,21 @@ final class BlogPublicCatalogQuery
         int $offset = 0,
         ?string $excludeSlug = null,
         array $excludedCategorySlugs = [],
-        string $order = self::ORDER_NEWEST
+        string $order = self::ORDER_NEWEST,
+        array $tagSlugs = [],
+        ?array $articleSlugs = null
     ) {
         $this->locale = BlogInput::locale($locale);
+        $this->tagSlugs = self::normalizeCategorySlugs($tagSlugs);
+        if ($articleSlugs !== null) {
+            if (!array_is_list($articleSlugs) || count($articleSlugs) > 1000) throw new BlogException(BlogException::INVALID_INPUT);
+            $seenArticles = [];
+            foreach ($articleSlugs as $slug) {
+                if (!is_string($slug) || BlogInput::slug($slug) === null || isset($seenArticles[$slug])) throw new BlogException(BlogException::INVALID_INPUT);
+                $seenArticles[$slug] = true;
+            }
+        }
+        $this->articleSlugs = $articleSlugs;
         $this->search = self::normalizeSearch($search);
         $this->categorySlugs = self::normalizeCategorySlugs(
             $categorySlugs
@@ -136,8 +150,12 @@ final class BlogPublicCatalogQuery
         return $this->search !== null
             || $this->categorySlugs !== []
             || $this->excludedCategorySlugs !== []
-            || $this->excludeSlug !== null;
+            || $this->excludeSlug !== null
+            || $this->tagSlugs !== []
+            || $this->articleSlugs !== null;
     }
+    public function tagSlugs(): array { return $this->tagSlugs; }
+    public function articleSlugs(): ?array { return $this->articleSlugs; }
 
     private static function normalizeSearch(?string $value): ?string
     {

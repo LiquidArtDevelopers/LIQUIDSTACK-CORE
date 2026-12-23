@@ -73,9 +73,7 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
         self::assertSame(1, substr_count($html, '<h1'));
         self::assertStringNotContainsString('blogEditor__pageHeader', $html);
         self::assertStringContainsString(
-            '<h1 id="blog-editor-title" '
-                . 'class="webadminShell-visuallyHidden">'
-                . 'Editor visual del Blog</h1>',
+            '<h1 id="blog-editor-title">Editor de art&iacute;culos</h1>',
             $html
         );
         self::assertStringContainsString(
@@ -616,8 +614,8 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
             strpos($html, 'class="blogEditor__categories"')
         );
         self::assertLessThan(
-            strpos($html, 'class="blogEditor__metadata"'),
-            strpos($html, 'class="blogEditor__tags"')
+            strpos($html, 'class="blogEditor__tags"'),
+            strpos($html, 'class="blogEditor__metadata"')
         );
         self::assertStringNotContainsString('name="tag_public_id"', $html);
         self::assertStringContainsString(
@@ -701,6 +699,28 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
             '<strong>noindex,nofollow</strong>',
             $dummyHtml
         );
+    }
+
+    public function testEditorUsesTheArticleRouteWithoutSerializingOtherMappings(): void
+    {
+        $document = $this->document();
+        $config = new \App\Core\Blog\Configuration\BlogConfig(
+            ['es'=>'/es/noticias'], '/sitemap.xml', 'bl_', 'fixture',
+            publicUrlPolicy: new \App\Core\Routing\PublicUrlPolicy(['LANG_DEFAULT_PREFIX'=>'0', 'URL_TRAILING_SLASH'=>'1']),
+            externalArticlePaths: new \App\Core\Blog\Configuration\BlogExternalArticlePaths(
+                ['es'=>['matrix-choice'=>'/ruta-historica/', 'other'=>'/otra-ruta/']], ['es']
+            )
+        );
+        $html = (new BlogStructuredEditorHtmlRenderer())->render(
+            '/admin/blog', 'csrf-token-safe', $this->variant($document), $document,
+            (new BlogDocumentCodec())->encode($document),
+            publicPath: $config->publicPath('es'), urlConfig: $config
+        );
+        self::assertStringContainsString('data-blog-public-slug="matrix-choice"', $html);
+        self::assertStringContainsString('data-blog-article-path="/ruta-historica/"', $html);
+        self::assertStringContainsString('data-blog-trailing-slash="1"', $html);
+        self::assertStringContainsString('>/ruta-historica/</', $html);
+        self::assertStringNotContainsString('/otra-ruta/', $html);
     }
 
     public function testPublishedVariantKeepsPresentationReadOnly(): void
@@ -1288,12 +1308,12 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
                 . 'con el formulario del editor.'
         );
         self::assertSame(
-            2,
+            3,
             substr_count(
                 $html,
                 'data-blog-editor-publication-status="' . $status . '"'
             ),
-            'Solo la barra y el inspector deben proyectar el estado oficial.'
+            'La cabecera, la barra y el inspector comparten el estado oficial.'
         );
     }
 

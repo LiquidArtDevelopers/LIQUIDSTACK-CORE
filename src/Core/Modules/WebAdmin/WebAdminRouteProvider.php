@@ -18,6 +18,7 @@ use App\Core\WebAdmin\Http\WebAdminHttpRequestPolicy;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeException;
+use App\Core\WebAdmin\Http\WebAdminInlineContentDispatcher;
 use App\Core\WebAdmin\Http\WebAdminRuntimeIssueReporterInterface;
 use App\Core\WebAdmin\Http\PhpErrorLogWebAdminRuntimeIssueReporter;
 use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
@@ -161,6 +162,12 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
         );
         $routes->add(
             self::moduleId(),
+            'POST',
+            $prefix . '/inline/content',
+            [$this, 'inlineContent']
+        );
+        $routes->add(
+            self::moduleId(),
             'GET',
             $prefix . '/users',
             [$this, 'users']
@@ -286,6 +293,13 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
     public function root(Request $request): Response
     {
         return $this->handle('root', $request);
+    }
+
+    public function inlineContent(Request $request): Response
+    {
+        if ($this->runtimeContext === null || $this->configuration === null) return $this->unavailable($request);
+        return (new WebAdminInlineContentDispatcher($this->runtimeFactory, $this->transportPolicy))
+            ->handle($request, $this->runtimeContext, $this->configuration);
     }
 
     public function loginForm(Request $request): Response

@@ -1,0 +1,274 @@
+.calendarAdmin {
+    --calendar-gap: clamp(1rem, 2.5vw, 2rem);
+    display: grid;
+    gap: var(--calendar-gap);
+    min-width: 0;
+    color: var(--ls-webadmin-text, #272727);
+}
+.calendarAdmin [hidden], .calendarAdmin-dialog [hidden] { display: none; }
+.calendarAdmin :is(input, select, textarea, button) { font: inherit; }
+.calendarAdmin :is(input:not([type=checkbox]):not([type=radio]), select, textarea),
+.calendarAdmin-dialog :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+    width: 100%;
+    min-width: 0;
+    padding: .7rem .85rem;
+    border: 1px solid var(--ls-webadmin-border, #999);
+    border-radius: .45rem;
+    background: var(--ls-webadmin-surface-strong, white);
+    color: inherit;
+}
+.calendarAdmin textarea { min-height: 10rem; resize: vertical; line-height: 1.6; }
+.calendarAdmin select[multiple] { min-height: 9rem; }
+.calendarAdmin input[type=color] { min-height: 3rem; padding: .25rem; }
+.calendarAdmin :is(input[type=checkbox], input[type=radio]) { width: 1.15rem; height: 1.15rem; }
+.calendarAdmin :is(button, input, select, textarea, a):focus-visible,
+.calendarAdmin-dialog :is(button, input, select, textarea, a):focus-visible {
+    outline: 3px solid var(--ls-webadmin-focus, #caa96a);
+    outline-offset: 3px;
+}
+.calendarAdmin button, .calendarAdmin-dialog button {
+    min-height: 2.75rem;
+    padding: .7rem 1rem;
+    border: 1px solid var(--ls-webadmin-border, #999);
+    border-radius: .45rem;
+    cursor: pointer;
+    background: var(--ls-webadmin-surface-strong, white);
+    color: var(--ls-webadmin-text, #272727);
+}
+.calendarAdmin button[type=submit], .calendarAdmin-dialog button[type=submit] {
+    background: var(--ls-webadmin-accent, #1c3557);
+    color: white;
+}
+.calendarAdmin button:hover, .calendarAdmin-dialog button:hover { filter: brightness(.94); }
+.calendarAdmin button:disabled, .calendarAdmin-dialog button:disabled { cursor: wait; opacity: .65; }
+.calendarAdmin :is(h1,h2,h3,p), .calendarAdmin-dialog :is(h2,h3,p) { margin-block: 0 .8rem; }
+.calendarAdmin :is(h2,h3) { line-height: 1.25; }
+.calendarAdmin :is(small,.calendarAdmin-help) { color: var(--ls-webadmin-muted, #5b5b5b); line-height: 1.5; }
+.calendarAdmin :is(fieldset,.calendarAdmin-panel,.calendarAdmin-recurrence,.calendarAdmin-exception) {
+    min-width: 0;
+    margin: 0;
+    padding: clamp(1rem, 2.5vw, 1.75rem);
+    border: 1px solid var(--ls-webadmin-border, #999);
+    border-radius: .7rem;
+    background: var(--ls-webadmin-surface-strong, white);
+}
+.calendarAdmin legend { padding-inline: .35rem; font-weight: 700; }
+.calendarAdmin form, .calendarAdmin-editorGrid, .calendarAdmin-field,
+.calendarAdmin-recurrence, .calendarAdmin-exception, .calendarAdmin-directories { display: grid; gap: 1rem; min-width: 0; }
+.calendarAdmin-field { gap: .4rem; }
+.calendarAdmin-field > label, .calendarAdmin label { font-weight: 600; }
+.calendarAdmin-editorGrid > *, .calendarAdmin-editorGrid > * > * { min-width: 0; }
+.calendarAdmin-toolbar, .calendarAdmin-tabs, .calendarAdmin-actions,
+.calendarAdmin [data-calendar-weekdays] { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.calendarAdmin-toolbar { justify-content: space-between; }
+.calendarAdmin-toolbar form { display: flex; align-items: end; flex-wrap: wrap; gap: .7rem; }
+.calendarAdmin-tabs a { padding: .65rem .9rem; border-radius: .4rem; }
+.calendarAdmin-tabs a[aria-current] { background: var(--ls-webadmin-accent-soft, #e0e6ec); font-weight: 700; }
+.calendarAdmin [data-calendar-weekdays] label { display: flex; gap: .4rem; align-items: center; }
+.calendarAdmin-errors, .calendarAdmin [role=alert] {
+    padding: 1rem;
+    border: 1px solid var(--ls-webadmin-danger, #a82626);
+    border-radius: .45rem;
+    color: var(--ls-webadmin-danger, #a82626);
+    background: #fff5f5;
+}
+.calendarAdmin [aria-invalid=true] { border-color: var(--ls-webadmin-danger, #a82626); }
+.calendarAdmin :is([role=status], [data-calendar-directory-status]) { min-height: 1.4em; line-height: 1.5; }
+.calendarAdmin-list { overflow-x: auto; min-width: 0; }
+.calendarAdmin table { width: 100%; border-collapse: collapse; text-align: start; }
+.calendarAdmin :is(th,td) { padding: 1rem .8rem; border-bottom: 1px solid var(--ls-webadmin-border, #999); vertical-align: top; }
+.calendarAdmin th { font-weight: 700; background: var(--ls-webadmin-accent-soft, #e0e6ec); }
+.calendarAdmin td { overflow-wrap: anywhere; }
+.calendarAdmin [data-calendar-media-preview] img, .calendarAdmin img[data-calendar-media-preview] {
+    display: block; max-width: 100%; max-height: 15rem; object-fit: contain;
+}
+.calendarAdmin dialog, .calendarAdmin-dialog {
+    width: min(calc(100% - 2rem), 40rem);
+    max-height: calc(100dvh - 2rem);
+    padding: clamp(1rem, 4vw, 2.5rem);
+    border: 1px solid var(--ls-webadmin-border, #999);
+    border-radius: .8rem;
+    color: var(--ls-webadmin-text, #272727);
+    background: var(--ls-webadmin-surface-strong, white);
+    overflow-y: auto;
+}
+.calendarAdmin dialog::backdrop, .calendarAdmin-dialog::backdrop { background: rgb(0 0 0 / .6); }
+.calendarAdmin-dialog form { display: grid; gap: 1rem; }
+.calendarAdmin-dialog label { display: grid; gap: .4rem; }
+@media (min-width: 55rem) {
+    .calendarAdmin-editorGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--calendar-gap); align-items: start; }
+    .calendarAdmin-editorGrid > :is(.calendarAdmin-wide,[data-calendar-full-width]) { grid-column: 1 / -1; }
+    .calendarAdmin-directories { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--calendar-gap); }
+}
+@media (prefers-reduced-motion: reduce) { .calendarAdmin * { scroll-behavior: auto; } }
+
+/* Calendar workspace: the shared Admin shell owns the visual tokens. */
+.calendarAdmin {
+    --calendar-gap: clamp(1.25rem, 2.2vw, 2rem);
+    container: calendarAdmin / inline-size;
+    font-family: var(--ls-webadmin-font, "Inter", "Segoe UI", system-ui, sans-serif);
+    line-height: 1.55;
+}
+.calendarAdmin .calendarAdmin-visuallyHidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.calendarAdmin-header { padding-block: .25rem .5rem; }
+.calendarAdmin .calendarAdmin-header h1 {
+    margin: .35rem 0 .65rem; font-size: clamp(1.85rem, 3vw, 2.5rem);
+    line-height: 1.16; letter-spacing: -.035em; font-weight: 750;
+}
+.calendarAdmin .calendarAdmin-eyebrow,
+.calendarAdmin .calendarAdmin-step {
+    color: var(--ls-webadmin-accent, #245eb4); font-size: .72rem;
+    font-weight: 750; letter-spacing: .09em; text-transform: uppercase;
+    margin-bottom: .5rem;
+}
+.calendarAdmin .calendarAdmin-intro { max-width: 56rem; color: var(--ls-webadmin-muted, #68758b); margin: 0; }
+.calendarAdmin .calendarAdmin-tabs {
+    width: fit-content; max-width: 100%; gap: .35rem; padding: .35rem;
+    border: 1px solid var(--ls-webadmin-border, #dfe5ee);
+    border-radius: var(--ls-webadmin-radius-sm, .65rem);
+    background: var(--ls-webadmin-surface-strong, #fff);
+}
+.calendarAdmin .calendarAdmin-tabs a {
+    color: var(--ls-webadmin-muted, #68758b); text-decoration: none;
+    padding: .65rem .9rem; font-size: .88rem; font-weight: 600;
+}
+.calendarAdmin .calendarAdmin-tabs a:hover { background: var(--ls-webadmin-surface-subtle, #f8fafc); color: var(--ls-webadmin-text, #182235); }
+.calendarAdmin .calendarAdmin-tabs a[aria-current="page"] { color: var(--ls-webadmin-accent, #245eb4); background: var(--ls-webadmin-accent-soft, #eaf1ff); }
+.calendarAdmin .calendarAdmin-panel,
+.calendarAdmin .calendarAdmin-exception {
+    padding: clamp(1.25rem, 2.6vw, 2rem); border-color: var(--ls-webadmin-border, #dfe5ee);
+    border-radius: var(--ls-webadmin-radius, 1rem);
+    box-shadow: var(--ls-webadmin-card-shadow, 0 4px 20px rgb(24 34 53 / 4%));
+}
+.calendarAdmin .calendarAdmin-panel > legend { padding-inline: .4rem; font-size: 1rem; font-weight: 750; }
+.calendarAdmin .calendarAdmin-sectionHeading { display: flex; align-items: start; justify-content: space-between; gap: 1rem; margin-bottom: 1.4rem; }
+.calendarAdmin .calendarAdmin-sectionHeading h2,
+.calendarAdmin .calendarAdmin-directoryEditor > h2 { margin: 0 0 .5rem; font-size: 1.2rem; letter-spacing: -.02em; }
+.calendarAdmin .calendarAdmin-sectionHeading p { margin: 0; }
+.calendarAdmin .calendarAdmin-help { font-size: .84rem; line-height: 1.6; color: var(--ls-webadmin-muted, #68758b); }
+.calendarAdmin .calendarAdmin-count { flex-shrink: 0; padding: .35rem .65rem; border-radius: .5rem; font-size: .75rem; color: var(--ls-webadmin-muted, #68758b); background: var(--ls-webadmin-surface-subtle, #f8fafc); }
+.calendarAdmin .calendarAdmin-search { align-items: end; justify-content: start; gap: .75rem; margin-bottom: 1.5rem; }
+.calendarAdmin .calendarAdmin-search > label { display: grid; gap: .4rem; width: min(100%, 24rem); font-size: .8rem; }
+.calendarAdmin .calendarAdmin-search > .webadminAction--primary { margin-left: auto; }
+.calendarAdmin .calendarAdmin-list { border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); }
+.calendarAdmin .calendarAdmin-list table { min-width: 38rem; }
+.calendarAdmin .calendarAdmin-list--empty table { min-width: 0; }
+.calendarAdmin .calendarAdmin-list--empty thead { display: none; }
+.calendarAdmin .calendarAdmin-list th { background: var(--ls-webadmin-surface-subtle, #f8fafc); color: var(--ls-webadmin-muted, #68758b); font-size: .73rem; text-transform: uppercase; letter-spacing: .055em; padding: .9rem 1rem; }
+.calendarAdmin .calendarAdmin-list td { padding: 1.2rem 1rem; }
+.calendarAdmin .calendarAdmin-list tbody tr:last-child td { border-bottom: 0; }
+.calendarAdmin .calendarAdmin-list tbody tr:hover { background: var(--ls-webadmin-surface-subtle, #f8fafc); }
+.calendarAdmin .calendarAdmin-eventTitle { display: inline-block; font-weight: 700; color: var(--ls-webadmin-text, #182235); text-decoration: none; line-height: 1.45; }
+.calendarAdmin .calendarAdmin-eventTitle:hover { color: var(--ls-webadmin-accent, #245eb4); text-decoration: underline; }
+.calendarAdmin .calendarAdmin-eventMeta { display: block; color: var(--ls-webadmin-muted, #68758b); font-size: .75rem; margin-top: .35rem; }
+.calendarAdmin .calendarAdmin-date { font-size: .88rem; font-weight: 600; white-space: nowrap; }
+.calendarAdmin .calendarAdmin-rowAction { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; font-weight: 650; color: var(--ls-webadmin-accent, #245eb4); text-decoration: none; white-space: nowrap; }
+.calendarAdmin .calendarAdmin-badge { display: inline-flex; align-items: center; width: fit-content; padding: .3rem .65rem; border-radius: 999px; font-size: .72rem; font-weight: 700; line-height: 1.5; background: var(--ls-webadmin-surface-subtle, #f8fafc); color: var(--ls-webadmin-muted, #68758b); }
+.calendarAdmin .calendarAdmin-badge--published { color: #216747; background: #eaf6ef; }
+.calendarAdmin .calendarAdmin-badge--draft { color: #52627e; background: #edf1f7; }
+.calendarAdmin .calendarAdmin-badge--cancelled { color: #a23b45; background: #fff0f2; }
+.calendarAdmin .calendarAdmin-badge--archived { color: #785421; background: #fff6e8; }
+.calendarAdmin .calendarAdmin-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 1rem; padding-top: 1.4rem; font-size: .82rem; color: var(--ls-webadmin-muted, #68758b); }
+.calendarAdmin .calendarAdmin-pagination a { font-weight: 600; color: var(--ls-webadmin-accent, #245eb4); text-decoration: none; }
+.calendarAdmin .calendarAdmin-empty { padding: 2.5rem 1.25rem; color: var(--ls-webadmin-muted, #68758b); text-align: center; }
+.calendarAdmin .calendarAdmin-empty strong { display: block; color: var(--ls-webadmin-text, #182235); margin-bottom: .5rem; }
+.calendarAdmin .calendarAdmin-empty p { margin: 0; }
+.calendarAdmin .calendarAdmin-editorContext { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.calendarAdmin .calendarAdmin-textAction { color: var(--ls-webadmin-accent, #245eb4); font-size: .8rem; font-weight: 650; text-decoration: none; }
+.calendarAdmin button.calendarAdmin-textAction { min-height: 2.25rem; padding: .35rem 0; border: 0; border-radius: .25rem; background: transparent; text-align: start; justify-self: start; }
+.calendarAdmin .calendarAdmin-textAction:hover { text-decoration: underline; }
+.calendarAdmin form[data-calendar-event-form] > fieldset { min-width: 0; display: grid; gap: var(--calendar-gap); padding: 0; border: 0; background: transparent; }
+.calendarAdmin .calendarAdmin-editorLayout,
+.calendarAdmin .calendarAdmin-editorMain { display: grid; align-items: start; gap: var(--calendar-gap); min-width: 0; }
+.calendarAdmin .calendarAdmin-editorSide { display: grid; align-items: start; gap: var(--calendar-gap); grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); min-width: 0; }
+.calendarAdmin .calendarAdmin-editorLayout > *,
+.calendarAdmin .calendarAdmin-editorSide > *,
+.calendarAdmin .calendarAdmin-editorMain > * { min-width: 0; }
+.calendarAdmin .calendarAdmin-editorGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1.15rem; align-items: start; }
+.calendarAdmin .calendarAdmin-field { gap: .5rem; }
+.calendarAdmin .calendarAdmin-field > label,
+.calendarAdmin .calendarAdmin-field > label > select,
+.calendarAdmin label { font-size: .84rem; }
+.calendarAdmin :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { min-height: 2.9rem; border-color: var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); font-size: .9rem; font-weight: 400; padding: .75rem .85rem; }
+.calendarAdmin :is(input, select, textarea):hover { border-color: #b8c6d9; }
+.calendarAdmin :is(input, select, textarea):focus { border-color: var(--ls-webadmin-accent, #245eb4); }
+.calendarAdmin input[readonly] { color: var(--ls-webadmin-muted, #68758b); background: var(--ls-webadmin-surface-subtle, #f8fafc); }
+.calendarAdmin .calendarAdmin-locale { border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); overflow: hidden; margin-top: 1rem; }
+.calendarAdmin .calendarAdmin-locale > summary,
+.calendarAdmin .calendarAdmin-recurrencePanel > summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; list-style: none; cursor: pointer; padding: 1.1rem 1.25rem; background: var(--ls-webadmin-surface-subtle, #f8fafc); }
+.calendarAdmin .calendarAdmin-locale > summary::-webkit-details-marker,
+.calendarAdmin .calendarAdmin-recurrencePanel > summary::-webkit-details-marker { display: none; }
+.calendarAdmin .calendarAdmin-locale > summary strong,
+.calendarAdmin .calendarAdmin-recurrencePanel > summary strong { display: block; font-size: .9rem; }
+.calendarAdmin .calendarAdmin-locale > summary small,
+.calendarAdmin .calendarAdmin-recurrencePanel > summary small { display: block; color: var(--ls-webadmin-muted, #68758b); font-size: .75rem; font-weight: 400; margin-top: .2rem; }
+.calendarAdmin .calendarAdmin-localeCode { color: var(--ls-webadmin-accent, #245eb4); font-size: .72rem; font-weight: 700; padding: .3rem .5rem; background: var(--ls-webadmin-accent-soft, #eaf1ff); border-radius: .35rem; }
+.calendarAdmin .calendarAdmin-localeBody { display: grid; gap: 1.15rem; padding: 1.25rem; }
+.calendarAdmin .calendarAdmin-localeBody > p { margin: 0; }
+.calendarAdmin .calendarAdmin-locale textarea { min-height: 16rem; padding: 1rem; line-height: 1.75; }
+.calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact) { display: grid; gap: 1rem; min-width: 0; padding-top: .9rem; border-top: 1px solid var(--ls-webadmin-border, #dfe5ee); }
+.calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact) > summary { cursor: pointer; font-size: .8rem; font-weight: 650; color: var(--ls-webadmin-text, #182235); }
+.calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact) > summary span { display: inline; color: var(--ls-webadmin-muted, #68758b); font-weight: 400; margin-left: .35rem; font-size: .73rem; overflow-wrap: anywhere; }
+.calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact)[open] > summary { margin-bottom: .8rem; }
+.calendarAdmin .calendarAdmin-check { display: flex; align-items: center; gap: .75rem; min-height: 4.75rem; padding: .75rem 1rem; border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); background: var(--ls-webadmin-surface-subtle, #f8fafc); }
+.calendarAdmin .calendarAdmin-check input { flex-shrink: 0; accent-color: var(--ls-webadmin-accent, #245eb4); }
+.calendarAdmin .calendarAdmin-check small { display: block; font-weight: 400; font-size: .74rem; margin-top: .2rem; }
+.calendarAdmin .calendarAdmin-schedule > .calendarAdmin-help { margin-block: .5rem 1.25rem; }
+.calendarAdmin .calendarAdmin-recurrencePanel { min-width: 0; border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius, 1rem); background: var(--ls-webadmin-surface-strong, #fff); overflow: hidden; box-shadow: var(--ls-webadmin-card-shadow, 0 4px 20px rgb(24 34 53 / 4%)); }
+.calendarAdmin .calendarAdmin-recurrencePanel .calendarAdmin-recurrence { border: 0; border-radius: 0; padding: clamp(1.25rem, 2.6vw, 2rem); }
+.calendarAdmin .calendarAdmin-recurrencePanel [data-calendar-weekdays] { gap: .6rem; padding-block: .5rem; }
+.calendarAdmin .calendarAdmin-recurrencePanel [data-calendar-weekdays] > span { flex-basis: 100%; font-size: .8rem; font-weight: 650; }
+.calendarAdmin .calendarAdmin-recurrencePanel [data-calendar-weekdays] label { padding: .5rem .6rem; background: var(--ls-webadmin-surface-subtle, #f8fafc); border-radius: .5rem; font-size: .76rem; }
+.calendarAdmin .calendarAdmin-coverPreview { display: grid; place-items: center; align-content: center; min-height: 10rem; padding: 1rem; border: 1px dashed var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); background: var(--ls-webadmin-surface-subtle, #f8fafc); color: var(--ls-webadmin-muted, #68758b); text-align: center; }
+.calendarAdmin .calendarAdmin-coverPreview > span { font-size: 2rem; line-height: 1; font-weight: 300; margin-block: .75rem; }
+.calendarAdmin .calendarAdmin-coverPreview > p { margin: .5rem 0; font-size: .75rem; }
+.calendarAdmin .calendarAdmin-coverPreview img { width: 100%; max-height: 14rem; object-fit: cover; border-radius: .4rem; }
+.calendarAdmin .calendarAdmin-mediaActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
+.calendarAdmin .calendarAdmin-mediaActions > button { font-size: .78rem; }
+.calendarAdmin .calendarAdmin-previewLink { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-top: .5rem; font-size: .8rem; color: var(--ls-webadmin-accent, #245eb4); font-weight: 650; text-decoration: none; }
+.calendarAdmin .calendarAdmin-publication,
+.calendarAdmin .calendarAdmin-cover,
+.calendarAdmin .calendarAdmin-classification,
+.calendarAdmin .calendarAdmin-location { display: grid; gap: 1rem; }
+.calendarAdmin .calendarAdmin-classification select[multiple] { min-height: 8rem; }
+.calendarAdmin .calendarAdmin-publication p,
+.calendarAdmin .calendarAdmin-cover p,
+.calendarAdmin .calendarAdmin-classification p,
+.calendarAdmin .calendarAdmin-location p { margin: 0; }
+.calendarAdmin .calendarAdmin-saveBar { position: sticky; bottom: .75rem; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .9rem 1rem; border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius, 1rem); background: var(--ls-webadmin-surface-strong, #fff); box-shadow: 0 8px 30px rgb(24 34 53 / 10%); }
+.calendarAdmin .calendarAdmin-saveBar > div { min-width: 0; }
+.calendarAdmin .calendarAdmin-saveBar strong { display: block; font-size: .75rem; }
+.calendarAdmin .calendarAdmin-saveBar p { display: none; margin: .2rem 0 0; font-size: .75rem; }
+.calendarAdmin .calendarAdmin-saveBar button { flex-shrink: 0; }
+.calendarAdmin .calendarAdmin-eventStatus:empty { display: none; }
+.calendarAdmin .calendarAdmin-eventStatus:not(:empty) { padding: 1rem 1.25rem; border-radius: var(--ls-webadmin-radius-sm, .65rem); border: 1px solid var(--ls-webadmin-border, #dfe5ee); background: var(--ls-webadmin-accent-soft, #eaf1ff); }
+.calendarAdmin .calendarAdmin-readOnly { border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); background: var(--ls-webadmin-accent-soft, #eaf1ff); padding: 1rem 1.25rem; }
+.calendarAdmin .calendarAdmin-directoryList { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.calendarAdmin .calendarAdmin-directoryList a { display: flex; align-items: center; gap: .75rem; padding: 1rem; border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); color: var(--ls-webadmin-text, #182235); font-size: .87rem; font-weight: 650; text-decoration: none; }
+.calendarAdmin .calendarAdmin-directoryList a:hover { border-color: #b8c6d9; background: var(--ls-webadmin-surface-subtle, #f8fafc); }
+.calendarAdmin .calendarAdmin-directoryArrow { margin-left: auto; color: var(--ls-webadmin-muted, #68758b); }
+.calendarAdmin .calendarAdmin-categoryColor { width: .85rem; height: .85rem; flex-shrink: 0; }
+.calendarAdmin .calendarAdmin-categoryChoices { display: grid; gap: .55rem; min-width: 0; }
+.calendarAdmin .calendarAdmin-categoryChoices label { display: flex; align-items: center; gap: .6rem; padding: .7rem .8rem; border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: .5rem; font-weight: 500; cursor: pointer; background: var(--ls-webadmin-surface-strong, #fff); }
+.calendarAdmin .calendarAdmin-categoryChoices label:has(input:checked) { border-color: var(--ls-webadmin-accent, #245eb4); background: var(--ls-webadmin-accent-soft, #eaf1ff); color: var(--ls-webadmin-accent, #245eb4); }
+.calendarAdmin .calendarAdmin-categoryChoices label:has(input:disabled) { cursor: default; opacity: .8; }
+.calendarAdmin .calendarAdmin-categoryChoices :is(input,svg) { flex-shrink: 0; }
+.calendarAdmin .calendarAdmin-categoryChoices input { accent-color: var(--ls-webadmin-accent, #245eb4); }
+.calendarAdmin .calendarAdmin-categoryChoices svg { width: .75rem; height: .75rem; }
+.calendarAdmin .calendarAdmin-categoryChoices span { min-width: 0; overflow-wrap: anywhere; }
+.calendarAdmin .calendarAdmin-categoryChoices[aria-invalid="true"] { outline: 1px solid var(--ls-webadmin-danger, #bf3f4b); outline-offset: .3rem; border-radius: .5rem; }
+.calendarAdmin .calendarAdmin-directories { align-items: start; }
+.calendarAdmin .calendarAdmin-directoryEditor > h2 { margin-bottom: 1.5rem; }
+.calendarAdmin :is(summary, .calendarAdmin-list):focus-visible { outline: 3px solid var(--ls-webadmin-focus, #90b4ef); outline-offset: 4px; }
+@container calendarAdmin (min-width: 60rem) {
+    .calendarAdmin .calendarAdmin-editorLayout { grid-template-columns: minmax(0, 1fr) minmax(18rem, 21rem); }
+    .calendarAdmin .calendarAdmin-editorSide { grid-template-columns: minmax(0, 1fr); }
+}
+@container calendarAdmin (min-width: 40rem) {
+    .calendarAdmin .calendarAdmin-saveBar { padding: 1rem 1.25rem; gap: 1rem; }
+    .calendarAdmin .calendarAdmin-saveBar strong { font-size: .85rem; }
+    .calendarAdmin .calendarAdmin-saveBar p { display: block; }
+}

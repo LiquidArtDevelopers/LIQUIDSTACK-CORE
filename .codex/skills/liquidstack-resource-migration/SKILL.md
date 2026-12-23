@@ -64,6 +64,29 @@ Definir:
 - clases/variantes
 - dependencias JS y ciclo de limpieza
 
+### Edición en línea obligatoria
+
+Todos los recursos nuevos o ampliados, desde su desarrollo en laboratorio,
+deben poder editar su contenido con el editor en línea nativo. Es parte de la
+mochila y del criterio de cierre, no una mejora pendiente para después.
+
+- Declarar bindings estables y objetos `data-lang` para textos, enlaces e
+  imágenes, con las propiedades que usa realmente cada unidad editable.
+- Conservar el gesto del editor: overlays, enlaces, GSAP, clones y contenido
+  condicional no deben impedir seleccionar y editar el original correcto.
+- Editar la fuente autorizada: JSON/archivo en modo código o definición en
+  Admin en modo gestionado, sin crear otra copia de contenido. La misma
+  revisión y permisos aplican al editor en línea y al gestor.
+- Los años y otros valores derivados se editan mediante su plantilla o sus
+  datos de origen; preservar sus marcadores y no guardar como copy fijo el
+  valor calculado, los valores escritos por visitantes o tokens de sesión.
+- Probar abrir, guardar, recargar y cambiar de idioma con items variables y
+  tras reinicializar el recurso. Comprobar persistencia en la fuente correcta,
+  errores recuperables y edición mediante el gesto nativo en navegador real.
+- Si se necesita ampliar el editor o su endpoint, incluir runtime, backend,
+  traducciones y regresiones en el mismo lote; no dar el recurso por completo
+  hasta validar también esa integración.
+
 ### Mapa de ficheros
 
 Copiar o adaptar:

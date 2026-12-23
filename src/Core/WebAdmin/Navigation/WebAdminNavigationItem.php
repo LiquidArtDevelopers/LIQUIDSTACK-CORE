@@ -8,17 +8,24 @@ use InvalidArgumentException;
 
 final class WebAdminNavigationItem
 {
+    private readonly string $capabilityOwner;
     public function __construct(
         private readonly string $module,
         private readonly string $label,
         private readonly string $suffix,
-        private readonly string $requiredCapability
+        private readonly string $requiredCapability,
+        ?string $capabilityOwner = null
     ) {
         if (preg_match('/\A[a-z][a-z0-9-]*\z/', $module) !== 1) {
             throw new InvalidArgumentException(
                 'Invalid WebAdmin navigation module.'
             );
         }
+        $capabilityOwner ??= $module;
+        if (preg_match('/\A[a-z][a-z0-9-]*\z/', $capabilityOwner) !== 1) {
+            throw new InvalidArgumentException('Invalid WebAdmin navigation capability owner.');
+        }
+        $this->capabilityOwner = $capabilityOwner;
         if (
             $label === ''
             || $label !== trim($label)
@@ -46,7 +53,7 @@ final class WebAdminNavigationItem
                 '/\A[a-z][a-z0-9_.-]{2,127}\z/',
                 $requiredCapability
             ) !== 1
-            || !str_starts_with($requiredCapability, $module . '.')
+            || !str_starts_with($requiredCapability, $capabilityOwner . '.')
         ) {
             throw new InvalidArgumentException(
                 'Invalid WebAdmin navigation capability.'
@@ -74,11 +81,14 @@ final class WebAdminNavigationItem
         return $this->requiredCapability;
     }
 
+    public function capabilityOwner(): string { return $this->capabilityOwner; }
+
     public function equals(self $other): bool
     {
         return $this->module === $other->module
             && $this->label === $other->label
             && $this->suffix === $other->suffix
-            && $this->requiredCapability === $other->requiredCapability;
+            && $this->requiredCapability === $other->requiredCapability
+            && $this->capabilityOwner === $other->capabilityOwner;
     }
 }

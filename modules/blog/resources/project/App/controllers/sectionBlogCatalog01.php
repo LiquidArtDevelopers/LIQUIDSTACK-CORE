@@ -11,6 +11,8 @@ declare(strict_types=1);
  * controladores LiquidStack. Como esta raiz ya aporta la seccion y su heading,
  * rechaza slots que intenten introducir otra `section` o `nav`; los recursos
  * hijos deben ser modulos de raiz neutra.
+ * reactive_language=true opta por reemplazar solo este compositor mediante
+ * el SSR del idioma destino; el entrypoint debe disponer/reiniciar sus widgets.
  */
 function controller_sectionBlogCatalog01(
     int $i = 0,
@@ -101,6 +103,9 @@ function controller_sectionBlogCatalog01(
 
     return render('App/templates/_sectionBlogCatalog01.html', [
         '{heading-id}' => $headingId,
+        '{language-ssr-attributes}' => ($params['reactive_language'] ?? false) === true
+            ? ' data-language-ssr-region'
+            : '',
         '{header-primary}' => '<h' . $headerLevel . ' id="' . $headingId
             . '"' . $languageAttribute . '>' . $escape($headerText)
             . '</h' . $headerLevel . '>',

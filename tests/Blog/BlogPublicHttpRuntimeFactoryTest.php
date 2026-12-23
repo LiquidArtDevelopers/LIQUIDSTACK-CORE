@@ -168,6 +168,7 @@ final class BlogPublicHttpRuntimeFactoryTest extends TestCase
             <<<'PHP'
 <?php
 return [
+    'private_cache' => true,
     'security_sources' => [
         'script' => ['https://webda.eus'],
         'style' => ['https://webda.eus'],
@@ -251,6 +252,7 @@ PHP
         self::assertStringContainsString('where 1 = 0', $factorySql);
 
         self::assertSame('/blog', $runtime->config()->publicPath('es'));
+        self::assertTrue($runtime->publicShellPrivateCache());
         self::assertSame('https://example.test', $runtime->origin()->value());
         self::assertSame([], $runtime->service()->listPosts());
         self::assertSame('liquidstack', $receivedConnection);

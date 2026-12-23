@@ -88,6 +88,7 @@ final class MigrationDatabasePlanner
                     $migration->id()
                 );
             } elseif (!$this->hasValidRuntimeSql(
+                $pdo,
                 $migration,
                 $scope,
                 $driver
@@ -141,6 +142,9 @@ final class MigrationDatabasePlanner
                 } else {
                     $status = 'applied';
                 }
+            } elseif (($readinessIssues=$this->readinessIssues($pdo,$migration,$scope))!==[]) {
+                $status='preflight_failed';
+                $blockers[]=$this->blocker($readinessIssues[0],$module,$migration->id());
             } elseif (!$this->preconditionIsSatisfied(
                 $pdo,
                 $migration,
@@ -354,9 +358,11 @@ final class MigrationDatabasePlanner
             || $migration->isTransactionalFor($driver)
             || !$migration->isRetrySafe()
             || !$migration->isExecutableFor($driver)
-            || !$this->hasValidRuntimeSql($migration, $scope, $driver)
+            || !$this->hasValidRuntimeSql($pdo, $migration, $scope, $driver)
             || !$this->preconditionIsSatisfied($pdo, $migration, $scope)
-            || !$this->postconditionIsSatisfied($pdo, $migration, $scope)
+            || $this->readinessIssues($pdo,$migration,$scope)!==[]
+            || (!$this->postconditionIsSatisfied($pdo, $migration, $scope)
+                && !$this->resumptionIsSatisfied($pdo, $migration, $scope))
         ) {
             return false;
         }
@@ -398,15 +404,28 @@ final class MigrationDatabasePlanner
     }
 
     private function hasValidRuntimeSql(
+        PDO $pdo,
         MigrationDefinition $migration,
         MigrationScope $scope,
         string $driver
     ): bool {
         try {
-            return $migration->statementsFor($driver, $scope) !== [];
+            return $migration->runtimeContractIsValidFor($driver, $scope);
         } catch (\Throwable) {
             return false;
         }
+    }
+
+    private function resumptionIsSatisfied(PDO $pdo, MigrationDefinition $migration, MigrationScope $scope): bool
+    {
+        try { return $migration->resumptionVerifier()?->canResume($pdo,$scope)===true; }
+        catch(\Throwable) { return false; }
+    }
+
+    private function readinessIssues(PDO $pdo, MigrationDefinition $migration, MigrationScope $scope): array
+    {
+        try { return $migration->resumptionVerifier()?->preflightIssueCodes($pdo,$scope)??[]; }
+        catch(\Throwable) { return ['migration.schema_preflight_unavailable']; }
     }
 
     private function postconditionIsSatisfied(

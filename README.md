@@ -10,6 +10,10 @@ Centraliza:
 - Dependencias frontend minimas del core (`package.core.json`).
 - Configuracion y skills base para agentes (`.codex`).
 
+## Novedades de 1.37
+
+[Guía de adopción](docs/adopcion-1.37.md) con los dieciocho recursos, el editor en línea, las rutas de Forms, las migraciones de WebAdmin y la selección independiente de Accounts.
+
 ## Trabajar y publicar cambios en CORE
 
 Este README pertenece exclusivamente al repositorio `liquidstack/core`.

@@ -222,6 +222,12 @@ controller('nombre', $index, [
 
 ### Editor inline
 
+Todo recurso nuevo o ampliado debe incluir edición en línea desde el
+laboratorio. Es un requisito de cierre: abrir, guardar, recargar, cambiar de
+idioma y reinicializar con el gesto nativo, persistiendo en su fuente real.
+Aplicar también el contrato obligatorio de la skill
+`liquidstack-resource-migration`; no dejar esta capacidad para la promoción.
+
 - Colocar `data-lang` en el elemento editable o en su unidad interactiva
   inmediata, y comprobar que overlays o pseudoelementos no bloquean el gesto
   del editor.

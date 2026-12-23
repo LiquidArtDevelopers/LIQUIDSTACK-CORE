@@ -46,7 +46,7 @@ final class WebAdminShellAssetContractTest extends TestCase
             $this->css
         );
         self::assertMatchesRegularExpression(
-            "/@media \(min-width: 64rem\)[\s\S]*"
+            "/@media \(min-width: 80rem\)[\s\S]*"
                 . "\[data-webadmin-shell-bound='true'\][^{]*"
                 . '\.webadminShell-drawerClose \{\s*display: none;/s',
             $this->css
@@ -92,7 +92,7 @@ final class WebAdminShellAssetContractTest extends TestCase
         }
     }
 
-    public function testDrawerTogglesRemainVisibleAsAccessibleEdgeTabs(): void
+    public function testDrawerTogglesRemainAccessibleInsideTheTopbar(): void
     {
         foreach ([
             "button.dataset.webadminToggleState = open ? 'open' : 'closed'",
@@ -109,10 +109,8 @@ final class WebAdminShellAssetContractTest extends TestCase
         foreach ([
             '--ls-webadmin-sidebar-edge:',
             '--ls-webadmin-inspector-edge:',
-            ".webadminShell[data-webadmin-sidebar-open='true']",
-            ".webadminShell[data-webadmin-inspector-open='true']",
-            'inset-inline-start: var(--ls-webadmin-sidebar-edge);',
-            'inset-inline-end: var(--ls-webadmin-inspector-edge);',
+            'position: static;',
+            '.webadmin .webadminShell-backdrop[hidden]',
             '.webadmin .webadminShell-toggleIcon {',
             '.webadmin .webadminShell-visuallyHidden {',
             '@media (max-width: 20rem)',
@@ -120,6 +118,64 @@ final class WebAdminShellAssetContractTest extends TestCase
         ] as $contract) {
             self::assertStringContainsString($contract, $this->css);
         }
+        self::assertStringNotContainsString('inset-inline-start: var(--ls-webadmin-sidebar-edge);', $this->css);
+        self::assertStringNotContainsString('inset-inline-end: var(--ls-webadmin-inspector-edge);', $this->css);
+        foreach (['syncShellOverlay()', "main.setAttribute('inert', '')", "backdrop.addEventListener('click'", "event.key === 'Tab'", 'dialog[open]'] as $contract) {
+            self::assertStringContainsString($contract, $this->javascript);
+        }
+    }
+
+    public function testHiddenDrawerLabelsAndBlogHeadingKeepTheirAccessibleClippedBox(): void
+    {
+        self::assertSame(1, preg_match(
+            '/\.webadmin \.webadminShell-visuallyHidden\s*\{([^}]+)\}/s',
+            $this->css,
+            $matches
+        ));
+        foreach ([
+            'width: 1px;', 'height: 1px;', 'margin: -1px;',
+            'position: absolute;', 'inset-block-start: 0;',
+            'inset-inline-start: 0;', 'overflow: hidden;',
+            'clip: rect(0 0 0 0);', 'clip-path: inset(50%);',
+        ] as $declaration) {
+            self::assertStringContainsString($declaration, $matches[1]);
+        }
+        self::assertDoesNotMatchRegularExpression(
+            '/(?:display:\s*none|visibility:\s*hidden)/',
+            $matches[1]
+        );
+
+        // The Blog editor shares this helper for its semantic H1; it must
+        // remain available alongside both drawer labels to assistive tools.
+        $html = (new WebAdminShellRenderer())->render(
+            'Editor',
+            '<article aria-labelledby="blog-editor-title">'
+                . '<h1 id="blog-editor-title" class="webadminShell-visuallyHidden">'
+                . 'Editor visual del Blog</h1></article>',
+            new WebAdminShellContext(
+                '/admin', 'csrf', '/blog/editor', false, [],
+                '<section><h2>Herramientas</h2></section>'
+            )
+        );
+        $document = new \DOMDocument();
+        self::assertTrue($document->loadHTML(
+            $html,
+            LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING
+        ));
+        $xpath = new \DOMXPath($document);
+        $labels = $xpath->query('//button/span[@data-webadmin-toggle-label]');
+        self::assertCount(2, $labels);
+        foreach ($labels as $label) {
+            self::assertSame('webadminShell-visuallyHidden', $label->getAttribute('class'));
+            self::assertFalse($label->hasAttribute('aria-hidden'));
+            self::assertNotSame('', trim($label->textContent));
+            self::assertSame($label->textContent, $label->parentNode->getAttribute('aria-label'));
+        }
+        $headings = $xpath->query('//main//h1[@id="blog-editor-title"]');
+        self::assertCount(1, $headings);
+        self::assertSame('webadminShell-visuallyHidden', $headings[0]->getAttribute('class'));
+        self::assertFalse($headings[0]->hasAttribute('aria-hidden'));
+        self::assertSame('Editor visual del Blog', $headings[0]->textContent);
     }
 
     public function testShellNavigationRemainsInOneColumnOnDesktop(): void
@@ -256,10 +312,11 @@ final class WebAdminShellAssetContractTest extends TestCase
             self::assertStringContainsString($contract, $this->css);
         }
 
-        self::assertDoesNotMatchRegularExpression(
-            '/border-(?:left|inline-start)\s*:/',
-            $this->css
-        );
+        // Structural shell separators are permitted; media cards themselves
+        // must never acquire decorative lateral status strips.
+        preg_match_all('/\.webadmin \.webadminMedia[^{}]*\{[^}]*\}/s', $this->css, $mediaRules);
+        self::assertNotEmpty($mediaRules[0]);
+        self::assertDoesNotMatchRegularExpression('/border-(?:left|inline-start)\s*:/', implode("\n", $mediaRules[0]));
         self::assertStringNotContainsString(
             '.webadminMedia::before',
             $this->css

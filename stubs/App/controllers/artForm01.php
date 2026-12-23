@@ -13,10 +13,23 @@
 function controller_artForm01(int $i = 0, array $params = []): string
 {
     $pad = sprintf('%02d', $i);
-    $loader = controller('moduleLoader01', $i + 1);
     $headerLevels = resolve_header_levels($params, '{header-primary}', 3);
     $baseLevel    = $headerLevels['base'];
     $itemLevel    = $headerLevels['child'];
+    // Trusted resource slots let a consumer preserve its own form contract.
+    // The legacy form and its runtime remain the default for existing callers.
+    if (is_string($params['{form-slot}'] ?? null) && is_string($params['{details-slot}'] ?? null)) {
+        $vars = [
+            '{classVar}' => "artForm01_{$pad}_classVar",
+            '{header-primary}' => is_string($params['{header-primary}'] ?? null) ? $params['{header-primary}'] : '',
+            '{form-heading-slot}' => '', '{form-intro-slot}' => '',
+            '{details-heading-slot}' => '', '{details-intro-slot}' => '',
+            '{form-slot}' => '<div class="grid3">' . $params['{form-slot}'] . '</div>',
+            '{details-slot}' => '<div class="grid6">' . $params['{details-slot}'] . '</div>',
+        ];
+        return render('App/templates/_artForm01.html', $vars);
+    }
+    $loader = controller('moduleLoader01', $i + 1);
     $vars = [
         '{classVar}'               => "artForm01_{$pad}_classVar",
         '{header-primary}'         => '<h' . $baseLevel . ' data-lang="artForm01_' . $pad . '_headerPrimary">' . $GLOBALS["artForm01_{$pad}_headerPrimary"]->text . '</h' . $baseLevel . '>',
@@ -98,6 +111,12 @@ function controller_artForm01(int $i = 0, array $params = []): string
         '{new-query-text}'         => $GLOBALS["artForm01_{$pad}_new_query"]->text,
     ];
     $vars = array_replace($vars, $params);
+    $vars['{form-heading-slot}'] = '<div class="grid1">' . $vars['{grid1-header-secondary}'] . '</div>';
+    $vars['{form-intro-slot}'] = '<p class="grid2" data-lang="' . $vars['{grid2-p-dl}'] . '">' . $vars['{grid2-p-text}'] . '</p>';
+    $vars['{details-heading-slot}'] = '<div class="grid4">' . $vars['{grid4-header-secondary}'] . '</div>';
+    $vars['{details-intro-slot}'] = '<p class="grid5" data-lang="' . $vars['{grid5-p-dl}'] . '">' . $vars['{grid5-p-text}'] . '</p>';
+    $vars['{form-slot}'] = render('App/templates/_artForm01LegacyForm.html', $vars);
+    $vars['{details-slot}'] = render('App/templates/_artForm01LegacyDetails.html', $vars);
     return render('App/templates/_artForm01.html', $vars);
 }
 ?>

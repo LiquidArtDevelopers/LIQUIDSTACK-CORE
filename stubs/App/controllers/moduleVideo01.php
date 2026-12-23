@@ -7,10 +7,17 @@
  * - YouTube usa fachada ligera; el iframe solo se crea al pulsar reproducir.
  * - Sin `type`, el proveedor se edita por idioma mediante la clave settings.
  * - Con `type => youtube|local`, PHP fija el proveedor y el editor no lo cambia.
+ * - `presentation => background` fija vídeo local decorativo con poster y
+ *   control de pausa propio; sin JavaScript no arranca la reproducción.
  */
 function controller_moduleVideo01(int $i = 0, array $params = []): string
 {
     $pad = sprintf('%02d', $i);
+    $isBackground = ($params['presentation'] ?? '') === 'background';
+    unset($params['presentation']);
+    if ($isBackground) {
+        $params['type'] = 'local';
+    }
 
     $hasTypeOverride = array_key_exists('type', $params);
     $requestedType = strtolower(trim((string) ($params['type'] ?? 'youtube')));
@@ -230,9 +237,9 @@ function controller_moduleVideo01(int $i = 0, array $params = []): string
 
     $youtube = $readEntry($youtubeKey, $youtubeFallback);
     $consent = $readEntry($consentKey, $consentFallback);
-    $video   = $readEntry($videoKey, 'moduleVideo01_01_video');
-    $webm    = $readEntry($webmKey, 'moduleVideo01_01_webm');
-    $mp4     = $readEntry($mp4Key, 'moduleVideo01_01_mp4');
+    $video   = $isBackground ? ($GLOBALS[$videoKey] ?? null) : $readEntry($videoKey, 'moduleVideo01_01_video');
+    $webm    = $isBackground ? ($GLOBALS[$webmKey] ?? null) : $readEntry($webmKey, 'moduleVideo01_01_webm');
+    $mp4     = $isBackground ? ($GLOBALS[$mp4Key] ?? null) : $readEntry($mp4Key, 'moduleVideo01_01_mp4');
     $captions = $readEntry($captionKey, 'moduleVideo01_01_captions');
 
     $youtubeUrl   = $normalizeYoutubeUrl($readField($youtube, 'src'));
@@ -246,6 +253,58 @@ function controller_moduleVideo01(int $i = 0, array $params = []): string
     $webmUrl  = $localAssetUrl($readField($webm, 'src'), ['webm']);
     $mp4Url   = $localAssetUrl($readField($mp4, 'src'), ['mp4']);
     $trackUrl = $localAssetUrl($readField($captions, 'src'), ['vtt']);
+
+    if ($isBackground) {
+        $playKey = "moduleVideo01_{$pad}_play";
+        $pauseKey = "moduleVideo01_{$pad}_pause";
+        $playLabel = trim($readField($readEntry($playKey, 'moduleVideo01_00_play'), 'text'));
+        $pauseLabel = trim($readField($readEntry($pauseKey, 'moduleVideo01_00_pause'), 'text'));
+        if (($mp4Url === '' && $webmUrl === '') || $posterUrl === '' || $playLabel === '' || $pauseLabel === '') {
+            return '';
+        }
+
+        $videoId = 'moduleVideo01-video-' . $pad;
+        $sources = '';
+        foreach ([[$webmKey, $webmUrl, 'video/webm'], [$mp4Key, $mp4Url, 'video/mp4']] as [$sourceKey, $sourceUrl, $sourceType]) {
+            if ($sourceUrl === '' && !$devMode) continue;
+            $sources .= '<source data-lang="' . $escapeAttr($sourceKey) . '"'
+                . ($devMode ? ' data-inline-local-extensions="' . ($sourceType === 'video/webm' ? 'webm' : 'mp4') . '"' : '')
+                . ($sourceUrl === '' ? '' : ' src="' . $escapeAttr($sourceUrl) . '"') . ' type="' . $sourceType . '">';
+        }
+        $media = '<video class="moduleVideo01-video" id="' . $videoId . '"'
+            . ' data-module-video-local data-lang="' . $escapeAttr($videoKey) . '"'
+            . ($devMode ? ' data-inline-local-extensions="avif,gif,jpeg,jpg,png,webp"' : '')
+            . ' poster="' . $escapeAttr($posterUrl) . '"'
+            . ' title="' . $escapeAttr($readField($video, 'title')) . '"'
+            . ' muted loop playsinline preload="none" aria-hidden="true" tabindex="-1">'
+            . $sources . '</video>'
+            . '<button class="moduleVideo01-toggle" type="button" data-module-video-toggle hidden'
+            . ' aria-controls="' . $videoId . '" aria-pressed="false"'
+            . ' data-play-label="' . $escapeAttr($playLabel) . '"'
+            . ' data-pause-label="' . $escapeAttr($pauseLabel) . '"'
+            . ' data-play-key="' . $escapeAttr($playKey) . '"'
+            . ' data-pause-key="' . $escapeAttr($pauseKey) . '"'
+            . ' data-lang-format="text" data-lang="' . $escapeAttr($playKey) . '">' . $escapeAttr($playLabel) . '</button>';
+        if ($devMode) {
+            foreach (['play' => [$playKey, $playLabel], 'pause' => [$pauseKey, $pauseLabel]] as $kind => [$key, $text]) {
+                $media .= '<span hidden data-module-video-label="' . $kind . '" data-lang-format="text" data-lang="'
+                    . $escapeAttr($key) . '">' . $escapeAttr($text) . '</span>';
+            }
+        }
+
+        // Background presentation is a fixed local provider. Public replacements
+        // cannot override the validated media, accessibility or provider fields.
+        return render('App/templates/_moduleVideo01.html', [
+            '{classVar}' => "moduleVideo01_{$pad}_classVar",
+            '{type-class}' => 'moduleVideo01--local moduleVideo01--background',
+            '{video-type}' => 'local',
+            '{settings-attribute}' => '',
+            '{editor-attributes}' => $devMode ? ' data-inline-group' : '',
+            '{editor-handle}' => $devMode ? '<button type="button" class="moduleVideo01-editorHandle" aria-label="Editar vídeo con Control y doble clic">Editar vídeo · Ctrl + doble clic</button>' : '',
+            '{background-attributes}' => ' data-module-video-background',
+            '{media}' => $media,
+        ]);
+    }
 
     $trackKind = strtolower($readField($captions, 'kind'));
     if (!in_array(
@@ -403,6 +462,7 @@ function controller_moduleVideo01(int $i = 0, array $params = []): string
         '{video-type}'        => $escapeAttr($type),
         '{editor-attributes}' => $editorAttributes,
         '{editor-handle}'     => $editorHandle,
+        '{background-attributes}' => '',
         '{media}'             => $mediaHtml,
     ];
 

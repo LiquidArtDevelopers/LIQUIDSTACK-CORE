@@ -98,7 +98,7 @@ final class InstallerResourceSyncTest extends TestCase
             $updatedApacheConfig
         );
         self::assertStringContainsString(
-            'Integrada la política de revalidación',
+            'Integrada la política de caché de descubrimiento y documentos dinámicos',
             $this->io->getOutput()
         );
 
@@ -639,6 +639,17 @@ final class InstallerResourceSyncTest extends TestCase
         Installer::postUpdate($this->createEvent());
 
         self::assertSame($projectSniper, file_get_contents($sniperPath));
+    }
+
+    public function testResourceOnlySyncHonoursCustomControllerAndTemplateGroups(): void
+    {
+        $this->writeFile($this->projectRoot . '/App/controllers/footerInfo01.php', '<?php // local');
+        $this->writeFile($this->projectRoot . '/App/templates/_artSlider01.html', '<p>Local</p>');
+        Installer::syncResources($this->createEvent());
+        self::assertFileDoesNotExist($this->projectRoot . '/src/scss/resources/_footerInfo01.scss');
+        self::assertFileDoesNotExist($this->projectRoot . '/src/js/resources/_artSlider01.js');
+        self::assertFileDoesNotExist($this->projectRoot . '/App/controllers/artSlider01.php');
+        self::assertFileExists($this->projectRoot . '/src/scss/resources/_art02.scss');
     }
 
     public function testResourceSyncStopsSafelyWhenScssConfigIsMissing(): void

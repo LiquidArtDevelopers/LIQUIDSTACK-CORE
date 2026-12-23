@@ -1,0 +1,69 @@
+(() => {
+  if (window.__liquidAccountsAdminInstalled) return;
+  window.__liquidAccountsAdminInstalled = true;
+  let pending = false;
+  const feedback = (form, message, reloadUrl = null) => {
+    const region = form.querySelector('[data-accounts-admin-feedback]');
+    if (!(region instanceof HTMLElement)) return;
+    region.replaceChildren(document.createTextNode(message));
+    region.setAttribute('role', 'alert');
+    if (typeof reloadUrl === 'string' && reloadUrl.startsWith('/') && !reloadUrl.startsWith('//')) {
+      const link = document.createElement('a');
+      link.href = reloadUrl;
+      link.textContent = 'Cargar la versión guardada antes de continuar';
+      region.append(document.createElement('br'), link);
+    }
+    region.focus();
+  };
+  document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.matches('[data-accounts-admin-form]') || event.defaultPrevented || !window.fetch) return;
+    if (!form.checkValidity()) return;
+    event.preventDefault();
+    if (pending) {
+      feedback(form, 'Hay un guardado en curso. Espera a que termine antes de continuar.');
+      return;
+    }
+    const action = new URL(form.action, location.href);
+    if (action.origin !== location.origin || form.method.toLowerCase() !== 'post') return;
+    pending = true;
+    const buttons = Array.from(document.querySelectorAll('[data-accounts-admin-form] button[type="submit"]'));
+    const disabled = buttons.map((button) => button.disabled);
+    buttons.forEach((button) => { button.disabled = true; });
+    form.setAttribute('aria-busy', 'true');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120000);
+    try {
+      const body = new URLSearchParams();
+      for (const [key, value] of new FormData(form)) {
+        if (typeof value !== 'string') throw new Error('Invalid form');
+        body.append(key, value);
+      }
+      const response = await fetch(action.href, {
+        method: 'POST', body, credentials: 'same-origin', cache: 'no-store', redirect: 'error',
+        headers: { Accept: 'application/json', 'X-LiquidStack-Accounts-Admin': 'async', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+        signal: controller.signal,
+      });
+      if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Unexpected response');
+      const result = await response.json();
+      if (result.ok === true && typeof result.redirect_url === 'string') {
+        const target = new URL(result.redirect_url, location.href);
+        if (target.origin !== location.origin || !result.redirect_url.startsWith('/') || result.redirect_url.startsWith('//')) throw new Error('Invalid redirect');
+        location.assign(target.href);
+        return;
+      }
+      if (typeof result.csrf_token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(result.csrf_token)) {
+        const input = form.elements.namedItem('csrf');
+        if (input instanceof HTMLInputElement) input.value = result.csrf_token;
+      }
+      feedback(form, typeof result.message === 'string' && result.message.length <= 1500 ? result.message : 'No se han confirmado los cambios.', result.reload_url);
+    } catch {
+      feedback(form, 'No se ha podido confirmar el guardado. Conserva tus cambios y comprueba la versión guardada antes de volver a intentar la operación.');
+    } finally {
+      clearTimeout(timeout);
+      pending = false;
+      form.removeAttribute('aria-busy');
+      buttons.forEach((button, index) => { button.disabled = disabled[index]; });
+    }
+  });
+})();

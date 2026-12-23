@@ -13,6 +13,10 @@ final class SqlCheckExpressionCanonicalizerTest extends TestCase
     /** @return iterable<string, array{string, string}> */
     public static function equivalentExpressions(): iterable
     {
+        yield 'MySQL 8.4 escaped CHECK metadata' => [
+            "status IN (_utf8mb4\\'invited\\', _utf8mb4\\'Active\\')",
+            "statusin('invited','Active')",
+        ];
         yield 'MariaDB lcase and charset introducers' => [
             "(`slug` = LCASE(`slug`) AND `role` = _utf8mb4'image')",
             "and(slug=lower(slug),role='image')",
@@ -44,6 +48,32 @@ final class SqlCheckExpressionCanonicalizerTest extends TestCase
             $expected,
             SqlCheckExpressionCanonicalizer::canonicalize($expression)
         );
+    }
+
+    public function testEscapedDelimitersDoNotAllowArbitrarySqlRewriting(): void
+    {
+        $contract = SqlCheckExpressionCanonicalizer::canonicalize("status = 'active'");
+        foreach ([
+            "status = _utf8mb4\\'active'",
+            "status = _binary\\'active\\'",
+            "status = _utf8mb4\\'active\\' OR 1 = 1",
+            "status = _utf8mb4\\'Active\\'",
+            "status = _utf8mb4\\'act\\\\ive\\'",
+        ] as $invalid) {
+            self::assertNotSame($contract, SqlCheckExpressionCanonicalizer::canonicalize($invalid));
+        }
+    }
+
+    public function testByteLengthSynonymIsLimitedToMySqlFunctionCalls(): void
+    {
+        $bytes = SqlCheckExpressionCanonicalizer::canonicalizeMySql('OCTET_LENGTH(name) <= 255');
+        self::assertSame($bytes, SqlCheckExpressionCanonicalizer::canonicalizeMySql('LENGTH(name) <= 255'));
+        self::assertNotSame($bytes, SqlCheckExpressionCanonicalizer::canonicalizeMySql('CHAR_LENGTH(name) <= 255'));
+        self::assertNotSame($bytes, SqlCheckExpressionCanonicalizer::canonicalize('OCTET_LENGTH(name) <= 255'));
+        self::assertSame("tag='octet_length(name)'", SqlCheckExpressionCanonicalizer::canonicalizeMySql("tag = 'octet_length(name)'"));
+        self::assertSame("status='active'", SqlCheckExpressionCanonicalizer::canonicalizeMySql("status = _ascii\\'active\\'"));
+        self::assertNotSame("status='active'", SqlCheckExpressionCanonicalizer::canonicalizeMySql("status = _binary\\'active\\'"));
+        self::assertNotSame("status='active'", SqlCheckExpressionCanonicalizer::canonicalize("status = _ascii\\'active\\'"));
     }
 
     public function testRegexpLikeWithMatchFlagsFailsClosed(): void

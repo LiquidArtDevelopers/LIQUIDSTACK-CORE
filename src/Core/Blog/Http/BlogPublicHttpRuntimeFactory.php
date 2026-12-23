@@ -128,15 +128,16 @@ final class BlogPublicHttpRuntimeFactory implements
             $languages = $context->languages();
             $config = $this->configLoader->load(
                 $context->projectRoot(),
-                $languages
+                $languages,
+                $context->environment()
             );
-            $publicShellSecurityPolicy = BlogPublicShellSecurityConfig::fromProject(
+            $publicShellOptions = BlogPublicShellSecurityConfig::fromProject(
                 $context->projectRoot(),
                 BlogPublicShellDefaultSecurityPolicy::fromEnvironment(
                     $context->environment(),
                     $context->environmentIsUsable()
                 )
-            )->securityPolicy();
+            );
             $origin = BlogPublicOrigin::fromEnvironment(
                 $context->environment()
             );
@@ -370,7 +371,8 @@ final class BlogPublicHttpRuntimeFactory implements
                         : null
                 ),
                 $cardMediaRepository,
-                $publicShellSecurityPolicy
+                $publicShellOptions->securityPolicy(),
+                $publicShellOptions->privateCache()
             );
         } catch (BlogPublicHttpRuntimeException $exception) {
             throw $exception;

@@ -6,6 +6,8 @@ namespace Tests\WebAdmin;
 
 use App\Core\Modules\Blog\BlogMigrationProvider;
 use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\WebAdmin\WebAdminCalendarMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminFormsMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\WebAdmin\Bootstrap\BootstrapException;
 use App\Core\WebAdmin\Bootstrap\BootstrapInvitationResendResult;
@@ -241,6 +243,67 @@ final class WebAdminBootstrapServiceTest extends TestCase
             . "WHERE c.code = 'webadmin.media.delete' "
             . 'GROUP BY r.code ORDER BY r.code'
         )->fetchAll(PDO::FETCH_KEY_PAIR)));
+    }
+
+    public function testEditorialGrantsWorkForFreshAndAlreadyBootstrappedIdentities(): void
+    {
+        foreach ([false, true] as $existing) {
+            $pdo = $this->sqliteWithSchema();
+            $this->applyWebAdminMigration($pdo, '0005_webadmin_media_quarantine');
+            if ($existing) {
+                self::assertTrue($this->service($pdo)->bootstrap($this->environment())->changed());
+            }
+            $owners = static fn (): array => $pdo->query(
+                'SELECT user_id, role_id FROM ls_webadmin_user_roles ORDER BY user_id, role_id'
+            )->fetchAll();
+            $original = $owners();
+            foreach ([WebAdminCalendarMigrationProvider::ID, WebAdminFormsMigrationProvider::ID] as $step => $migration) {
+                $this->applyWebAdminMigration($pdo, $migration);
+                $result = $this->service($pdo)->bootstrap($existing || $step > 0 ? [] : $this->environment());
+                self::assertSame(!$existing && $step === 0, $result->changed());
+                if ($original === []) {
+                    $original = $owners();
+                }
+                self::assertCount(2, $original);
+                self::assertSame($original, $owners());
+                self::assertSame(2, $this->mutableCounts($pdo)['outbox']);
+                $grants = $pdo->query(
+                    'SELECT ur.user_id, COUNT(*) FROM ls_webadmin_user_roles ur '
+                    . 'JOIN ls_webadmin_role_capabilities rc ON ur.role_id=rc.role_id '
+                    . 'JOIN ls_webadmin_capabilities c ON c.id=rc.capability_id '
+                    . "WHERE c.code LIKE 'webadmin.calendar.%' OR c.code LIKE 'webadmin.forms.%' "
+                    . 'GROUP BY ur.user_id ORDER BY ur.user_id'
+                )->fetchAll(PDO::FETCH_KEY_PAIR);
+                self::assertSame(
+                    [$step === 0 ? 3 : 6, $step === 0 ? 3 : 6],
+                    array_map('intval', array_values($grants))
+                );
+            }
+        }
+    }
+
+    public function testEditorialBootstrapRejectsPartialSchemasAndPermissionDriftWithoutWriting(): void
+    {
+        foreach ([
+            "UPDATE ls_webadmin_capabilities SET label_key='wrong' WHERE code='webadmin.calendar.view'" => 'bootstrap.capability_incompatible',
+            "UPDATE ls_webadmin_capabilities SET is_delegable=0 WHERE code='webadmin.forms.manage'" => 'bootstrap.capability_incompatible',
+            "UPDATE ls_webadmin_capabilities SET module_id='other' WHERE code='webadmin.calendar.manage'" => 'bootstrap.capability_incompatible',
+            "DELETE FROM ls_webadmin_role_capabilities WHERE capability_id IN (SELECT id FROM ls_webadmin_capabilities WHERE code LIKE 'webadmin.forms.%')" => 'bootstrap.capability_incompatible',
+            'DROP TABLE ls_webadmin_forms_revs' => 'bootstrap.schema_not_ready',
+        ] as $mutation => $issue) {
+            $pdo = $this->sqliteWithSchema();
+            $this->applyWebAdminMigration($pdo, '0005_webadmin_media_quarantine');
+            $this->applyWebAdminMigration($pdo, WebAdminCalendarMigrationProvider::ID);
+            $this->applyWebAdminMigration($pdo, WebAdminFormsMigrationProvider::ID);
+            $pdo->exec($mutation);
+            $before = $this->mutableCounts($pdo);
+            $this->expectBootstrapFailure(
+                fn (): BootstrapResult => $this->service($pdo)->bootstrap($this->environment()),
+                $issue
+            );
+            self::assertSame($before, $this->mutableCounts($pdo));
+            self::assertSame('pending', $this->bootstrapState($pdo));
+        }
     }
 
     public function testAddingBlogAfterCompletedBootstrapGrantsProtectedAccounts(): void
@@ -1345,7 +1408,12 @@ final class WebAdminBootstrapServiceTest extends TestCase
             'webadmin',
             'ls_webadmin_'
         );
-        foreach (WebAdminMigrationProvider::migrations() as $migration) {
+        $provider = match ($migrationId) {
+            WebAdminCalendarMigrationProvider::ID => WebAdminCalendarMigrationProvider::class,
+            WebAdminFormsMigrationProvider::ID => WebAdminFormsMigrationProvider::class,
+            default => WebAdminMigrationProvider::class,
+        };
+        foreach ($provider::migrations() as $migration) {
             if ($migration->id() !== $migrationId) {
                 continue;
             }

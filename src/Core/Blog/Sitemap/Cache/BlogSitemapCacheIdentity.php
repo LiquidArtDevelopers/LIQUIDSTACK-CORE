@@ -11,7 +11,7 @@ use JsonException;
 
 final class BlogSitemapCacheIdentity
 {
-    public const CONTRACT_VERSION = 3;
+    public const CONTRACT_VERSION = 4;
     private const ENTRY_POLICY = 'published-indexable-v1';
 
     private function __construct(private readonly string $hash)
@@ -29,7 +29,8 @@ final class BlogSitemapCacheIdentity
                 'renderer' => BlogSitemapRenderer::CONTRACT_VERSION,
                 'entry_policy' => self::ENTRY_POLICY,
                 'origin' => $origin->value(),
-                'public_paths' => $config->publicPaths(),
+                'public_paths' => array_map($config->publicUrlPath(...), $config->publicPaths()),
+                'external_article_paths' => $config->externalArticlePaths()->toArray(),
                 'default_locale' => $config->defaultLocale(),
                 'sitemap_path' => $config->sitemapPath(),
                 'table_prefix' => $config->tablePrefix(),

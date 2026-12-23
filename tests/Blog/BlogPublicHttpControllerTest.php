@@ -412,6 +412,59 @@ PHP);
         }
     }
 
+    public function testProjectArticlePrivateCachePreservesNonceAndDoesNotAffectMediaOrSitemap(): void
+    {
+        $created = $this->service->createPost($this->actorGate(), 'es', $this->draft());
+        $this->service->publish($this->actorGate(), $created->postPublicId(), 'es', $created->lockVersion());
+        self::assertFalse($this->runtime->publicShellPrivateCache());
+        $view = tempnam(sys_get_temp_dir(), 'liquidstack-private-shell-');
+        self::assertIsString($view);
+        file_put_contents($view, <<<'PHP'
+<?php
+echo '<!doctype html><html><body><h1>'
+    . htmlspecialchars($blogArticle->h1(), ENT_QUOTES, 'UTF-8')
+    . '</h1><script nonce="'
+    . htmlspecialchars($blogArticleShell->nonce(), ENT_QUOTES, 'UTF-8')
+    . '">void 0;</script></body></html>';
+PHP);
+        $baselineSitemap = $this->controller->sitemap()->headers();
+        $mediaId = '77777777-7777-4777-8777-777777777777';
+        $baselineMedia = $this->controller->media($mediaId, 640, false);
+        try {
+            foreach ([false, true] as $privateCache) {
+                $policy = (new \App\Core\Blog\PublicShell\BlogPublicShellDefaultSecurityPolicy())
+                    ->withAdditionalSources(['script' => ['https://webda.eus']]);
+                $runtime = new BlogPublicHttpRuntime(
+                    $this->runtime->config(), $this->runtime->origin(), $this->service,
+                    publicShellSecurityPolicy: $policy,
+                    publicShellPrivateCache: $privateCache
+                );
+                self::assertSame($privateCache, $runtime->publicShellPrivateCache());
+                $controller = new BlogPublicHttpController($runtime, new BlogPublicHtmlRenderer($view));
+                $article = $controller->article('es', 'matrix');
+                self::assertNotNull($article);
+                self::assertSame(200, $article->status());
+                self::assertSame(
+                    $privateCache ? 'no-store, private' : 'no-cache, must-revalidate',
+                    $article->headers()['Cache-Control']
+                );
+                $csp = $article->headers()['Content-Security-Policy'];
+                self::assertStringContainsString('https://webda.eus', $csp);
+                self::assertSame(1, preg_match("/'nonce-([A-Za-z0-9_-]{32})'/", $csp, $nonce));
+                self::assertStringContainsString('<script nonce="' . $nonce[1] . '">', $article->body());
+                $head = $article->withoutBody();
+                self::assertSame('', $head->body());
+                self::assertSame($article->headers(), $head->headers());
+                self::assertSame($baselineSitemap, $controller->sitemap()->headers());
+                $media = $controller->media($mediaId, 640, false);
+                self::assertSame($baselineMedia->status(), $media->status());
+                self::assertSame($baselineMedia->headers(), $media->headers());
+            }
+        } finally {
+            @unlink($view);
+        }
+    }
+
     public function testRelatedReadFailureDoesNotHideThePublishedArticle(): void
     {
         $created = $this->service->createPost(

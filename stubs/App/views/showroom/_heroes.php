@@ -87,3 +87,21 @@ echo controller('moduleH1Type02', 0, [
 ]);
 ?>
 </section>
+
+<?php
+echo controller('heroSports01', 0, [
+    '{content}' => controller('moduleH1Type04', 10, [
+        'header_level' => 2,
+        '{a-button-primary}' => controller('moduleButtonType02', 10),
+    ]),
+    'object_position_x' => 'center',
+    'object_position_y' => 'top',
+]);
+echo controller('heroSports01', 1, [
+    'media' => 'video',
+    '{content}' => controller('moduleH1Type04', 10, [
+        'header_level' => 2,
+        '{a-button-primary}' => controller('moduleButtonType02', 10),
+    ]),
+]);
+?>

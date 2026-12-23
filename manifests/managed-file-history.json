@@ -2,6 +2,29 @@
     "schema": 1,
     "algorithm": "sha256-eol-lf-v1",
     "files": {
+        "modules/accounts/published/admin/accounts-admin.css": [
+            "sha256:e4ef6819e16be369bb5a84d55f14893328e85d90b7e4e3c13b722af679ff7651"
+        ],
+        "modules/accounts/published/admin/accounts-admin.js": [
+            "sha256:5e5b0cccbf4540157c79be2d941a3edbad477857d64dda8ba58e1dbc7bebe623",
+            "sha256:fba14615b79ba12491331a3b28463160fe37a28a456383ab8fdd496e57a9ec31"
+        ],
+        "modules/accounts/resources/project/App/app/_moduleAccountsLogin.php": [
+            "sha256:d9f5d1058b300909a98aead24bf12277a4a74d854c173132d9c188afdbf61c9d"
+        ],
+        "modules/accounts/resources/project/App/app/_moduleAccountsPage.php": [
+            "sha256:0414fe662c98783edf7ec18b87f89409ed814d0ea0b0a32edbf75fa7e6f3961d",
+            "sha256:dcc6165eb9ec1e352034d8fddc53393f03b638007e97f567f8d4236e63cd9888"
+        ],
+        "modules/accounts/resources/project/App/app/_moduleAccountsPrivate.php": [
+            "sha256:b80160d0002fe5bbe4076c176cc537300749378e1bdec838f0fd519704305e3b"
+        ],
+        "modules/accounts/resources/project/App/app/_moduleAccountsRecover.php": [
+            "sha256:0af385e6e1b0d488e5c18d401e7e0d1a32e555edb4c74f88d5f18f3e65cf17f3"
+        ],
+        "modules/accounts/resources/project/App/app/_moduleAccountsReset.php": [
+            "sha256:a0cad55dcffdac5483b17aaba9a5f5a17919450d5712c89fe0d6b25cd6718f70"
+        ],
         "modules/blog/published/assets/blog-admin-list.js": [
             "sha256:6492b2ed08db378c1e8deefa930c24dfaf6a170716ca554d72179b1348cc65e4",
             "sha256:9b58956d246732acdbdf464dfe3f2f57c8f8f9f04b483134db53ee52cb62c1a1",
@@ -22,6 +45,7 @@
             "sha256:7bc4b30a678c219d583d0cfb25e3868347e7b1fa6db518b0ec4773158e8c3123",
             "sha256:8392525368cbe5329af359d6cbdab24fbd46036734419a1049491b4629ad1746",
             "sha256:92a77523516d87cd0e88ed70484b2ae651758e0738f5a20a25178020ecb95999",
+            "sha256:b378f96ab5f601146737aeff83e9b61d478f097e93a1e07cc32884050fe4450d",
             "sha256:bab537f703103706f6e4e9feefc37a3ab01e3dbc01b80d1bd2db757b6c55ca7f",
             "sha256:baff29cfa103fe8c11ba4b2295c643985abcdce09e59e1360858549f9b6f7070",
             "sha256:eeeec6d2ad12033dab68ae3192f8aadb8317bca9a892cb9d896ca324b7417802"
@@ -38,9 +62,11 @@
             "sha256:31a74473ca4c76d32603c10a35f2799658763675340362876c5ee430afc01c70",
             "sha256:56619bb9e6d39b88e36a60d9715f09b98f6612ce304ec17da0dde24aa8b95187",
             "sha256:60fbd4177bcead6e8c39e57bb8deda3a0bb3fa42445dd194c104a9fcc9b89240",
+            "sha256:83c5efa30778a10fa3856ede12c624580b30418c2edd1aa37ce6ebd9e33996e4",
             "sha256:9c9e24f13769b4c3dee66f877b3938f0bb1f296e8f8e37668a7628542ceb246d",
             "sha256:a2b6e19ff593063a25858dca1e716d25a486244f371de236deaa9a5fb95c6075",
             "sha256:b6415394eef011279f5f717330e798f61ec6e37dbf65d704a0b8e0edfa0db71c",
+            "sha256:bce2008a1a9b08939e9ef2538b523a3943f6d654ce83aea383e8ca157a7ff941",
             "sha256:bd9ee382cdf36bd096aed424bd7166a5a37b4ff9332e0fc1719368c7701d769b",
             "sha256:d82a596b8114f7257f4663e37ee4b71cad88c90322229401535b693f939d9c84",
             "sha256:e651074e12aa4742170dccdeca2092f384b38d958182fbcb513d59565fcc1ac2"
@@ -84,6 +110,7 @@
             "sha256:23e75cc99b040d549d053f993adc363a17e46287e9311e340e8e55ff67ccc331"
         ],
         "modules/blog/resources/project/App/app/_moduleBlogPublicArticle.php": [
+            "sha256:1aa92444b484a0e0061b3e6acaedfdf564d70784195ea808f82362360c57b86f",
             "sha256:5fa8a22e45f4112805f03414d94ea999c619cf57e67d5b49c3992331718abbc8",
             "sha256:7b89f11eecfe49aa65139c30ee9c3b088754ddc4fbf8d729564f9f21caad657e"
         ],
@@ -94,6 +121,7 @@
             "sha256:885ec339d0d0aa76b4ad3364a2a57f83d89a8c4e27d85d005f04ee8d16358776"
         ],
         "modules/blog/resources/project/App/controllers/_moduleBlogResources.php": [
+            "sha256:6c81ec8c80d767b58c3fd51a481193d6939b8bc58b74894b5346cf940d80493c",
             "sha256:6f0984b2ba817226b7018da5c0c276a7b6bb68a2304d808dcc9f25565312fd35",
             "sha256:9367e39931d635383f9317decd455da47f060901bca535d703db0466bd561b54"
         ],
@@ -115,7 +143,8 @@
             "sha256:56ce4c0561dae123c0fcfb681992d083286721576bc78cbef24a06eee14b0f12"
         ],
         "modules/blog/resources/project/App/controllers/moduleBlogGrid02.php": [
-            "sha256:18404fc037504ba66c828549f809874fcda01ed829190c8332bc95f6cffc61af"
+            "sha256:18404fc037504ba66c828549f809874fcda01ed829190c8332bc95f6cffc61af",
+            "sha256:6597846d98164f1e2b5c227b2159467430caabfb8adc97115924122b6a6cede9"
         ],
         "modules/blog/resources/project/App/controllers/moduleBlogPagination01.php": [
             "sha256:c36af797a7d42a6e7df37029826e15b3e65ef270346cde3deb8b94aac315d871"
@@ -127,6 +156,7 @@
             "sha256:cb9e23620bc317d70f02144575434aab2ac3e7fa9a5e727a10a77ef7168680e9"
         ],
         "modules/blog/resources/project/App/controllers/sectionBlogCatalog01.php": [
+            "sha256:ebc1b2c95f1bbbf124b072a33932b102a9ce44bdb16a2ac5d445586295e16394",
             "sha256:fc86eca5a1937b1bc74d9016b90cf973e14cd1d5878c505ae265923373bbd49c"
         ],
         "modules/blog/resources/project/App/controllers/sectionBlogCatalog02.php": [
@@ -148,7 +178,8 @@
         ],
         "modules/blog/resources/project/App/controllers/sectionBlogSlider01.php": [
             "sha256:263f000b1783e3712f584e5dd0225b51c93e0b823d399c508117cf50e0639661",
-            "sha256:6e3aac167cc6749bb3ab51f28a620520ce728ef1ae540ad12042679965f36842"
+            "sha256:6e3aac167cc6749bb3ab51f28a620520ce728ef1ae540ad12042679965f36842",
+            "sha256:8682c2c82f001ae8b936c7710e4faf3c7597fe7ecdabfe082da6f447e7d6e983"
         ],
         "modules/blog/resources/project/App/controllers/sectionBlogSlider02.php": [
             "sha256:eead1a8517bb13fb1cd85e48052c414738a19d22aeffc8249d5a152df866ac55"
@@ -175,7 +206,8 @@
             "sha256:d515f6b23d9968a32d34643f2aa40fefda9299d980060a6e1b46b88ef398ff7a"
         ],
         "modules/blog/resources/project/App/templates/_moduleBlogGrid02.html": [
-            "sha256:76480569a278ab636be4f19f4c8fbef569a9787484ee5906eca0505a8f3c8013"
+            "sha256:76480569a278ab636be4f19f4c8fbef569a9787484ee5906eca0505a8f3c8013",
+            "sha256:9a1b15f042006dd9e336bfd55120ea351aa2ba854de3f10fb1b49b8eb94db563"
         ],
         "modules/blog/resources/project/App/templates/_moduleBlogPagination01.html": [
             "sha256:f46b6a7ca3be896543debcde9e4c76acc8e82acdd159855660d0efc84d880ba8"
@@ -188,6 +220,8 @@
             "sha256:ee2140e2c7f4f96001b937c10421c2ebbba808ea352caf349acf0c0c4e455bb5"
         ],
         "modules/blog/resources/project/App/templates/_sectionBlogCatalog01.html": [
+            "sha256:01aa0ef78ad9ed0c05c0003e84292e4407a6c0e1886957bd4f47477d6a129e49",
+            "sha256:13599b9307bf74c43ff0421e9e4ca03f24816425ba51c4aebcccb8b320173aa8",
             "sha256:49b9859cf2d5601398344983bc33e3fa78a0607dc392cc18e10bae2c42f1a9aa",
             "sha256:af95f5b1240a3b299b3b691f529ea4718326461e00a4599c4b8bc6e1c80d6f96"
         ],
@@ -209,6 +243,7 @@
         ],
         "modules/blog/resources/project/App/templates/_sectionBlogSlider01.html": [
             "sha256:0c2b061e3da0de147dad3ee268f8c1c98815d7c9d8db192095d924c6ee020af1",
+            "sha256:3b2256ae1d2dd3a1aed33a9a9c93dc3bd2bc76552843b2366bbbdfb4f42454d2",
             "sha256:4dbad8b4d4ac0735004b0c8ba5ba61fc1178443fd1d3988b596d3b501f0e6252"
         ],
         "modules/blog/resources/project/App/templates/_sectionBlogSlider02.html": [
@@ -248,6 +283,7 @@
             "sha256:f73da0afb9c5091af08da528ca95e1ca200acdab80cc4c930a5195db0d6faab2"
         ],
         "modules/blog/resources/project/src/js/resources/_sectionBlogSlider01.js": [
+            "sha256:0f7f2e605e2ea8061d963a4f589575a1d96dc68a3e6f8807dd60dce854b4356c",
             "sha256:7ed875600027ad8b57154caa2577aeb0e3bab1ad86ad94f9dda9a0adcca91639",
             "sha256:7eef5112a166386373285ec6aefd1daebbfe2e1dc0268cd022c3f0dab6923a13"
         ],
@@ -292,6 +328,7 @@
         ],
         "modules/blog/resources/project/src/scss/resources/_moduleBlogGrid02.scss": [
             "sha256:1003c7c2043ec3c8195d08743504f43ced6d7840a1d454700ed67416ccbd957b",
+            "sha256:7276cfde5e1be28df5a55e433fbb9eb16bc58ed02c0912d166172b9db1f571fc",
             "sha256:806aa1e8c301e1c62026678a5e09770ff2214a1fd79cd495c38b97a3ef8ed7bb"
         ],
         "modules/blog/resources/project/src/scss/resources/_moduleBlogPagination01.scss": [
@@ -337,6 +374,7 @@
         ],
         "modules/blog/resources/project/src/scss/resources/_sectionBlogSlider01.scss": [
             "sha256:0be47047a5e7b0005dd2181b9bb5565185747caf7144c8db83ab46a3fd7403a3",
+            "sha256:b2e4ec42d62a9c9066de186b9fe172162710b4b23ab8d1495260bb24344d5826",
             "sha256:b32bc39244a8998a73f633aae0879684b96be1113ec4028f7cfd9cad3fbb191b",
             "sha256:f997994ea3fe3566d162ee2869f1399ca89ab85f36f51e2243cade0cfedb188f"
         ],
@@ -358,11 +396,13 @@
             "sha256:8ad671c20ce95534bda20339f4baa88608368e3a4097a5aff077762ce2914e44"
         ],
         "modules/commerce/resources/project/App/app/_moduleCommercePublic.php": [
+            "sha256:23748569c65a5675a404f5fa955e8193a9dfa7c172d0dd0b239879d7ba874972",
             "sha256:53f004f25786dc04b402642bfd3fcbf0e68d8cb21dd8c6d6749e0b4b48bd5512",
             "sha256:e0714b245ff6051e5ea57440b3f2b55a9ad8def13cb684fbaaa8595038421501"
         ],
         "modules/commerce/resources/project/App/app/commerce/CommercePresentationAdapter.php": [
             "sha256:122807d4dd6134a23c2d3a24cfedb029c8b9b642ddc409dc32d52e1bbbcfb022",
+            "sha256:306443b5893c62ec8f33568aac67b67e3bf7c959ac1241c95ab2ae48450faeaf",
             "sha256:c4ab5be0f9157afe8e18afa32ccc75b45e80cbb29b939da705c9add00f302fd9"
         ],
         "modules/commerce/resources/project/App/controllers/_moduleCommerceResources.php": [
@@ -472,16 +512,37 @@
             "sha256:5722bd2b0807421450dba3c7b3d53a32839339e59b2f60d1ae3db44eda1d518d",
             "sha256:83cb3f28aa4ce31faae2c35d09479d304bb3d0f509996b9972a35876fee80464"
         ],
+        "modules/webadmin/published/assets/forms-admin.css": [
+            "sha256:1daa320270f0b8348747486f87e258f51c2efe6d1221d6cb2c876b3a3a231800",
+            "sha256:2aebe45646d6ce0cf0f0a46c04da0ab55bb0abef748efe056d19e726fbf5ed27"
+        ],
+        "modules/webadmin/published/assets/forms-admin.js": [
+            "sha256:3f7356af543d1bd39cf1096c3a0e2239281b501bcb2d276b9fff48c33315ef5f",
+            "sha256:ecce48b5016f410d6774787080f2a587e93006ec1458a7a5a21fdecae7e1fea6"
+        ],
+        "modules/webadmin/published/assets/webadmin-calendar.css": [
+            "sha256:f8276ec4e009ae1fb3235375563c1b6668b11f73f4b4473e0696a3ee942b7bc4"
+        ],
+        "modules/webadmin/published/assets/webadmin-calendar.js": [
+            "sha256:2e536e40567d8a2118d8f5f08128e2e8bb3c623dc1655247f30762ef7f90bdbb"
+        ],
+        "modules/webadmin/published/assets/webadmin-dashboard.css": [
+            "sha256:adc7bce9c14040ef967ec6cf4bcef57c4480513386b4aaa51ec9a6df0087f518"
+        ],
         "modules/webadmin/published/assets/webadmin-media-picker.css": [
-            "sha256:899fcd8cd615fb6f626b552d3b082c875c64e19673783a5ab5954d2855523fec"
+            "sha256:899fcd8cd615fb6f626b552d3b082c875c64e19673783a5ab5954d2855523fec",
+            "sha256:dad64eb4055a161cadf76a86c76bad6d2129049caac9ae731bd347ff842ed255"
         ],
         "modules/webadmin/published/assets/webadmin-media-picker.js": [
-            "sha256:b8676fdc18e5ea52b0a8110bd18298721c193ddc3c26f43ab8e93e9f2799b59f"
+            "sha256:b8676fdc18e5ea52b0a8110bd18298721c193ddc3c26f43ab8e93e9f2799b59f",
+            "sha256:d8961a8b81ebc7deb7687b40ddf389e98596eb09b1666bbf9ca5b997b4cc0568"
         ],
         "modules/webadmin/published/assets/webadmin.css": [
             "sha256:1c6938f47c4236d7867ac1a164dc3fd127eed9592320b48fb2f401bf696c4656",
+            "sha256:3e014255c2b3eeec4889be0ab7c47fa6def1218bb26734d7fead5c94a15dbd48",
             "sha256:431167fe8533720c79e99bf2d35742f7d15148c41665affecb6e286736bd8dc3",
             "sha256:54f16739291ddecfef5dcbed1d6233a2965ded000ebad2009b1577bc5a48b9e0",
+            "sha256:58ca2abb925b179267118130e7ccb1df8ae61ca8119f4355af736bfde9ec3927",
             "sha256:901f1fd301f89ab0fa2d4a5377360b21e3142a33b904eb59b9b1df7c5005fff7",
             "sha256:c6642b66a7ce0f400e332ee92d09c66cab5047e654a960693317002789818917",
             "sha256:d48ff189abf44106dc9e348d402e6efa34910b14e42b709e268a933a83b97818",
@@ -491,7 +552,107 @@
             "sha256:16e0001577912fdc5ca78e2d2bbba77db3c308ead231f257fa2ac45231ddc67f",
             "sha256:24db76ed478c420c64ae0bcdf990908599cf8fad3184b6908900569f4dec4bfd",
             "sha256:555bd74ab851add438fda8d1b55f30424ef819e46ccbd573c1afcde04da1bdb6",
-            "sha256:6d6909287853cc15cc16d1cd03fe9e0cbbef2da0455fa3380500376c8ea372ec"
+            "sha256:6d6909287853cc15cc16d1cd03fe9e0cbbef2da0455fa3380500376c8ea372ec",
+            "sha256:75362da8859459fa857b7471984e272d45bc6244a31d3637038991c71cf6d772",
+            "sha256:deeb60edd7d3bf141b5b694fa8a4877e3a9ab28a0a7db279037f95af5af4aa11"
+        ],
+        "modules/webadmin/resources/project/App/app/_moduleCalendarPublicCollections.php": [
+            "sha256:dd7ff3d9198c3d0d2eba5e5af7a1402324a6c86e9bd4fd5d18080891ff2f3b37"
+        ],
+        "modules/webadmin/resources/project/App/app/_moduleCalendarPublicEvent.php": [
+            "sha256:cda8c9d6b0aaa539e29c79522724fb8d005e44185060e2ef10a12f4b9156668d"
+        ],
+        "modules/webadmin/resources/project/App/app/_moduleCalendarPublicIndex.php": [
+            "sha256:4513a0b5352dfabd7f23b8722c7f91c18fa216ff512bd2530619844ecab587f4"
+        ],
+        "modules/webadmin/resources/project/App/app/_moduleCalendarPublicShell.php": [
+            "sha256:5336acefff0ce52488bfc3eaefe31faac65f9b0a82b0b8f56b44c393f847b027",
+            "sha256:aff520244090b2c87104945144f5c312ef940019e0777a88255d347ea85d18b2"
+        ],
+        "modules/webadmin/resources/project/App/app/showroom/calendarDemo.php": [
+            "sha256:73d3082f052d291a900ffe5cd96167a625386d262219faa18e9332c86b1f1412"
+        ],
+        "modules/webadmin/resources/project/App/controllers/_calendarResources.php": [
+            "sha256:855d0346dda789fda487428f94d574962387aa40503c7e870922a7baf480aafb",
+            "sha256:f09991b2826c4fdb4a71543b255e116f111b60361f6bb3b2a8b97be380d14229"
+        ],
+        "modules/webadmin/resources/project/App/controllers/heroCalendar01.php": [
+            "sha256:dc3fac54c37b24ebbe2fd94f9723e3eace0b95286049957b54bd48d79d2b73a0",
+            "sha256:e1b68b8b0bc770ddfa6d491b63b7650238069d691377a5ef4f4ca52ac51ed4bb"
+        ],
+        "modules/webadmin/resources/project/App/controllers/moduleCalendarGrid01.php": [
+            "sha256:52aac18bb92dbc0d221fd3b0b0b983adfab29401678156fec9a59c381072e970",
+            "sha256:d5d9db0e9bc210d36c3df4e2502f944a5c593948efbba7ab0ae2e1b1fe6f39fd",
+            "sha256:f4a4de7eb2b52a790adefd1f916dc326c667023c82a5b525f9715bedb3b7f3cf"
+        ],
+        "modules/webadmin/resources/project/App/controllers/sectionCalendar01.php": [
+            "sha256:263d3ec7c0cb293714b7ee71cbe297249ad23f10a2582b8105d35eeef8a889a2",
+            "sha256:a1e97e4d03e3fabbbe53b270d0f57b18fb367cd75ed2894a83b122577d206ca7"
+        ],
+        "modules/webadmin/resources/project/App/controllers/sectionCalendarEvent01.php": [
+            "sha256:408d01a1186bdaa82c81362e1cb334f7202a0f712a110a609af64ac1ab77a4a5",
+            "sha256:eb7799e63d602b5af5f39b2530f9fe7f6fe41d4061cf1966967d942328adb54a"
+        ],
+        "modules/webadmin/resources/project/App/controllers/sectionCalendarSlider01.php": [
+            "sha256:7cda28aa08c5d3acf8d872c4e1b47c52e5a8e3d729e8eeaa7c3890768408f1db"
+        ],
+        "modules/webadmin/resources/project/App/templates/_heroCalendar01.html": [
+            "sha256:a192c38df1ae252d48168ff205f5098ea1cc9509c12795a5c803f1b878ad4506",
+            "sha256:c63baa2007b5e52ff2979391c70bd3111d3b8e64fd3fdba1b4286fab331546ca"
+        ],
+        "modules/webadmin/resources/project/App/templates/_moduleCalendarGrid01.html": [
+            "sha256:e143489dadc10393a916110680dc0139beb1ce3f021ab0519cdc950a5dea187d"
+        ],
+        "modules/webadmin/resources/project/App/templates/_sectionCalendar01.html": [
+            "sha256:8d0ca44f4b40bc71c2d7c7d4088041cc55db32c40375c7d572d754f121bd4fab",
+            "sha256:e306e733953c82ae3f2948af2afc105524c5d0fdc1831fbd461b4a954620a86c"
+        ],
+        "modules/webadmin/resources/project/App/templates/_sectionCalendarEvent01.html": [
+            "sha256:2717bb7b7221a2fe4dc6a4ab5eb38395b2c6b22b09043c58ecf8df2a46f6b504"
+        ],
+        "modules/webadmin/resources/project/App/templates/_sectionCalendarSlider01.html": [
+            "sha256:2bf8caf91808bffc55fdbc5ed0e4645795ca507778613f79df9c787c3bbeccfe"
+        ],
+        "modules/webadmin/resources/project/App/views/calendar-event.php": [
+            "sha256:a9c470f45622bf48d2b0b0c0fa7372e85138bef0a2f94d8a25d03f58c7b832f6"
+        ],
+        "modules/webadmin/resources/project/App/views/calendar-index.php": [
+            "sha256:f3a934d02b41c56c05b94a187510505a27c39c539372f472b3e9c4fd919540b9"
+        ],
+        "modules/webadmin/resources/project/src/js/calendar.js": [
+            "sha256:cf9f1bd65e45f4c74cf50d0e1ab38b82e1772405eb8df2df7f3a8a4c144d4b5f"
+        ],
+        "modules/webadmin/resources/project/src/js/resources/_moduleCalendarGrid01.js": [
+            "sha256:527e58a315d19f3b9595e0ecd4f1254b5d435e11c81773eba9ef7af6023ac628",
+            "sha256:7c29942cf8aab1ea9baeb4e9f7dedcb6b8424aab3bbcd8bbeaeee7a31bf1c7f5"
+        ],
+        "modules/webadmin/resources/project/src/js/resources/_sectionCalendarSlider01.js": [
+            "sha256:b585de564cf7e531f1f31fe1387df6e9a1f5327b0a6e6fdfba5305af63dbf44e"
+        ],
+        "modules/webadmin/resources/project/src/scss/calendar.scss": [
+            "sha256:51cffde45521aebd7cafc5b4391ad19f16df52e1d17f3f10d486f49f0f68811b"
+        ],
+        "modules/webadmin/resources/project/src/scss/resources/_heroCalendar01.scss": [
+            "sha256:7cbc266862601ef1a86d54d48dccb820551a18a4ba4f9af8ea29a4ebf25c2b96",
+            "sha256:aca0ccb0030d179c4bb425f184579ec658b8e90d7bed43954b67f8bfcd9f25f7"
+        ],
+        "modules/webadmin/resources/project/src/scss/resources/_moduleCalendarGrid01.scss": [
+            "sha256:48b68ee5214a4344243331c331fd2cb1ce0b0d778259331d06e86d8385c538cb",
+            "sha256:a98893ffcf9be610773c195e9da2a0f40f92e01cee964378450627818810c231",
+            "sha256:cb7bb67705ae9fbd44d6ecd3411e000dbda1ce689c33bae49c607efd45265c87"
+        ],
+        "modules/webadmin/resources/project/src/scss/resources/_sectionCalendar01.scss": [
+            "sha256:0867a1fb08fe268a66a8bb3121e39a5c3ff3630e23c8a63018886ce23c0a0d98",
+            "sha256:47a01a825f395ed534731ff120a2a29f900fe3205c23dfd4531c198a39253e35",
+            "sha256:e3a2118ea1656011c1252bd4ca6c743a2f265de10aec29446b826edadd5a9a1d"
+        ],
+        "modules/webadmin/resources/project/src/scss/resources/_sectionCalendarEvent01.scss": [
+            "sha256:3e340ca07c545becbf3dcc50c1cf3b662c6dc0891fbed4ef044e99005223e5f0",
+            "sha256:c39ea7ccc894d6227155d85781130365f8ccc71f8546589fe1c9a9d69330788d"
+        ],
+        "modules/webadmin/resources/project/src/scss/resources/_sectionCalendarSlider01.scss": [
+            "sha256:1a84c19a7e1a41fa85837e90434d332ac0640f6761cf4642eb13f42544da452d",
+            "sha256:c196f3464c3b54e0dbeb7ae2997cbf67338183571da978dbdfd7f824eb3514fd"
         ],
         "resources/img/aniBackground01/clock-bigben-guide.png": [
             "sha256:afe5a36556f8939e5bd95aad454b9dd076dabd60fcbaa0405a4fa1b6e5531e75"
@@ -868,17 +1029,24 @@
             "sha256:b0d3f1999d979c90e51764a4b2ca36b62864b8119293f2bc0835a605137c1896"
         ],
         "resources/js/_artSlider01.js": [
-            "sha256:263e35a4be34377c2b15291861c35c745b9744160c0762ca599fb7c02f9bc7ef"
+            "sha256:263e35a4be34377c2b15291861c35c745b9744160c0762ca599fb7c02f9bc7ef",
+            "sha256:939aa1c865425f2cc107289e7c6e724a826d89d476a6526264e40931c1582f4e"
         ],
         "resources/js/_artSlider02.js": [
             "sha256:0aa124582c3977ec7fad96dff0a3e7297e48354beb8296a5a241dd79b58dba17",
             "sha256:c1708466a7572d17ddf7e8f22701932684c066412ee8e880a9bee6990a788ecb"
         ],
         "resources/js/_artWorksSkew01.js": [
-            "sha256:c537efa9e2d836c67ca342cc87712e83ca12a873e3184331821d9027c2179a97"
+            "sha256:c537efa9e2d836c67ca342cc87712e83ca12a873e3184331821d9027c2179a97",
+            "sha256:f51fe340371acdf95ffd4675fecd989bd116a8df65ba0b35f7a04d95f659d998"
         ],
         "resources/js/_artZipper.js": [
             "sha256:40218fa0537d1bca9dd9748df84f9529fb01b52f279c19c411d928ccfbedb1b7"
+        ],
+        "resources/js/_calendarInlineEditing.js": [
+            "sha256:35e65fabe1babb100400b68175948b280142e4b427274ff4e252434ba9860721",
+            "sha256:4c283ae00c096b381a2a8f8f97661533b6540c0e537dc4279184ccd43ac7736b",
+            "sha256:773e0c302de890bd8497642db168b86cacb5c7bd3207ce7ee226bb4241f0f099"
         ],
         "resources/js/_createCursorRippleEffect.js": [
             "sha256:b40de7944ac551b43af0e094d2f2aaf98c1f3268bfb901bc4afac7280c6feb5c",
@@ -891,6 +1059,13 @@
         "resources/js/_downloadFiles.js": [
             "sha256:a26641b20ccae3b8bf068653ea1144f28e469cd7d359977bf68cab3ed8e72d54",
             "sha256:e0bec5384614355427b97ac239dc9d1954377135d68cd0703ef8e3ca151eb1a6"
+        ],
+        "resources/js/_formBirthPolicy.mjs": [
+            "sha256:852dd2f0a51b98082dccbf0d9de200b04ea5859001767bf7b30fee4e2a9cc9ca"
+        ],
+        "resources/js/_formInlineEditing.js": [
+            "sha256:568dadfb8a5c373f268292d3cfee60674a6e69c89b68345daf4f70c26e5d9d8b",
+            "sha256:6378878324a815e390c6717a83ea0cb174055446ce4706a1e9a5cee535dd05f4"
         ],
         "resources/js/_formLogin.js": [
             "sha256:27486b752ed5bdb03a8813bc14dd069bb2a2646a0a491c661bd37f61647a442b",
@@ -913,6 +1088,7 @@
         "resources/js/_gsapScroll.js": [
             "sha256:37b506a994f1b8438a59e8a4a16187c9da61e040fa8d9ecd98be0a433d6c9abe",
             "sha256:9ac0e367a44fd8d5906b35771c947a375b46cf8bd24c3b322b9fd7cc8780e2a3",
+            "sha256:aa76e1b6696f4750793b1f7584a493ce58c4f259ad2bd8b56958e149285e1eb3",
             "sha256:f578ae8cb58ebedf3db59bb89b626bb4c39647d7c88cc39ad50fdf77db67a441"
         ],
         "resources/js/_hero03.js": [
@@ -926,11 +1102,20 @@
             "sha256:32f726ca5863e28b96f20aacd715198bbd535f801e0560b77c38f12f0c7b87ab",
             "sha256:787a74f2bf7cf5ccae7d137aa5b391f5571175377868d5c13d49afd169b51798"
         ],
+        "resources/js/_heroSports01.js": [
+            "sha256:1e066780251afde84859ceb1f28f8afac50045b6320f59b2536050b99dbac58f"
+        ],
+        "resources/js/_inlineEditProviders.mjs": [
+            "sha256:d2f2d23743da91e5ae180ae991cb21842847c6da184bbafda6bbabe5d903dd93"
+        ],
         "resources/js/_inlineEditor.js": [
+            "sha256:11967478cb1ca258ab035cc7fa758e1fb0227811cbf4c5f29e9f91e78d3fa5be",
             "sha256:3282ede73706d83f408f79e69ff68f54a9e5c9f4b3df435b17f5230833731dab",
             "sha256:35ac78e47e60b58e6562187cf99565701fec74de92f9f81d122d24e50ff702d5",
             "sha256:6146336267239f730a9648837b0edf84444f15db017730ab514f7131e46b12a0",
+            "sha256:66be1168eb970c709ad711186aea30407704f78e2fd696ef43264662a148a1e8",
             "sha256:7d8b4cb590f17dcd6bd7bc6ad5b126bd379d1e0c1d818c8a9e2ab42682da3747",
+            "sha256:8a5df0bffc6fdb07f4c793d0c9516e0bcdf893e4c120c64f451b9d0ed88f9e58",
             "sha256:9e26b0a622240949b624f2b137de84709564d42e43fa42e05588c436a10b7fc1",
             "sha256:a9193adcac304dbf5f51e31d5ab64465ed8bb2d6fbb53ac2b0a102976afe366d",
             "sha256:b22435d044183c4dd85271b39d7a98721cbeea2da46ffc924af907d295f2b17a",
@@ -942,9 +1127,26 @@
             "sha256:476e16dc72260691b069bd5c9922fd44623bc145f0620f2062067a563dc16c2e",
             "sha256:b5c996aa770dad5da55d631855cd70673a9f17df604f374c32ebeebb179987a9"
         ],
+        "resources/js/_languageCatalog.mjs": [
+            "sha256:92c37d3fb38a711c893a0bfc4b146a178ea5babc86ed8ce0fa39bf01b80a59a9"
+        ],
         "resources/js/_languagePreference.mjs": [
             "sha256:8cae3d05be53ffeda734a46354858c37c37a5d72701a7c2129217d1184e2da45",
+            "sha256:afa0e72e6ef6f3646386c5a402a3c33b7471bfc0a857fded256d04819968304f",
             "sha256:eef27d6d5121dd54f082d7a6ce21099afaf7e101c8e9c6ee2031f7d111005b77"
+        ],
+        "resources/js/_languageStructure.mjs": [
+            "sha256:539cafdce2eaac59391139b633160e3797debcc0ff92d2ce5827b9fe150945de"
+        ],
+        "resources/js/_moduleBirthCategory01.js": [
+            "sha256:7b5eb8a8e6daef8cac122e668ce0dbee7a5de4ea661f0312ea57dfba3a88783f"
+        ],
+        "resources/js/_moduleContacts01.js": [
+            "sha256:4d6dad6c95ab6a01abf8980da3d4080129454b8d8f43c5e6da45a4c0a3bc22ff"
+        ],
+        "resources/js/_moduleForm01.js": [
+            "sha256:d3574aad888ff700a2316c72ff97f72fd915c66b1b573a24091c2d46b1551f55",
+            "sha256:da1c867e79d2f0c36516d95285b36499b8c4d6915c86ce155a2c30f73582f7fd"
         ],
         "resources/js/_moduleFormAuth.js": [
             "sha256:e55aeba458aa6859e2f0028a240ce79f5e8b99a60eec8235128f422145700daa"
@@ -956,14 +1158,24 @@
             "sha256:c4f784dbe05da3724e849f2e4bece184a06e87a1aa442a0b2b89e28c19a2d774",
             "sha256:dbaab5dfbf16f26a838e205bf4076121dfd63fbf3de81b74c39d9d2693bf935c"
         ],
+        "resources/js/_moduleImageGrid01.js": [
+            "sha256:26391c4a56e60bfc302b57b210925e34efc791cbcbc52070bbfc16184ebcaa48"
+        ],
         "resources/js/_moduleVideo01.js": [
-            "sha256:17f22d6dec556c68895ae41f4d44f00c9412269129a05ca8d4b525a9089a1178"
+            "sha256:17f22d6dec556c68895ae41f4d44f00c9412269129a05ca8d4b525a9089a1178",
+            "sha256:18aca5f6e5b3c784da00bbb8153f998ce121fa6cb3158156e591466e2bda15d9"
         ],
         "resources/js/_navMegamenu01.js": [
             "sha256:5b143394d4f6dc2897edeb0b14091a5073dc0ee39bdcf548d2909888648ea2e1",
             "sha256:65470d44a04d6ccfa52f6ee56d4ee636bc90e11fa86c1394577269e279edd165",
             "sha256:7938e075cdfb759f66042d0dd1e9ac4f4c8de5815993186be74766963461d993",
+            "sha256:a3bf53a30fb256c182a0131e0b4d3639f4d5a17f4e9c0d614af4dfffa9672f67",
+            "sha256:cbdfe79778f6411b7b388eba90fce79f26880570acc22f4f13be159e4f24e4c6",
+            "sha256:e69cfdce5fb1af9b3660e6573b6e30d95514adca382d020790c49be7ae122ac3",
             "sha256:f1ad5e73ccafb65d7c75ba287e72f93b5b7c6b859e126d9fa4f0132f8c0c1a60"
+        ],
+        "resources/js/_navMegamenuContext.mjs": [
+            "sha256:2f5e7dfef56b6f558943889c09a399485ccf4fce2362da88b6aeede1b7631a9c"
         ],
         "resources/js/_sectTabs01.js": [
             "sha256:282c5b11d662cab5713ad34bb063ab627109bcf768570366705b3d3b91805e16",
@@ -1004,6 +1216,7 @@
         ],
         "resources/js/_traducciones.js": [
             "sha256:01fbf248ac98bc5a3848b08f635fda17b7bdcc8af315934f1d0ece775bab1acf",
+            "sha256:4c84aad4ea356dd36bc5a78b6f73fbd63f362661db2348b230f7ac66d80f3f42",
             "sha256:5cb5c24386f32332d91f2a42be2fdaf77cc2679f4563186d09b24293dc2f2f92",
             "sha256:62350b041b52caa5013b93ef451144b6b915902365ce1d1b010df5cfedba3be1",
             "sha256:79ee0fae086863e9f082e1767c967837189f137edc45bbce3921f2155e0d1d7f",
@@ -1259,6 +1472,7 @@
         "resources/scss/_artSlider01.scss": [
             "sha256:230a6e94d4268490143d033246fbed2a7fbb4be8a2bdd92d167fad25ad95059f",
             "sha256:299e34a250c1a21e8174467ad43e8e6351d8d3222c91aae9330e23433c1c6d99",
+            "sha256:2b874b1c11f2028ca096b53e71378397b6bed649330daee7121bcb3a87148de4",
             "sha256:43ac1ca3af4c6d65c0406ad009f4f53fe387fa812296d02b5665fabe52d49792",
             "sha256:8e44796c853c54ba9777b11dfd6fa8ad8360a610394bbe261272a1a502e1b5d6"
         ],
@@ -1277,7 +1491,8 @@
         ],
         "resources/scss/_artWorksSkew01.scss": [
             "sha256:22594e1d846dc930e6196078d250296fd46dd407c2bb1841aa537fa0041ab5e2",
-            "sha256:30911923ce3db240b20b2d97fbfbc381e86633c48855490ba634eaadc07a1063"
+            "sha256:30911923ce3db240b20b2d97fbfbc381e86633c48855490ba634eaadc07a1063",
+            "sha256:549b37e439d2d4848129140798b2fd0b37ed83f4217d76c6917f3be67c068b04"
         ],
         "resources/scss/_artZipper.scss": [
             "sha256:0d1ae36440b28ac0696ec734fa4caa3df143f1d4ac9dd7704c1710fc11b76cbc",
@@ -1289,7 +1504,11 @@
         "resources/scss/_cursorTracking.scss": [
             "sha256:00a6bb67f30abe53fbc366fd8ebc573918f38d8099cab6444a7fe736c815c62c"
         ],
+        "resources/scss/_footerClub01.scss": [
+            "sha256:f8b7559f63631fb1d178d77974abb98c46b182ec52e3105f1f4012a67b803340"
+        ],
         "resources/scss/_footerInfo01.scss": [
+            "sha256:2026a21694565d4d45a44dc33b0fe5134947d23c5a3cbb49a72fdd0d1ef895aa",
             "sha256:3af337a891d05759aa9d1834a0998840a32f63f8b760216ede7003b9297b9b3e",
             "sha256:c066d0d0cb0f10072bbcb5202265831b032a0dda5d588fe464fd5424f7982ecb"
         ],
@@ -1336,8 +1555,15 @@
             "sha256:e4b57a0dad6f50c73a1281566b958c8485d8010327521c9e47ef4aedf417bc65"
         ],
         "resources/scss/_hero07.scss": [
+            "sha256:440dffba3a992e444088f507d69d542ddf069e041fdef56d08a1097ef6e8029c",
             "sha256:8e12e89090e7fad1107a62ef9f9e8309b9a84c6f240526ea0cff8bba3bfc6455",
             "sha256:f6c399903eff12e0a39627182f78e08e5d022b9fc5ca9be8442eb4eaf595be4e"
+        ],
+        "resources/scss/_heroSports01.scss": [
+            "sha256:a129028992fdc7d80f8e5ecfe6d0dc6474135b3c2edf0fd807f02b973a589720"
+        ],
+        "resources/scss/_moduleBirthCategory01.scss": [
+            "sha256:3e358dfb0c9ff1c3e74d73e2f33ffa7cc10bf628ae1dbc1cf018ce6aab3fb5f4"
         ],
         "resources/scss/_moduleButtonType01.scss": [
             "sha256:9a5b06b8ce54f025819685cc0c91f10027e47b2edbad62f2c545f57e0ed0a4bd",
@@ -1346,6 +1572,7 @@
             "sha256:f19dbd90f08d17a01f94f449ee0fc134af5ab73c83ccd5780a7e33fd5d1009c4"
         ],
         "resources/scss/_moduleButtonType02.scss": [
+            "sha256:03bd0d323e98a992d8c4f3e97fa69cfa19b42e6437d9c50fbefa5d1070f4f85b",
             "sha256:4a2398424c9e661d68f89c13ba9c2a506023b99b5b386175b0d10598edde1336",
             "sha256:69e47beda6819faa0239c7c8e6640e163ec427a550d7cd2a89866e0d203ff0ba",
             "sha256:9d7619e151666a996ae55e4a026b8848eb678212b1bc4aa4a5c495f347c546df",
@@ -1359,6 +1586,19 @@
         ],
         "resources/scss/_moduleButtonType04.scss": [
             "sha256:02daf525a03fbc103299daf9ebadc1bd862b2f43fa6dd68df1bb04896b0076ba"
+        ],
+        "resources/scss/_moduleContacts01.scss": [
+            "sha256:75e6fcebc7abd51da8b0e4a47ed6726d4891178960567c3ea8dbab86b5fac2c2"
+        ],
+        "resources/scss/_moduleEditorialBody01.scss": [
+            "sha256:9a5a432b2574b0a8ef7aee5cd39ec7fa6d2766286f7bb6f9d0bdda5f99e8b254"
+        ],
+        "resources/scss/_moduleEditorialTable01.scss": [
+            "sha256:c06f2b9769a5400977cf751bf5990698e8a45f3c3ac4012549961e1e7d815374"
+        ],
+        "resources/scss/_moduleForm01.scss": [
+            "sha256:188be16a9e493ffafb53f04841f01a6bb63a9d972d9ba3222d01cd295a9d3cdd",
+            "sha256:8d2718bda9524d7dbfa156506da0d090409c9ac9b088f82891567e374fb9d292"
         ],
         "resources/scss/_moduleFormAuth.scss": [
             "sha256:f898f237ce419c3a75753c68c85d0d1f9533a4c7cc91b7b260360466eebecca6"
@@ -1423,6 +1663,7 @@
             "sha256:91d69f49374bd668916a4d6b47aa8e27f9c23b5cf946c5fcc1916c3eabbcf824"
         ],
         "resources/scss/_moduleH1Type04.scss": [
+            "sha256:4c6fcdc1a4a704119fa333c2f560161be7efbed09a030800c55ccd5feddbe75e",
             "sha256:bd5df93c8a33a7d19ef8ac2453ee9cad076e890c4b8425b3fc55bc531bbd5c44"
         ],
         "resources/scss/_moduleH2Type01.scss": [
@@ -1435,8 +1676,12 @@
         "resources/scss/_moduleH2Type02.scss": [
             "sha256:da92885d47dcf4fc49e587285b7ba316d0d12e04d1ff76c42b52151b4fce6237"
         ],
+        "resources/scss/_moduleImageGrid01.scss": [
+            "sha256:4f1183d6c37d294ad359bc0ae5ac698aa054471f9c81dd0c4bf98b36f8d12ddc"
+        ],
         "resources/scss/_moduleImgType01.scss": [
             "sha256:51a2ef63eaf501e99fec78486c0fc386658e5282e9344b84245be6b69539ae4b",
+            "sha256:616c699fc1f30c8d6365b8a5e49f0c629c0c7e5b73d2ce37dde56a08970a1220",
             "sha256:7a126aa3439a6c011aa8b3d14160dd4f2cee8aef76189ca28fde4adb65cfbdc4",
             "sha256:e69b9d1872b30044085a7652c2a38a7eac6ab2a81316f52cfb1072fe866e04d8",
             "sha256:f58b49af3c8567b998586ce7dbba13061540817e8d8b3db01f8d4962088a5df8"
@@ -1455,6 +1700,9 @@
             "sha256:699a50e8b8139d7229cdd8b90654f820e2e26c2c57a04acda215ebaff814176d",
             "sha256:f3c48e8ad955bc303483e0be684d4e1c09351415998501891337150289f90683"
         ],
+        "resources/scss/_moduleMap01.scss": [
+            "sha256:bb0c802d27df03fa20c7e38843ebaebbf12f23f3d3534ae530c0e0cf13674c16"
+        ],
         "resources/scss/_moduleParrafo01.scss": [
             "sha256:a71721ff4e91e097b6d31f25e3a840640f75e3826888bbee77ede94463342a90"
         ],
@@ -1463,6 +1711,9 @@
             "sha256:5f700e65ac925debc3bae489c21bddb23f86c3f84bce9f25a50f5d10cff955b5",
             "sha256:8a063488c0c22ea7e76c48892918f36f2dd23947a15a45a1e3118cdc82d94ac1",
             "sha256:bb39d4db3330d381e9810bb4dba60646f770bfaf7820354b9d3eeccd3f52c194"
+        ],
+        "resources/scss/_moduleSportsFixtures01.scss": [
+            "sha256:39f82493859fd416c89f13f88ca8f66947431d6345fb21e4e455d33e82aa9a6c"
         ],
         "resources/scss/_moduleTable01.scss": [
             "sha256:9c8b926d9f36ecfa138215bfc51bbe105c8dba7c016a074209a6f60ee577919b"
@@ -1474,9 +1725,12 @@
             "sha256:5ffe8e6dd9cbf8b469e9e721d108a0e1a0dfcbb3e3c84e33bd4a9dde3d70d864"
         ],
         "resources/scss/_moduleVideo01.scss": [
+            "sha256:47072dbc37e6b5058a4f3376c089bb4feac7d25c90fc3443b9efb1292c2ec40a",
             "sha256:69463581844489a390fb4f4eb2e54841b0475c1927e99423d15360bc505e5efc"
         ],
         "resources/scss/_navMegamenu01.scss": [
+            "sha256:1c1ed5bbda649d9ed05fc84e9c4ca31f6aa60f07b02780d945715feb93deab0f",
+            "sha256:23111f9636827215867d993ed33ff7148b60e360aa031d227cbedb2d7e2f4a97",
             "sha256:2cce1b55c9cf9c8cb635e31044d1bce3aec6ef39567b7dc93ee76dea9d153a30",
             "sha256:3469d4a17916a1bd465539577c7190912cd2f496614f56f064593e6d26ec0aef",
             "sha256:6762e5d70d9ca5574e39814ff67386fbf2506b3cda678b3fa4b0c5744ed55be3",
@@ -1520,6 +1774,15 @@
         "resources/scss/_sectionDiskSlider01.scss": [
             "sha256:cdfdc44bfc85060c62811f0d89a4da4d7cd51640114a19d4bd5cfcf31acecab2",
             "sha256:d01faf08ffaba6a5d4a447391b78765d64194c1f10b1720bf73e541c90763547"
+        ],
+        "resources/scss/_sectionDocumentLibrary01.scss": [
+            "sha256:787e480a70c2b5654fe0f08ac6406cdecc6039f6fe65c069c243443ab19035a1"
+        ],
+        "resources/scss/_sectionEditorial01.scss": [
+            "sha256:ae55c900b199bd21ac61d3c6cca953cc50ac32f84302ef64a592a49b72499e1f"
+        ],
+        "resources/scss/_sectionEventAgenda01.scss": [
+            "sha256:9f8467bd25439c35d4e3e53be62578c4450190adbabd1c8a6638c806ddec1ef8"
         ],
         "resources/scss/_sectionHScroll01.scss": [
             "sha256:5e36ecd53a673148fb6fed6b41afeb808b2d68d3d3d70c08f7f8f7d78101061d",
@@ -1574,7 +1837,8 @@
         "src/js/showroom/forms-interactive.js": [
             "sha256:04182dd758433d60faa0effd8bd56cbd3cab6f8e7b1ce3b503a4cdfe2279bfd9",
             "sha256:7a43a9c4ddb2317add469879fa83e805af0c002f2bad77a3b89c723e710c11db",
-            "sha256:c70b22812cbbed637158c3bd58d033f03b0b3ebd649c126a7493bbb949c0d091"
+            "sha256:c70b22812cbbed637158c3bd58d033f03b0b3ebd649c126a7493bbb949c0d091",
+            "sha256:db5cebfc1ed173c281950cf654816127201462bad0aedde8a8371a49206df83b"
         ],
         "src/js/showroom/gsap-specials.js": [
             "sha256:b67f51fb729ef7ce5657d93b0785f0dd40a098abfd86257e8ba6637785be43c0"
@@ -1582,12 +1846,14 @@
         "src/js/showroom/heroes.js": [
             "sha256:2912cd1604573a85a021c20f43f63326b660409ac7f170c3bab025c7b83044a1",
             "sha256:2b2a22df8da953b3f33bb83f034338f693477c0e79d3476546167239403acf1d",
-            "sha256:7b0544fa03b1fd11e2e2b2a60406ab7d9139f9454d099faebb4d5f016fd8647e"
+            "sha256:7b0544fa03b1fd11e2e2b2a60406ab7d9139f9454d099faebb4d5f016fd8647e",
+            "sha256:edf8ee6893cb336698ec5e9e89948566acaf0546d93c59ba864339b70abe3fe8"
         ],
         "src/js/showroom/media.js": [
             "sha256:a075f1a5f08b0ef24a3febb1f6ef59b141f7775422dc4a19f0632ea787cddc76"
         ],
         "src/js/showroom/modules-sections.js": [
+            "sha256:1798101be98ee71c1832c179dddcf786d07a3b5f203140271a53b05210f195a0",
             "sha256:f3d68a5b285941003737942bb7d87d030aa79a9400167fd1bc8f4ad75a713d09"
         ],
         "src/js/showroom/particles.js": [
@@ -1616,23 +1882,27 @@
         ],
         "src/scss/showroom/common.scss": [
             "sha256:4548732f348aed717c9bb071db502a7f4286db4b0f7333d4490ec8789c2996f1",
-            "sha256:e4f8441d673431f8e7b4aa1aa6bc3c955a29c4b2ed34d99511d1d88a946da0c9"
+            "sha256:e4f8441d673431f8e7b4aa1aa6bc3c955a29c4b2ed34d99511d1d88a946da0c9",
+            "sha256:f8bab7b5ea3974d9f76c2cd9bccc9853ee9ffb4040b3a1a507b61feec01a618f"
         ],
         "src/scss/showroom/forms-interactive.scss": [
             "sha256:2fef6ea3774af891bbffab80c0dc1d110eb976f0d2be7e6915520d8ac34b3706",
             "sha256:328dbe0929dd9892c19472e86825d8e9c39d37a17cd2fdf7916a4c8186bc5522",
-            "sha256:336dbdc5714055db21c50f7a73e9c41ab605c7f658d6fdbfb67eb9eb41aa000a"
+            "sha256:336dbdc5714055db21c50f7a73e9c41ab605c7f658d6fdbfb67eb9eb41aa000a",
+            "sha256:cf4bf7e32c55d7905d6910df425fd0223d0759d5df92d7956ac38f52126399e0"
         ],
         "src/scss/showroom/gsap-specials.scss": [
             "sha256:00b167f2cfd256d5b61ac1cf55a34618950576b04cd5329ef58c088bb49fdc74"
         ],
         "src/scss/showroom/heroes.scss": [
+            "sha256:183740219ab591c1ee6fb80470c79897f2f1462dd6aa67057069c503a7d300c0",
             "sha256:4e7b6ca8b41ef0d3ca1e351262e65c65cc3a1f3ff6bcca3571ca26da7eafe036"
         ],
         "src/scss/showroom/media.scss": [
             "sha256:b3b502148599e031d97a5cd876b1d88693ea6b922ac55ba80e7a960391f5739c"
         ],
         "src/scss/showroom/modules-sections.scss": [
+            "sha256:102244bbb01c2901fd2aff53f9f4b3cc975e8e166a2c792c190bd31c929abc1f",
             "sha256:a57acd7883eac2bfeaabe1b6856e6d7396c2cb8a430cd87c01d125e7e8e35a85"
         ],
         "src/scss/showroom/particles.scss": [
@@ -1652,6 +1922,9 @@
             "sha256:dd085a829e0308fe203aeee0da5221284ecfe25d4b1abb8a31b27f14365b34a9",
             "sha256:fd92d0f46bd29e2e92f0c1c22ee01e9edf063561abca182d416a803501a117d2"
         ],
+        "stubs/App/app/_moduleFormPublic.php": [
+            "sha256:3a80f3954e60bc4b71960a841ef03236f299134564792fda3b6b1994ac61fbf7"
+        ],
         "stubs/App/app/_phpmailer.php": [
             "sha256:b3491fcc43b9d6cbb08c7f31e9a9bdbf26de3a2285a9df5ea34d68076613956d",
             "sha256:ee358b642ca709a69e50348031276e84e7106384c55ce42a933e81c0f353a7c1"
@@ -1660,8 +1933,15 @@
             "sha256:62def14f3fc3f169604adefc053bf36acb5c9c15b0f906241ac198baf3480264",
             "sha256:fe2f613fdb908f1fa7a3016359238c8dc2e0c204754efd2deb717d9feb6afafb"
         ],
+        "stubs/App/app/formPublicInline.php": [
+            "sha256:a63658ea5ae173fdbbd291563a5f9bd9e18177e2e99f415dff12a16ae271d65a"
+        ],
+        "stubs/App/app/formPublicSubmit.php": [
+            "sha256:6287af0c0c41540041ecf310cd782351d594f3bf57a24e372ba6b89a7a3a94ba"
+        ],
         "stubs/App/app/updateLanguage.php": [
             "sha256:2e751bbc5dbeef195b4c98fd0d50049bcbe940323f0e4060a8c17f0087df59e5",
+            "sha256:495051768629785667bb347274cec8467a3fec136b61504885ea43b54be0dfd8",
             "sha256:684b230275602c9ec5839c6257e734baad16ec498dd4371f5857a8d1bd1498ff",
             "sha256:9c10c12686e6cc57ae18fb093dca8514285ed8533ac75545143fc00923ffc611"
         ],
@@ -1834,6 +2114,7 @@
             "sha256:7454de455dec86a45c8a7bc335e94f279a45974289368efc053f204225913ba1"
         ],
         "stubs/App/controllers/artForm01.php": [
+            "sha256:1850ce05177d3ae3f304c0b185d6b9fbac80e6d39ba0652c7fe41b90f9bbc887",
             "sha256:511c72cddb16ca8505e085bbfdf4219daa91879ce4e9def410d11a09239a1ee4",
             "sha256:b28ad8887839d89b20a77cd6f563f5968f56ca3f62c78cb48288521ea4dedec7"
         ],
@@ -1858,6 +2139,7 @@
             "sha256:15b4b832ebec2bdb93ccceb6388c37f5fadc80970d632c90e9925ad320da5b8e"
         ],
         "stubs/App/controllers/artSlider01.php": [
+            "sha256:22704e541df4280238e84d142d5b83907e156fe9998a067433c20202755361bf",
             "sha256:828d2324c08c262a46956241de0dae8dd76a914fc91293e177ed1c7511cd19f9",
             "sha256:f12cacc30aacd62a939994e9676a93e417b86d32f5ae27d1725c6be8d3476095"
         ],
@@ -1872,6 +2154,7 @@
             "sha256:9536779053a7abd2f11062a196af8509c6a1903e01cdf8b059f7bb473fab1702"
         ],
         "stubs/App/controllers/artWorksSkew01.php": [
+            "sha256:3b721af90a1521fd7ad8650199788577a1a8159692d1c1d945a06198290672e9",
             "sha256:b609518ef6e88360c50f91790c3a6bd343448146e033cec62ea6887172bf0f5f",
             "sha256:c4b344962378891d002454aefa5b16786165aa6f687c3bb2cce43be0a178a1f1"
         ],
@@ -1879,6 +2162,9 @@
             "sha256:5536cb42007f24fdd2a086e99d58bded98e9bcb91d5973227b23f21a575c6004",
             "sha256:a60f2b4d0310fb2d2b8bc981af072130888a3bb4ce34de0100ce84fa63aff5f3",
             "sha256:fc493531f529df709e9c66e301f2651df0cfb84930ebfa74aab35196a5ae02f3"
+        ],
+        "stubs/App/controllers/footerClub01.php": [
+            "sha256:df428ce4eb56fe3f7ef0a9f10735d8dcdf5aeff9efd597a331467bf4f1824f5d"
         ],
         "stubs/App/controllers/footerInfo01.php": [
             "sha256:78c3f7b0e8071d13a93ef11ad2b067240fca40854ca65017f1fb7de9df989f10",
@@ -1920,13 +2206,21 @@
         ],
         "stubs/App/controllers/hero07.php": [
             "sha256:1c77c147464de4984fe26bf80a934a6fe7c37356bbfed091fff92297f7ad7a46",
-            "sha256:27324c0e9049c0a0dfd2fb3e28e5d4efe0044ce60791593b49867e0caf66fc3b"
+            "sha256:27324c0e9049c0a0dfd2fb3e28e5d4efe0044ce60791593b49867e0caf66fc3b",
+            "sha256:5f72d7508fb94365f309cd3fafdb414bab3a64f341f1a2ad31b494442cd887af"
+        ],
+        "stubs/App/controllers/heroSports01.php": [
+            "sha256:32109da8ebbeae7cefbed53470fa3fc27bd3df1e895eb5b8d2bcf5f8381f62f4"
+        ],
+        "stubs/App/controllers/moduleBirthCategory01.php": [
+            "sha256:e529801fa3c64794219dc5b22803a225993472b298d5da15b67fe3b28c9dff90"
         ],
         "stubs/App/controllers/moduleButtonType01.php": [
             "sha256:22c050f4b8b3f6cd2822afbc7e652d3e2c84a6133cd76c8b9db7334f2151c000",
             "sha256:de76a489a01422b9cba3850cf35d1dee78c7ac556b086002779afedfa3c34c78"
         ],
         "stubs/App/controllers/moduleButtonType02.php": [
+            "sha256:6dde166f4b185d9254ce3fd91beba3c72dff04ab5a8f21427c06c450e2cb8bdc",
             "sha256:aceaf82903e3a31f3c01867c00ddcb228542d04f888fd3c3d6498808669659e2",
             "sha256:cf0c5065c84cc4c8cca139b7858190639b26a76b20e210960f51acecd7d574dc",
             "sha256:db1e763898fce08cd1fd673aed2c0f5b974bc9c15493586811b2f596552bb8a9"
@@ -1937,6 +2231,21 @@
         "stubs/App/controllers/moduleButtonType04.php": [
             "sha256:d5c5c7c3f4b64976b70beee136fe2a61e53f57de41e960c798fb4d5adb6d4b29",
             "sha256:dc19f5fd04cde773d3add55f2012960641915d3c34884da1bfcd7c452594c156"
+        ],
+        "stubs/App/controllers/moduleContacts01.php": [
+            "sha256:d05b9ed217d48dbc62fa374c716b2bb199a8f935e8794b85723f2886f687213b"
+        ],
+        "stubs/App/controllers/moduleEditorialBody01.php": [
+            "sha256:3c7a7abff24f70d13345f5b07df8c7bef32350ae8d4bc311f4af297fb27f7cb0"
+        ],
+        "stubs/App/controllers/moduleEditorialTable01.php": [
+            "sha256:be96ca8b22324b9ab73b58ef874d4841a2d97ee8f069a227e41fdc84102f1b1f"
+        ],
+        "stubs/App/controllers/moduleForm01.php": [
+            "sha256:0e6ec295ebddefbd10a4a35e7397532ce4c56bce695f22c324b1ea77d19e08a7",
+            "sha256:3087564d0d552ad1193a772d0fa06373149294be783757da919e2e113a67c14e",
+            "sha256:7084da4646b61306d21b790b2213ffba53621e0ad8e4fa8cc524862ed2cc78c7",
+            "sha256:c4c04b0bcf1c181454afb29054c11368fd97b8a10e9077d7ced66c6a99cf0b51"
         ],
         "stubs/App/controllers/moduleFormAuthLogin01.php": [
             "sha256:682e72194b4dfea3187af88203f8e2cff441b6372f45c219f1af947a99403b0f"
@@ -1988,9 +2297,13 @@
         "stubs/App/controllers/moduleH2Type02.php": [
             "sha256:006d9a4978e7f90031254e940fc39614145eb48c51bc51ce1a1f91a01bf4f23f"
         ],
+        "stubs/App/controllers/moduleImageGrid01.php": [
+            "sha256:90c63bcdf3d002534b5f995b8b3d53bb0da2706cf0364ab67b647f2cd92b9ef1"
+        ],
         "stubs/App/controllers/moduleImgType01.php": [
             "sha256:6d4197f7896d3f5cc8b0ecdf4cd478450b53d6d11ddd58733204d121edee97bc",
-            "sha256:7d2aac0ebfda56821f5d8aef457d7029c6364983448dbaf133c0f7b104256f3b"
+            "sha256:7d2aac0ebfda56821f5d8aef457d7029c6364983448dbaf133c0f7b104256f3b",
+            "sha256:c55f3e5e3b8d922a530d63bd5182ac72ae52efe623c315e8736a02853e3182ab"
         ],
         "stubs/App/controllers/moduleList01.php": [
             "sha256:420558fbe6efca249a8911aecd580bbd30707ff41a95b03d5a2201907ec88b2c",
@@ -2000,17 +2313,25 @@
             "sha256:48d012072036899e0355e6120d84ab2ce47d00de29943be0651e396b16b3aa30",
             "sha256:f258928c703d68a48b941901a9e778f333762133f85c9a840bf9555bdab7921c"
         ],
+        "stubs/App/controllers/moduleMap01.php": [
+            "sha256:9301cd6c07c5f29a7c569b033950c4440ec14a94ebcc832bab5e9f624bc88657"
+        ],
         "stubs/App/controllers/moduleParrafo01.php": [
             "sha256:cca81b76378135e56f69a8d8814601b7ca137af3163b44b89443a2f40947dfbd"
         ],
+        "stubs/App/controllers/moduleSportsFixtures01.php": [
+            "sha256:8912c156ba3baba7941b293cfe06a6576e1cb2c7d20a4623fdc918e730300206"
+        ],
         "stubs/App/controllers/moduleTable01.php": [
-            "sha256:8731591f8a7f60767a400102bf9e637dddd8730a24dd7ca9a63c9ffd2f748e0d"
+            "sha256:8731591f8a7f60767a400102bf9e637dddd8730a24dd7ca9a63c9ffd2f748e0d",
+            "sha256:dece7aa37ee88e8db44aca0ed3fc88cdab7028509bb72c725bf7dca907f692e3"
         ],
         "stubs/App/controllers/moduleTest.php": [
             "sha256:44b1a2316c1ac995b3df5342c61d9683d1ef26d9277c7af4886662c94ed95ff3",
             "sha256:fbd5a4c3afac6fb1e4c204929b29f90d5720008f971a688cf7619007d0cc4a9f"
         ],
         "stubs/App/controllers/moduleVideo01.php": [
+            "sha256:09c66d5fe87f7a3fc7d637e8774a06ed71677bc9b6c9595b69d98abfa8a0b071",
             "sha256:7f7851523750926c107ad0e79bea5cbc3174cf440254700ea6fb0d82bf3be183"
         ],
         "stubs/App/controllers/navMegamenu01.php": [
@@ -2019,11 +2340,14 @@
             "sha256:27a124d8c32a354a3d670ab58dc557a1f1b4ab3526d03ebdbf91eed0129b5d95",
             "sha256:4963d1ff0269b39197f3932c8488a372050d4aaad0052d588003012b26749a16",
             "sha256:4b5d325389fb877684055fd4ae4aa401b93edf3a220bd6831b2213e770b06e78",
+            "sha256:4fe7f7fcfa6f76be935f9b855a66f33c42e83e6deca9f3dd64ee097c9c8f8d9b",
             "sha256:5ee5f36363f2e2212ec8051879ffd00c98b172369e557c4ad309845082f96923",
             "sha256:73a820b15b013c3530fa622d63ac22344c910a8be2f6ec64c222f4ca92c9e203",
             "sha256:7a8717e676510ad5f30e30762054c7c0ef3c4c64c546764205cb383bd4befe54",
+            "sha256:8b40116d04a20a82fbe931b000d366a671b6ead35834516c35eae2eb5e6f6081",
             "sha256:9078ebbf250a8cdec3e061a90b4a2399cbfa1893438b1bf2ffdfcc6ca963c177",
             "sha256:a81427de45dfec092a214525b8bb33aa02f516663bf7fa62e9ca219e08185be3",
+            "sha256:b15314dd6e8418e87651efd10c12daef1e4132c5e75b0ed011c07244a7561845",
             "sha256:fde025651f83038e34b47400510d50fe80b0a8c20490ca8355e38ba15b8f8545"
         ],
         "stubs/App/controllers/sect01.php": [
@@ -2044,6 +2368,15 @@
         "stubs/App/controllers/sectionDiskSlider01.php": [
             "sha256:5bf8b503c9684f3bf009eee7587cd73ab0bcb4f35c551a0d9e5746f4858e7818",
             "sha256:d271ce5fc3659a8c7caf83dbdb54df2eaff17ca06bb5d8eff6ebe0d1d64e7272"
+        ],
+        "stubs/App/controllers/sectionDocumentLibrary01.php": [
+            "sha256:feacde056398c02c1a52dce714fe0c23d5405412ceffc51e58ec8ad631df702d"
+        ],
+        "stubs/App/controllers/sectionEditorial01.php": [
+            "sha256:f70ee9a7ae1cb1a42f7eb2edbd02ca2ea323fb65812a84b57c7fc6e88992a1f9"
+        ],
+        "stubs/App/controllers/sectionEventAgenda01.php": [
+            "sha256:21687cd899526f7b1fdcf8eaaada4bea1616a4a414dc1199b0248c71e895bb77"
         ],
         "stubs/App/controllers/sectionHScroll01.php": [
             "sha256:7e19bbf0492a514f8ee5dca648d1441189cb3b6c00cbd01535d10527dfac690e",
@@ -2191,9 +2524,18 @@
         ],
         "stubs/App/templates/_artForm01.html": [
             "sha256:162d36ff9f1dd47f0e102003d55a4743dc1ab10c46ce1eb0e084d54c91f32ace",
+            "sha256:55a3de0a661d76e5ae4c766d4e330eaefb9e1717c9734e8779426a791a0205c5",
             "sha256:5fddc19d99944439d35c6e88a07e486379936ae07c4de52a83fbd01720317501",
             "sha256:98dc65ac606bcab95e21af9b74b43655a1d180a8c1cdebcd413d3209056c26e7",
             "sha256:9d7857e2217af08a53428b18e0fda3a840ab0b68780f90fa1a1ebf5146e4472b"
+        ],
+        "stubs/App/templates/_artForm01LegacyDetails.html": [
+            "sha256:1a73db1d904085a1d0706a5b295237c6cddeac4dbc3613714d97647c8930ef33",
+            "sha256:64f68cdb7be4e6ecda2e53a409803516ba1dbe9dc4b413cd767175f69d797b50",
+            "sha256:e9e93847a0066797a2d77ee18afa8fbc88107164248853529cff7c24cf9357b4"
+        ],
+        "stubs/App/templates/_artForm01LegacyForm.html": [
+            "sha256:983b63f2ee3235480c065b874498acb0dc873a7a8dc7e1b08ed5757b87861afd"
         ],
         "stubs/App/templates/_artHeroScroll01.html": [
             "sha256:0254482e6dbb0fbe02c8b0dd82ee8275e7f69386801dc6c5c330a437d391ee15",
@@ -2213,7 +2555,8 @@
         ],
         "stubs/App/templates/_artSlider01.html": [
             "sha256:36c842cd446ad2d798258e2ae2343f4a174e3d4b70107de9d0c90219630f6123",
-            "sha256:72f16f0d2b18e27c88f8de277b4208d701b82ef0b1523744cf57a21b2234369a"
+            "sha256:72f16f0d2b18e27c88f8de277b4208d701b82ef0b1523744cf57a21b2234369a",
+            "sha256:f8ae2fc55948a44f28a18c2d2ff7640dfc39084a459b150ab12e9f9976250cfd"
         ],
         "stubs/App/templates/_artSlider02.html": [
             "sha256:28c1250342b3f85e3d5bb5375ab72ef5a34c5c570d59abedd3f3ca0786a443b0",
@@ -2226,12 +2569,16 @@
             "sha256:57105f6bf57211d0fbb20b69459a2f20fc64bceb4583cf2c1542c03c7b0d5c2e"
         ],
         "stubs/App/templates/_artWorksSkew01.html": [
+            "sha256:249af07490a664a6c4281cb796e5ece08cde93d538c4451ad6dc5ff65da84393",
             "sha256:9235321b11c29f98063d5eb918049ef689068e58af11e0fa7a1e7d9bf40d088d"
         ],
         "stubs/App/templates/_artZipper.html": [
             "sha256:7e336c1e3999dcee25e9f4babaa269d822f3ef4d8296271260e2c1fcfcbc4e2d",
             "sha256:8d30c34fee009a67acc06acedf6c46295288da7ee4bab853631fa809e33e406b",
             "sha256:ad92a83e4c7c1af6b14f5f7b69070c7d5e88da2e60a02d3ca5ac3057107aea34"
+        ],
+        "stubs/App/templates/_footerClub01.html": [
+            "sha256:7628cc086271a407a0b0a4bf67303124d3e2df8c16de5bca14b7443fd4f6a349"
         ],
         "stubs/App/templates/_footerInfo01.html": [
             "sha256:3270411394e4c295d10875a95949565fd5c2b759067e698b1d947a7b9bcf0862",
@@ -2271,11 +2618,18 @@
             "sha256:69e4570621b84b04ef2f75f225ce9e58f66955ecb5c944077c09a1487f8ccfb5",
             "sha256:9402615e90108bd00b721807ee6daa8815d87faa9b373dc88419d5041d84af50"
         ],
+        "stubs/App/templates/_heroSports01.html": [
+            "sha256:f2d5eb2796209ff5577613c2e0bed866be5409b609057a48b67e01aaacfe393f"
+        ],
+        "stubs/App/templates/_moduleBirthCategory01.html": [
+            "sha256:4f4f56a03f14405421afd670f102231a8f4fe0e0419007e17d3dab7b38408a91"
+        ],
         "stubs/App/templates/_moduleButtonType01.html": [
             "sha256:0f353574a09494ca587e62db6e7fdfa50c839c0f5ff126205f5da56851398528",
             "sha256:3a42048ece99d13f18247e10f0beca9578d11546a9edc1039537d22f0bdc5da0"
         ],
         "stubs/App/templates/_moduleButtonType02.html": [
+            "sha256:400df2f27af5967862922d357d974cd2a023309600687264f1c3b0ab8c65c541",
             "sha256:582a4c5f6b6aef2bbb41b4fb757d2ea64737bf004eb68c66829e88e2eed4fb44",
             "sha256:58fd549deab4990383c2572f44f44a2240be7df3ca6dbf99fef5989c56a4e3dd",
             "sha256:7c770d2d54e13ba9f5b605a654f38fcf22ad4316d331ca1864f22377525c15af"
@@ -2286,6 +2640,18 @@
         "stubs/App/templates/_moduleButtonType04.html": [
             "sha256:46dd09238a4f317c8324bd4db8c6f2da07f1a943a6c7dcb6cd304015b12717db",
             "sha256:bf701c295937cf9a1e011ca015777be7b701eb2d4b53e3d5cfc8364e063a2591"
+        ],
+        "stubs/App/templates/_moduleContacts01.html": [
+            "sha256:6916043729515a3a75fdd11cce8b3d626488e2d61ceb6063dc819fb262e5a85e"
+        ],
+        "stubs/App/templates/_moduleEditorialBody01.html": [
+            "sha256:2b3b25e86b49a498d8779d87d481b251f8b63420f0f4edb0409288091a3f5f7f"
+        ],
+        "stubs/App/templates/_moduleEditorialTable01.html": [
+            "sha256:72cf800b5feaa9d1951201034a6302f26c0120a65f937200a5adbad3eb3babb1"
+        ],
+        "stubs/App/templates/_moduleForm01.html": [
+            "sha256:456ea3245f7e21c6d90e2f441ed8a13eb6d1a13a2a16346ae0f622fd0607cf6e"
         ],
         "stubs/App/templates/_moduleFormAuthLogin01.html": [
             "sha256:335b562277565a6aad7076c678c1f84800f9007ef9d9d29fef0ea545873a51a8"
@@ -2343,8 +2709,12 @@
         "stubs/App/templates/_moduleH2Type02.html": [
             "sha256:fcdc08f66cbb4dfe62ca40b19bac68f948d4570971e2afaf7ba2ace9533fe66a"
         ],
+        "stubs/App/templates/_moduleImageGrid01.html": [
+            "sha256:728d5d31931b20b860a8647a813eaf96edd7c206976283685092397631032197"
+        ],
         "stubs/App/templates/_moduleImgType01.html": [
-            "sha256:f0ab99c860e24c80dab5c8ff5c330ee6844f4d91c5af939dc7b9d6ce2a14b168"
+            "sha256:f0ab99c860e24c80dab5c8ff5c330ee6844f4d91c5af939dc7b9d6ce2a14b168",
+            "sha256:fb6a2437115fb96496ebc265b390e38f625054225b6204dccfff862ce67cf511"
         ],
         "stubs/App/templates/_moduleList01.html": [
             "sha256:9519f349c9dec3ac726147717b30ac3027e78dcd69faeed825b1e84215dacf0d",
@@ -2353,10 +2723,17 @@
         "stubs/App/templates/_moduleLoader01.html": [
             "sha256:46b5802fc4a7b260f9c6607a18800d0cdc4d0a4d1a5765b263f87cdae50efa73"
         ],
+        "stubs/App/templates/_moduleMap01.html": [
+            "sha256:14af889600b4f2aa2ca3f108f8b59e277977885bde6ab4c687f3757fc4f0981f"
+        ],
         "stubs/App/templates/_moduleParrafo01.html": [
             "sha256:491a34c5bbc0df6c9aef50e3d4bba7b60019b554d716ef02513fe5b976b29619"
         ],
+        "stubs/App/templates/_moduleSportsFixtures01.html": [
+            "sha256:651a518eadd369ce01df5a220e9168d4944cd8ba03e8ed4b43ac320294faec76"
+        ],
         "stubs/App/templates/_moduleTable01.html": [
+            "sha256:81a6b9f9c020d9d2a50cbca6c02a48730ff7109d6a521680d7ca8800c8b6bf7d",
             "sha256:a9dbb41b68b1dc7c79762680ea31f9caa42eaa814d713eb9fb8c32b34421fabe"
         ],
         "stubs/App/templates/_moduleTest.html": [
@@ -2364,10 +2741,13 @@
             "sha256:f893b2d1ae61df771deb7c08943c9a31e513f6811abc547e52ab5d3ca4bc2f1b"
         ],
         "stubs/App/templates/_moduleVideo01.html": [
+            "sha256:5bb5638df4e2585a4f5b3279c9d56bad204e5c81afd3514b860da80677cbe6a1",
             "sha256:7249913eb1ada23ec439fbd1157fae83a6da4b03ee2b1d55bda872489a1effb8"
         ],
         "stubs/App/templates/_navMegamenu01.html": [
+            "sha256:0b978ddc3da613e873397225c62c886693e8fbef58a4a831e968f6eb9fdea9de",
             "sha256:72c0d3959cb3ea1f070eae3d5431516ae62c581a993466ab823276958ecf263e",
+            "sha256:885b5a519b8c5b98d55e177b38a1990af92955e1803e7c9452ba094e87a9ee16",
             "sha256:c5d76fb3be648a31a38b44b5c92ef51a3876ffdfb481d7800677205a9b81e769"
         ],
         "stubs/App/templates/_sect01.html": [
@@ -2386,6 +2766,15 @@
         "stubs/App/templates/_sectionDiskSlider01.html": [
             "sha256:13faba98a67ca28d325c6492609e4775b0b78dcd240e6a1e10f56fe02ddccf29",
             "sha256:fe31d09baeee032206882108496ad7a047f25c2aea8e127288863d349a595e07"
+        ],
+        "stubs/App/templates/_sectionDocumentLibrary01.html": [
+            "sha256:7467ac08911ed782f85ae167f9c1d19ddf5735312266d388539d5fd7c8fb6ac3"
+        ],
+        "stubs/App/templates/_sectionEditorial01.html": [
+            "sha256:3b2061378e50ff5c9bbc8775f58e83e0a3104e91727ace300c364644d06bb978"
+        ],
+        "stubs/App/templates/_sectionEventAgenda01.html": [
+            "sha256:06ad39db1952d14715ee56ef19cba6d1e48d3bbe626508e4bd03d7476250499f"
         ],
         "stubs/App/templates/_sectionHScroll01.html": [
             "sha256:6bf00c7fc1104c9b76a723c1ce40dd5b4126c2ff08184ffdb05bd2a80545f089",
@@ -2440,13 +2829,13 @@
             "sha256:6a3c3f760a57c91eb7b504b485a82ea1773e4295075d5dc8200e23c27d911d6a",
             "sha256:8252c3eb50e5404551d12a976d1d9fcace0bbbf15a31376ed3fcaf9389b82a02",
             "sha256:836870942c4f19c6d8139c2b6c0cf11d0610e7a6356d75da6c042dfeb002eef0",
-            "sha256:92d830073949d13efa5f1da5b17062ba68cb8181ba1c61f01222d17e5d86893d",
             "sha256:aaf912c2bbc7168f5ad263062e8b0b60aabadbc81603cb75dbbacb96e966dde8",
             "sha256:d8d1f726cad5633949342976da372923be8897a35c4ede370c5c065932b274ea",
             "sha256:d9d4e0530a49172428f20514e5f00fd5a5821de89cdec3f7715bba2a8948831a",
             "sha256:e3ec3b71203efc4f48ca99c7a5deb478875be0b34809aa68c272690f4f3ea663"
         ],
         "stubs/App/views/_showroom.php": [
+            "sha256:2522e6217a1ca49c71969e2968a2b9ed9a7a78df2c55bd6a0d2d57bb83d70d13",
             "sha256:345baed1132dc4e979126465eb13872415e441002948ad897989d74397f91f8f",
             "sha256:48422e64c39ff094875e86fbbe473dd44deddf7c36baa5741c853b5de41e39e1",
             "sha256:4cb90f0bf452f5d4e2d3abb576b5c363f053afb6f33d9355eef5057454cf6ba3",
@@ -2481,9 +2870,11 @@
         "stubs/App/views/showroom/_common.php": [
             "sha256:0276e695cdaf477532479ca7b959128ff5e1776dc093d7ef8ef152fee08daae0",
             "sha256:1f6cadf919c6391139393b17f793147704376f4bcff6b0b7a7106cbe530eb29a",
-            "sha256:51fd88531ac5bd064a36b531ef3fb3e8b900ab773c819ac44c2c85c77d4cea29"
+            "sha256:51fd88531ac5bd064a36b531ef3fb3e8b900ab773c819ac44c2c85c77d4cea29",
+            "sha256:68f5b4ddaf251957efbd49864b9d91265345f41a5d5fdd0fd32a669d8fb26d03"
         ],
         "stubs/App/views/showroom/_forms-interactive.php": [
+            "sha256:069bc91b3450f59405716fe65d6117dc4f69842fad86384627efdbc0eacd5369",
             "sha256:13bc98764cf891c4c7ebc89cfbd632a5fae2284fd67f8880e4aee5db3b715e0a",
             "sha256:31e7255a3053c963a06c85019510e172900ac3a1b32c806c6d408b41f454436b",
             "sha256:96413810af28851a97be58da6067d842261a2fde0815c74addc64125682534dd",
@@ -2496,6 +2887,7 @@
         "stubs/App/views/showroom/_heroes.php": [
             "sha256:8d2c05f7a4b817766767786e3fab8b66aa342c4a66cf9bf93877adce9f9fea96",
             "sha256:a20129e13381faba94bae92dfa15f71da7ccc2e60958c5526d997782be487c9e",
+            "sha256:b6fd53ced6c07e9ec7bbb44b697e9038ad540973f77940f61ac3f04212716f23",
             "sha256:c3a05ca97788455120c9b8877e19287db72e453f92a3ed1edbf65cff2e4a2208",
             "sha256:f9e36a929679a224d99722aa8d73d63d2e709fc9ba34d1f00140ef4384202754"
         ],
@@ -2505,6 +2897,7 @@
         ],
         "stubs/App/views/showroom/_modules-sections.php": [
             "sha256:0e214a960e6be0e2374b0555a0fffac5c9e44685073d90b8a77f62b3b641c16d",
+            "sha256:7b965cacce19eeff89fe9398a80f0ddf4c3488a3d8a38c9c7d68e9343c5824c1",
             "sha256:c6bba5e5a36efc9a74f9170fdcb1e0b56d629573a4d7e20776e9e8d038085abf"
         ],
         "stubs/App/views/showroom/_particles.php": [

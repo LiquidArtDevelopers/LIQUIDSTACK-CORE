@@ -8,3 +8,25 @@
 @use '../resources/moduleTest';
 @use '../resources/sect01';
 @use '../resources/sect02';
+
+@use '../resources/sectionEditorial01';
+@use '../resources/moduleEditorialBody01';
+@use '../resources/moduleImageGrid01';
+@use '../resources/moduleContacts01';
+@use '../resources/moduleMap01';
+@use '../resources/moduleSportsFixtures01';
+@use '../resources/sectionEventAgenda01';
+@use '../resources/moduleEditorialTable01';
+@use '../resources/sectionDocumentLibrary01';
+@use '../resources/moduleH1Type04';
+
+body[data-showroom-category='modules-sections'] {
+  .heroCalendar01,
+  .sectionCalendar01,
+  .sectionCalendarSlider01,
+  .sectionCalendarEvent01,
+  .moduleCalendarGrid01-day {
+    overflow-wrap: anywhere;
+    scroll-margin-top: calc(var(--site-navigation-height, 3.25rem) + 4.5rem);
+  }
+}

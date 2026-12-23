@@ -31,6 +31,14 @@ final class BlogSeoAnalyzerTest extends TestCase
         );
     }
 
+    public function testSerpUsesAnExplicitHistoricalArticlePathWhenAvailable(): void
+    {
+        $analysis = (new BlogSeoAnalyzer())->analyze(
+            $this->draft($this->naturalBody(330)), 'es', '/noticias', articlePath: '/ruta-historica/'
+        );
+        self::assertSame('/ruta-historica/', $analysis->toArray()['serp_preview']['url']);
+    }
+
     public function testAnalysisIsDeterministicAdvisoryAndHasNoScore(): void
     {
         $analyzer = new BlogSeoAnalyzer();

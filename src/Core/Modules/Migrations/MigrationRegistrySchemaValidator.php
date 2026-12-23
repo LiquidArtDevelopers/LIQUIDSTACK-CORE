@@ -24,6 +24,15 @@ final class MigrationRegistrySchemaValidator
         array $primaryColumns,
         mixed $engine
     ): void {
+        // MySQL 8 returns INFORMATION_SCHEMA field labels in uppercase,
+        // MariaDB follows the SELECT spelling. Never fold identifier values.
+        foreach ($columns as $position => $column) {
+            $normalized = array_change_key_case($column, CASE_LOWER);
+            if (count($normalized) !== count($column)) {
+                $this->invalid();
+            }
+            $columns[$position] = $normalized;
+        }
         if (
             !is_string($engine)
             || strcasecmp($engine, 'InnoDB') !== 0

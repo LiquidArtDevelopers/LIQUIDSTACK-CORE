@@ -3,19 +3,36 @@
     "id": "webadmin",
     "package": "liquidstack/webadmin",
     "requires": [],
+    "resources": [
+        "heroCalendar01",
+        "sectionCalendar01",
+        "moduleCalendarGrid01",
+        "sectionCalendarSlider01",
+        "sectionCalendarEvent01"
+    ],
     "providers": {
         "routes": [
             "App\\Core\\Modules\\WebAdmin\\WebAdminRouteProvider",
-            "App\\Core\\Modules\\WebAdmin\\WebAdminMediaRouteProvider"
+            "App\\Core\\Modules\\WebAdmin\\WebAdminMediaRouteProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarRouteProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarPublicRouteProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminFormsRouteProvider"
         ],
         "middleware": [],
-        "services": [],
+        "services": [
+            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarMediaUsageModuleProvider"
+        ],
         "navigation": [
-            "App\\Core\\Modules\\WebAdmin\\WebAdminMediaNavigationProvider"
+            "App\\Core\\Modules\\WebAdmin\\WebAdminMediaNavigationProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarNavigationProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminFormsNavigationProvider"
         ],
         "capabilities": [],
         "migrations": [
-            "App\\Core\\Modules\\WebAdmin\\WebAdminMigrationProvider"
+            "App\\Core\\Modules\\WebAdmin\\WebAdminMigrationProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarMigrationProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminFormsMigrationProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarEndMigrationProvider"
         ],
         "sitemap": []
     },
@@ -31,6 +48,216 @@
             "target": "public/assets/modules/webadmin",
             "type": "dir",
             "policy": "managed_hash"
+        },
+        {
+            "source": "resources/project/App/app/showroom/calendarDemo.php",
+            "target": "App/app/showroom/calendarDemo.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/app/_moduleCalendarPublicCollections.php",
+            "target": "App/app/_moduleCalendarPublicCollections.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/app/_moduleCalendarPublicEvent.php",
+            "target": "App/app/_moduleCalendarPublicEvent.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/app/_moduleCalendarPublicIndex.php",
+            "target": "App/app/_moduleCalendarPublicIndex.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/app/_moduleCalendarPublicShell.php",
+            "target": "App/app/_moduleCalendarPublicShell.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/config/languages/calendar/en.json",
+            "target": "App/config/languages/calendar/en.json",
+            "type": "file",
+            "policy": "merge_json_additive",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/config/languages/calendar/es.json",
+            "target": "App/config/languages/calendar/es.json",
+            "type": "file",
+            "policy": "merge_json_additive",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/config/languages/calendar/eu.json",
+            "target": "App/config/languages/calendar/eu.json",
+            "type": "file",
+            "policy": "merge_json_additive",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/controllers/_calendarResources.php",
+            "target": "App/controllers/_calendarResources.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/controllers/heroCalendar01.php",
+            "target": "App/controllers/heroCalendar01.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-heroCalendar01"
+        },
+        {
+            "source": "resources/project/App/controllers/moduleCalendarGrid01.php",
+            "target": "App/controllers/moduleCalendarGrid01.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-moduleCalendarGrid01"
+        },
+        {
+            "source": "resources/project/App/controllers/sectionCalendar01.php",
+            "target": "App/controllers/sectionCalendar01.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendar01"
+        },
+        {
+            "source": "resources/project/App/controllers/sectionCalendarEvent01.php",
+            "target": "App/controllers/sectionCalendarEvent01.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendarEvent01"
+        },
+        {
+            "source": "resources/project/App/controllers/sectionCalendarSlider01.php",
+            "target": "App/controllers/sectionCalendarSlider01.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendarSlider01"
+        },
+        {
+            "source": "resources/project/App/templates/_heroCalendar01.html",
+            "target": "App/templates/_heroCalendar01.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-heroCalendar01"
+        },
+        {
+            "source": "resources/project/App/templates/_moduleCalendarGrid01.html",
+            "target": "App/templates/_moduleCalendarGrid01.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-moduleCalendarGrid01"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCalendar01.html",
+            "target": "App/templates/_sectionCalendar01.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendar01"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCalendarEvent01.html",
+            "target": "App/templates/_sectionCalendarEvent01.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendarEvent01"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCalendarSlider01.html",
+            "target": "App/templates/_sectionCalendarSlider01.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendarSlider01"
+        },
+        {
+            "source": "resources/project/App/views/calendar-event.php",
+            "target": "App/views/calendar-event.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/App/views/calendar-index.php",
+            "target": "App/views/calendar-index.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/src/js/calendar.js",
+            "target": "src/js/calendar.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/src/js/resources/_moduleCalendarGrid01.js",
+            "target": "src/js/resources/_moduleCalendarGrid01.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-moduleCalendarGrid01"
+        },
+        {
+            "source": "resources/project/src/js/resources/_sectionCalendarSlider01.js",
+            "target": "src/js/resources/_sectionCalendarSlider01.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendarSlider01"
+        },
+        {
+            "source": "resources/project/src/scss/calendar.scss",
+            "target": "src/scss/calendar.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "calendar-public-support"
+        },
+        {
+            "source": "resources/project/src/scss/resources/_heroCalendar01.scss",
+            "target": "src/scss/resources/_heroCalendar01.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-heroCalendar01"
+        },
+        {
+            "source": "resources/project/src/scss/resources/_moduleCalendarGrid01.scss",
+            "target": "src/scss/resources/_moduleCalendarGrid01.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-moduleCalendarGrid01"
+        },
+        {
+            "source": "resources/project/src/scss/resources/_sectionCalendar01.scss",
+            "target": "src/scss/resources/_sectionCalendar01.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendar01"
+        },
+        {
+            "source": "resources/project/src/scss/resources/_sectionCalendarEvent01.scss",
+            "target": "src/scss/resources/_sectionCalendarEvent01.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendarEvent01"
+        },
+        {
+            "source": "resources/project/src/scss/resources/_sectionCalendarSlider01.scss",
+            "target": "src/scss/resources/_sectionCalendarSlider01.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-sectionCalendarSlider01"
         }
     ]
 }

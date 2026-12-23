@@ -17,7 +17,10 @@ function controller_moduleTable01(int $i = 0, array $params = []): string
         1,
         min(8, (int) ($params['list_items'] ?? 3))
     );
-    unset($params['items'], $params['list_items']);
+    // Only opt-in plain-text bindings; existing rich HTML cells are unchanged.
+    $ssrKeys = is_array($params['ssr_keys'] ?? null) ? $params['ssr_keys'] : [];
+    $ssrBinding = static fn (string $key): string => in_array($key, $ssrKeys, true) ? ' data-lang-format="ssr"' : '';
+    unset($params['items'], $params['list_items'], $params['ssr_keys'], $params['{caption-format}']);
 
     $readText = static function (string $key): string {
         $value = $GLOBALS[$key] ?? null;
@@ -55,7 +58,7 @@ function controller_moduleTable01(int $i = 0, array $params = []): string
     for ($columnIndex = 0; $columnIndex < $columnsCount; $columnIndex++) {
         $key = $headerKeys[$columnIndex];
         $headersHtml .= '<th scope="col" data-lang="'
-            . $escapeAttribute($key) . '">' . $readText($key)
+            . $escapeAttribute($key) . '"' . $ssrBinding($key) . '>' . $readText($key)
             . '</th>';
     }
 
@@ -75,7 +78,7 @@ function controller_moduleTable01(int $i = 0, array $params = []): string
             $scope = $columnIndex === 0 ? ' scope="row"' : '';
 
             $rowsHtml .= '<' . $tag . $scope . ' data-lang="'
-                . $escapeAttribute($key) . '">' . $readText($key)
+                . $escapeAttribute($key) . '"' . $ssrBinding($key) . '>' . $readText($key)
                 . '</' . $tag . '>';
         }
 
@@ -92,6 +95,7 @@ function controller_moduleTable01(int $i = 0, array $params = []): string
         '{caption-id}' => $captionId,
         '{caption-dl}' => $captionKey,
         '{caption-text}' => $captionText,
+        '{caption-format}' => $ssrBinding($captionKey),
         '{headers}' => $headersHtml,
         '{rows}' => $rowsHtml,
     ];

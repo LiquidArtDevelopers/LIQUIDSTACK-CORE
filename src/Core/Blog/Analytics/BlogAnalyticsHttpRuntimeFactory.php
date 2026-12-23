@@ -79,7 +79,8 @@ final class BlogAnalyticsHttpRuntimeFactory implements
             }
             $config = $this->configLoader->load(
                 $context->projectRoot(),
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
             $webAdminConfig = $this->webAdminConfigLoader->load(
                 $context->projectRoot(),

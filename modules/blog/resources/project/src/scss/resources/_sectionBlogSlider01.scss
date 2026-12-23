@@ -13,6 +13,12 @@
     color: c.$color01;
     background: c.$color00bis;
 
+    // The author display:grid rule otherwise overrides the UA hidden rule.
+    // Keep an empty SSR region in DOM without reserving visual or focus space.
+    &[hidden] {
+        display: none;
+    }
+
     .sectionBlogSlider01-heading {
         width: min(calc(100% - (2 * c.$padMin)), c.$textMax);
         margin-inline: auto;

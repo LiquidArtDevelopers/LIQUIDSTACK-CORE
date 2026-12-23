@@ -22,7 +22,8 @@ use Throwable;
 
 /** Shared-PDO adapter for the optional private draft/public head frontier. */
 final class PdoBlogEditorialWorkspaceRepository implements
-    BlogEditorialWorkspaceRepositoryInterface
+    BlogEditorialWorkspaceRepositoryInterface,
+    BlogHistoricalPublicationPortInterface
 {
     private const UTC_FORMAT = 'Y-m-d H:i:s.u';
 
@@ -575,6 +576,32 @@ final class PdoBlogEditorialWorkspaceRepository implements
         string $actorPublicId,
         DateTimeImmutable $now
     ): bool {
+        return $this->publishWithDate($localizationPublicId, $expectedLockVersion,
+            $expectedStatus, $draft, $actorPublicId, $now, $now);
+    }
+
+    public function publishImportedSnapshot(
+        string $localizationPublicId,
+        int $expectedLockVersion,
+        BlogDraft $draft,
+        string $actorPublicId,
+        DateTimeImmutable $now,
+        DateTimeImmutable $publishedAt
+    ): bool {
+        if ($publishedAt > $now) throw new BlogEditorialWorkflowPersistenceException();
+        return $this->publishWithDate($localizationPublicId, $expectedLockVersion,
+            BlogPostVariant::DRAFT, $draft, $actorPublicId, $now, $publishedAt);
+    }
+
+    private function publishWithDate(
+        string $localizationPublicId,
+        int $expectedLockVersion,
+        string $expectedStatus,
+        BlogDraft $draft,
+        string $actorPublicId,
+        DateTimeImmutable $now,
+        DateTimeImmutable $publishedAt
+    ): bool {
         $this->assertTransaction();
         $localizationPublicId = $this->publicId($localizationPublicId);
         $actorPublicId = $this->publicId($actorPublicId);
@@ -607,7 +634,7 @@ final class PdoBlogEditorialWorkspaceRepository implements
             'body_text' => $draft->bodyText(),
             'published' => BlogPostVariant::PUBLISHED,
             'draft' => BlogPostVariant::DRAFT,
-            'published_at' => self::format($now),
+            'published_at' => self::format($publishedAt),
             'actor' => $actorPublicId,
             'updated' => self::format($now),
             'localization' => $localizationPublicId,

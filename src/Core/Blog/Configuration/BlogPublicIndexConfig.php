@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Configuration;
 
+use App\Core\Routing\PublicUrlPolicy;
+
 /** Validated, project-owned routing policy for the public Blog index. */
 final class BlogPublicIndexConfig
 {
@@ -16,7 +18,11 @@ final class BlogPublicIndexConfig
      */
     public function __construct(
         private readonly array $paginationPaths,
-        private readonly int $pageSize = self::DEFAULT_PAGE_SIZE
+        private readonly int $pageSize = self::DEFAULT_PAGE_SIZE,
+        private readonly PublicUrlPolicy $urlPolicy = new PublicUrlPolicy([]),
+        private readonly string $defaultLocale = 'es',
+        private readonly BlogCategoryArchiveRoutes $categoryArchives = new BlogCategoryArchiveRoutes(),
+        private readonly BlogTagArchiveRoutes $tagArchives = new BlogTagArchiveRoutes()
     ) {
         if ($pageSize < 1 || $pageSize > self::MAX_PAGE_SIZE) {
             throw new BlogConfigException(
@@ -83,15 +89,28 @@ final class BlogPublicIndexConfig
         return $this->pageSize;
     }
 
+    public function pageSizeForBase(string $locale, string $base): int
+    {
+        return $this->categoryArchives->forBase($locale, $base)['page_size'] ?? $this->tagArchives->forBase($locale, $base)['page_size'] ?? $this->pageSize;
+    }
+
+    public function withPublicUrlPolicy(PublicUrlPolicy $policy, string $defaultLocale): self
+    {
+        return new self($this->paginationPaths, $this->pageSize, $policy, $defaultLocale, $this->categoryArchives, $this->tagArchives);
+    }
+
     /** @return array<string, string> */
     public function paginationPaths(): array
     {
-        return $this->paginationPaths;
+        return array_map(
+            fn (string $path): string => $this->urlPolicy->publicPath($path, $this->defaultLocale),
+            $this->paginationPaths
+        );
     }
 
     public function paginationPath(string $locale): ?string
     {
-        return $this->paginationPaths[strtolower($locale)] ?? null;
+        return $this->paginationPaths()[strtolower($locale)] ?? null;
     }
 
     public function pathForPage(
@@ -99,8 +118,10 @@ final class BlogPublicIndexConfig
         int $page,
         string $basePath
     ): string {
+        $archive = $this->categoryArchives->forBase($locale, $basePath) ?? $this->tagArchives->forBase($locale, $basePath);
+        if ($archive !== null) return $page <= 1 ? $archive['path'] : str_replace(self::PAGE_TOKEN, (string) $page, $archive['pagination_path']);
         if ($page <= 1) {
-            return $basePath;
+            return $this->urlPolicy->publicPath($basePath, $this->defaultLocale);
         }
         $template = $this->paginationPath($locale);
         if ($template === null) {
@@ -116,11 +137,17 @@ final class BlogPublicIndexConfig
     /** @return array{page_size:int,pagination_paths:array<string,string>} */
     public function toSafeArray(): array
     {
-        return [
+        $safe = [
             'page_size' => $this->pageSize,
-            'pagination_paths' => $this->paginationPaths,
+            'pagination_paths' => $this->paginationPaths(),
         ];
+        if ($this->categoryArchives->toArray() !== []) $safe['category_archives'] = $this->categoryArchives->toArray();
+        if ($this->tagArchives->toArray() !== []) $safe['tag_archives'] = $this->tagArchives->toArray();
+        return $safe;
     }
+
+    public function categoryArchives(): BlogCategoryArchiveRoutes { return $this->categoryArchives; }
+    public function tagArchives(): BlogTagArchiveRoutes { return $this->tagArchives; }
 
     private static function isValidGeneratedPath(string $path): bool
     {

@@ -4353,5 +4353,701 @@
         "text": "Itzuli sarbidera",
         "href": "#artAuth02-00-heading",
         "title": "Itzuli sarbide-formulariora"
+    },
+    "moduleSportsFixtures01_00_caption": {
+        "text": "moduleSportsFixtures01 · Adibideko topaketak"
+    },
+    "moduleSportsFixtures01_00_hint": {
+        "text": "Zutabe guztiak ikusteko, mugitu taula horizontalean."
+    },
+    "moduleSportsFixtures01_00_versus": {
+        "text": "aurka"
+    },
+    "moduleSportsFixtures01_00_header_match": {
+        "text": "Topaketa"
+    },
+    "moduleSportsFixtures01_00_header_category": {
+        "text": "Kategoria"
+    },
+    "moduleSportsFixtures01_00_header_date": {
+        "text": "Data"
+    },
+    "moduleSportsFixtures01_00_header_time": {
+        "text": "Ordua"
+    },
+    "moduleSportsFixtures01_00_header_venue": {
+        "text": "Lekua"
+    },
+    "sectionEventAgenda01_00_heading": {
+        "text": "sectionEventAgenda01 · Adibideko agenda"
+    },
+    "sectionEventAgenda01_00_intro": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vitae neque quis sapien posuere facilisis."
+    },
+    "moduleSportsFixtures01_00_a_home": {
+        "text": "Matrix Club"
+    },
+    "moduleSportsFixtures01_00_a_away": {
+        "text": "Trinity Club"
+    },
+    "moduleSportsFixtures01_00_a_category": {
+        "text": "Probako jardunaldia"
+    },
+    "moduleSportsFixtures01_00_a_date": {
+        "text": "2030eko maiatzaren 4a"
+    },
+    "moduleSportsFixtures01_00_a_time": {
+        "text": "10:00–11:30"
+    },
+    "moduleSportsFixtures01_00_a_venue": {
+        "text": "Matrix gunea"
+    },
+    "sectionEventAgenda01_00_a_title": {
+        "text": "Matrix: adibideko topaketa"
+    },
+    "sectionEventAgenda01_00_a_description": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt."
+    },
+    "sectionEventAgenda01_00_a_category": {
+        "text": "Probako jardunaldia"
+    },
+    "sectionEventAgenda01_00_a_date": {
+        "text": "2030eko maiatzaren 4a",
+        "datetime": "2030-05-04T10:00:00+02:00"
+    },
+    "sectionEventAgenda01_00_a_time": {
+        "text": "10:00–11:30"
+    },
+    "sectionEventAgenda01_00_a_venue": {
+        "text": "Matrix gunea"
+    },
+    "sectionEventAgenda01_00_a_link": {
+        "text": "Ikusi topaketa",
+        "href": "#showroom-fixtures"
+    },
+    "moduleSportsFixtures01_00_b_home": {
+        "text": "Zion Club"
+    },
+    "moduleSportsFixtures01_00_b_away": {
+        "text": "Matrix Club"
+    },
+    "moduleSportsFixtures01_00_b_category": {
+        "text": "Lagunarteko topaketa"
+    },
+    "moduleSportsFixtures01_00_b_date": {
+        "text": "2030eko maiatzaren 5a"
+    },
+    "moduleSportsFixtures01_00_b_time": {
+        "text": "12:00–13:30"
+    },
+    "moduleSportsFixtures01_00_b_venue": {
+        "text": "Zion pabiloia"
+    },
+    "sectionEventAgenda01_00_b_title": {
+        "text": "Zion: adibideko jardunaldia"
+    },
+    "sectionEventAgenda01_00_b_description": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt."
+    },
+    "sectionEventAgenda01_00_b_category": {
+        "text": "Lagunarteko topaketa"
+    },
+    "sectionEventAgenda01_00_b_date": {
+        "text": "2030eko maiatzaren 5a",
+        "datetime": "2030-05-05T12:00:00+02:00"
+    },
+    "sectionEventAgenda01_00_b_time": {
+        "text": "12:00–13:30"
+    },
+    "sectionEventAgenda01_00_b_venue": {
+        "text": "Zion pabiloia"
+    },
+    "sectionEventAgenda01_00_b_link": {
+        "text": "Ikusi topaketa",
+        "href": "#showroom-fixtures"
+    },
+    "moduleSportsFixtures01_00_c_home": {
+        "text": "Trinity Club"
+    },
+    "moduleSportsFixtures01_00_c_away": {
+        "text": "Zion Club"
+    },
+    "moduleSportsFixtures01_00_c_category": {
+        "text": "Jarduera irekia"
+    },
+    "moduleSportsFixtures01_00_c_date": {
+        "text": "2030eko maiatzaren 6a"
+    },
+    "moduleSportsFixtures01_00_c_time": {
+        "text": "16:00–17:30"
+    },
+    "moduleSportsFixtures01_00_c_venue": {
+        "text": "Trinity aretoa"
+    },
+    "sectionEventAgenda01_00_c_title": {
+        "text": "Trinity: adibideko jarduera"
+    },
+    "sectionEventAgenda01_00_c_description": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt."
+    },
+    "sectionEventAgenda01_00_c_category": {
+        "text": "Jarduera irekia"
+    },
+    "sectionEventAgenda01_00_c_date": {
+        "text": "2030eko maiatzaren 6a",
+        "datetime": "2030-05-06T16:00:00+02:00"
+    },
+    "sectionEventAgenda01_00_c_time": {
+        "text": "16:00–17:30"
+    },
+    "sectionEventAgenda01_00_c_venue": {
+        "text": "Trinity aretoa"
+    },
+    "sectionEventAgenda01_00_c_link": {
+        "text": "Ikusi topaketa",
+        "href": "#showroom-fixtures"
+    },
+    "sectionEditorial01_00_title": {
+        "text": "sectionEditorial01 · Adibideko editoriala"
+    },
+    "sectionEditorial01_00_intro": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt. Integer vitae neque quis sapien posuere facilisis."
+    },
+    "moduleContacts01_00_title": {
+        "text": "moduleContacts01 · Adibideko kontaktuak"
+    },
+    "moduleEditorialBody01_00_body": {
+        "text": "<h3>moduleEditorialBody01 · Matrix ipsum</h3><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt. Integer vitae neque quis sapien posuere facilisis.</p><ul><li>Matrix ipsum dolor sit amet.</li><li>Trinity ipsum vitae neque.</li></ul><p><a href=\"#showroom-local-images\">Lorem ipsum Matrix</a></p>"
+    },
+    "moduleContacts01_00_a_name": {
+        "text": "Matrix Contact"
+    },
+    "moduleContacts01_00_a_role": {
+        "text": "Adibideko taldea"
+    },
+    "moduleContacts01_00_a_phone": {
+        "text": "+1 202 555 0100"
+    },
+    "moduleContacts01_00_a_email": {
+        "text": "matrix@example.test"
+    },
+    "moduleContacts01_00_b_name": {
+        "text": "Trinity Contact"
+    },
+    "moduleContacts01_00_b_role": {
+        "text": "Adibideko taldea"
+    },
+    "moduleContacts01_00_b_phone": {
+        "text": "+1 202 555 0101"
+    },
+    "moduleContacts01_00_b_email": {
+        "text": "trinity@example.test"
+    },
+    "moduleImageGrid01_00_a_link": {
+        "href": "/showroom/media/",
+        "title": "Lorem ipsum Matrix"
+    },
+    "moduleImageGrid01_00_b_link": {
+        "href": "/showroom/media/",
+        "title": "Lorem ipsum Matrix"
+    },
+    "moduleImageGrid01_00_c_link": {
+        "href": "/showroom/media/",
+        "title": "Lorem ipsum Matrix"
+    },
+    "moduleImageGrid01_00_a_heading": {
+        "text": "Matrix ipsum 1"
+    },
+    "moduleImageGrid01_00_a_description": {
+        "text": "Lorem ipsum dolor sit amet. Neo et Trinity."
+    },
+    "moduleImageGrid01_00_a_cta": {
+        "text": "Lorem ipsum"
+    },
+    "moduleImageGrid01_00_b_heading": {
+        "text": "Matrix ipsum 2"
+    },
+    "moduleImageGrid01_00_b_description": {
+        "text": "Lorem ipsum dolor sit amet. Neo et Trinity."
+    },
+    "moduleImageGrid01_00_b_cta": {
+        "text": "Lorem ipsum"
+    },
+    "moduleImageGrid01_00_c_heading": {
+        "text": "Matrix ipsum 3"
+    },
+    "moduleImageGrid01_00_c_description": {
+        "text": "Lorem ipsum dolor sit amet. Neo et Trinity."
+    },
+    "moduleImageGrid01_00_c_cta": {
+        "text": "Lorem ipsum"
+    },
+    "moduleImageGrid01_00_a_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "width": 2560,
+        "height": 1600,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_00_a_caption": {
+        "text": "Lorem ipsum Matrix 1"
+    },
+    "moduleImageGrid01_00_a_img_srcset01": "assets/img/dummy/dummy01.avif 2560w",
+    "moduleImageGrid01_00_a_img_srcset02": "",
+    "moduleImageGrid01_00_a_img_srcset03": "",
+    "moduleImageGrid01_00_a_img_srcset04": "",
+    "moduleImageGrid01_00_a_img_srcset05": "",
+    "moduleImageGrid01_00_b_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "width": 2560,
+        "height": 1722,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_00_b_caption": {
+        "text": "Lorem ipsum Matrix 2"
+    },
+    "moduleImageGrid01_00_b_img_srcset01": "assets/img/dummy/dummy02.avif 2560w",
+    "moduleImageGrid01_00_b_img_srcset02": "",
+    "moduleImageGrid01_00_b_img_srcset03": "",
+    "moduleImageGrid01_00_b_img_srcset04": "",
+    "moduleImageGrid01_00_b_img_srcset05": "",
+    "moduleImageGrid01_00_c_img": {
+        "src": "assets/img/dummy/dummy03.avif",
+        "width": 2560,
+        "height": 1696,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_00_c_caption": {
+        "text": "Lorem ipsum Matrix 3"
+    },
+    "moduleImageGrid01_00_c_img_srcset01": "assets/img/dummy/dummy03.avif 2560w",
+    "moduleImageGrid01_00_c_img_srcset02": "",
+    "moduleImageGrid01_00_c_img_srcset03": "",
+    "moduleImageGrid01_00_c_img_srcset04": "",
+    "moduleImageGrid01_00_c_img_srcset05": "",
+    "heroSports01_00_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "alt": "Matrix ipsum · Neo eta Trinity",
+        "title": "Matrix ipsum",
+        "width": 2560,
+        "height": 1600
+    },
+    "heroSports01_00_img_srcset01": "assets/img/dummy/responsive/dummy01-480.avif 480w",
+    "heroSports01_00_img_srcset02": "assets/img/dummy/responsive/dummy01-900.avif 900w",
+    "heroSports01_00_img_srcset03": "assets/img/dummy/responsive/dummy01-1800.avif 1800w",
+    "heroSports01_00_img_srcset04": "assets/img/dummy/responsive/dummy01-2560.avif 2560w",
+    "heroSports01_00_img_srcset05": "",
+    "heroSports01_00_img_sizes": {
+        "text": "100vw"
+    },
+    "heroSports01_00_emblem": {
+        "src": "assets/img/system/shield-checkmark-outline.svg",
+        "alt": "Matrix ipsum",
+        "title": "",
+        "width": 96,
+        "height": 96
+    },
+    "heroSports01_00_icon": {
+        "src": "assets/img/system/star-outline.svg",
+        "alt": "",
+        "title": "",
+        "width": 80,
+        "height": 80
+    },
+    "moduleH1Type04_10_h1_text": {
+        "text": "heroSports01 · moduleH1Type04"
+    },
+    "moduleH1Type04_10_eyebrow_text": {
+        "text": "Matrix ipsum"
+    },
+    "moduleH1Type04_10_p01_text": {
+        "text": "Lorem ipsum dolor sit amet, Neo et Trinity trans systema."
+    },
+    "moduleButtonType02_10_cta_link": {
+        "href": "#main-content",
+        "title": "Lorem ipsum Matrix"
+    },
+    "moduleButtonType02_10_cta_span": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "moduleButtonType02_10_cta_img": {
+        "src": "assets/img/system/arrow-forward-outline.svg",
+        "alt": "",
+        "title": ""
+    },
+    "footerClub01_10_sponsors_title": {
+        "text": "footerClub01 · Lorem ipsum"
+    },
+    "footerClub01_10_sponsors_intro": {
+        "text": "Lorem ipsum Matrix."
+    },
+    "footerClub01_10_contact_title": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "footerClub01_10_contact_intro": {
+        "text": "Lorem ipsum dolor sit amet."
+    },
+    "footerClub01_10_contact_a_link": {
+        "text": "+34 000 000 000",
+        "href": "tel:+34000000000"
+    },
+    "footerClub01_10_contact_email_link": {
+        "text": "matrix@example.test",
+        "href": "mailto:matrix@example.test"
+    },
+    "footerClub01_10_contact_address_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": ""
+    },
+    "footerClub01_10_navigation_label": {
+        "text": "footerClub01"
+    },
+    "footerClub01_10_navigation_aria": {
+        "ariaLabel": "footerClub01"
+    },
+    "footerClub01_10_copyright": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "footerClub01_10_credit": {
+        "text": "Lorem ipsum"
+    },
+    "footerClub01_10_sponsor_a_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "Lorem ipsum Matrix",
+        "title": "Lorem ipsum",
+        "width": 1200,
+        "height": 800
+    },
+    "footerClub01_10_sponsor_a_img_srcset01": "",
+    "footerClub01_10_sponsor_a_img_srcset02": "",
+    "footerClub01_10_sponsor_a_img_srcset03": "",
+    "footerClub01_10_sponsor_a_img_srcset04": "",
+    "footerClub01_10_sponsor_a_img_srcset05": "",
+    "footerClub01_10_sponsor_a_link": {
+        "href": "",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_nav_a_title": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "footerClub01_10_nav_a_a_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": "/showroom/common/",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_nav_a_b_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": "/showroom/common/",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_sponsor_b_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "Lorem ipsum Matrix",
+        "title": "Lorem ipsum",
+        "width": 1200,
+        "height": 800
+    },
+    "footerClub01_10_sponsor_b_img_srcset01": "",
+    "footerClub01_10_sponsor_b_img_srcset02": "",
+    "footerClub01_10_sponsor_b_img_srcset03": "",
+    "footerClub01_10_sponsor_b_img_srcset04": "",
+    "footerClub01_10_sponsor_b_img_srcset05": "",
+    "footerClub01_10_sponsor_b_link": {
+        "href": "",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_nav_b_title": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "footerClub01_10_nav_b_a_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": "/showroom/common/",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_nav_b_b_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": "/showroom/common/",
+        "title": "Lorem ipsum"
+    },
+    "heroSports01_01_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "alt": "Matrix ipsum · Neo eta Trinity",
+        "title": "Matrix ipsum",
+        "width": 2560,
+        "height": 1600
+    },
+    "heroSports01_01_img_srcset01": "assets/img/dummy/responsive/dummy01-480.avif 480w",
+    "heroSports01_01_img_srcset02": "assets/img/dummy/responsive/dummy01-900.avif 900w",
+    "heroSports01_01_img_srcset03": "assets/img/dummy/responsive/dummy01-1800.avif 1800w",
+    "heroSports01_01_img_srcset04": "assets/img/dummy/responsive/dummy01-2560.avif 2560w",
+    "heroSports01_01_img_srcset05": "",
+    "heroSports01_01_img_sizes": {
+        "text": "100vw"
+    },
+    "heroSports01_01_emblem": {
+        "src": "assets/img/system/shield-checkmark-outline.svg",
+        "alt": "Matrix ipsum",
+        "title": "",
+        "width": 96,
+        "height": 96
+    },
+    "heroSports01_01_icon": {
+        "src": "assets/img/system/star-outline.svg",
+        "alt": "",
+        "title": "",
+        "width": 80,
+        "height": 80
+    },
+    "heroSports01_01_video_webm": {
+        "src": "assets/video/dummy/dummy.webm"
+    },
+    "heroSports01_01_video_mp4": {
+        "src": "assets/video/dummy/dummy.mp4"
+    },
+    "heroSports01_01_video_play": {
+        "text": "Erreproduzitu bideoa"
+    },
+    "heroSports01_01_video_pause": {
+        "text": "Pausatu bideoa"
+    },
+    "sectionEditorial01_24_title": {
+        "text": "sectionEditorial01 · moduleImageGrid01 teaser · Matrix"
+    },
+    "sectionEditorial01_24_intro": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt. Integer vitae neque quis sapien posuere facilisis."
+    },
+    "footerClub01_10_nav_a_a_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "",
+        "title": ""
+    },
+    "footerClub01_10_nav_a_a_img_srcset01": {
+        "text": ""
+    },
+    "footerClub01_10_nav_a_a_img_srcset02": {
+        "text": ""
+    },
+    "footerClub01_10_nav_a_a_img_srcset03": {
+        "text": ""
+    },
+    "sectionEditorial01_66_title": {
+        "text": "moduleMap01 · Matrix"
+    },
+    "sectionEditorial01_66_intro": {
+        "text": "Matrix ipsum dolor sit amet."
+    },
+    "moduleMap01_10_map": {
+        "src": "https://www.openstreetmap.org/export/embed.html?bbox=-0.14,51.50,-0.10,51.52&layer=mapnik&marker=51.51,-0.12",
+        "title": "Londresko mapa"
+    },
+    "moduleMap01_10_link": {
+        "href": "https://www.openstreetmap.org/?mlat=51.51&mlon=-0.12#map=16/51.51/-0.12",
+        "text": "Mapa ikusi"
+    },
+    "sectionEditorial01_68_title": {
+        "text": "moduleEditorialTable01"
+    },
+    "sectionEditorial01_68_intro": {
+        "text": ""
+    },
+    "moduleEditorialTable01_00_table": {
+        "text": "<table><caption>Adibidezko historia editoriala</caption><thead><tr><th>Eremua 1</th><th>Eremua 2</th><th>Eremua 3</th><th>Eremua 4</th><th>Eremua 5</th><th>Eremua 6</th><th>Eremua 7</th><th>Eremua 8</th><th>Eremua 9</th><th>Eremua 10</th><th>Eremua 11</th></tr></thead><tbody><tr><td>Matrix 1.1</td><td>Matrix 1.2</td><td>Matrix 1.3</td><td>Matrix 1.4</td><td>Matrix 1.5</td><td>Matrix 1.6</td><td>Matrix 1.7</td><td>Matrix 1.8</td><td>Matrix 1.9</td><td>Matrix 1.10</td><td>Matrix 1.11</td></tr><tr><td>Matrix 2.1</td><td>Matrix 2.2</td><td>Matrix 2.3</td><td>Matrix 2.4</td><td>Matrix 2.5</td><td>Matrix 2.6</td><td>Matrix 2.7</td><td>Matrix 2.8</td><td>Matrix 2.9</td><td>Matrix 2.10</td><td>Matrix 2.11</td></tr><tr><td>Matrix 3.1</td><td>Matrix 3.2</td><td>Matrix 3.3</td><td>Matrix 3.4</td><td>Matrix 3.5</td><td>Matrix 3.6</td><td>Matrix 3.7</td><td>Matrix 3.8</td><td>Matrix 3.9</td><td>Matrix 3.10</td><td>Matrix 3.11</td></tr><tr><td>Matrix 4.1</td><td>Matrix 4.2</td><td>Matrix 4.3</td><td>Matrix 4.4</td><td>Matrix 4.5</td><td>Matrix 4.6</td><td>Matrix 4.7</td><td>Matrix 4.8</td><td>Matrix 4.9</td><td>Matrix 4.10</td><td>Matrix 4.11</td></tr></tbody></table>"
+    },
+    "sectionDocumentLibrary01_00_heading": {
+        "text": "sectionDocumentLibrary01 · Matrix ipsum"
+    },
+    "sectionDocumentLibrary01_00_intro": {
+        "text": "Matrix ipsum dolor sit amet. Trinity eta Neo Zioneko artxiboetan dabiltza, Morpheusek hurrengo konexioa prestatzen duen bitartean."
+    },
+    "sectionEditorial01_87_title": {
+        "text": "moduleBirthCategory01"
+    },
+    "sectionEditorial01_87_intro": {
+        "text": "Denboraldiaren araberako kategorien kontsulta erreaktiboa. Fikziozko edukia duen laborategiko adibidea."
+    },
+    "moduleBirthCategory01_00_label": {
+        "text": "Jaioteguna"
+    },
+    "moduleBirthCategory01_00_range_from": {
+        "text": "Jaioteguna, honetatik:"
+    },
+    "moduleBirthCategory01_00_range_to": {
+        "text": "Jaioteguna, honetara:"
+    },
+    "moduleBirthCategory01_00_range_empty": {
+        "text": "Ez dago tarte honi dagokion jaiotegunik."
+    },
+    "moduleBirthCategory01_00_hint": {
+        "text": "Fikziozko tarteekin egindako erakustaldia. Data orri honetan bakarrik erabiltzen da; ez da bidaltzen edo gordetzen."
+    },
+    "moduleBirthCategory01_00_all": {
+        "text": "Kategoria guztiak ikusi"
+    },
+    "moduleBirthCategory01_00_missing": {
+        "text": "Idatzi data bat dagokion kategoria ikusteko. Informazio guztia behean ere irakur dezakezu."
+    },
+    "moduleBirthCategory01_00_invalid": {
+        "text": "Egiaztatu data: benetakoa izan behar du eta ezin da etorkizunekoa izan. Informazio guztia erakusten da."
+    },
+    "moduleBirthCategory01_00_unmatched": {
+        "text": "Ez dago data horretarako konfiguratutako tarterik. Kontsultatu informazio guztia eta jarri harremanetan klubarekin."
+    },
+    "moduleBirthCategory01_00_matched": {
+        "text": "Adierazitako datari dagokion informazioa erakusten da. Kategoria guztiak berriro ikus ditzakezu."
+    },
+    "moduleBirthCategory01_00_season": {
+        "text": "Erakustaldiko denboraldia:"
+    },
+    "moduleBirthCategory01_00_a_title": {
+        "text": "Neo · Adibideko kategoria"
+    },
+    "moduleBirthCategory01_00_a_body": {
+        "text": "Matrix ipsum. Erakustaldiko lehen tartea: informazio orientagarria, benetako ordutegi, kuota edo izen-ematerik gabe."
+    },
+    "moduleBirthCategory01_00_b_title": {
+        "text": "Trinity · Adibideko kategoria"
+    },
+    "moduleBirthCategory01_00_b_body": {
+        "text": "Matrix ipsum. Erakustaldiko bigarren tartea: beste data bat idaztean edukia aldatzen da, orria berriro kargatu gabe."
+    },
+    "moduleBirthCategory01_00_c_title": {
+        "text": "Morpheus · Adibideko kategoria"
+    },
+    "moduleBirthCategory01_00_c_body": {
+        "text": "Matrix ipsum. Erakustaldiko hirugarren tartea: hurrengo denboraldia hastean, jaiotegunen tarteak aurreratzen dira."
+    },
+    "sectionDocumentLibrary01_00_demo_group_a": {
+        "text": "Matrix ipsum"
+    },
+    "sectionDocumentLibrary01_00_demo_group_b": {
+        "text": "Neo · Aurreko artxiboa"
+    },
+    "sectionDocumentLibrary01_00_demo_period_a": {
+        "text": "Trinity · Zion"
+    },
+    "sectionDocumentLibrary01_00_demo_period_b": {
+        "text": "Morpheus"
+    },
+    "sectionDocumentLibrary01_00_demo_date_a": {
+        "text": "10/11/2026"
+    },
+    "sectionDocumentLibrary01_00_demo_date_b": {
+        "text": "--"
+    },
+    "sectionDocumentLibrary01_00_demo_doc_a": {
+        "text": "Matrix ipsum · Adibideko dokumentua",
+        "title": "Matrix ipsum · Adibideko dokumentua",
+        "href": "/showroom/modules-sections/"
+    },
+    "sectionDocumentLibrary01_00_demo_doc_b": {
+        "text": "Trinity · Adibideko fitxategia",
+        "title": "Trinity · Adibideko fitxategia",
+        "href": "/showroom/modules-sections/"
+    },
+    "sectionDocumentLibrary01_00_demo_doc_c": {
+        "text": "Zion · Datarik gabeko dokumentua",
+        "title": "Zion · Datarik gabeko dokumentua",
+        "href": "/showroom/modules-sections/"
+    },
+    "moduleMap01_00_editor": {
+        "text": "Editatu mapa · Ktrl + klik bikoitza"
+    },
+    "moduleMap01_00_invalid": {
+        "text": "Mapa ez dago erabilgarri. Egiaztatu OpenStreetMap txertatzeko HTTPS URLa eta izenburua."
+    },
+    "heroSports01_00_editor": {
+        "text": "Editatu bideoa · Ktrl + klik bikoitza"
+    },
+    "moduleMap01_10_editor": {
+        "text": "Editatu mapa · Ktrl + klik bikoitza"
+    },
+    "moduleMap01_10_invalid": {
+        "text": "Mapa ez dago erabilgarri. Egiaztatu OpenStreetMap txertatzeko HTTPS URLa eta izenburua."
+    },
+    "heroSports01_01_editor": {
+        "text": "Editatu bideoa · Ktrl + klik bikoitza"
+    },
+    "sectionEditorial01_67_title": {
+        "text": "moduleSportsFixtures01"
+    },
+    "sectionEditorial01_67_intro": {
+        "text": ""
+    },
+    "sectionCalendarSlider01_86_title": {
+        "text": "sectionCalendarSlider01 · Datozen topaketak"
+    },
+    "moduleH1Type04_86_h1_text": {
+        "text": "heroCalendar01 · Adibideko egutegia"
+    },
+    "sectionCalendar01_86_title": {
+        "text": "sectionCalendar01 · Jardueren agenda"
+    },
+    "sectionCalendar01_86_intro": {
+        "text": "moduleCalendarGrid01 · Iragazi adibideko ekitaldiak kategoriaren arabera eta ireki ekitaldi bakoitzaren fitxa egutegitik."
+    },
+    "sectionCalendar01_86_all": {
+        "text": "Kategoria guztiak"
+    },
+    "moduleCalendarGrid01_86_empty": {
+        "text": "Ez dago adibideko jarduerarik epe honetan."
+    },
+    "sectionCalendarEvent01_86_workshop": {
+        "text": "Tailerrak"
+    },
+    "sectionCalendarEvent01_86_walk": {
+        "text": "Ibilaldiak"
+    },
+    "sectionCalendarEvent01_86_hall": {
+        "text": "Jarduera gela"
+    },
+    "sectionCalendarEvent01_86_park": {
+        "text": "Erdiko parkea"
+    },
+    "sectionCalendarEvent01_86_organizer": {
+        "text": "Jarduera taldea"
+    },
+    "sectionCalendarEvent01_86_a_title": {
+        "text": "Argazkilaritza tailer irekia"
+    },
+    "sectionCalendarEvent01_86_b_title": {
+        "text": "Ibilaldia ibaiertzean"
+    },
+    "sectionCalendarEvent01_86_c_title": {
+        "text": "Orientazio tailerra"
+    },
+    "sectionCalendarEvent01_86_d_title": {
+        "text": "Begiratokien ibilbidea"
+    },
+    "sectionCalendarEvent01_86_e_title": {
+        "text": "Natura marrazteko tailerra"
+    },
+    "sectionCalendarEvent01_86_f_title": {
+        "text": "Ibilaldia lorategi botanikoan"
+    },
+    "sectionCalendarEvent01_86_a_body": {
+        "text": "Aretoan argazki erakusketa bat eta enkoadraketa lantzeko saio irekiak izango dira egun osoan."
+    },
+    "sectionCalendarEvent01_86_b_body": {
+        "text": "Taldea parkeko sarreratik irtengo da eta ibaiertzetik jarraituko du. Itzulera ordua taldearen erritmoaren araberakoa izango da."
+    },
+    "sectionCalendarEvent01_86_c_body": {
+        "text": "Ikasi mapa eta iparrorratza erabiltzen ibilbide labur bat prestatu aurretik."
+    },
+    "sectionCalendarEvent01_86_d_body": {
+        "text": "Oinezko ibilbidea, begiratokietan geldialdiak eginez paisaiako toki nagusiak identifikatzeko."
+    },
+    "sectionCalendarEvent01_86_e_body": {
+        "text": "Marraztu hostoak eta adarrak arkatzarekin paperean. Saioaren amaieran zirriborroak partekatuko ditugu."
+    },
+    "sectionCalendarEvent01_86_f_body": {
+        "text": "Tokiko espezieak ezagutzeko eta landareak urtean zehar nola aldatzen diren ikusteko ibilaldi gidatua."
+    },
+    "moduleH1Type04_86_eyebrow_text": {
+        "text": "Baliabideen katalogoa"
+    },
+    "moduleH1Type04_86_p01_text": {
+        "text": "Probatu egutegia fikziozko jarduerekin. Aldatu epea, iragazi emaitzak eta ireki fitxak ordutegiak eta kokapena ikusteko."
     }
 }

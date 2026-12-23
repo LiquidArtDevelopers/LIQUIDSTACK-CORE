@@ -101,6 +101,9 @@ final class ShowroomCategoryRoute
             }
 
             $parentPath = substr($path, 0, -strlen($suffix));
+            if (!isset($routes[$parentPath]) && isset($routes[$parentPath . '/'])) {
+                $parentPath .= '/';
+            }
             if (
                 $parentPath === ''
                 || !isset($routes[$parentPath])

@@ -227,6 +227,8 @@ final class BlogAdminHttpRuntimeFactoryTest extends TestCase
                 '/blog',
                 '/blog/categories',
                 '/blog/settings/presentation',
+                '/calendar',
+                '/forms',
                 '/media',
             ],
             array_map(

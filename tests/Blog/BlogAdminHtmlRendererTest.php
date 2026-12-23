@@ -19,6 +19,27 @@ use PHPUnit\Framework\TestCase;
 
 final class BlogAdminHtmlRendererTest extends TestCase
 {
+    public function testPublicLinkInTheCatalogUsesTheConfiguredArticlePath(): void
+    {
+        $now = new DateTimeImmutable('2026-08-01T10:00:00Z');
+        $summary = new BlogPostSummary(
+            '11111111-1111-4111-8111-111111111111',
+            '22222222-2222-4222-8222-222222222222',
+            'es', 'matrix', 'Matrix', BlogPostVariant::PUBLISHED, $now, 2, $now
+        );
+        $config = new \App\Core\Blog\Configuration\BlogConfig(
+            ['es'=>'/es/noticias'], '/sitemap.xml', 'bl_', 'fixture',
+            externalArticlePaths: new \App\Core\Blog\Configuration\BlogExternalArticlePaths(
+                ['es'=>['matrix'=>'/ruta-historica/']], ['es']
+            )
+        );
+        $html = (new BlogAdminHtmlRenderer())->index(
+            '/admin/blog', [$summary], false, publicPaths: $config->publicPaths(), urlConfig: $config
+        );
+        self::assertStringContainsString('href="/ruta-historica/"', $html);
+        self::assertStringNotContainsString('href="/es/noticias/matrix"', $html);
+    }
+
     public function testBulkToolbarExposesSelectionAndIndependentRobotsControls(): void
     {
         $now = new DateTimeImmutable('2026-08-01T10:00:00Z');

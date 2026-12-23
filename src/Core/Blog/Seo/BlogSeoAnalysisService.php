@@ -23,7 +23,8 @@ final class BlogSeoAnalysisService
         BlogStructuredDraft $draft,
         string $postPublicId,
         string $locale,
-        string $publicPath
+        string $publicPath,
+        ?string $articlePath = null
     ): BlogSeoAnalysis {
         $candidates = [];
         $complete = $this->repository !== null;
@@ -54,7 +55,8 @@ final class BlogSeoAnalysisService
             $locale,
             $publicPath,
             $candidates,
-            $complete
+            $complete,
+            $articlePath
         );
     }
 }

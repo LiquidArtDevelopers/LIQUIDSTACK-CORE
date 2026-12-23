@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Database\SharedPdoConnectionFactory;
 use App\Core\Modules\Migrations\MigrationCatalog;
 use App\Core\Modules\Migrations\MigrationApplyOptions;
 use App\Core\Modules\Migrations\MigrationException;
@@ -47,6 +46,8 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 
+require_once __DIR__ . '/MySqlTestDatabase.php';
+
 /**
  * Opt-in contract test against a disposable, pre-created MySQL/MariaDB DB.
  *
@@ -57,8 +58,18 @@ use Symfony\Component\Process\Process;
 #[Group('mysql-integration')]
 final class WebAdminMySqlIntegrationTest extends TestCase
 {
+    use MySqlTestDatabaseGuard;
+
     private const OPT_IN_ENV = 'LIQUIDSTACK_TEST_MYSQL_INTEGRATION';
     private const TABLE_PREFIX = 'ls_webadmin_';
+    private const EDITORIAL_CAPABILITIES = [
+        'webadmin.calendar.manage',
+        'webadmin.calendar.publish',
+        'webadmin.calendar.view',
+        'webadmin.forms.manage',
+        'webadmin.forms.publish',
+        'webadmin.forms.view',
+    ];
     private const SYSTEM_EMAIL = 'system-admin@example.test';
     private const SITE_EMAIL = 'site-admin@example.test';
     private const LOGIN_PASSWORD = 'LiquidStack integration password 2026!';
@@ -77,7 +88,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
             ));
         }
 
-        $configuration = WebAdminMySqlTestConfiguration::fromProcess();
+        $configuration = MySqlTestDatabase::fromProcess();
         $previousTraceSetting = (string) ini_get(
             'zend.exception_ignore_args'
         );
@@ -162,7 +173,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
             self::assertNotEmpty($firstRun->applied());
 
             self::assertSame(
-                $this->expectedTables(),
+                MySqlTestDatabase::webAdminTables(self::TABLE_PREFIX),
                 $this->tableNames(
                     $connection,
                     $configuration->database()
@@ -272,7 +283,8 @@ final class WebAdminMySqlIntegrationTest extends TestCase
                 ) {
                     $this->dropOnlyExpectedTables(
                         $connection,
-                        $configuration->database()
+                        $configuration->database(),
+                        MySqlTestDatabase::webAdminTables(self::TABLE_PREFIX)
                     );
                 }
             } finally {
@@ -373,121 +385,6 @@ final class WebAdminMySqlIntegrationTest extends TestCase
         self::assertSame([], $this->tableNames($connection, $database));
     }
 
-    private function connect(
-        #[\SensitiveParameter] WebAdminMySqlTestConfiguration $configuration
-    ): PDO {
-        try {
-            $contractNames = WebAdminConfig::SHARED_DATABASE_ENV;
-            $connection = (new SharedPdoConnectionFactory([
-                $contractNames[0] => $configuration->host()
-                    . ':' . $configuration->port(),
-                $contractNames[1] => $configuration->username(),
-                $contractNames[2] => $configuration->password(),
-                $contractNames[3] => $configuration->database(),
-            ]))->connect();
-            self::assertSame(
-                'mysql',
-                $connection->getAttribute(PDO::ATTR_DRIVER_NAME)
-            );
-
-            return $connection;
-        } catch (Throwable) {
-            self::fail(
-                'Could not connect to the isolated MySQL/MariaDB test DB.'
-            );
-        }
-    }
-
-    private function assertSelectedDatabase(
-        PDO $connection,
-        string $expectedDatabase
-    ): void {
-        self::assertSame(
-            $expectedDatabase,
-            $connection->query('SELECT DATABASE()')->fetchColumn(),
-            'The connection must remain scoped to the guarded test DB.'
-        );
-    }
-
-    private function acquireGuardLock(
-        PDO $connection,
-        string $database
-    ): string {
-        $lockName = 'liquidstack:test:mysql:'
-            . substr(hash('sha256', $database), 0, 40);
-        $statement = $connection->prepare(
-            'SELECT GET_LOCK(:lock_name, 0)'
-        );
-        self::assertNotFalse($statement);
-        self::assertTrue($statement->execute(['lock_name' => $lockName]));
-        self::assertSame(
-            '1',
-            (string) $statement->fetchColumn(),
-            'Another integration run already owns this test DB.'
-        );
-
-        return $lockName;
-    }
-
-    private function releaseGuardLock(
-        PDO $connection,
-        string $lockName
-    ): void {
-        $statement = $connection->prepare(
-            'SELECT RELEASE_LOCK(:lock_name)'
-        );
-        if (
-            $statement === false
-            || !$statement->execute(['lock_name' => $lockName])
-            || (string) $statement->fetchColumn() !== '1'
-        ) {
-            throw new RuntimeException(
-                'The MySQL integration guard lock could not be released.'
-            );
-        }
-    }
-
-    private function assertDatabaseIsEmpty(
-        PDO $connection,
-        string $database
-    ): void {
-        $queries = [
-            'tables' => [
-                'SELECT COUNT(*) FROM information_schema.tables '
-                    . 'WHERE table_schema = :schema',
-                'schema',
-            ],
-            'routines' => [
-                'SELECT COUNT(*) FROM information_schema.routines '
-                    . 'WHERE routine_schema = :schema',
-                'schema',
-            ],
-            'triggers' => [
-                'SELECT COUNT(*) FROM information_schema.triggers '
-                    . 'WHERE trigger_schema = :schema',
-                'schema',
-            ],
-            'events' => [
-                'SELECT COUNT(*) FROM information_schema.events '
-                    . 'WHERE event_schema = :schema',
-                'schema',
-            ],
-        ];
-        foreach ($queries as $kind => [$sql, $parameter]) {
-            $statement = $connection->prepare($sql);
-            self::assertNotFalse($statement);
-            self::assertTrue($statement->execute([$parameter => $database]));
-            self::assertSame(
-                0,
-                (int) $statement->fetchColumn(),
-                sprintf(
-                    'The isolated test DB must contain zero %s before use.',
-                    $kind
-                )
-            );
-        }
-    }
-
     /**
      * @param list<array{
      *     module: string,
@@ -575,9 +472,13 @@ final class WebAdminMySqlIntegrationTest extends TestCase
         $expectedCapabilities = array_keys(
             WebAdminInitialSchemaContract::capabilities()
         );
-        $expectedCapabilities[] = MediaService::VIEW_CAPABILITY;
-        $expectedCapabilities[] = MediaService::UPLOAD_CAPABILITY;
-        $expectedCapabilities[] = MediaService::DELETE_CAPABILITY;
+        $extensions = [
+            MediaService::VIEW_CAPABILITY,
+            MediaService::UPLOAD_CAPABILITY,
+            MediaService::DELETE_CAPABILITY,
+            ...self::EDITORIAL_CAPABILITIES,
+        ];
+        array_push($expectedCapabilities, ...$extensions);
         sort($expectedCapabilities, SORT_STRING);
         self::assertSame(
             $expectedCapabilities,
@@ -588,9 +489,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
 
         $expectedGrants = WebAdminInitialSchemaContract::roleCapabilities();
         foreach (['system_superadmin', 'site_admin'] as $role) {
-            $expectedGrants[$role][] = MediaService::VIEW_CAPABILITY;
-            $expectedGrants[$role][] = MediaService::UPLOAD_CAPABILITY;
-            $expectedGrants[$role][] = MediaService::DELETE_CAPABILITY;
+            array_push($expectedGrants[$role], ...$extensions);
         }
         ksort($expectedGrants, SORT_STRING);
         foreach ($expectedGrants as &$capabilities) {
@@ -982,7 +881,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
 
     private function deliverBootstrapInvitations(
         PDO $connection,
-        WebAdminMySqlTestConfiguration $configuration
+        MySqlTestDatabase $configuration
     ): string {
         $recipientIds = [];
         $recipient = $connection->prepare(
@@ -1038,7 +937,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
 
     private function assertDirectedDispatchLocksAndIsIdempotent(
         PDO $connection,
-        WebAdminMySqlTestConfiguration $configuration,
+        MySqlTestDatabase $configuration,
         int $recipientId
     ): void {
         $worker = dirname(__DIR__)
@@ -1124,7 +1023,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
 
     private function directedOutboxWorker(
         string $worker,
-        WebAdminMySqlTestConfiguration $configuration,
+        MySqlTestDatabase $configuration,
         int $recipientId,
         string $marker
     ): Process {
@@ -1362,6 +1261,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
         self::assertNotNull($catalog);
         self::assertSame(
             [
+                ...self::EDITORIAL_CAPABILITIES,
                 MediaService::DELETE_CAPABILITY,
                 MediaService::UPLOAD_CAPABILITY,
                 MediaService::VIEW_CAPABILITY,
@@ -1570,7 +1470,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
 
     private function assertConcurrentEditorManagement(
         PDO $connection,
-        WebAdminMySqlTestConfiguration $configuration,
+        MySqlTestDatabase $configuration,
         WebAdminAuthenticationService $authentication,
         #[\SensitiveParameter] string $siteSessionToken
     ): void {
@@ -1809,7 +1709,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
     /** @param array<string, string> $extraEnvironment */
     private function managementWorker(
         string $worker,
-        WebAdminMySqlTestConfiguration $configuration,
+        MySqlTestDatabase $configuration,
         string $operation,
         #[\SensitiveParameter] string $sessionToken,
         #[\SensitiveParameter] string $csrfToken,
@@ -1900,7 +1800,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
 
     private function assertConcurrentSessionLockOrdering(
         PDO $connection,
-        WebAdminMySqlTestConfiguration $configuration,
+        MySqlTestDatabase $configuration,
         #[\SensitiveParameter] string $authenticatedToken
     ): void {
         $userId = (int) $connection->query(
@@ -1944,7 +1844,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
 
     private function assertWorkerWaitsForUserBeforeSession(
         PDO $connection,
-        WebAdminMySqlTestConfiguration $configuration,
+        MySqlTestDatabase $configuration,
         string $operation,
         #[\SensitiveParameter] string $sessionToken,
         int $userId
@@ -2092,110 +1992,6 @@ final class WebAdminMySqlIntegrationTest extends TestCase
         )->fetchColumn();
     }
 
-    /** @return list<string> */
-    private function expectedTables(): array
-    {
-        $tables = [MigrationRegistry::TABLE];
-        foreach (WebAdminInitialSchemaContract::tableSuffixes() as $suffix) {
-            $tables[] = self::TABLE_PREFIX . $suffix;
-        }
-        foreach ([
-            'media_assets',
-            'media_variants',
-            'media_quarantines',
-            'user_profiles',
-        ] as $suffix) {
-            $tables[] = self::TABLE_PREFIX . $suffix;
-        }
-        sort($tables, SORT_STRING);
-
-        return $tables;
-    }
-
-    /** @return list<string> */
-    private function tableNames(PDO $connection, string $database): array
-    {
-        $statement = $connection->prepare(
-            'SELECT table_name FROM information_schema.tables '
-            . 'WHERE table_schema = :schema ORDER BY table_name'
-        );
-        if ($statement === false || !$statement->execute([
-            'schema' => $database,
-        ])) {
-            throw new RuntimeException(
-                'The isolated test DB could not be inspected.'
-            );
-        }
-
-        $tables = array_values(array_map(
-            'strval',
-            $statement->fetchAll(PDO::FETCH_COLUMN)
-        ));
-        sort($tables, SORT_STRING);
-
-        return $tables;
-    }
-
-    private function dropOnlyExpectedTables(
-        PDO $connection,
-        string $database
-    ): void {
-        $this->assertSelectedDatabase($connection, $database);
-        $expected = $this->expectedTables();
-        $present = $this->tableNames($connection, $database);
-        $targets = array_values(array_intersect($expected, $present));
-
-        if ($targets !== []) {
-            if ($connection->exec(
-                'SET SESSION FOREIGN_KEY_CHECKS = 0'
-            ) === false) {
-                throw new RuntimeException(
-                    'Could not prepare isolated-table cleanup.'
-                );
-            }
-            try {
-                foreach ($targets as $table) {
-                    $sql = 'DROP TABLE IF EXISTS '
-                        . $this->quoteIdentifier($database)
-                        . '.' . $this->quoteIdentifier($table);
-                    if ($connection->exec($sql) === false) {
-                        throw new RuntimeException(
-                            'An isolated integration table was not removed.'
-                        );
-                    }
-                }
-            } finally {
-                if ($connection->exec(
-                    'SET SESSION FOREIGN_KEY_CHECKS = 1'
-                ) === false) {
-                    throw new RuntimeException(
-                        'Could not restore foreign-key checks after cleanup.'
-                    );
-                }
-            }
-        }
-
-        if (array_intersect(
-            $expected,
-            $this->tableNames($connection, $database)
-        ) !== []) {
-            throw new RuntimeException(
-                'The isolated integration tables were not fully removed.'
-            );
-        }
-    }
-
-    private function quoteIdentifier(string $identifier): string
-    {
-        if (preg_match('/\A[a-z0-9_]+\z/', $identifier) !== 1) {
-            throw new RuntimeException(
-                'Unsafe MySQL integration identifier rejected.'
-            );
-        }
-
-        return '`' . $identifier . '`';
-    }
-
     private function createModuleProject(): string
     {
         $path = sys_get_temp_dir()
@@ -2274,137 +2070,5 @@ final class WebAdminMySqlPasswordResetMailSender implements
         $this->transactionObserved = $this->transactionObserved
             || $this->connection->inTransaction();
         $this->deliveries[] = $delivery;
-    }
-}
-
-final class WebAdminMySqlTestConfiguration
-{
-    private const HOST_ENV = 'LIQUIDSTACK_TEST_MYSQL_HOST';
-    private const PORT_ENV = 'LIQUIDSTACK_TEST_MYSQL_PORT';
-    private const DATABASE_ENV = 'LIQUIDSTACK_TEST_MYSQL_DATABASE';
-    private const USERNAME_ENV = 'LIQUIDSTACK_TEST_MYSQL_USERNAME';
-    private const PASSWORD_ENV = 'LIQUIDSTACK_TEST_MYSQL_PASSWORD';
-    private const DATABASE_PATTERN =
-        '/\Aliquidstack_core_test_[a-z0-9_]{1,32}\z/';
-
-    private function __construct(
-        private readonly string $host,
-        private readonly int $port,
-        private readonly string $database,
-        private readonly string $username,
-        #[\SensitiveParameter] private readonly string $password
-    ) {
-    }
-
-    public static function fromProcess(): self
-    {
-        $values = [];
-        foreach ([
-            self::HOST_ENV,
-            self::PORT_ENV,
-            self::DATABASE_ENV,
-            self::USERNAME_ENV,
-            self::PASSWORD_ENV,
-        ] as $name) {
-            $value = getenv($name);
-            if (
-                !is_string($value)
-                || ($name !== self::PASSWORD_ENV && $value === '')
-            ) {
-                throw new RuntimeException(sprintf(
-                    'Required test-only environment variable %s is missing.',
-                    $name
-                ));
-            }
-            $values[$name] = $value;
-        }
-
-        $host = $values[self::HOST_ENV];
-        if (
-            strlen($host) > 253
-            || preg_match('/\A[a-zA-Z0-9.-]+\z/', $host) !== 1
-            || str_contains($host, '..')
-            || trim($host, '.-') !== $host
-        ) {
-            throw new RuntimeException(
-                'The test-only MySQL host is invalid.'
-            );
-        }
-
-        $portValue = $values[self::PORT_ENV];
-        if (preg_match('/\A[0-9]{1,5}\z/', $portValue) !== 1) {
-            throw new RuntimeException(
-                'The test-only MySQL port is invalid.'
-            );
-        }
-        $port = (int) $portValue;
-        if ($port < 1 || $port > 65535) {
-            throw new RuntimeException(
-                'The test-only MySQL port is invalid.'
-            );
-        }
-
-        $database = $values[self::DATABASE_ENV];
-        if (
-            preg_match(self::DATABASE_PATTERN, $database) !== 1
-            || strlen($database) > 64
-        ) {
-            throw new RuntimeException(
-                'The database must use the strict '
-                . 'liquidstack_core_test_* test prefix.'
-            );
-        }
-
-        $username = $values[self::USERNAME_ENV];
-        if (strlen($username) > 128 || str_contains($username, "\0")) {
-            throw new RuntimeException(
-                'The test-only MySQL username is invalid.'
-            );
-        }
-
-        return new self(
-            $host,
-            $port,
-            $database,
-            $username,
-            $values[self::PASSWORD_ENV]
-        );
-    }
-
-    public function host(): string
-    {
-        return $this->host;
-    }
-
-    public function port(): int
-    {
-        return $this->port;
-    }
-
-    public function database(): string
-    {
-        return $this->database;
-    }
-
-    public function username(): string
-    {
-        return $this->username;
-    }
-
-    public function password(): string
-    {
-        return $this->password;
-    }
-
-    /** @return array<string, string|int> */
-    public function __debugInfo(): array
-    {
-        return [
-            'host' => $this->host,
-            'port' => $this->port,
-            'database' => $this->database,
-            'username' => '[redacted]',
-            'password' => '[redacted]',
-        ];
     }
 }

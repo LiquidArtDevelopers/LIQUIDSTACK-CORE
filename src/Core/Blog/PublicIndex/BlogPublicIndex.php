@@ -15,9 +15,11 @@ use App\Core\Blog\PublicFeed\BlogPublicArchiveQuery;
 use App\Core\Blog\PublicFeed\BlogPublicCatalogQuery;
 use App\Core\Blog\PublicFeed\BlogPublicResourceFeed;
 use App\Core\Environment\ProjectEnvironmentLoader;
+use App\Core\Environment\ProjectRuntimeProfile;
 use App\Core\Http\Response;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Support\Paths;
+use InvalidArgumentException;
 use Throwable;
 
 /** Generic request-to-view-model composition for a project-owned Blog index. */
@@ -38,7 +40,8 @@ final class BlogPublicIndex
     public function __construct(
         private readonly BlogConfig $config,
         private readonly BlogPublicOrigin $origin,
-        private readonly ?BlogPublicIndexFeedInterface $feed
+        private readonly ?BlogPublicIndexFeedInterface $feed,
+        private readonly bool $forceNoIndex = false
     ) {
     }
 
@@ -69,11 +72,21 @@ final class BlogPublicIndex
     ): self {
         $config = ($configLoader ?? new BlogConfigLoader())->load(
             $context->projectRoot(),
-            $context->languages()
+            $context->languages(),
+            $context->environment()
         );
         $origin = BlogPublicOrigin::fromEnvironment(
             $context->environment()
         );
+        // Keep legacy origin-only projects compatible. Only a positively
+        // validated development loopback profile changes the public policy.
+        $forceNoIndex = false;
+        try {
+            $forceNoIndex = ProjectRuntimeProfile::fromEnvironment(
+                $context->environment()
+            )->isDevelopmentLoopbackHttp();
+        } catch (InvalidArgumentException) {
+        }
 
         try {
             $runtime = ($runtimeFactory ?? new BlogPublicHttpRuntimeFactory())
@@ -82,10 +95,11 @@ final class BlogPublicIndex
             return new self(
                 $runtime->config(),
                 $runtime->origin(),
-                new BlogPublicResourceFeed($runtime->publicFeed())
+                new BlogPublicResourceFeed($runtime->publicFeed()),
+                $forceNoIndex
             );
         } catch (Throwable) {
-            return new self($config, $origin, null);
+            return new self($config, $origin, null, $forceNoIndex);
         }
     }
 
@@ -95,9 +109,11 @@ final class BlogPublicIndex
         ?BlogPublicIndexPreviewSourceInterface $preview = null
     ): BlogPublicIndexResolution {
         $locale = $input->locale();
-        $basePath = $this->config->publicPath($locale);
-        $paginationTemplate = $this->config->publicIndex()
-            ->paginationPath($locale);
+        $categoryArchive = $this->config->publicIndex()->categoryArchives()->forPath($locale, $input->request()->path());
+        $tagArchive = $this->config->publicIndex()->tagArchives()->forPath($locale, $input->request()->path());
+        $fixedArchive = $categoryArchive ?? $tagArchive;
+        $basePath = $fixedArchive['path'] ?? $this->config->publicPath($locale);
+        $paginationTemplate = $fixedArchive['pagination_path'] ?? $this->config->publicIndex()->paginationPath($locale);
         if ($basePath === null || $paginationTemplate === null) {
             return BlogPublicIndexResolution::fromPage($this->pageModel(
                 input: $input,
@@ -127,7 +143,7 @@ final class BlogPublicIndex
 
         $page = $parsed['page'];
         $search = $parsed['search'];
-        $categories = $parsed['categories'];
+        $categories = $categoryArchive === null ? $parsed['categories'] : [$categoryArchive['slug']];
         $categoryMode = $parsed['category_mode'];
         $order = $parsed['order'];
         $archiveYear = $parsed['archive_year'];
@@ -136,13 +152,15 @@ final class BlogPublicIndex
         $state = $parsed['valid']
             ? self::STATE_READY
             : self::STATE_NOT_FOUND;
+        if ($fixedArchive !== null && array_intersect(array_keys($input->query()), ['category','category_mode','year','month']) !== []) $state = self::STATE_NOT_FOUND;
         $cards = [];
         $filters = [];
         $periods = [];
         $hasNext = false;
         $catalogQuery = null;
         $archiveQuery = null;
-        $offset = ($page - 1) * $this->config->publicIndex()->pageSize();
+        $effectivePageSize = $this->config->publicIndex()->pageSizeForBase($locale, $basePath);
+        $offset = ($page - 1) * $effectivePageSize;
 
         if ($state === self::STATE_READY) {
             try {
@@ -151,7 +169,7 @@ final class BlogPublicIndex
                         $locale,
                         $archiveYear,
                         $archiveMonth,
-                        $this->config->publicIndex()->pageSize() + 1,
+                        $effectivePageSize + 1,
                         $offset
                     );
                 } else {
@@ -160,9 +178,11 @@ final class BlogPublicIndex
                         search: $search,
                         categorySlugs: $categories,
                         categoryMode: $categoryMode,
-                        limit: $this->config->publicIndex()->pageSize() + 1,
+                        limit: $effectivePageSize + 1,
                         offset: $offset,
-                        order: $order
+                        order: $order,
+                        tagSlugs: $tagArchive === null ? [] : [$tagArchive['slug']],
+                        articleSlugs: $tagArchive['article_slugs'] ?? null
                     );
                     $search = $catalogQuery->search();
                     $categories = $catalogQuery->categorySlugs();
@@ -185,7 +205,7 @@ final class BlogPublicIndex
                     new BlogPublicArchivePeriodsQuery($locale)
                 );
                 $filters = $this->feed->filters($locale);
-                if (!$this->categoriesAreKnown($categories, $filters)) {
+                if (!$this->categoriesAreKnown($categories, $filters) && !($categoryArchive['allow_empty'] ?? false)) {
                     $state = self::STATE_NOT_FOUND;
                     $pageCards = [];
                 } elseif ($archiveQuery instanceof BlogPublicArchiveQuery) {
@@ -211,16 +231,16 @@ final class BlogPublicIndex
                     $pageCards = [];
                 }
 
-                $pageSize = $this->config->publicIndex()->pageSize();
+                $pageSize = $effectivePageSize;
                 $hasNext = count($pageCards) > $pageSize;
                 $cards = array_slice($pageCards, 0, $pageSize);
                 if ($state === self::STATE_READY && $cards === []) {
-                    $state = $page > 1
+                    $state = ($fixedArchive['allow_empty'] ?? false) && $page === 1 && !$query ? self::STATE_EMPTY : ($page > 1
                         ? self::STATE_NOT_FOUND
                         : ($archiveQuery instanceof BlogPublicArchiveQuery
                             || ($catalogQuery?->hasFilters() ?? false)
                                 ? self::STATE_NO_RESULTS
-                                : self::STATE_EMPTY);
+                                : self::STATE_EMPTY));
                 }
             } catch (BlogException $exception) {
                 $state = $exception->issueCode() === BlogException::INVALID_INPUT
@@ -336,7 +356,7 @@ final class BlogPublicIndex
         } else {
             $page = (int) $rawPage;
             if (
-                (($page - 1) * $this->config->publicIndex()->pageSize())
+                (($page - 1) * $this->config->publicIndex()->pageSizeForBase($input->locale(), $basePath))
                     > BlogPublicCatalogQuery::MAX_OFFSET
             ) {
                 $valid = false;
@@ -344,7 +364,7 @@ final class BlogPublicIndex
         }
         $expectedPath = $routePagePresent
             ? str_replace('{page}', (string) $page, $paginationTemplate)
-            : $basePath;
+            : $this->config->publicUrlPath($basePath);
         if ($request->path() !== $expectedPath) {
             $valid = false;
         }
@@ -769,7 +789,7 @@ final class BlogPublicIndex
                 continue;
             }
             $data[] = [
-                'url' => $basePath . '?' . http_build_query([
+                'url' => $this->config->publicUrlPath($basePath) . '?' . http_build_query([
                     'year' => $year,
                     'month' => $month,
                 ], '', '&', PHP_QUERY_RFC3986),
@@ -804,6 +824,8 @@ final class BlogPublicIndex
         ?array $previewPolicy,
         bool $previewRequested
     ): string {
+        if ($this->config->publicIndex()->categoryArchives()->forBase($locale, $basePath) !== null
+            || $this->config->publicIndex()->tagArchives()->forBase($locale, $basePath) !== null) $categories = [];
         $query = [];
         if ($archiveYear !== null) {
             $query['year'] = $archiveYear;
@@ -863,6 +885,22 @@ final class BlogPublicIndex
         bool $previewParameterPresent = false
     ): BlogPublicIndexPage {
         $hasQuery = $input->query() !== [];
+        $categoryArchive = $this->config->publicIndex()->categoryArchives()->forBase($input->locale(), $basePath);
+        $tagArchive = $this->config->publicIndex()->tagArchives()->forBase($input->locale(), $basePath);
+        $fixedArchive = $categoryArchive ?? $tagArchive;
+        $archiveBases = $categoryArchive !== null ? $this->config->publicIndex()->categoryArchives()->equivalents($categoryArchive)
+            : ($tagArchive !== null ? $this->config->publicIndex()->tagArchives()->equivalents($tagArchive) : null);
+        $baseTitle = $copy->title();
+        if ($categoryArchive !== null) {
+            $baseTitle = $categoryArchive['title'] ?? $baseTitle;
+            foreach ($filters as $filter) if (($filter['slug'] ?? null) === $categoryArchive['slug'] && is_string($filter['name'] ?? null)) $baseTitle = $filter['name'];
+            // A category archive is a fixed collection; query filter widgets belong to the index.
+            $filters = []; $archivePeriods = [];
+        }
+        if ($tagArchive !== null) {
+            $baseTitle = $tagArchive['title'] ?? $baseTitle;
+            $filters = []; $archivePeriods = [];
+        }
         $indexablePagination = $state === self::STATE_READY
             && !$previewParameterPresent
             && !$hasQuery;
@@ -873,25 +911,21 @@ final class BlogPublicIndex
                 $basePath
             )
             : $basePath;
-        $canonical = $this->origin->absoluteUrl($canonicalPath);
+        $canonical = $this->origin->absoluteUrl($this->config->publicUrlPath($canonicalPath));
         $title = $indexablePagination && $page > 1
-            ? $copy->title() . ' — ' . $copy->pageLabel() . ' ' . $page
-            : $copy->title();
+            ? $baseTitle . ' — ' . $copy->pageLabel() . ' ' . $page
+            : $baseTitle;
         $alternates = [];
         if ($indexablePagination && $page === 1) {
-            foreach ($this->config->publicPaths() as $locale => $path) {
-                $alternates[$locale] = $this->origin->absoluteUrl($path);
+            foreach ($archiveBases ?? $this->config->publicPaths() as $locale => $path) {
+                $alternates[$locale] = $this->origin->absoluteUrl($this->config->publicUrlPath($path));
             }
         }
         $xDefault = $indexablePagination && $page === 1
-            ? $this->origin->absoluteUrl(
-                (string) $this->config->publicPath(
-                    $this->config->defaultLocale()
-                )
-            )
-            : null;
+            ? ($alternates[$this->config->defaultLocale()] ?? (reset($alternates) ?: null)) : null;
         $navigation = [];
         foreach ($this->config->publicPaths() as $locale => $path) {
+            $path = $archiveBases[$locale] ?? $path;
             $navigationPath = $locale === $input->locale()
                 && $indexablePagination
                     ? $this->config->publicIndex()->pathForPage(
@@ -900,7 +934,7 @@ final class BlogPublicIndex
                         $path
                     )
                     : $path;
-            $navigation[$locale] = $this->origin->absoluteUrl($navigationPath);
+            $navigation[$locale] = $this->origin->absoluteUrl($this->config->publicUrlPath($navigationPath));
         }
         $status = match ($state) {
             self::STATE_NOT_FOUND => 404,
@@ -926,6 +960,13 @@ final class BlogPublicIndex
                         ? 'noindex, follow'
                         : 'index, follow');
         $headers['X-Robots-Tag'] = $robots;
+        if (($tagArchive['noindex'] ?? false) && $status !== 503 && !$previewParameterPresent) {
+            $robots = 'noindex, follow'; $headers['X-Robots-Tag'] = $robots;
+        }
+        if ($this->forceNoIndex) {
+            $robots = 'noindex, nofollow';
+            $headers['X-Robots-Tag'] = $robots;
+        }
 
         return new BlogPublicIndexPage(
             $input->locale(),
@@ -934,7 +975,7 @@ final class BlogPublicIndex
             $state,
             $status,
             $headers,
-            $basePath,
+            $this->config->publicUrlPath($basePath),
             $page,
             $search,
             $categories,

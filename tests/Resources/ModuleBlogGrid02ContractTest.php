@@ -174,7 +174,6 @@ final class ModuleBlogGrid02ContractTest extends TestCase
                 '.moduleBlogGrid02-cta {',
                 'margin-top: auto;',
                 'border-radius: 999px;',
-                'background: c.$color02;',
                 "span[aria-hidden='true']",
                 '&:focus-visible {',
                 '@media (hover: hover) and (pointer: fine) {',
@@ -191,10 +190,16 @@ final class ModuleBlogGrid02ContractTest extends TestCase
             );
             self::assertNotFalse($ctaStart);
             self::assertNotFalse($paginationStart);
-            self::assertStringNotContainsString(
-                'box-shadow',
-                substr($scss, $ctaStart, $paginationStart - $ctaStart)
+            $cta = substr($scss, $ctaStart, $paginationStart - $ctaStart);
+            self::assertStringContainsString(
+                'color: var(--moduleBlogGrid02-cta-color, #{c.$color00});',
+                $cta
             );
+            self::assertStringContainsString(
+                'background: var(--moduleBlogGrid02-cta-background, #{c.$color02});',
+                $cta
+            );
+            self::assertStringNotContainsString('box-shadow', $cta);
         });
     }
 

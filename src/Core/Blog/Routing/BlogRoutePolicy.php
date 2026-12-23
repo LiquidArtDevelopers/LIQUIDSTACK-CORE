@@ -40,6 +40,11 @@ final class BlogRoutePolicy
                     ];
                 }
             }
+            foreach ($configuration->externalArticlePaths()->routes() as $external) {
+                if ($this->pathsOverlap(rtrim($external['path'],'/'), $webAdminPrefix)) {
+                    $issues[] = ['code'=>'config.webadmin_route_collision', 'key'=>'external_article_paths.'.$external['locale'].'.'.$external['slug']];
+                }
+            }
             if ($this->pathsOverlap(
                 $configuration->sitemapPath(),
                 $webAdminPrefix
@@ -84,6 +89,15 @@ final class BlogRoutePolicy
                 'code' => 'public_file.route_collision',
                 'key' => 'sitemap_path',
             ];
+        }
+        foreach ($configuration->externalArticlePaths()->routes() as $external) {
+            $assessment = $this->inspector->inspect($projectRoot, rtrim($external['path'],'/'));
+            if (!$assessment['complete']) foreach ($assessment['issues'] as $issue) $issues[] = ['code'=>$issue['code'],'key'=>$issue['source']];
+            foreach ($assessment['collisions'] as $collision) {
+                if (rtrim($collision['route'],'/') === rtrim($external['path'],'/')) $collisions[] = $collision;
+            }
+            $file = rtrim($projectRoot,'/\\').'/public'.$external['path'];
+            if (file_exists($file) || is_link($file)) $issues[] = ['code'=>'public_file.route_collision','key'=>'external_article_paths'];
         }
 
         return new BlogRouteResolution(

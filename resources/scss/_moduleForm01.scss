@@ -1,0 +1,82 @@
+@use '../config' as c;
+
+.moduleForm01 {
+  --form-accent: #{c.$color02};
+  width: 100%;
+  min-width: 0;
+  container: moduleForm01 / inline-size;
+  color: c.$color01;
+  font-family: c.$fuente02, sans-serif;
+  font-size: .95rem;
+  line-height: 1.7;
+  background: c.$color00;
+  border: 1px solid c.$color01bis5;
+  border-radius: 1.25rem;
+  padding: clamp(1.25rem, 4vw, 3.5rem);
+  box-shadow: 0 1.25rem 4rem c.$color01bis5;
+
+  [hidden] { display: none !important; }
+  :where([data-form-copy-key]) { color: inherit; }
+  [data-form-option][hidden] { display: none !important; }
+  form, fieldset { min-width: 0; }
+  fieldset { border: 0; padding: 0; margin: 0; }
+  .moduleForm01-title { width: 100%; color: c.$color03; font-size: clamp(1.45rem, 2.5vw, 2.1rem); font-weight: 700; line-height: 1.25; padding: 0; margin: 0 0 .85rem; }
+  .moduleForm01-intro { max-width: 72ch; color: c.$color01bis; margin: 0 0 2rem; white-space: pre-line; }
+  .moduleForm01-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem 2rem; }
+  .moduleForm01-field { min-width: 0; }
+  .moduleForm01-field > label, .moduleForm01-field > legend { display: block; font-weight: 600; margin-bottom: .5rem; }
+  input:not([type='checkbox']):not([type='radio']), select, textarea {
+    display: block; width: 100%; min-width: 0; min-height: 3.25rem; border: 1px solid c.$color01bis4;
+    border-radius: .55rem; padding: .8rem 1rem; background: c.$color00; color: c.$color01; font: inherit;
+    transition: border-color .2s, box-shadow .2s;
+    &::placeholder { color: c.$color01bis2; opacity: 1; }
+    &:hover { border-color: var(--form-accent); }
+  }
+  textarea { resize: vertical; min-height: 9rem; }
+  select[multiple] { min-height: 9rem; }
+  :is(input, textarea, select, button, [tabindex]):focus-visible { outline: 3px solid var(--form-accent); outline-offset: 3px; }
+  :is(input, select, textarea)[aria-invalid='true'] { border-color: c.$color03; box-shadow: 0 0 0 1px c.$color03; }
+  :is(input, select, textarea):disabled { background: c.$color00bis; cursor: wait; }
+  .moduleForm01-help { color: c.$color01bis; font-size: .82rem; margin: .45rem 0 0; white-space: pre-line; }
+  .moduleForm01-help:empty { display: none; }
+  .moduleForm01-error { display: block; color: c.$color03; font-size: .85rem; font-weight: 600; margin-top: .5rem; }
+  .moduleForm01-choices { display: grid; gap: .6rem; }
+  .moduleForm01-choice { display: flex !important; align-items: flex-start; gap: .8rem; padding: .85rem 1rem; border: 1px solid c.$color01bis5; border-radius: .55rem; cursor: pointer; font-weight: 400 !important; margin: 0 !important; }
+  .moduleForm01-choice:has(:checked) { background: c.$color02bis3; border-color: var(--form-accent); }
+  .moduleForm01-choice input { flex: 0 0 auto; margin: .25rem 0 0; width: 1.25rem; height: 1.25rem; accent-color: var(--form-accent); }
+  .moduleForm01-information { display: grid; gap: 1rem; margin-top: 2rem; }
+  .moduleForm01-information:empty { display: none; }
+  .moduleForm01-block { min-width: 0; background: c.$color00bis; border-radius: .75rem; padding: clamp(1rem, 2.5vw, 1.75rem); }
+  .moduleForm01-block > :is(h2,h3,h4,h5,h6) { font-family: c.$fuente02, sans-serif; color: c.$color03; font-weight: 700; font-size: 1.1rem; line-height: 1.4; margin: 0 0 .65rem; }
+  .moduleForm01-block > p { margin: 0; white-space: pre-line; }
+  .moduleForm01-block--notice { background: c.$color02bis3; }
+  .moduleForm01-table-scroll { width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; margin-top: 1rem; border: 1px solid c.$color01bis5; border-radius: .4rem; }
+  table { width: 100%; min-width: 38rem; border-collapse: collapse; font-size: .88rem; background: c.$color00; }
+  th, td { padding: .85rem 1rem; border-bottom: 1px solid c.$color01bis5; text-align: left; vertical-align: top; }
+  thead th { color: c.$color00; background: c.$color03; font-weight: 600; }
+  tbody th { font-weight: 600; color: c.$color03; }
+  tbody tr:last-child > * { border-bottom: 0; }
+  .moduleForm01-preview { margin: 0 0 1.75rem; border-radius: .6rem; padding: .85rem 1rem; background: c.$color02bis3; color: c.$color03; font-size: .85rem; }
+  .moduleForm01-preview dl { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: .5rem; }
+  .moduleForm01-preview dl:empty { display: none; }
+  .moduleForm01-preview dl > div { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .moduleForm01-preview dt { font-weight: 600; }
+  .moduleForm01-preview dd { margin: 0; }
+  .moduleForm01-validation { display: flex; flex-wrap: wrap; align-items: end; gap: 1.5rem; border-top: 1px solid c.$color01bis5; margin-top: 2rem; padding-top: 1.75rem; }
+  .moduleForm01-captcha { flex: 1 1 15rem; }
+  .moduleForm01-captcha input { max-width: 10rem; }
+  button[type='submit'] { border: 0; border-radius: .5rem; background: var(--form-accent); color: c.$color00; font: inherit; font-weight: 600; padding: 1rem 1.8rem; min-height: 3.25rem; cursor: pointer; }
+  button[type='submit']:hover { background: c.$color03; }
+  button[type='submit']:disabled { opacity: .65; cursor: wait; }
+  .moduleForm01-honeypot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .moduleForm01-status { margin-top: 1.5rem; padding: 1rem 1.25rem; background: c.$color02bis3; color: c.$color03; border-radius: .6rem; }
+  &[aria-busy='true'] { cursor: progress; }
+  // A form can sit in a narrow column on a large viewport. Two fields need
+  // their own usable width (about 19rem each after the gap), not a wide page.
+  @container moduleForm01 (min-width: 40rem) {
+    .moduleForm01-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .moduleForm01-field--wide, .moduleForm01-field--choices { grid-column: 1 / -1; }
+    .moduleForm01-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) { input, select, textarea { transition: none !important; } }
+}

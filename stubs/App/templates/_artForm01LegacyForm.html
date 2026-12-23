@@ -1,0 +1,65 @@
+        <!-- ===== Formulario ===== -->
+        <form class="grid3" id="form01" method="post">
+            <!-- Nombre -->
+            <span id="nombre_error" class="error"></span>
+            <label data-lang="{label-name-dl}" for="nombreId" style="display:none;">{label-name-text}</label>
+            <input data-lang="{ph-name-dl}" id="nombreId" class="campo" type="text"
+                   name="nombre" placeholder="{ph-name-text}" autocomplete="given-name" required>
+
+            <!-- Teléfono -->
+            <span id="telefono_error" class="error"></span>
+            <label data-lang="{label-phone-dl}" for="telefonoId" style="display:none;">{label-phone-text}</label>
+            <input data-lang="{ph-phone-dl}" id="telefonoId" class="campo" type="tel"
+                   name="telefono" placeholder="{ph-phone-text}" autocomplete="tel" required>
+
+            <!-- Correo -->
+            <span id="correo_error" class="error"></span>
+            <label data-lang="{label-mail-dl}" for="correoId" style="display:none;">{label-mail-text}</label>
+            <input data-lang="{ph-mail-dl}" id="correoId" class="campo" type="email"
+                   name="correo" placeholder="{ph-mail-text}" autocomplete="email" required>
+
+            <!-- Mensaje -->
+            <span id="mensaje_error" class="error"></span>
+            <label data-lang="{label-msg-dl}" for="campoconsulta" style="display:none;">{label-msg-text}</label>
+            <textarea data-lang="{ph-msg-dl}" class="campo" name="mensaje" id="campoconsulta"
+                      placeholder="{ph-msg-text}" autocomplete="off" required></textarea>
+
+            <!-- Términos -->
+            <span id="terminos_error" class="error"></span>
+            <div class="terminos">
+                <input type="checkbox" name="terminos" id="terminos" required>
+                <label for="terminos">
+                    <span data-lang="{terms-dl}">{terms-text}</span>
+                    <span data-lang="{privacy-dl}" class="legal">{privacy-text}</span>
+                </label>
+            </div>
+
+            <!-- Captcha -->
+            <span id="captcha_error" class="error"></span>
+            <div class="liquidCaptcha">
+                <p><span id="num1"></span> + <span id="num2"></span> =</p>
+                <label data-lang="{label-captcha-dl}" for="resuelveId" style="display:none;">{label-captcha-text}</label>
+                <input data-lang="{ph-captcha-dl}" name="respuesta" id="resuelveId" class="campo"
+                       type="text" placeholder="{ph-captcha-text}" autocomplete="off" required>
+                <label for="solucion" style="display:none;">Solución</label>
+                <input type="text" name="solucion" id="solucion">
+            </div>
+
+            <!-- Botón -->
+            <input data-lang="{submit-dl}" value="{submit-text}" type="submit"
+                   class="boton" id="form01_button">
+        </form>
+
+        <!-- Mensaje enviado -->
+        <div class="grid3 cuadro" id="enviado" role="status" aria-live="polite">
+            <img data-lang="{sent-img-dl}" src="{sent-img-src}" width="50" height="50" loading="lazy"
+                alt="{sent-img-alt}" title="{sent-img-title}">
+            <div class="caja">
+                {send-header-secondary}
+                <p  data-lang="{sent-p1-dl}">{sent-p1-text}</p>
+                <p  data-lang="{sent-p2-dl}">{sent-p2-text}</p>
+                <p  data-lang="{new-query-dl}" id="beztebat" class="boton">{new-query-text}</p>
+            </div>
+        </div>
+
+        {loader-slot}

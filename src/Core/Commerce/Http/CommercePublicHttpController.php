@@ -24,17 +24,13 @@ final class CommercePublicHttpController
     ): ?Response
     {
         try {
-            $resolution = $this->runtime->catalog()->resolvePublicPath(
-                $path,
-                $locale,
-                $this->runtime->config()->defaultLocale()
-            );
+            $resolution = $this->runtime->resolvePublicPath($path, $locale);
             if ($resolution === null) {
                 return null;
             }
             if ($resolution->isRedirect()) {
                 return new Response(301, '', [
-                    'Location' => $resolution->currentPath(),
+                    'Location' => $this->runtime->config()->publicUrlPath($resolution->currentPath()),
                     'Cache-Control' => 'public, max-age=300, must-revalidate',
                     'X-Robots-Tag' => 'noindex, follow',
                     'X-Content-Type-Options' => 'nosniff',
@@ -111,10 +107,11 @@ final class CommercePublicHttpController
                     ? 'noindex, follow'
                     : 'index, follow',
                 $alternates,
-                $catalogPath,
-                $config->inquiryPath($locale) ?? $catalogPath . '/inquiry',
+                $config->publicUrlPath($catalogPath),
+                $config->publicUrlPath($config->inquiryPath($locale) ?? $catalogPath . '/inquiry'),
                 $count,
-                $basketProductIds
+                $basketProductIds,
+                $config->publicUrlPath((string) $product->publicPath())
             );
 
             return new Response(
@@ -242,7 +239,7 @@ final class CommercePublicHttpController
                 && !$localized->isFallback()
                 && $localized->publicPath() !== null
             ) {
-                $alternates[$locale] = $localized->publicPath();
+                $alternates[$locale] = $config->publicUrlPath($localized->publicPath());
             }
         }
 

@@ -183,6 +183,84 @@ final class BlogPublicIndexBootstrapTest extends TestCase
         );
     }
 
+    public function testPrivateCacheAppliesEquallyToGetAndHeadWithoutChangingNonceOrCsp(): void
+    {
+        $bootstrap = $this->bootstrap(new PublicIndexBootstrapFeedFake($this->cards(1)));
+        $policy = new PublicIndexBootstrapSecurityFake();
+        $defaultOptions = new BlogPublicIndexBootstrapOptions(null, $policy);
+        $privateOptions = new BlogPublicIndexBootstrapOptions(null, $policy, true);
+        self::assertFalse($defaultOptions->privateCache());
+        self::assertTrue($privateOptions->privateCache());
+        $normal = $bootstrap->resolve($this->input('GET', '/es/noticias'), $this->copy(), $defaultOptions);
+        self::assertSame('public, no-cache, must-revalidate', $normal->response()->headers()['Cache-Control']);
+
+        foreach (['GET', 'HEAD'] as $method) {
+            $private = $bootstrap->resolve($this->input($method, '/es/noticias'), $this->copy(), $privateOptions);
+            self::assertSame(200, $private->response()->status());
+            self::assertSame('no-store, private', $private->response()->headers()['Cache-Control']);
+            self::assertSame($normal->security()->nonce(), $private->security()->nonce());
+            self::assertSame($normal->response()->headers()['Content-Security-Policy'], $private->response()->headers()['Content-Security-Policy']);
+            self::assertArrayNotHasKey('Cache-Control', $private->security()->headers());
+            self::assertSame($method === 'HEAD', $private->shouldTerminate());
+        }
+    }
+
+    public function testPrivateCachePreservesPreviewAndFailureRestrictions(): void
+    {
+        $options = new BlogPublicIndexBootstrapOptions(new PublicIndexBootstrapPreviewFake(), new PublicIndexBootstrapSecurityFake(), true);
+        $preview = $this->bootstrap(new PublicIndexBootstrapFeedFake())->resolve(
+            $this->input('GET', '/es/noticias?qa_matrix=1', ['qa_matrix' => '1']),
+            $this->copy(), $options
+        );
+        $unavailable = $this->bootstrap(null)->resolve(
+            $this->input('HEAD', '/es/noticias'), $this->copy(),
+            new BlogPublicIndexBootstrapOptions(null, new PublicIndexBootstrapSecurityFake(), true)
+        );
+        foreach ([$preview, $unavailable] as $result) {
+            $cache = $result->response()->headers()['Cache-Control'];
+            foreach (['no-store', 'no-cache', 'must-revalidate', 'private'] as $directive) {
+                self::assertStringContainsString($directive, $cache);
+            }
+            self::assertStringNotContainsString('public', $cache);
+            self::assertSame('noindex, nofollow', $result->response()->headers()['X-Robots-Tag']);
+        }
+        self::assertSame(503, $unavailable->response()->status());
+        self::assertSame('300', $unavailable->response()->headers()['Retry-After']);
+        self::assertTrue($unavailable->shouldTerminate());
+        self::assertSame('', $unavailable->response()->body());
+    }
+
+    public function testSharedPrivateCacheReachesIndexWithAndWithoutLocalPreviewOptions(): void
+    {
+        $sharedPath = $this->fixtureRoot . '/' . BlogPublicShellSecurityConfig::PROJECT_FILE;
+        $indexPath = $this->fixtureRoot . '/' . BlogPublicIndexBootstrapOptions::PROJECT_FILE;
+        $this->filesystem->mkdir(dirname($sharedPath));
+        $this->filesystem->dumpFile($sharedPath, <<<'PHP'
+<?php
+return ['private_cache' => true, 'security_sources' => ['script' => ['https://webda.eus']]];
+PHP);
+        foreach ([false, true] as $hasPreviewConfig) {
+            if ($hasPreviewConfig) {
+                $this->filesystem->dumpFile($indexPath, "<?php return ['preview' => new \\PublicIndexBootstrapPreviewFake()];\n");
+            }
+            $options = BlogPublicIndexBootstrapOptions::fromProject(
+                $this->fixtureRoot,
+                BlogPublicIndexDefaultSecurityPolicy::fromEnvironment([
+                    'RAIZ' => 'http://localhost:1309', 'DEV_MODE' => '1',
+                ])
+            );
+            self::assertTrue($options->privateCache());
+            $result = $this->bootstrap(new PublicIndexBootstrapFeedFake($this->cards(1)))->resolve(
+                $this->input('HEAD', '/es/noticias'), $this->copy(), $options
+            );
+            self::assertSame('no-store, private', $result->response()->headers()['Cache-Control']);
+            $csp = $result->response()->headers()['Content-Security-Policy'];
+            self::assertStringContainsString('https://webda.eus', $csp);
+            self::assertStringContainsString('http://localhost:5173', $csp);
+            self::assertStringContainsString("'nonce-{$result->security()->nonce()}'", $csp);
+        }
+    }
+
     public function testProjectOptionsInjectPreviewAndSecurityOffView(): void
     {
         $path = $this->fixtureRoot . '/'

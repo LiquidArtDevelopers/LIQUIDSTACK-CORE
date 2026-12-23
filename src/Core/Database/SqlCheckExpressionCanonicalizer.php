@@ -25,7 +25,25 @@ final class SqlCheckExpressionCanonicalizer
 
     public static function canonicalize(string $expression): string
     {
-        $tokens = self::normalizePredicates(self::tokens($expression));
+        return self::canonicalTokens(self::tokens($expression));
+    }
+
+    /** MySQL and MariaDB use LENGTH for bytes. SQLite uses it for characters. */
+    public static function canonicalizeMySql(string $expression): string
+    {
+        $tokens = self::tokens($expression, true);
+        foreach ($tokens as $index => $token) {
+            if ($token === 'octet_length' && ($tokens[$index + 1] ?? null) === '(') {
+                $tokens[$index] = 'length';
+            }
+        }
+        return self::canonicalTokens($tokens);
+    }
+
+    /** @param list<string> $tokens */
+    private static function canonicalTokens(array $tokens): string
+    {
+        $tokens = self::normalizePredicates($tokens);
         if ($tokens === []) {
             return '';
         }
@@ -34,7 +52,7 @@ final class SqlCheckExpressionCanonicalizer
     }
 
     /** @return list<string> */
-    private static function tokens(string $expression): array
+    private static function tokens(string $expression, bool $mysql = false): array
     {
         $tokens = [];
         $length = strlen($expression);
@@ -102,8 +120,21 @@ final class SqlCheckExpressionCanonicalizer
                 ) {
                     $lookahead++;
                 }
+                // MySQL 8.4 can escape both delimiters of an introduced
+                // literal in CHECK_CLAUSE. Accept only a complete plain
+                // literal, never a global unescape of arbitrary SQL.
+                $introduced = $word === '_utf8mb4' || ($mysql && $word === '_ascii');
+                if ($introduced && substr($expression, $lookahead, 2) === "\\'") {
+                    $start = $lookahead + 2;
+                    $end = $start + strcspn($expression, "\\'", $start);
+                    if (substr($expression, $end, 2) === "\\'") {
+                        $tokens[] = "'" . substr($expression, $start, $end - $start) . "'";
+                        $index = $end + 2;
+                        continue;
+                    }
+                }
                 if (
-                    $word === '_utf8mb4'
+                    $introduced
                     && ($expression[$lookahead] ?? '') === "'"
                 ) {
                     $index = $lookahead;

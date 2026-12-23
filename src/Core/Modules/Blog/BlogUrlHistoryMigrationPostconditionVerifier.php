@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Modules\Blog;
 
+use App\Core\Database\MySqlCheckConstraints;
 use App\Core\Modules\Migrations\MigrationPostconditionVerifierInterface;
 use App\Core\Modules\Migrations\MigrationConditionVerifierInterface;
 use App\Core\Modules\Migrations\MigrationScope;
@@ -95,10 +96,14 @@ final class BlogUrlHistoryMigrationPostconditionVerifier implements
                     . $scope->quotedTable('url_history', 'sqlite') . ')'
             )->fetchAll(PDO::FETCH_ASSOC);
         } else {
-            $row = $pdo->query(
-                'SHOW CREATE TABLE ' . $scope->quotedTable('url_history', 'mysql')
-            )->fetch(PDO::FETCH_NUM);
-            $definition = is_array($row) ? ($row[1] ?? null) : null;
+            $query = $pdo->prepare(
+                "SELECT IF(SUB_PART IS NULL,COLUMN_NAME,NULL) FROM information_schema.STATISTICS "
+                . "WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=:name AND INDEX_NAME='PRIMARY' ORDER BY SEQ_IN_INDEX"
+            );
+            $query->execute(['name' => $table]);
+            if ($query->fetchAll(PDO::FETCH_COLUMN) !== ['locale', 'slug']) {
+                return false;
+            }
             $query = $pdo->prepare(
                 'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE '
                     . 'TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :name '
@@ -129,7 +134,20 @@ final class BlogUrlHistoryMigrationPostconditionVerifier implements
             'replacement_localization_id',
             'created_at',
             'updated_at',
-        ] || count($foreignKeys) !== 2 || !is_string($definition)) {
+        ] || count($foreignKeys) !== 2) {
+            return false;
+        }
+        if ($driver === 'mysql') {
+            return MySqlCheckConstraints::match($pdo, [$table => [
+                'CHAR_LENGTH(locale) BETWEEN 2 AND 16 AND locale=LOWER(locale) AND locale=TRIM(locale)',
+                'CHAR_LENGTH(TRIM(slug))>0 AND slug=LOWER(slug) AND slug=TRIM(slug)',
+                "state IN ('active','temporary_not_found','gone','redirect')",
+                "(state='redirect' AND replacement_localization_id IS NOT NULL) "
+                    . "OR (state<>'redirect' AND replacement_localization_id IS NULL)",
+                'updated_at>=created_at',
+            ]]);
+        }
+        if (!is_string($definition)) {
             return false;
         }
         $normalized = strtolower(

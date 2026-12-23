@@ -55,10 +55,12 @@ final class WebAdminShellRendererTest extends TestCase
             'href="/admin/blog" aria-current="page"',
             $html
         );
-        self::assertStringContainsString(
-            '<a class="webadminShell-navLink" href="/">Ir a la web</a>',
-            $html
-        );
+        $document = new DOMDocument();
+        self::assertTrue($document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING));
+        $xpath = new DOMXPath($document);
+        $website = $xpath->query('//nav//a[@href="/"]');
+        self::assertCount(1, $website);
+        self::assertSame('Ir a la web', trim($website[0]->textContent));
         self::assertStringNotContainsString(
             'href="/admin/users" aria-current="page"',
             $html
@@ -175,6 +177,33 @@ final class WebAdminShellRendererTest extends TestCase
             'href="/admin/blog" aria-current="page"',
             $html
         );
+    }
+
+    public function testNavigationGroupsDecorateOnlyAlreadyAuthorizedLinks(): void
+    {
+        $html = (new WebAdminShellRenderer())->render('Editar', '<article><h1>Editar</h1></article>', new WebAdminShellContext(
+            '/control', 'csrf', '/calendar/organizers/edit', true, [
+                new WebAdminNavigationItem('blog', 'Artículos', '/blog', 'blog.articles.view'),
+                new WebAdminNavigationItem('webadmin', 'Eventos', '/calendar', 'webadmin.calendar.view'),
+                new WebAdminNavigationItem('webadmin', 'Organizadores', '/calendar/organizers', 'webadmin.calendar.organizers.view'),
+                new WebAdminNavigationItem('accounts', 'Cuentas privadas', '/accounts', 'accounts.members.view'),
+                new WebAdminNavigationItem('feature', 'Ruta reservada', '/users/export', 'feature.users.export'),
+            ]
+        ));
+        $document = new DOMDocument();
+        self::assertTrue($document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING));
+        $xpath = new DOMXPath($document);
+        self::assertCount(4, $xpath->query('//nav/div[@class="webadminShell-navGroup"]'));
+        self::assertCount(1, $xpath->query('//nav//a[@href="/control/blog"]'));
+        self::assertCount(1, $xpath->query('//nav//a[@href="/control/users"]'));
+        self::assertCount(1, $xpath->query('//nav//a[@href="/control/accounts"]'));
+        self::assertCount(1, $xpath->query('//nav//a[@href="/control/calendar/organizers"][@aria-current="page"]'));
+        self::assertCount(1, $xpath->query('//*[@aria-current="page"]'));
+        self::assertCount(0, $xpath->query('//a[@href="/control/users/export"]'));
+        self::assertCount(0, $xpath->query('//nav//*[name()="svg"][@tabindex or not(@aria-hidden="true")]'));
+        self::assertCount(1, $xpath->query('//button[@data-webadmin-shell-backdrop][@hidden][@tabindex="-1"]'));
+        self::assertCount(1, $xpath->query('//header//button[@data-webadmin-shell-toggle]'));
+        self::assertCount(0, $xpath->query('//a[contains(@href,"/control/media")]'));
     }
 
     /**

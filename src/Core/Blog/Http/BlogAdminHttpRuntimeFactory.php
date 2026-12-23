@@ -207,7 +207,8 @@ final class BlogAdminHttpRuntimeFactory implements
             $languages = $context->languages();
             $blogConfig = $this->loadBlogConfig(
                 $projectRoot,
-                $languages
+                $languages,
+                $context->environment()
             );
             $canonicalWebAdminConfig = $this->loadWebAdminConfig(
                 $projectRoot,
@@ -612,12 +613,14 @@ final class BlogAdminHttpRuntimeFactory implements
     /** @param list<string> $languages */
     private function loadBlogConfig(
         string $projectRoot,
-        array $languages
+        array $languages,
+        array $environment
     ): BlogConfig {
         try {
             return $this->blogConfigLoader->load(
                 $projectRoot,
-                $languages
+                $languages,
+                $environment
             );
         } catch (Throwable) {
             throw new BlogAdminHttpRuntimeException(

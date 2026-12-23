@@ -102,7 +102,7 @@ final class MigrationRunner
                             );
                         }
                     }
-                    foreach ($definition->statementsFor($driver, $scope) as $sql) {
+                    foreach ($definition->executionStatementsFor($pdo, $driver, $scope) as $sql) {
                         if ($pdo->exec($sql) === false) {
                             throw new MigrationException(
                                 'migration.execution_failed',

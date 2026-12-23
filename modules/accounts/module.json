@@ -1,0 +1,24 @@
+{
+    "schema": 1,
+    "id": "accounts",
+    "package": "liquidstack/accounts",
+    "requires": [],
+    "resources": [],
+    "providers": {
+        "routes": ["App\\Core\\Modules\\Accounts\\AccountsRouteProvider", "App\\Core\\Modules\\Accounts\\AccountsAdminRouteProvider"],
+        "middleware": [], "services": [], "navigation": ["App\\Core\\Modules\\Accounts\\AccountsAdminNavigationProvider"], "capabilities": [],
+        "migrations": ["App\\Core\\Modules\\Accounts\\AccountsMigrationProvider"],
+        "sitemap": []
+    },
+    "project_files": [
+        {"source": "resources/project/App/config/modules/accounts.php", "target": "App/config/modules/accounts.php", "type": "file", "policy": "install_if_missing", "group": "accounts-config"},
+        {"source": "resources/project/App/config/accounts-access.php", "target": "App/config/accounts-access.php", "type": "file", "policy": "install_if_missing", "group": "accounts-access-config"},
+        {"source": "published/admin/accounts-admin.js", "target": "public/assets/modules/accounts/accounts-admin.js", "type": "file", "policy": "managed_hash", "group": "accounts-admin-assets"},
+        {"source": "published/admin/accounts-admin.css", "target": "public/assets/modules/accounts/accounts-admin.css", "type": "file", "policy": "managed_hash", "group": "accounts-admin-assets"},
+        {"source": "resources/project/App/app/_moduleAccountsPage.php", "target": "App/app/_moduleAccountsPage.php", "type": "file", "policy": "managed_hash", "group": "accounts-support"},
+        {"source": "resources/project/App/app/_moduleAccountsLogin.php", "target": "App/app/_moduleAccountsLogin.php", "type": "file", "policy": "managed_hash", "group": "accounts-support"},
+        {"source": "resources/project/App/app/_moduleAccountsRecover.php", "target": "App/app/_moduleAccountsRecover.php", "type": "file", "policy": "managed_hash", "group": "accounts-support"},
+        {"source": "resources/project/App/app/_moduleAccountsReset.php", "target": "App/app/_moduleAccountsReset.php", "type": "file", "policy": "managed_hash", "group": "accounts-support"},
+        {"source": "resources/project/App/app/_moduleAccountsPrivate.php", "target": "App/app/_moduleAccountsPrivate.php", "type": "file", "policy": "managed_hash", "group": "accounts-support"}
+    ]
+}

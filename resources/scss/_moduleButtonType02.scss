@@ -12,17 +12,17 @@
     &:hover,
     &:focus-visible {
         .moduleButtonType02-text {
-            color: c.$color01;
+            color: var(--moduleButtonType02-hover-text-color, #{c.$color01});
         }
 
         .moduleButtonType02-icon > img {
-            filter: c.$color02SVG;
+            filter: var(--moduleButtonType02-hover-icon-filter, #{c.$color02SVG});
             transform: translateX(0.2rem);
         }
     }
 
     &:focus-visible {
-        outline: 3px solid c.$color03;
+        outline: 3px solid var(--moduleButtonType02-focus-color, #{c.$color03});
         outline-offset: 0.35rem;
     }
 
@@ -55,7 +55,7 @@
             height: 100%;
             display: block;
             object-fit: contain;
-            filter: c.$color01SVG;
+            filter: var(--moduleButtonType02-icon-filter, #{c.$color01SVG});
             transition:
                 filter 0.3s ease,
                 transform 0.3s ease;

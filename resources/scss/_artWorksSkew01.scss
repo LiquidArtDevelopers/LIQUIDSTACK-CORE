@@ -1,150 +1,88 @@
 @use '../config' as c;
 
 .artWorksSkew01 {
+  --works-ink: #{c.$color00};
+  --works-muted: #{c.$color00bis1};
+  --works-surface: #{c.$color01};
   position: relative;
-  background: c.$color01;
-  color: c.$color00;
-  padding: clamp(5rem, 9vw, 9rem) 0;
-  overflow: hidden;
+  width: 100%;
+  padding: clamp(4rem, 8vw, 8rem) 0;
+  background: var(--works-surface);
+  color: var(--works-ink);
+  font-family: c.$fuente02;
+  overflow: clip;
 
-  &-inner {
-    position: relative;
-    width: min(1200px, 90vw);
-    margin: 0 auto;
-    z-index: 2;
+  &--light {
+    --works-ink: #{c.$color01};
+    --works-muted: #{c.$color01bis};
+    --works-surface: #{c.$color00};
   }
-
+  &-inner { position: relative; width: 90%; max-width: 75rem; margin-inline: auto; }
   &-head {
-    margin-bottom: clamp(2rem, 6vw, 4rem);
-    text-align: center;
-
-    h2,
-    h3,
-    h4 {
-      margin: 0 0 0.8rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
-  }
-
-  &-intro {
-    margin: 0 auto;
-    max-width: 46rem;
-    color: rgba(c.$color00, 0.75);
-    font-size: clamp(1rem, 1.8vw, 1.15rem);
-  }
-
-  &-list {
     display: grid;
-    gap: clamp(4rem, 9vw, 7rem);
+    gap: 1.2rem;
+    margin-bottom: clamp(2.5rem, 6vw, 5rem);
+    h2, h3, h4, h5, h6 { color: var(--works-ink); font-family: c.$fuente01; font-weight: 400; font-size: clamp(2rem, 4vw, 4.5rem); line-height: 1.15; }
   }
-
-  &-item {
-    position: relative;
-    display: grid;
-    grid-template-columns: repeat(12, 1fr);
-    grid-template-rows: 1fr;
-    align-items: center;
-    gap: 1.5rem;
-  }
-
+  &-intro { max-width: 55rem; color: var(--works-muted); font-size: clamp(1rem, 1.25vw, 1.2rem); line-height: 1.8; }
+  &-list { display: grid; gap: clamp(3rem, 7vw, 7rem); }
+  &-item { min-width: 0; display: grid; gap: 1.4rem; align-items: center; }
   &-media {
-    grid-column: 3 / -1;
-    grid-row: 1;
-    border-radius: 0;
+    position: relative;
+    display: block;
+    min-width: 0;
+    width: 100%;
     overflow: hidden;
     background: c.$color01bis4;
-    box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.35);
-    z-index: 1;
-    display: block;
     text-decoration: none;
-    position: relative;
-
-    img {
-      width: 100%;
-      height: auto;
-      display: block;
-      aspect-ratio: 16 / 9;
-      object-fit: cover;
-      filter: brightness(0.55);
-      transition: filter 0.35s ease;
-    }
+    img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; transition: filter .3s ease; }
+    &:focus-visible { outline: 3px solid var(--works-ink); outline-offset: 6px; }
   }
-
   &-meta {
-    grid-column: 1 / span 5;
-    grid-row: 1;
-    color: c.$color00;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    z-index: 2;
-    max-width: 22rem;
-    margin-right: -2.5rem;
-    pointer-events: none;
-    align-self: center;
-
-    h3,
-    h4,
-    h5 {
-      margin: 0.4rem 0 0.3rem;
-      font-size: clamp(1.6rem, 2.6vw, 2.6rem);
-      font-weight: 400;
-      letter-spacing: 0.12em;
-      color: c.$color00;
-    }
-
-    p {
-      margin: 0;
-      font-size: clamp(0.95rem, 1.6vw, 1.2rem);
-      letter-spacing: 0.4em;
-      color: rgba(c.$color00, 0.85);
-    }
+    display: grid;
+    gap: .65rem;
+    min-width: 0;
+    h2, h3, h4, h5, h6 { color: var(--works-ink); font-family: c.$fuente01; font-size: clamp(1.8rem, 3vw, 3rem); line-height: 1.15; font-weight: 400; }
+    p { color: var(--works-muted); font-size: clamp(1rem, 1.3vw, 1.2rem); line-height: 1.65; }
   }
-
-  &-index {
-    font-size: 0.75rem;
-    letter-spacing: 0.4em;
-    opacity: 0.8;
-    color: c.$color00;
+  &-index { color: var(--works-muted); font-size: .8rem; letter-spacing: .2em; }
+  &-services {
+    min-width: 0;
+    color: var(--works-ink);
+    font-size: clamp(.95rem, 1.1vw, 1.05rem);
+    line-height: 1.6;
+    summary {
+      width: fit-content;
+      max-width: 100%;
+      min-height: 44px;
+      padding-block: .5rem;
+      cursor: pointer;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+      &::marker { color: var(--works-ink); }
+      &:focus-visible { outline: 3px solid var(--works-ink); outline-offset: 4px; }
+    }
+    ul { display: grid; gap: .35rem; margin: .25rem 0 0; padding-left: 1.25rem; list-style: disc; }
+    li { overflow-wrap: anywhere; }
   }
-
-  &-item.is-right {
-    .artWorksSkew01-media {
-      grid-column: 1 / span 10;
+  &--fit-natural &-media img { aspect-ratio: auto; object-fit: contain; }
+  @media (min-width: c.$tablet) {
+    &--site &-inner { width: c.$anchoMedio; max-width: 120rem; }
+    &-item { grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: 1fr; gap: 1.5rem; }
+    &-media { grid-column: 3 / -1; grid-row: 1; }
+    &-meta {
+      position: relative;
+      z-index: 1;
+      grid-column: 1 / span 5;
+      grid-row: 1;
+      padding: clamp(1.25rem, 2.5vw, 2.5rem);
+      background: var(--works-surface);
+      border: 1px solid c.$color01bis2;
     }
-
-    .artWorksSkew01-meta {
-      grid-column: 8 / -1;
-      text-align: right;
-      margin-right: 0;
-      margin-left: -2.5rem;
-      justify-self: end;
-    }
+    &-item.is-right &-media { grid-column: 1 / span 10; }
+    &-item.is-right &-meta { grid-column: 8 / -1; }
   }
-
-  &-item:hover .artWorksSkew01-media img {
-    filter: brightness(1);
-  }
-
-  @media (max-width: 900px) {
-    &-item {
-      grid-template-columns: 1fr;
-    }
-
-    &-media,
-    &-item.is-right .artWorksSkew01-media {
-      grid-column: 1 / -1;
-      grid-row: auto;
-    }
-
-    &-meta,
-    &-item.is-right .artWorksSkew01-meta {
-      grid-column: 1 / -1;
-      grid-row: auto;
-      text-align: left;
-      letter-spacing: 0.12em;
-      margin: 0;
-      max-width: none;
-    }
+  @media (prefers-reduced-motion: reduce) {
+    &-media img { transition: none; }
   }
 }

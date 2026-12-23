@@ -49,3 +49,32 @@ echo controller('artAccordion01', 0, ['items' => 3]);
 echo controller('artAccordion02', 0, ['items' => 6]);
 ?>
 </section>
+
+<?php
+// Ejemplo sin persistencia. El consumidor define las franjas y la fecha de referencia.
+$showroomToday = new DateTimeImmutable('today', new DateTimeZone('UTC'));
+$showroomYear = (int) $showroomToday->format('Y');
+$showroomRanges = [];
+foreach (['neo' => [6, 8], 'trinity' => [9, 11], 'morpheus' => [12, 17]] as $key => [$youngest, $oldest]) {
+    $showroomRanges[] = [
+        'key' => $key,
+        'birth_date_min' => ($showroomYear - $oldest) . '-01-01',
+        'birth_date_max' => ($showroomYear - $youngest) . '-12-31',
+    ];
+}
+echo controller('sectionEditorial01', 87, [
+    '{content}' => controller('moduleBirthCategory01', 0, [
+        'model' => [
+            'season' => ['as_of' => $showroomToday->format('Y-m-d'), 'label' => (string) $showroomYear],
+            'categories' => $showroomRanges,
+        ],
+    ]),
+]);
+?>
+
+<?php if (!empty($showroomUniversalFormState)): ?>
+<section id="showroom-universal-form" aria-labelledby="showroom-universal-form-heading">
+    <h2 id="showroom-universal-form-heading">moduleForm01</h2>
+    <?php echo controller('moduleForm01', 88, ['state' => $showroomUniversalFormState]); ?>
+</section>
+<?php endif; ?>

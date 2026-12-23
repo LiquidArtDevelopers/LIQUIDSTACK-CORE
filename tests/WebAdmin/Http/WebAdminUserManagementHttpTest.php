@@ -159,8 +159,8 @@ final class WebAdminUserManagementHttpTest extends TestCase
             $this->get('/admin', $adminToken)
         );
         self::assertSame(200, $adminDashboard->status());
-        self::assertStringContainsString(
-            'href="/admin/users">Editores</a>',
+        self::assertMatchesRegularExpression(
+            '~href="/admin/users"><svg[^>]*>.*?</svg><span>Editores</span></a>~sU',
             $adminDashboard->body()
         );
         $this->assertHtmlResponse($adminDashboard);
@@ -225,8 +225,8 @@ final class WebAdminUserManagementHttpTest extends TestCase
         $visible = $this->controller->root(
             $this->get('/admin', $adminToken)
         );
-        self::assertStringContainsString(
-            'href="/admin/feature">Funcionalidad privada</a>',
+        self::assertMatchesRegularExpression(
+            '~href="/admin/feature"><svg[^>]*>.*?</svg><span>Funcionalidad privada</span></a>~sU',
             $visible->body()
         );
 
@@ -405,9 +405,27 @@ final class WebAdminUserManagementHttpTest extends TestCase
         self::assertSame('Bad request', $invalidCursor->body());
     }
 
-    public function testCapabilityFormsRenderClearLabelsForBlogAndMedia(): void
+    public function testCapabilityFormsRenderClearLabelsForFormsBlogAndMedia(): void
     {
         $capabilities = [
+            [
+                'webadmin',
+                'webadmin.forms.view',
+                'webadmin.capabilities.forms_view',
+                'Consultar formularios',
+            ],
+            [
+                'webadmin',
+                'webadmin.forms.manage',
+                'webadmin.capabilities.forms_manage',
+                'Crear y editar borradores de formularios',
+            ],
+            [
+                'webadmin',
+                'webadmin.forms.publish',
+                'webadmin.capabilities.forms_publish',
+                'Publicar formularios y sus textos en línea',
+            ],
             [
                 'webadmin',
                 'webadmin.media.view',

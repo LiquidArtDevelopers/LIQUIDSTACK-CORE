@@ -41,6 +41,16 @@ use App\Core\WebAdmin\UserManagement\ActiveModuleSet;
 use App\Core\WebAdmin\UserManagement\UserManagementRepository;
 use App\Core\WebAdmin\UserManagement\UserManagementService;
 use Closure;
+use App\Core\WebAdmin\Dashboard\WebAdminDashboardService;
+use App\Core\WebAdmin\Dashboard\CallbackDashboardProvider;
+use App\Core\WebAdmin\Calendar\PdoCalendarDashboardProvider;
+use App\Core\Blog\Dashboard\PdoBlogDashboardProvider;
+use App\Core\Blog\Configuration\BlogConfigLoader;
+use DateTimeImmutable;
+use DateTimeZone;
+use App\Core\Modules\Blog\BlogPostTombstoneSchemaGate;
+use App\Core\Modules\Blog\BlogMigrationRequirements;
+use App\Core\Modules\Migrations\MigrationFeatureGate;
 use Throwable;
 
 final class WebAdminHttpRuntimeFactory implements
@@ -234,7 +244,20 @@ final class WebAdminHttpRuntimeFactory implements
                     $passwordHasher
                 ),
                 $navigation,
-                $profileService
+                $profileService,
+                new WebAdminDashboardService([
+                    new PdoCalendarDashboardProvider($pdo, $tables),
+                    ...($registry->isEnabled('blog') ? [new CallbackDashboardProvider(
+                        PdoBlogDashboardProvider::DEFINITION,
+                        static function (DateTimeImmutable $now, DateTimeZone $zone) use ($pdo, $context, $registry, $config): array {
+                            $blog = (new BlogConfigLoader())->load($context->projectRoot(), $context->languages(), $context->environment());
+                            $dashboardScopes = MigrationScopeCollection::fromTablePrefixes(['webadmin'=>$config->tablePrefix(),'blog'=>$blog->tablePrefix()]);
+                            $tombstones = (new BlogPostTombstoneSchemaGate())->isReady($pdo,$registry,$dashboardScopes)
+                                && (new MigrationFeatureGate())->isReady($pdo,$registry,$dashboardScopes,BlogMigrationRequirements::editorialActions());
+                            return (new PdoBlogDashboardProvider($pdo, MigrationScope::forTablePrefix('blog', $blog->tablePrefix()), $tombstones))->snapshot($now, $zone);
+                        }
+                    )] : []),
+                ])
             );
         } catch (WebAdminHttpRuntimeException $exception) {
             throw $exception;

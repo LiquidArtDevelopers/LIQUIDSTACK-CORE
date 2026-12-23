@@ -1,0 +1,149 @@
+@use '../config' as c;
+
+.sectionEditorial01 {
+  --editorial-ink: #{c.$color01};
+  --editorial-heading: #{c.$color03};
+  --editorial-link: #{c.$color03};
+  --editorial-copy-size: clamp(1rem, 1.15vw, 1.2rem);
+  --editorial-band-background: #{c.$color00};
+  --editorial-edge-background: #{c.$color01};
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  padding: clamp(3.5rem, 7vw, 8rem) clamp(1.1rem, 4vw, 4rem);
+  scroll-margin-top: 5rem;
+  background: c.$color00;
+  font-family: c.$fuente02;
+
+  &--soft { --editorial-band-background: #{c.$color00bis}; background: c.$color00bis; }
+  &--dark, &--photo {
+    --editorial-ink: #{c.$color00};
+    --editorial-heading: #{c.$color00};
+    --editorial-link: #{c.$color00};
+    --moduleButtonType02-text-color: #{c.$color00};
+    --moduleButtonType02-hover-text-color: #{c.$color00};
+    --moduleButtonType02-icon-filter: #{c.$color00SVG};
+    --moduleButtonType02-hover-icon-filter: #{c.$color00SVG};
+    --moduleButtonType02-focus-color: #{c.$color00};
+    --editorial-band-background: #{c.$color01};
+    --editorial-edge-background: #{c.$color00};
+    background: c.$color01;
+  }
+  &--dark { --editorial-band-background: linear-gradient(160deg, #{c.$color01}, #{c.$color01bis}); background: linear-gradient(160deg, c.$color01, c.$color01bis); }
+  &--palette-mono {
+    --editorial-heading: #{c.$color01};
+    --editorial-link: #{c.$color01};
+    --moduleButtonType02-text-color: #{c.$color01};
+    --moduleButtonType02-hover-text-color: #{c.$color01};
+    --moduleButtonType02-icon-filter: #{c.$color01SVG};
+    --moduleButtonType02-hover-icon-filter: #{c.$color01SVG};
+    --moduleButtonType02-focus-color: #{c.$color01};
+    &.sectionEditorial01--dark, &.sectionEditorial01--photo {
+      --editorial-heading: #{c.$color00};
+      --editorial-link: #{c.$color00};
+      --moduleButtonType02-text-color: #{c.$color00};
+      --moduleButtonType02-hover-text-color: #{c.$color00};
+      --moduleButtonType02-icon-filter: #{c.$color00SVG};
+      --moduleButtonType02-hover-icon-filter: #{c.$color00SVG};
+      --moduleButtonType02-focus-color: #{c.$color00};
+    }
+    &.sectionEditorial01--dark {
+      --editorial-band-background: #{c.$color01};
+      &.sectionEditorial01--edges-none { background: c.$color01; }
+    }
+  }
+  // Only decorative layers are cut. Content, controls, focus and full-width slots stay unmasked.
+  &--edges-rise, &--edges-fall {
+    --editorial-edge-size: clamp(1.5rem, 4vw, 4rem);
+    background: var(--editorial-edge-background);
+    padding-block: calc(clamp(3.5rem, 7vw, 8rem) + var(--editorial-edge-size));
+    // Fractional smooth-scroll transforms can expose the page between touching backgrounds.
+    // Bleed only the edge-colour decoration; keep the diagonal geometry and content unchanged.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -3px 0;
+      z-index: -3;
+      pointer-events: none;
+      background: var(--editorial-edge-background);
+    }
+    > .sectionEditorial01-band, > .sectionEditorial01-background { clip-path: var(--editorial-edge-shape); }
+  }
+  &--edges-rise { --editorial-edge-shape: polygon(0 var(--editorial-edge-size), 100% 0, 100% calc(100% - var(--editorial-edge-size)), 0 100%); }
+  &--edges-fall { --editorial-edge-shape: polygon(0 0, 100% var(--editorial-edge-size), 100% 100%, 0 calc(100% - var(--editorial-edge-size))); }
+  &-band { position: absolute; inset: 0; z-index: -2; pointer-events: none; background: var(--editorial-band-background); }
+  &-background {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    > img { display: block; width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); }
+    &::after { content: ''; position: absolute; inset: 0; background: rgba(c.$color01, .72); }
+  }
+  &-inner { width: 100%; max-width: 80rem; margin-inline: auto; }
+  &-heading { display: grid; gap: 1rem; margin-bottom: clamp(2rem, 4vw, 4rem); min-width: 0; overflow-wrap: anywhere; }
+  &-heading > :is(h2, h3, h4, h5, h6) { color: var(--editorial-heading); }
+  &-intro { color: var(--editorial-ink); font-size: var(--editorial-copy-size); line-height: 1.7; }
+  &-layout { display: grid; gap: clamp(2rem, 4vw, 4rem); align-items: start; min-width: 0; }
+  &-content, &-aside, &-after { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; width: 100%; }
+  &--aside-light &-aside {
+    --editorial-ink: #{c.$color01}; --editorial-heading: #{c.$color01}; --editorial-link: #{c.$color01};
+    --moduleButtonType02-text-color: #{c.$color01}; --moduleButtonType02-hover-text-color: #{c.$color01};
+    --moduleButtonType02-icon-filter: #{c.$color01SVG}; --moduleButtonType02-hover-icon-filter: #{c.$color01SVG};
+    --moduleButtonType02-focus-color: #{c.$color01};
+    padding: clamp(1.5rem, 3vw, 3rem);
+    background: c.$color00;
+    border-radius: .7rem;
+  }
+  &-content, &-aside {
+    > img { display: block; width: 100%; height: auto; border-radius: .7rem; }
+  }
+  &-after { margin-top: clamp(2.5rem, 5vw, 5rem); }
+  &--after-width-full &-after { position: relative; left: 50%; width: 100vw; max-width: c.$anchoMax; transform: translateX(-50%); }
+  &--panel-reading &-layout, &--panel-framed &-layout { max-width: 70rem; margin-inline: auto; }
+  &--panel-framed &-layout { padding: clamp(1.5rem, 4vw, 4rem); border: 1px solid c.$color00bis2; border-radius: 1.5rem; background: rgba(c.$color01, .72); }
+  &--type-display, &--type-monumental { --editorial-heading-font: #{c.$fuente01}; --editorial-heading-weight: 400; }
+  &--type-display &-heading > :is(h2, h3, h4, h5, h6),
+  &--type-monumental &-heading > :is(h2, h3, h4, h5, h6) {
+    font-family: c.$fuente01;
+    font-weight: 400;
+    font-size: clamp(2.5rem, 4vw, 5rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  &--type-monumental &-heading { text-align: center; }
+  &--type-monumental &-heading > :is(h2, h3, h4, h5, h6) { font-size: clamp(3rem, 6.5vw, 7.5rem); text-transform: uppercase; letter-spacing: .025em; }
+  &--banner { --editorial-copy-size: clamp(2rem, 5vw, 4rem); min-height: clamp(24rem, 45vw, 42rem); justify-content: center; text-align: center; }
+  &--banner &-background > img { filter: none; }
+  &--banner &-background::after { background: rgba(c.$color01, .68); }
+  &--banner &-heading { margin-bottom: .5rem; }
+  &--banner &-heading > :is(h2, h3, h4, h5, h6) { font-size: clamp(5rem, 14vw, 13rem); }
+  &--banner &-content { justify-items: center; }
+  a:focus-visible { outline: 3px solid var(--editorial-link); outline-offset: 4px; }
+
+  @media (min-width: c.$tablet) {
+    &--width-site, &--width-full { padding-inline: 0; }
+    &--width-site &-inner { width: c.$anchoMedio; max-width: 120rem; }
+    &--width-full &-inner { width: 100%; max-width: c.$anchoMax; }
+    &--split &-layout { grid-template-columns: minmax(0, 1.75fr) minmax(15rem, 1fr); }
+    &--split.sectionEditorial01--columns-equal &-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    &--columns-sidebar &-layout { grid-template-columns: minmax(0, 1fr); }
+    &--heading-start &-inner, &--heading-end &-inner {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(2rem, 5vw, 5rem);
+      align-items: center;
+    }
+    &--heading-start &-heading, &--heading-end &-heading { margin-bottom: 0; }
+    &--heading-start &-heading { grid-column: 1; grid-row: 1; }
+    &--heading-start &-heading > :is(h2, h3, h4, h5, h6) { text-align: right; }
+    &--heading-start &-layout { grid-column: 2; grid-row: 1; }
+    &--heading-end &-heading { grid-column: 2; grid-row: 1; }
+    &--heading-end &-layout { grid-column: 1; grid-row: 1; }
+    &--heading-start &-after, &--heading-end &-after { grid-column: 1 / -1; margin-top: 0; }
+    &--after-two &-after { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start; }
+  }
+  @media (min-width: c.$desktop) {
+    &--split.sectionEditorial01--columns-sidebar &-layout { grid-template-columns: minmax(0, 3fr) minmax(17rem, 1fr); }
+  }
+}

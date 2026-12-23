@@ -1,0 +1,55 @@
+<?php
+declare(strict_types=1);
+namespace App\Core\Blog\Dashboard;
+
+use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\WebAdmin\Dashboard\DashboardPeriod;
+use App\Core\WebAdmin\Dashboard\WebAdminDashboardProviderInterface;
+use DateTimeImmutable;
+use DateTimeZone;
+use PDO;
+
+/** Bounded entity-level projection: translations do not inflate article counts. */
+final class PdoBlogDashboardProvider implements WebAdminDashboardProviderInterface
+{
+    public const DEFINITION = ['id'=>'blog','label'=>'Noticias','path'=>'/blog','create_path'=>'/blog/posts/new',
+        'view'=>'blog.articles.view','write'=>['blog.articles.edit','webadmin.media.view']];
+    public function __construct(private readonly PDO $pdo, private readonly MigrationScope $scope, private readonly bool $tombstonesEnabled = false) {}
+    public function definition(): array
+    {
+        return self::DEFINITION;
+    }
+    public function snapshot(DateTimeImmutable $now, DateTimeZone $zone): array
+    {
+        $driver = (string)$this->pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+        $posts = $this->scope->quotedTable('posts', $driver);
+        $locales = $this->scope->quotedTable('post_localizations', $driver);
+        $active = $this->tombstonesEnabled ? ' AND NOT EXISTS(SELECT 1 FROM '.$this->scope->quotedTable('post_tombstones',$driver).' trash WHERE trash.post_localization_id=l.id)' : '';
+        $aggregate = 'SELECT p.id, MAX(CASE WHEN l.status=\'published\' THEN 1 ELSE 0 END) AS live, MIN(l.published_at) AS first_published '
+            . 'FROM '.$posts.' p JOIN '.$locales.' l ON l.post_id=p.id'.$active.' GROUP BY p.id';
+        $totals = $this->pdo->query('SELECT COUNT(*) AS total, COALESCE(SUM(live),0) AS published FROM ('.$aggregate.') dashboard_posts')->fetch(PDO::FETCH_ASSOC);
+        $total = (int)$totals['total']; $published = (int)$totals['published'];
+        $months = DashboardPeriod::months($now, $zone); $columns = []; $bindings = [];
+        foreach ($months as $i=>$month) {
+            $columns[] = 'COALESCE(SUM(CASE WHEN first_published>=:f'.$i.' AND first_published<:t'.$i.' THEN 1 ELSE 0 END),0) AS m'.$i;
+            $bindings['f'.$i] = $month['from']; $bindings['t'.$i] = $month['to'];
+        }
+        $statement = $this->pdo->prepare('SELECT '.implode(',',$columns).' FROM ('.$aggregate.') dashboard_activity');
+        $statement->execute($bindings); $counts = $statement->fetch(PDO::FETCH_ASSOC);
+        foreach ($months as $i=>&$month) $month['value'] = (int)$counts['m'.$i]; unset($month);
+        $rows = $this->pdo->query('SELECT p.public_id,l.locale,l.h1,l.status,l.updated_at FROM '.$posts.' p JOIN '.$locales.' l ON l.post_id=p.id'.$active.' ORDER BY l.updated_at DESC,p.public_id,l.locale LIMIT 24')->fetchAll(PDO::FETCH_ASSOC);
+        $recent = []; $seen = [];
+        foreach ($rows as $row) {
+            if (isset($seen[$row['public_id']])) continue;
+            $seen[$row['public_id']] = true;
+            $recent[] = ['title'=>$row['h1'],'path'=>'/blog/editor?'.http_build_query(['post'=>$row['public_id'],'locale'=>$row['locale']]),
+                'meta'=>$row['status']==='published'?'Publicada':'Borrador'];
+            if (count($recent) === 4) break;
+        }
+        return ['total'=>$total,'unit'=>'noticias','states'=>[
+            ['label'=>'Publicadas','value'=>$published,'tone'=>'blue'],['label'=>'Sin publicar','value'=>$total-$published,'tone'=>'muted']],
+            'chart'=>['kind'=>'bars','label'=>'Noticias publicadas · últimos 6 meses','values'=>$months],
+            'recent_label'=>'Últimas noticias editadas','recent'=>$recent,
+            'hint'=>'Cada noticia cuenta una vez, aunque tenga varios idiomas.'];
+    }
+}

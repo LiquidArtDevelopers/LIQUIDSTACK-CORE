@@ -13,7 +13,7 @@ final class CanonicalModuleDistributionTest extends TestCase
         $root = dirname(__DIR__, 2);
         $catalog = ModuleCatalog::fromCoreRoot($root);
 
-        self::assertSame([[
+        $webadminFiles = [[
             'source' => 'published/.php.ini',
             'target' => 'public/.php.ini',
             'type' => 'file',
@@ -27,7 +27,51 @@ final class CanonicalModuleDistributionTest extends TestCase
             'policy' => 'managed_hash',
             'group' => 'module:webadmin:public/assets/modules/webadmin',
             'track_state' => true,
-        ]], $catalog->get('webadmin')->projectFiles());
+        ]];
+        // Calendar is intrinsic to WebAdmin. Keep an exact project-owned target
+        // allowlist rather than allowing an entire App, config or source tree.
+        foreach ([
+            ['App/app/showroom/calendarDemo.php', 'calendar-public-support'],
+            ['App/app/_moduleCalendarPublicCollections.php', 'calendar-public-support'],
+            ['App/app/_moduleCalendarPublicEvent.php', 'calendar-public-support'],
+            ['App/app/_moduleCalendarPublicIndex.php', 'calendar-public-support'],
+            ['App/app/_moduleCalendarPublicShell.php', 'calendar-public-support'],
+            ['App/config/languages/calendar/en.json', 'calendar-public-support', 'merge_json_additive'],
+            ['App/config/languages/calendar/es.json', 'calendar-public-support', 'merge_json_additive'],
+            ['App/config/languages/calendar/eu.json', 'calendar-public-support', 'merge_json_additive'],
+            ['App/controllers/_calendarResources.php', 'calendar-public-support'],
+            ['App/controllers/heroCalendar01.php', 'resource-heroCalendar01'],
+            ['App/controllers/moduleCalendarGrid01.php', 'resource-moduleCalendarGrid01'],
+            ['App/controllers/sectionCalendar01.php', 'resource-sectionCalendar01'],
+            ['App/controllers/sectionCalendarEvent01.php', 'resource-sectionCalendarEvent01'],
+            ['App/controllers/sectionCalendarSlider01.php', 'resource-sectionCalendarSlider01'],
+            ['App/templates/_heroCalendar01.html', 'resource-heroCalendar01'],
+            ['App/templates/_moduleCalendarGrid01.html', 'resource-moduleCalendarGrid01'],
+            ['App/templates/_sectionCalendar01.html', 'resource-sectionCalendar01'],
+            ['App/templates/_sectionCalendarEvent01.html', 'resource-sectionCalendarEvent01'],
+            ['App/templates/_sectionCalendarSlider01.html', 'resource-sectionCalendarSlider01'],
+            ['App/views/calendar-event.php', 'calendar-public-support'],
+            ['App/views/calendar-index.php', 'calendar-public-support'],
+            ['src/js/calendar.js', 'calendar-public-support'],
+            ['src/js/resources/_moduleCalendarGrid01.js', 'resource-moduleCalendarGrid01'],
+            ['src/js/resources/_sectionCalendarSlider01.js', 'resource-sectionCalendarSlider01'],
+            ['src/scss/calendar.scss', 'calendar-public-support'],
+            ['src/scss/resources/_heroCalendar01.scss', 'resource-heroCalendar01'],
+            ['src/scss/resources/_moduleCalendarGrid01.scss', 'resource-moduleCalendarGrid01'],
+            ['src/scss/resources/_sectionCalendar01.scss', 'resource-sectionCalendar01'],
+            ['src/scss/resources/_sectionCalendarEvent01.scss', 'resource-sectionCalendarEvent01'],
+            ['src/scss/resources/_sectionCalendarSlider01.scss', 'resource-sectionCalendarSlider01'],
+        ] as $file) {
+            $webadminFiles[] = [
+                'source' => 'resources/project/' . $file[0],
+                'target' => $file[0],
+                'type' => 'file',
+                'policy' => $file[2] ?? 'managed_hash',
+                'group' => 'module:webadmin:' . $file[1],
+                'track_state' => true,
+            ];
+        }
+        self::assertSame($webadminFiles, $catalog->get('webadmin')->projectFiles());
 
         $blog = $catalog->get('blog');
         self::assertSame([
@@ -194,11 +238,46 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/commerce/resources/project/src/scss/showroom/commerce.scss',
             'modules/webadmin/published/assets/webadmin.css',
             'modules/webadmin/published/assets/webadmin.js',
+            'modules/webadmin/published/assets/webadmin-dashboard.css',
             'modules/webadmin/published/assets/webadmin-media-picker.css',
             'modules/webadmin/published/assets/webadmin-media-picker.js',
+            'modules/webadmin/published/assets/webadmin-calendar.css',
+            'modules/webadmin/published/assets/webadmin-calendar.js',
+            'modules/webadmin/published/assets/forms-admin.css',
+            'modules/webadmin/published/assets/forms-admin.js',
         ] as $source) {
             self::assertContains($source, $published);
         }
-        self::assertCount(117, $published);
+        foreach (array_slice($webadminFiles, 2) as $file) {
+            $source = 'modules/webadmin/' . $file['source'];
+            if ($file['policy'] === 'managed_hash') {
+                self::assertContains($source, $published);
+            } else {
+                // Additive locale catalogs are declared above, not hash-managed.
+                self::assertNotContains($source, $published);
+            }
+        }
+        foreach (['Page', 'Login', 'Recover', 'Reset', 'Private'] as $page) {
+            self::assertContains('modules/accounts/resources/project/App/app/_moduleAccounts' . $page . '.php', $published);
+        }
+        self::assertContains('modules/accounts/published/admin/accounts-admin.js', $published);
+        self::assertContains('modules/accounts/published/admin/accounts-admin.css', $published);
+        // The native Forms owner supplies these two assets through WebAdmin's
+        // existing published-assets directory; no new App/config boundary is
+        // admitted by adjusting the distribution count.
+        self::assertSame([
+            'modules/webadmin/published/assets/forms-admin.css',
+            'modules/webadmin/published/assets/forms-admin.js',
+            'modules/webadmin/published/assets/webadmin-calendar.css',
+            'modules/webadmin/published/assets/webadmin-calendar.js',
+            'modules/webadmin/published/assets/webadmin-dashboard.css',
+            'modules/webadmin/published/assets/webadmin-media-picker.css',
+            'modules/webadmin/published/assets/webadmin-media-picker.js',
+            'modules/webadmin/published/assets/webadmin.css',
+            'modules/webadmin/published/assets/webadmin.js',
+        ], array_values(array_filter($published, static fn (string $source): bool =>
+            str_starts_with($source, 'modules/webadmin/published/assets/')
+        )));
+        self::assertCount(156, $published);
     }
 }

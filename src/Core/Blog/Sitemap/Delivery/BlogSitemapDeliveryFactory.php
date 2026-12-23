@@ -92,7 +92,8 @@ final class BlogSitemapDeliveryFactory implements
             }
             $config = $this->configLoader->load(
                 $context->projectRoot(),
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
             $origin = BlogPublicOrigin::fromEnvironment(
                 $context->environment()

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Modules\Migrations;
 
 use App\Core\Blog\Configuration\BlogConfigLoader;
+use App\Core\Accounts\Configuration\AccountsConfigLoader;
 use App\Core\Commerce\Configuration\CommerceConfigLoader;
 use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleRuntimeContext;
@@ -18,7 +19,9 @@ final class ConfiguredMigrationScopeFactory
         private readonly BlogConfigLoader $blogConfigLoader =
             new BlogConfigLoader(),
         private readonly CommerceConfigLoader $commerceConfigLoader =
-            new CommerceConfigLoader()
+            new CommerceConfigLoader(),
+        private readonly AccountsConfigLoader $accountsConfigLoader =
+            new AccountsConfigLoader()
     ) {
     }
 
@@ -47,6 +50,11 @@ final class ConfiguredMigrationScopeFactory
                 ->tablePrefix();
         }
 
+        if ($registry->isEnabled('accounts')) {
+            $prefixes['accounts'] = $this->accountsConfigLoader->load($projectRoot)->tablePrefix();
+        }
+        // Validate the complete active namespace before a caller opens PDO or
+        // considers DDL. Per-module schemas alone cannot establish isolation.
         return MigrationScopeCollection::fromTablePrefixes($prefixes);
     }
 }

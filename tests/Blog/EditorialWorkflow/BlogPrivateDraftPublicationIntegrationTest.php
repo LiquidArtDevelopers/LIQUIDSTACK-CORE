@@ -17,6 +17,7 @@ use App\Core\Blog\Persistence\PdoBlogRepository;
 use App\Core\Blog\StructuredContent\Document\BlogDocument;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentCodec;
 use App\Core\Blog\StructuredContent\Editing\BlogStructuredDraft;
+use App\Core\Blog\StructuredContent\Editing\BlogImportedPublicationDate;
 use App\Core\Blog\StructuredContent\Editing\BlogStructuredEditorService;
 use App\Core\Blog\StructuredContent\Media\BlogMediaAvailabilityPortInterface;
 use App\Core\Blog\StructuredContent\Persistence\PdoBlogStructuredContentRepository;
@@ -70,6 +71,7 @@ final class PrivateDraftAuditRecorder implements BlogMutationAuditPortInterface
 {
     /** @var list<string> */
     public array $operations = [];
+    public array $occurredAts = [];
 
     public function record(PDO $pdo, BlogMutationAuditEvent $event): void
     {
@@ -77,6 +79,7 @@ final class PrivateDraftAuditRecorder implements BlogMutationAuditPortInterface
             throw new \RuntimeException('Audit escaped transaction.');
         }
         $this->operations[] = $event->operation();
+        $this->occurredAts[] = $event->occurredAt();
     }
 }
 
@@ -712,6 +715,71 @@ final class BlogPrivateDraftPublicationIntegrationTest extends TestCase
             (new BlogPrivateDraftPublicationMigrationPostconditionVerifier())
                 ->verify($pdo, $scope)
         );
+    }
+
+    public function testImportedPublicationPreservesContentDateWithoutFalsifyingAuditClock(): void
+    {
+        [$pdo, $scope, $blog, $editor, $variant, $gate, $audit] = $this->importFixture();
+        $date = new BlogImportedPublicationDate(new DateTimeImmutable('2024-08-01T12:00:00+02:00'));
+        $published = $editor->publishImportedSaved($gate, $variant->postPublicId(), 'es',
+            $variant->lockVersion(), 0, $date);
+        self::assertSame('2024-08-01T10:00:00+00:00', $published->publishedAt()?->format('c'));
+        self::assertSame('2026-08-05', $published->updatedAt()->format('Y-m-d'));
+        self::assertSame('2026-08-05', end($audit->occurredAts)->format('Y-m-d'));
+        self::assertSame(BlogMutationAuditEvent::PUBLISH, end($audit->operations));
+        self::assertSame('2026-08-05', substr((string) $pdo->query('SELECT published_at FROM '
+            . $scope->quotedTable('publication_heads', 'sqlite'))->fetchColumn(), 0, 10));
+        self::assertSame($published->lockVersion(), $blog->loadPost($published->postPublicId(), 'es')->lockVersion());
+    }
+
+    public function testImportedPublicationRejectsFutureDatesAndKeepsDraftUntouched(): void
+    {
+        [, , $blog, $editor, $variant, $gate] = $this->importFixture();
+        try {
+            $editor->publishImportedSaved($gate, $variant->postPublicId(), 'es', $variant->lockVersion(), 0,
+                new BlogImportedPublicationDate(new DateTimeImmutable('2099-01-01T00:00:00Z')));
+            self::fail('Future content dates must be rejected.');
+        } catch (BlogException $error) { self::assertSame(BlogException::INVALID_INPUT, $error->issueCode()); }
+        self::assertSame('draft', $blog->loadPost($variant->postPublicId(), 'es')->status());
+        self::assertNull($blog->loadPost($variant->postPublicId(), 'es')->publishedAt());
+    }
+
+    public function testImportedPublicationStillRequiresActorAndCannotRedatePublishedContent(): void
+    {
+        [, , $blog, $editor, $variant, $gate] = $this->importFixture();
+        $date = new BlogImportedPublicationDate(new DateTimeImmutable('2024-08-01T00:00:00Z'));
+        try {
+            $editor->publishImportedSaved(static fn (PDO $pdo): string => '', $variant->postPublicId(),
+                'es', $variant->lockVersion(), 0, $date);
+            self::fail('Import must not bypass the actor gate.');
+        } catch (BlogException $error) { self::assertSame(BlogException::ACTOR_GATE_FAILED, $error->issueCode()); }
+        $published = $editor->publishSaved($gate, $variant->postPublicId(), 'es', $variant->lockVersion(), 0);
+        $original = $published->publishedAt();
+        try {
+            $editor->publishImportedSaved($gate, $variant->postPublicId(), 'es', $published->lockVersion(), 0, $date);
+            self::fail('Import must not redate an existing publication.');
+        } catch (BlogException $error) { self::assertSame(BlogException::INVALID_STATE, $error->issueCode()); }
+        self::assertEquals($original, $blog->loadPost($variant->postPublicId(), 'es')->publishedAt());
+    }
+
+    private function importFixture(): array
+    {
+        $pdo = $this->pdo(); $scope = MigrationScope::forTablePrefix('blog', 'private_blog_');
+        $this->migrate($pdo, $scope);
+        $clock = new PrivateDraftClock(); $uuids = new PrivateDraftUuidGenerator();
+        $repository = new PdoBlogRepository($pdo, $scope);
+        $content = new PdoBlogStructuredContentRepository($pdo, $scope, layoutReady: true);
+        $workflow = new PdoBlogEditorialWorkspaceRepository($pdo, $scope);
+        $media = new PrivateDraftMediaAvailability(); $audit = new PrivateDraftAuditRecorder();
+        $blog = new BlogService($repository, $uuids, $clock, $audit,
+            structuredContentRepository: $content, mediaAvailability: $media, editorialWorkflowRepository: $workflow);
+        $editor = new BlogStructuredEditorService($repository, $content, $media, $uuids, $clock, $audit,
+            layoutReady: true, workflowRepository: $workflow);
+        $gate = static fn (PDO $transaction): string => self::ACTOR;
+        $draft = $this->draft('Imported article H1', 'Original visible article content.', 'imported-article');
+        $variant = $blog->createPost($gate, 'es', $draft->compatibilityDraft());
+        $variant = $editor->save($gate, $variant->postPublicId(), 'es', $variant->lockVersion(), $draft);
+        return [$pdo, $scope, $blog, $editor, $variant, $gate, $audit];
     }
 
     private function incompleteLayoutDraft(): BlogStructuredDraft

@@ -120,7 +120,7 @@ final class MigrationFeatureGate
                 $scope = $migration->targetScope($moduleId, $scopes);
                 $expected[$migration->id()] = $scope !== null
                     && $migration->isExecutableFor($driver)
-                    && $migration->statementsFor($driver, $scope) !== []
+                    && $migration->runtimeContractIsValidFor($driver, $scope)
                         ? [
                             'migration' => $migration,
                             'scope_hash' => $scope->hash(),

@@ -20,7 +20,13 @@ use App\Core\Modules\ModuleRuntimeContext;
 
 require_once __DIR__ . '/commerce/CommercePresentationAdapter.php';
 
-$commerceConfig = require __DIR__ . '/../config/modules/commerce.php';
+$commerceProjectRoot = dirname(__DIR__, 2);
+$commercePublicConfiguration = (new \App\Core\Commerce\Configuration\CommerceConfigLoader())->load(
+    $commerceProjectRoot,
+    require __DIR__ . '/../config/langs.php',
+    $_ENV
+);
+$commerceConfig = $commercePublicConfiguration->toSafeArray();
 if (($commerceConfig['public']['enabled'] ?? false) !== true) {
     throw new RuntimeException('The Commerce public surface is disabled.');
 }
@@ -320,6 +326,20 @@ $pageMeta = array_replace(
         'type' => 'website',
     ]
 );
+$commerceOrigin = rtrim((string) ($_ENV['RAIZ'] ?? ''), '/');
+$commerceLocalizedPaths = $commerceSurface === 'inquiry'
+    ? $commercePublicConfiguration->inquiryPaths()
+    : $commercePublicConfiguration->publicPaths();
+$languageAlternates = [];
+foreach ($commerceLocalizedPaths as $commerceLanguage => $commerceLocalizedPath) {
+    $languageAlternates[$commerceLanguage] = $commerceOrigin
+        . $commercePublicConfiguration->publicUrlPath($commerceLocalizedPath);
+}
+$pageMeta['canonical'] = $commerceOrigin . $commercePublicConfiguration->publicUrlPath(
+    $commerceLocalizedPaths[$commerceLocale] ?? $commercePath
+);
+$pageMeta['alternates'] = $languageAlternates;
+$pageMeta['x_default'] = $languageAlternates[$commercePublicConfiguration->defaultLocale()] ?? null;
 if (isset($commerceItemPage) && $commerceItemPage instanceof CommercePublicItemPage) {
     $commerceOrigin = rtrim((string) ($_ENV['RAIZ'] ?? ''), '/');
     $commerceAlternates = [];
@@ -331,7 +351,11 @@ if (isset($commerceItemPage) && $commerceItemPage instanceof CommercePublicItemP
     $robots->content = $commerceItemPage->robotsDirective();
     $pageMeta['canonical'] = $commerceItemPage->canonicalUrl();
     $pageMeta['alternates'] = $commerceAlternates;
-    $languageAlternates = $commerceItemPage->alternatePaths();
+    $pageMeta['x_default'] = $commerceAlternates[$commercePublicConfiguration->defaultLocale()]
+        ?? (reset($commerceAlternates) ?: null);
+    foreach ($commerceItemPage->alternatePaths() as $commerceLanguage => $commerceLocalizedPath) {
+        $languageAlternates[$commerceLanguage] = $commerceOrigin . $commerceLocalizedPath;
+    }
 }
 
 unset(

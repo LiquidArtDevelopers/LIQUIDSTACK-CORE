@@ -1,6 +1,47 @@
 const CUSTOM_CONSENT_COOKIE = "cookie_custom";
 const CUSTOM_LANGUAGE_COOKIE = "cookie_custom_lang";
 
+// Mirror localized SSR links for relative page slugs, while explicit paths and files stay rooted.
+export function resolveLanguageCatalogHref(rawHref, origin, language, config = {}) {
+  if (typeof rawHref !== 'string') return null;
+  const href = rawHref.trim();
+  if (href.startsWith('#') || href.startsWith('?')) return href;
+  const explicit = href.startsWith('/') || /^[a-z][a-z\d+.-]*:/i.test(href);
+  const path = href.split(/[?#]/, 1)[0];
+  const file = /\.[a-z0-9]{1,12}$/i.test(path) || /^(?:assets|wp-content|files)(?:\/|$)/i.test(path);
+  const defaultLanguage = config.defaultLang || 'es';
+  const omitDefaultPrefix = config.omitDefaultLanguagePrefix ?? config.simplifiedDefault ?? false;
+  const prefix = language && !(language === defaultLanguage && omitDefaultPrefix) ? language + '/' : '';
+  const relative = explicit || file ? href : prefix + href;
+  try {
+    const parsed = new URL(relative || './', origin.replace(/\/$/, '') + '/');
+    if (!explicit && !file && config.usesTrailingSlash === true && !parsed.pathname.endsWith('/')) {
+      parsed.pathname += '/';
+    }
+    return ['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol)
+      && !parsed.username && !parsed.password ? parsed.href : null;
+  } catch { return null; }
+}
+
+// Exact SSR equivalents are authoritative even when route maps are asymmetric.
+export function resolveReactiveLanguagePage(config, language, currentHref) {
+  const page = config?.languagePages?.[language];
+  const href = resolveLanguageNavigationHref(page?.url, currentHref);
+  if (!href || typeof page?.route !== 'string' || page.route === '') return null;
+  const current = new URL(currentHref), target = new URL(href);
+  if (!target.search && config.preserveLanguageQuery !== false) target.search = current.search;
+  if (!target.hash) target.hash = current.hash;
+  return { href: target.href, path: target.pathname + target.search + target.hash, route: page.route };
+}
+
+export function readLanguageCatalogValue(catalog, key) {
+  if (!catalog || typeof key !== 'string' || key === '') return undefined;
+  if (Object.hasOwn(catalog, key)) return catalog[key];
+  return key.split('.').reduce((value, part) => value && typeof value === 'object'
+    && !['__proto__', 'prototype', 'constructor'].includes(part) && Object.hasOwn(value, part)
+    ? value[part] : undefined, catalog);
+}
+
 export function createLatestLanguageRequestTracker() {
   let latestRequest = 0;
 

@@ -554,6 +554,43 @@ final class ModuleDefinition
         }
 
         if ($type === 'file') {
+            // Optional Accounts publishes only neutral configuration/hooks.
+            // Project factories, secrets, routes and private content stay owned
+            // by the consumer and are deliberately outside this allowlist.
+            if ($id === 'accounts' && in_array($target, [
+                'App/config/modules/accounts.php',
+                'App/config/accounts-access.php',
+                'App/app/_moduleAccountsPage.php',
+                'App/app/_moduleAccountsLogin.php',
+                'App/app/_moduleAccountsRecover.php',
+                'App/app/_moduleAccountsReset.php',
+                'App/app/_moduleAccountsPrivate.php',
+            ], true)) {
+                return;
+            }
+            // Calendar ships intrinsically with WebAdmin. Authorize its exact
+            // public composition, without opening arbitrary project/config paths.
+            if (
+                $id === 'webadmin'
+                && in_array($target, [
+                    'App/app/_moduleCalendarPublicIndex.php',
+                    'App/app/_moduleCalendarPublicEvent.php',
+                    'App/app/_moduleCalendarPublicCollections.php',
+                    'App/app/_moduleCalendarPublicShell.php',
+                    'App/app/showroom/calendarDemo.php',
+                    'App/controllers/_calendarResources.php',
+                    'App/config/languages/calendar/es.json',
+                    'App/config/languages/calendar/eu.json',
+                    'App/config/languages/calendar/en.json',
+                    'App/views/calendar-index.php',
+                    'App/views/calendar-event.php',
+                    'src/js/calendar.js',
+                    'src/scss/calendar.scss',
+                ], true)
+            ) {
+                return;
+            }
+
             if (
                 $id === 'blog'
                 && in_array($target, [

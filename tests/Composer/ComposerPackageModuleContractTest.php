@@ -50,7 +50,7 @@ final class ComposerPackageModuleContractTest extends TestCase
                 . 'ext-intl esté instalada en el stack consumidor.'
         );
         self::assertSame(
-            'Required when liquidstack/blog is enabled for structured HTML '
+            'Required for WebAdmin Calendar description validation and, when Blog is enabled, structured HTML '
                 . 'sanitization and consent-safe iframe projection.',
             $composer['suggest']['ext-dom'] ?? null
         );

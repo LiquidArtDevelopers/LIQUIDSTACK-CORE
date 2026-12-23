@@ -9,46 +9,109 @@ import {
   loadLanguageCatalogs,
   navigateToLanguageHref,
   persistLanguagePreference,
+  resolveReactiveLanguagePage,
 } from "./_languagePreference.mjs";
+import { applyLanguageCatalog, updateLanguageMetadata } from './_languageCatalog.mjs';
+import { reconcileLanguageStructure } from './_languageStructure.mjs';
 const DEFAULT_LANG = import.meta.env.LANG_DEFAULT || "es";
 const languageRequests = createLatestLanguageRequestTracker();
+const setLocalizedNodeCopy = (node, text) => {
+  if (node.tagName === 'A' && node.querySelector('[data-lang]')) return;
+  if (node.dataset.langFormat === 'text') node.textContent = text;
+  else node.innerHTML = text;
+};
+
+// A native redirect after session expiry is an expected SSR fallback.
+class LanguageStructureRedirectError extends Error {
+  constructor() {
+    super('language_structure_redirect');
+    this.name = 'LanguageStructureRedirectError';
+  }
+}
+
+// In-memory only: each locale's native SSR shape is fetched once per document.
+// This also avoids issuing redundant form challenges during repeated switches.
+const languageDocuments = new Map();
+async function loadLanguageDocument(href, language, revision, cacheEnabled = true) {
+  const target = new URL(href, location.origin); target.hash = '';
+  const load = () => {
+    const pending = fetch(target.href, {headers:{Accept:'text/html'}, credentials:'same-origin', cache:'no-store'})
+      .then(async response => {
+        if (!response.ok || new URL(response.url).origin !== location.origin) throw new Error('language_structure_http_' + response.status);
+        // An expired private session may redirect to its login page. Never
+        // reconcile that page into the protected URL; use the native SSR link.
+        if (response.redirected || new URL(response.url).pathname !== target.pathname) throw new LanguageStructureRedirectError();
+        const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
+        if (parsed.documentElement.lang !== language || !parsed.querySelector('main')) throw new Error('language_structure_invalid');
+        return parsed;
+      }).catch(error => {
+        if (languageDocuments.get(target.href)?.pending === pending) languageDocuments.delete(target.href);
+        throw error;
+      });
+    return pending;
+  };
+  if (!cacheEnabled) {
+    // Accounts pages contain private documents and short-lived form state.
+    // A no-cache read must not leave either in the public in-memory cache.
+    languageDocuments.delete(target.href);
+    return load();
+  }
+  if (languageDocuments.get(target.href)?.revision !== revision) {
+    languageDocuments.set(target.href, {revision, pending: load()});
+  }
+  return languageDocuments.get(target.href).pending;
+}
 // console.log(rutas)
 
 
-document.addEventListener('DOMContentLoaded', () => {
-    const btn_idiomas = document.getElementsByClassName("btn_idioma");
-    for (const btn of btn_idiomas) {
-        btn.addEventListener("click", async function (event) {
-            event.preventDefault();
-
-            const idioma = btn.id;
-            const fallbackHref = btn.getAttribute("href");
-            const requestToken = languageRequests.next();
-
-            // CookieLAD solo gobierna la persistencia opcional. Su ausencia o
-            // cualquier fallo interno nunca debe bloquear el cambio de idioma.
-            persistLanguagePreference(window.CookieLAD, idioma);
-
-            try {
-                if (typeof traduccionClass !== "function") {
-                    if (languageRequests.isCurrent(requestToken)) {
-                        navigateToLanguageHref(window, fallbackHref);
-                    }
-                    return;
-                }
-
-                const traduccion = traduccionClass.getInstance();
-                await traduccion.traducirTodo(idioma, requestToken);
-            } catch (error) {
-                if (!languageRequests.isCurrent(requestToken)) {
-                    return;
-                }
-                console.error("Error al cambiar idioma:", error);
-                navigateToLanguageHref(window, fallbackHref);
-            }
-        });
+// One delegated, disposable handler; full SSR links remain the network-error fallback.
+const bindingKey = Symbol.for('liquidstack.translations.cleanup');
+window[bindingKey]?.();
+const changeLanguage = async (language, href, historyMode = 'push') => {
+  const token = languageRequests.next();
+  const picker = document.querySelector('.idiomas');
+  picker?.setAttribute('aria-busy', 'true');
+  persistLanguagePreference(window.CookieLAD, language);
+  try {
+    await traduccionClass.getInstance().traducirTodo(language, token, {historyMode, href});
+  } catch (error) {
+    if (languageRequests.isCurrent(token)) {
+      if (!(error instanceof LanguageStructureRedirectError)) {
+        console.error('Error al cambiar idioma:', error);
+      }
+      navigateToLanguageHref(window, href);
     }
-});
+  } finally {
+    if (languageRequests.isCurrent(token)) picker?.removeAttribute('aria-busy');
+  }
+};
+const onLanguageClick = event => {
+  const link = event.target.closest?.('a.btn_idioma');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey
+    || event.shiftKey || event.altKey || (link.target && link.target !== '_self') || link.hasAttribute('download')
+    || window.__APP_CONFIG__?.reactiveLanguage === false) return;
+  event.preventDefault();
+  if (link.id === document.documentElement.lang && !document.querySelector('.idiomas')?.hasAttribute('aria-busy')) return;
+  void changeLanguage(link.id, link.href);
+};
+const onLanguagePopState = () => {
+  const config = window.__APP_CONFIG__;
+  if (!config?.reactiveLanguage) return;
+  const locale = Object.entries(config.languagePages ?? {}).find(([, page]) => {
+    try { return new URL(page.url, location.origin).pathname === location.pathname; } catch { return false; }
+  })?.[0];
+  if (locale && (locale !== document.documentElement.lang || document.querySelector('.idiomas')?.hasAttribute('aria-busy'))) {
+    void changeLanguage(locale, location.href, 'none');
+  }
+};
+document.addEventListener('click', onLanguageClick);
+window.addEventListener('popstate', onLanguagePopState);
+window[bindingKey] = () => {
+  languageRequests.next();
+  document.removeEventListener('click', onLanguageClick);
+  window.removeEventListener('popstate', onLanguagePopState);
+};
+if (import.meta.hot) import.meta.hot.dispose(() => window[bindingKey]?.());
 
 
 export default class traduccionClass {
@@ -91,12 +154,17 @@ export default class traduccionClass {
   }
 
   resolveRouteContext(pathActual, currentLang, targetLang = currentLang) {
+    const config = window.__APP_CONFIG__;
+    if (config?.languagePages) {
+      const page = resolveReactiveLanguagePage(config, targetLang, window.location.href);
+      return {path: page?.path ?? null, route: page?.route ?? null};
+    }
     const currentRoutes = rutas[currentLang] ?? {};
     const targetRoutes = rutas[targetLang] ?? {};
     const decodedPath = decodeURI(pathActual);
-    let routeIndex = Object.keys(currentRoutes).indexOf(decodedPath);
-    const directTarget =
-      routeIndex >= 0 ? Object.keys(targetRoutes)[routeIndex] : null;
+    const identity = currentRoutes[decodedPath];
+    const matches = Object.entries(targetRoutes).filter(([, route]) => route === identity);
+    const directTarget = identity && matches.length === 1 ? matches[0][0] : null;
 
     if (directTarget) {
       return {
@@ -115,9 +183,9 @@ export default class traduccionClass {
     }
 
     const parentPath = decodedPath.slice(0, -(category.length + 1));
-    routeIndex = Object.keys(currentRoutes).indexOf(parentPath);
-    const targetParent =
-      routeIndex >= 0 ? Object.keys(targetRoutes)[routeIndex] : null;
+    const parentIdentity = currentRoutes[parentPath];
+    const parents = Object.entries(targetRoutes).filter(([, route]) => route === parentIdentity);
+    const targetParent = parentIdentity && parents.length === 1 ? parents[0][0] : null;
 
     if (!targetParent) {
       return { path: null, route: null };
@@ -135,6 +203,7 @@ export default class traduccionClass {
     for (const item of this.listadoIdiomas) {
       //recorremos todos los elementos html con esa clase
       item.classList.remove("idioma_select");
+      item.removeAttribute('aria-current');
     }
   }
 
@@ -152,7 +221,8 @@ export default class traduccionClass {
       pathLang = DEFAULT_LANG;
     }
     const selectLang = document.getElementById(pathLang);
-    selectLang.classList.add("idioma_select");
+    selectLang?.classList.add("idioma_select");
+    selectLang?.setAttribute('aria-current', 'page');
   }
 
   idiomaNavegador() {
@@ -243,7 +313,7 @@ export default class traduccionClass {
             );
           }
           if (objGroupJson[dataLangValue]["text"]) {
-            datalang.innerHTML = objGroupJson[dataLangValue]["text"];
+            setLocalizedNodeCopy(datalang, objGroupJson[dataLangValue]["text"]);
           }
           if (Object.keys(objGroupJson[dataLangValue]).includes("href")) {
             datalang.href = this.resolveLocalizedHref(
@@ -309,7 +379,7 @@ export default class traduccionClass {
             );
           }
           if (objGroupJson[dataLangValue]["text"]) {
-            datalang.innerHTML = objGroupJson[dataLangValue]["text"];
+            setLocalizedNodeCopy(datalang, objGroupJson[dataLangValue]["text"]);
           }
           if (Object.keys(objGroupJson[dataLangValue]).includes("href")) {
             datalang.href = this.resolveLocalizedHref(
@@ -339,49 +409,14 @@ export default class traduccionClass {
       });
   }
 
-  aplicarCatalogo(objGroupJson, pathOrigin, targetLang) {
-    const datalangs = document.querySelectorAll("[data-lang]");
-    for (const datalang of datalangs) {
-      const dataLangValue = datalang.getAttribute("data-lang");
-      const entry = objGroupJson[dataLangValue];
-
-      if (entry) {
-        if (entry.alt) datalang.alt = entry.alt;
-        if (entry.title) datalang.title = entry.title;
-        if (entry.ariaLabel) {
-          datalang.setAttribute("aria-label", entry.ariaLabel);
-        }
-        if (entry.text) datalang.innerHTML = entry.text;
-        if (Object.keys(entry).includes("href")) {
-          datalang.href = this.resolveLocalizedHref(
-            pathOrigin,
-            targetLang,
-            entry.href
-          );
-        }
-        if (entry.placeholder) datalang.placeholder = entry.placeholder;
-        if (entry.value) datalang.value = entry.value;
-        if (entry.content) datalang.content = entry.content;
-        if (Object.keys(entry).includes("src") && entry.src) {
-          datalang.src = `${pathOrigin}/${entry.src}`;
-        }
-        continue;
-      }
-
-      if (
-        objGroupJson.errors
-        && dataLangValue
-        && objGroupJson.errors[dataLangValue]
-      ) {
-        datalang.textContent = objGroupJson.errors[dataLangValue];
-      }
-    }
+  aplicarCatalogo(objGroupJson, pathOrigin, targetLang, targetDocument = null) {
+    applyLanguageCatalog(document, objGroupJson, pathOrigin, targetLang, targetDocument);
   }
 
   // Traducimos todo el documento solo tras cargar ambos catálogos. Un
   // fallo HTTP o JSON rechaza la promesa para que el selector navegue al href
   // localizado sin dejar una traducción parcial como estado definitivo.
-  async traducirTodo(idioma, requestToken = null) {
+  async traducirTodo(idioma, requestToken = null, {historyMode = 'push', href = null} = {}) {
     const activeRequestToken = requestToken
       ?? languageRequests.next();
     const targetLang = idioma;
@@ -405,22 +440,33 @@ export default class traduccionClass {
       pathLang,
       targetLang
     );
+    // Older route maps can assign the same identity to /templates and
+    // /showroom. Keep the server-rendered link authoritative when a click
+    // has no unique path. The navigation helper checks the origin.
+    if (!appConfig?.languagePages && !routeContext.path && href && historyMode === 'push') {
+      if (languageRequests.isCurrent(activeRequestToken)) navigateToLanguageHref(window, href);
+      return false;
+    }
     const pathNueva = routeContext.path ?? pathActual;
     const ruta = routeContext.route;
     const normalizedRoute = ruta ?? (appConfig?.route ?? null);
+    if (appConfig?.languagePages && !ruta) throw new Error('language_equivalent_unavailable');
 
     const catalogRoutes = ["global"];
     if (normalizedRoute && normalizedRoute !== "global") {
       catalogRoutes.push(normalizedRoute);
     }
-    const catalogs = await loadLanguageCatalogs(
-      fetch,
-      catalogRoutes,
-      targetLang
-    );
+    const catalogs = await loadLanguageCatalogs(fetch, catalogRoutes, targetLang);
+    if (!languageRequests.isCurrent(activeRequestToken)) return false;
+    const targetDocument = appConfig?.reactiveLanguage
+      ? await loadLanguageDocument(pathNueva, targetLang, JSON.stringify(catalogs), appConfig.cacheLanguageDocument !== false) : null;
     if (!languageRequests.isCurrent(activeRequestToken)) {
       return false;
     }
+
+    window.dispatchEvent(new CustomEvent('app:beforelanguagechange', {
+      detail: {lang: targetLang, route: normalizedRoute, path: pathNueva},
+    }));
 
     this.idioma = targetLang;
     if (document?.documentElement) {
@@ -434,8 +480,17 @@ export default class traduccionClass {
       }
     }
 
-    for (const catalog of catalogs) {
-      this.aplicarCatalogo(catalog, pathOrigin, targetLang);
+    const catalog = Object.assign({}, ...catalogs);
+    const structure = targetDocument ? reconcileLanguageStructure(document, targetDocument) : {addedRoots:[]};
+    this.aplicarCatalogo(catalog, pathOrigin, targetLang, targetDocument);
+    if (historyMode === 'push' && location.pathname + location.search + location.hash !== pathNueva) {
+      history.pushState(history.state, '', pathNueva);
+    }
+    this.resetearIdioma();
+    this.colorearIdioma();
+    if (appConfig) {
+      const canonical = new URL(appConfig.languagePages?.[targetLang]?.url ?? pathNueva, pathOrigin).href;
+      updateLanguageMetadata(document, appConfig, canonical, targetLang, targetDocument);
     }
 
     window.dispatchEvent(
@@ -445,15 +500,11 @@ export default class traduccionClass {
           route: normalizedRoute,
           defaultLang: DEFAULT_LANG,
           path: pathNueva,
+          catalog,
+          addedRoots: structure.addedRoots,
         },
       })
     );
-
-    //CAMBIAMOS LA RUTA VISIBLE POR LA NUEVA
-    history.pushState(null, "", pathNueva);
-
-    this.resetearIdioma();
-    this.colorearIdioma();
 
     return true;
   }

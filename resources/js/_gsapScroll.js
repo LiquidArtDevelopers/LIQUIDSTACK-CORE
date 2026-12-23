@@ -5,7 +5,7 @@ import ScrollSmoother from 'gsap/ScrollSmoother';
 gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
 
 // Impide el salto nativo antes de que ScrollSmoother controle la posición.
-// El hash se restaura cuando la página termina de cargar.
+// La URL se restaura en cuanto el smoother existe; el scroll espera al layout.
 const initialHash = window.location.hash;
 
 if (initialHash) {
@@ -16,6 +16,9 @@ if (initialHash) {
   );
 }
 
+const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+const defaultSmoothDuration = 2;
+
 // 1. Inicialización de ScrollSmoother
 const smoother = ScrollSmoother.create({
   // smooth: 0.8,
@@ -23,9 +26,17 @@ const smoother = ScrollSmoother.create({
   // effects: true
   wrapper: "#smooth-wrapper",
   content: "#smooth-content",
-  smooth: 2,
+  smooth: reducedMotionQuery.matches ? 0 : defaultSmoothDuration,
   effects: true,
 });
+
+if (initialHash) {
+  window.history.replaceState(
+    window.history.state,
+    '',
+    `${window.location.pathname}${window.location.search}${initialHash}`,
+  );
+}
 
 /**
  * Evita que el navegador y ScrollSmoother suavicen el mismo scroll a la vez.
@@ -42,7 +53,22 @@ function disableNativeSmoothScroll() {
   });
 }
 
-const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+// Keep native scroll immediate when reduced motion is enabled, including later changes.
+const syncReducedMotion = () => smoother.smooth(reducedMotionQuery.matches ? 0 : defaultSmoothDuration);
+if (typeof reducedMotionQuery.addEventListener === 'function') {
+  reducedMotionQuery.addEventListener('change', syncReducedMotion);
+} else {
+  reducedMotionQuery.addListener(syncReducedMotion);
+}
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    if (typeof reducedMotionQuery.removeEventListener === 'function') {
+      reducedMotionQuery.removeEventListener('change', syncReducedMotion);
+    } else {
+      reducedMotionQuery.removeListener(syncReducedMotion);
+    }
+  });
+}
 
 /**
  * Busca el elemento indicado por un hash, incluido un identificador codificado.
@@ -126,18 +152,11 @@ function handleAnchorClick(event) {
 
 /** Coloca una sola vez la página en el hash recibido al abrir la URL. */
 function handleInitialHashLoad() {
-  if (!initialHash) {
+  if (!initialHash || window.location.hash !== initialHash) {
     return;
   }
 
   const target = getHashTarget(initialHash);
-
-  // replaceState recupera la URL sin iniciar otro desplazamiento nativo.
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `${window.location.pathname}${window.location.search}${initialHash}`,
-  );
 
   if (!target || !smoother) {
     return;

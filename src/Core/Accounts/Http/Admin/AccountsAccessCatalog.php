@@ -1,0 +1,32 @@
+<?php
+declare(strict_types=1);
+namespace App\Core\Accounts\Http\Admin;
+use InvalidArgumentException;
+/** Private, project-declared explanations of permissions; never an executable route or a role grant. */
+final class AccountsAccessCatalog
+{
+    /** @param array<string,array{label:string,description?:string,paths?:array<string,string|list<string>>}> $permissions */
+    public function __construct(private readonly array $permissions = [])
+    {
+        if (count($permissions) > 100) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+        foreach ($permissions as $code => $entry) {
+            if (!is_string($code) || preg_match('/\A[a-z][a-z0-9._-]{0,63}\z/', $code) !== 1 || str_starts_with($code, 'webadmin.') || !is_array($entry) || array_diff(array_keys($entry), ['label', 'description', 'paths']) !== []) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+            foreach (['label' => 160, 'description' => 1000] as $key => $limit) {
+                $value = $entry[$key] ?? ($key === 'description' ? '' : null);
+                if (!is_string($value) || ($key === 'label' && trim($value) === '') || strlen($value) > $limit || preg_match('//u', $value) !== 1 || preg_match('/[\x00-\x1f\x7f]/', $value) === 1) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+            }
+            $paths = $entry['paths'] ?? [];
+            if (!is_array($paths) || count($paths) > 20) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+            foreach ($paths as $locale => $localePaths) {
+                if (!is_string($locale) || preg_match('/\A[a-z]{2}(?:-[a-z]{2})?\z/', $locale) !== 1) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+                $urls = is_string($localePaths) ? [$localePaths] : $localePaths;
+                if (!is_array($urls) || !array_is_list($urls) || count($urls) > 100) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+                foreach ($urls as $path) if (!is_string($path) || strlen($path) > 1024 || preg_match('#\A/(?:[a-z0-9][a-z0-9-]*/)*\z#', $path) !== 1) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+            }
+        }
+    }
+    /** @return list<string> */
+    public function codes(): array { return array_keys($this->permissions); }
+    /** @return array<string,array{label:string,description?:string,paths?:array<string,string|list<string>>}> */
+    public function entries(): array { return $this->permissions; }
+}

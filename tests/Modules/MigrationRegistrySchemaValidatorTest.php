@@ -19,6 +19,21 @@ final class MigrationRegistrySchemaValidatorTest extends TestCase
         self::addToAssertionCount(1);
     }
 
+    public function testAcceptsUppercaseMysql8MetadataLabelsWithoutChangingColumnNames(): void
+    {
+        $columns = array_map(
+            static fn (array $column): array => array_change_key_case($column, CASE_UPPER),
+            self::mysqlColumns()
+        );
+        $validator = new MigrationRegistrySchemaValidator();
+        $validator->assertMySql($columns, ['module_id', 'migration_id'], 'InnoDB');
+        self::addToAssertionCount(1);
+
+        $columns[0]['COLUMN_NAME'] = 'MODULE_ID';
+        $this->expectException(MigrationException::class);
+        $validator->assertMySql($columns, ['module_id', 'migration_id'], 'InnoDB');
+    }
+
     /** @dataProvider unsafeMysqlMetadataProvider */
     public function testRejectsUnsafeMysqlRegistryMetadata(
         array $columns,
@@ -37,6 +52,13 @@ final class MigrationRegistrySchemaValidatorTest extends TestCase
     public static function unsafeMysqlMetadataProvider(): iterable
     {
         $columns = self::mysqlColumns();
+        $ambiguous = $columns;
+        $ambiguous[0]['COLUMN_NAME'] = 'module_id';
+        yield 'ambiguous metadata keys' => [
+            $ambiguous,
+            ['module_id', 'migration_id'],
+            'InnoDB',
+        ];
         yield 'non transactional engine' => [
             $columns,
             ['module_id', 'migration_id'],

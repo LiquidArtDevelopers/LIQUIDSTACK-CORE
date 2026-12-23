@@ -138,7 +138,7 @@ final class WebAdminHttpControllerTest extends TestCase
             $this->get('/admin', $authenticatedToken)
         );
         self::assertSame(200, $dashboard->status());
-        self::assertStringContainsString('Gesti&oacute;n web', $dashboard->body());
+        self::assertStringContainsString('Gestión web', html_entity_decode($dashboard->body(), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         self::assertStringNotContainsString(
             'admin@example.test',
             $dashboard->body()

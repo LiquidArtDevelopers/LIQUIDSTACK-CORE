@@ -1,80 +1,69 @@
 <?php
 /**
- * Directrices de copy para artSlider01:
- * - Encabezado principal: 6-9 palabras con propuesta editorial.
- * - CTA "ver más": 2-3 palabras orientadas a descubrir el archivo.
- * - Metadatos: fecha corta o descriptor de 1-3 palabras.
- * - Titulares de tarjeta: 6-9 palabras con enfoque SEO.
- * - Bloque de tags: 3-6 palabras clave combinadas.
- * - Texto del enlace: 2-3 palabras activas.
- * - Atributos alt/title: 6-10 palabras descriptivas.
+ * Copy: heading 3–9 words; item title 1–9 words; CTA 1–3 words.
+ * Images retain editable src/alt/title and optional responsive candidates.
+ * Article with relative child headings; 0–26 items, scoped controls.
  */
 function controller_artSlider01(int $i = 0, array $params = []): string
 {
     global $lang;
-    $pad = sprintf('%02d', $i);
-    $headerLevels = resolve_header_levels($params, '{header-primary}', 3);
-    $baseLevel    = $headerLevels['base'];
-    $itemLevel    = $headerLevels['child'];
-    $viewMoreObj   = $GLOBALS["artSlider01_{$pad}_viewmore"] ?? null;
-    $viewMoreHref  = '';
-    if (is_object($viewMoreObj) && isset($viewMoreObj->href)) {
-        $viewMoreHref = $viewMoreObj->href;
-    } elseif (is_array($viewMoreObj) && isset($viewMoreObj['href'])) {
-        $viewMoreHref = (string) $viewMoreObj['href'];
+    $pad = sprintf('%02d', max(0, $i));
+    $prefix = "artSlider01_{$pad}";
+    $levels = resolve_header_levels($params, '{header-primary}', 3);
+    $escape = static fn (mixed $value): string => htmlspecialchars(is_scalar($value) ? (string) $value : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $read = static function (string $key, string $field = 'text'): string {
+        $entry = $GLOBALS[$key] ?? null;
+        if (is_string($entry) && $field === 'text') return $entry;
+        $value = is_object($entry) ? ($entry->{$field} ?? '') : (is_array($entry) ? ($entry[$field] ?? '') : '');
+        return is_scalar($value) ? (string) $value : '';
+    };
+    $safeUrl = static function (string $value, bool $asset = false) use ($lang): string {
+        if ($value === '' || preg_match('/[\x00-\x20\x7f\\\\<>"`]|%0[ad]/i', $value) || str_starts_with($value, '//')) return '';
+        $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
+        if ($scheme !== '') return in_array($scheme, ['https', 'http'], true) && filter_var($value, FILTER_VALIDATE_URL)
+            && parse_url($value, PHP_URL_USER) === null && parse_url($value, PHP_URL_PASS) === null ? $value : '';
+        if (preg_match('#(?:^|/)\.\.(?:/|$)#', $value)) return '';
+        return $asset ? rtrim((string) ($_ENV['RAIZ'] ?? ''), '/') . '/' . ltrim($value, '/') : resolve_localized_href($value, ['lang' => $lang]);
+    };
+    $items = is_int($params['items'] ?? null) ? max(0, min(26, $params['items'])) : 0;
+    $cards = '';
+    for ($j = 0; $j < $items; $j++) {
+        $base = $prefix . '_card' . chr(97 + $j);
+        $imageKey = $base . '_img';
+        $src = $safeUrl($read($imageKey, 'src'), true);
+        if ($src === '') continue;
+        $width = max(1, min(20000, (int) $read($imageKey, 'width') ?: 640));
+        $height = max(1, min(20000, (int) $read($imageKey, 'height') ?: 420));
+        $candidates = [];
+        for ($c = 1; $c <= 5; $c++) {
+            $value = $read($imageKey . '_srcset' . sprintf('%02d', $c));
+            if (!preg_match('/^([^\s,]+)\s+([1-9][0-9]{0,4})w$/D', trim($value), $parts)) continue;
+            $url = $safeUrl($parts[1], true); $candidateWidth = (int) $parts[2];
+            if ($url !== '' && $candidateWidth <= 20000) $candidates[$candidateWidth] = $url . ' ' . $candidateWidth . 'w';
+        }
+        ksort($candidates);
+        $cards .= '<div class="artSlider01-card"><img data-lang="' . $imageKey . '" src="' . $escape($src) . '" alt="' . $escape($read($imageKey, 'alt')) . '" title="' . $escape($read($imageKey, 'title')) . '" width="' . $width . '" height="' . $height . '" loading="lazy" decoding="async"'
+            . ($candidates === [] ? '' : ' srcset="' . $escape(implode(', ', $candidates)) . '" sizes="(min-width: 800px) 25vw, 50vw"') . '>';
+        foreach (['meta' => 'span', 'h4' => 'h' . $levels['child'], 'tags' => 'p'] as $field => $tag) {
+            $text = $read($base . '_' . $field);
+            if (trim($text) !== '') $cards .= '<' . $tag . ' class="' . $field . '" data-lang="' . $base . '_' . $field . '" data-lang-format="text">' . $escape($text) . '</' . $tag . '>';
+        }
+        $href = $safeUrl($read($base . '_read', 'href')); $text = $read($base . '_read');
+        if ($href !== '' && trim($text) !== '') $cards .= '<a class="read-more" data-lang="' . $base . '_read" data-lang-format="text" href="' . $escape($href) . '">' . $escape($text) . '</a>';
+        $cards .= '</div>';
     }
-    $viewMoreText = is_object($viewMoreObj) && isset($viewMoreObj->text) ? $viewMoreObj->text : '';
-
-    $vars = [
-        '{classVar}'         => "artSlider01_{$pad}_classVar",
-        '{header-primary}'   => '<h' . $baseLevel . ' data-lang="artSlider01_' . $pad . '_headerPrimary">' . $GLOBALS["artSlider01_{$pad}_headerPrimary"]->text . '</h' . $baseLevel . '>',
-        '{viewmore-dl}'      => "artSlider01_{$pad}_viewmore",
-        '{viewmore-text}'    => $viewMoreText,
-        '{viewmore-href}'    => resolve_localized_href($viewMoreHref, ['lang' => $lang]),
-        '{artSlider01-track}' => ''
-    ];
-    $letters     = range('a','z');
-    $itemsCount  = $params['items'] ?? 0;
-    $headingTpl = '<h' . $itemLevel . ' data-lang="{%L%-h4-dl}">{%L%-h4-text}</h' . $itemLevel . '>';
-    $cardTpl  = '<div class="artSlider01-card">'
-        .'<img  data-lang="{%L%-img-dl}"  src="{%L%-img-src}" alt="{%L%-img-alt}" title="{%L%-img-title}">'
-        .'<span class="meta" data-lang="{%L%-meta-dl}">{%L%-meta-text}</span>'
-        .$headingTpl
-        .'<p    class="tags" data-lang="{%L%-tags-dl}">{%L%-tags-text}</p>'
-        .'<a    class="read-more" data-lang="{%L%-read-dl}" href="{%L%-read-href}">{%L%-read-text}</a>'
-        .'</div>';
-    $trackHtml = '';
-    for ($j = 0; $j < $itemsCount; $j++) {
-        $letter = $letters[$j];
-        $pre = "artSlider01_{$pad}_card{$letter}";
-        $card = str_replace(
-            ['{%L%-img-dl}','{%L%-img-src}','{%L%-img-alt}','{%L%-img-title}',
-             '{%L%-meta-dl}','{%L%-meta-text}',
-             '{%L%-h4-dl}','{%L%-h4-text}',
-             '{%L%-tags-dl}','{%L%-tags-text}',
-             '{%L%-read-dl}','{%L%-read-href}','{%L%-read-text}'],
-            [
-                $pre.'_img',
-                $_ENV['RAIZ'].'/'.$GLOBALS[$pre.'_img']->src,
-                $GLOBALS[$pre.'_img']->alt,
-                $GLOBALS[$pre.'_img']->title,
-                $pre.'_meta',
-                $GLOBALS[$pre.'_meta']->text,
-                $pre.'_h4',
-                $GLOBALS[$pre.'_h4']->text,
-                $pre.'_tags',
-                $GLOBALS[$pre.'_tags']->text,
-                $pre.'_read',
-                $GLOBALS[$pre.'_read']->href,
-                $GLOBALS[$pre.'_read']->text
-            ],
-            $cardTpl
-        );
-        $trackHtml .= $card;
-    }
-    $vars['{artSlider01-track}'] = $trackHtml;
-    unset($params['items']);
-    $vars = array_replace($vars, $params);
-    return render('App/templates/_artSlider01.html', $vars);
+    if ($cards === '') return '';
+    $title = $read($prefix . '_headerPrimary');
+    $heading = is_string($params['{header-primary}'] ?? null) ? $params['{header-primary}']
+        : (trim($title) === '' ? '' : '<h' . $levels['base'] . ' data-lang="' . $prefix . '_headerPrimary" data-lang-format="text">' . $escape($title) . '</h' . $levels['base'] . '>');
+    $viewHref = $safeUrl($read($prefix . '_viewmore', 'href')); $viewText = $read($prefix . '_viewmore');
+    $viewMore = $viewHref === '' || trim($viewText) === '' ? '' : '<a class="view-more" data-lang="' . $prefix . '_viewmore" data-lang-format="text" href="' . $escape($viewHref) . '">' . $escape($viewText) . '</a>';
+    return render('App/templates/_artSlider01.html', [
+        '{classVar}' => $prefix . '_classVar',
+        '{head}' => $heading === '' && $viewMore === '' ? '' : '<div class="artSlider01-head">' . $heading . $viewMore . '</div>',
+        '{artSlider01-track}' => $cards,
+        '{inline-group}' => filter_var($_ENV['DEV_MODE'] ?? false, FILTER_VALIDATE_BOOLEAN) ? ' data-inline-group' : '',
+        '{previous-key}' => $prefix . '_previous', '{previous-label}' => $escape(trim($read($prefix . '_previous')) ?: 'Previous'),
+        '{next-key}' => $prefix . '_next', '{next-label}' => $escape(trim($read($prefix . '_next')) ?: 'Next'),
+    ]);
 }
-?>

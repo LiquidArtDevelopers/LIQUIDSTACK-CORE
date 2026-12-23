@@ -6,12 +6,13 @@ namespace App\Core\WebAdmin\Configuration;
 
 use App\Core\Database\DatabaseConnectionProfile;
 use App\Core\Environment\ProjectRuntimeProfile;
+use App\Core\WebAdmin\Media\MediaUploadRateLimits;
 use InvalidArgumentException;
 use Throwable;
 
 final class WebAdminConfigLoader
 {
-    private const ROOT_KEYS = ['path', 'database', 'session'];
+    private const ROOT_KEYS = ['path', 'database', 'session', 'media'];
     private const DATABASE_KEYS = ['connection', 'table_prefix'];
     private const SESSION_KEYS = [
         'cookie_name',
@@ -50,6 +51,27 @@ final class WebAdminConfigLoader
         $basePath = $raw['path'] ?? $defaults->basePath();
         $database = $raw['database'] ?? [];
         $session = $raw['session'] ?? [];
+        $media = array_key_exists('media', $raw) ? $raw['media'] : [];
+        if (!is_array($media) || ($media !== [] && array_is_list($media))) {
+            throw new WebAdminConfigException('config.expected_object', 'media');
+        }
+        $this->assertOnlyKeys($media, ['upload_limits'], 'media');
+        $limits = array_key_exists('upload_limits', $media) ? $media['upload_limits'] : [];
+        if (!is_array($limits) || ($limits !== [] && array_is_list($limits))) {
+            throw new WebAdminConfigException('config.expected_object', 'media.upload_limits');
+        }
+        $this->assertOnlyKeys($limits, ['user_per_hour', 'ip_per_hour'], 'media.upload_limits');
+        $userLimit = $limits['user_per_hour'] ?? MediaUploadRateLimits::DEFAULT_USER_PER_HOUR;
+        $ipLimit = $limits['ip_per_hour'] ?? MediaUploadRateLimits::DEFAULT_IP_PER_HOUR;
+        if (!is_int($userLimit) || !is_int($ipLimit)
+            || in_array(null, $limits, true)) {
+            throw new WebAdminConfigException('config.invalid_media_upload_limits', 'media.upload_limits');
+        }
+        try {
+            $mediaLimits = new MediaUploadRateLimits($userLimit, $ipLimit);
+        } catch (InvalidArgumentException) {
+            throw new WebAdminConfigException('config.invalid_media_upload_limits', 'media.upload_limits');
+        }
 
         if (
             !is_array($database)
@@ -104,7 +126,8 @@ final class WebAdminConfigLoader
             $absoluteTtl,
             'project',
             $connection,
-            $developmentProjectId
+            $developmentProjectId,
+            $mediaLimits
         );
     }
 

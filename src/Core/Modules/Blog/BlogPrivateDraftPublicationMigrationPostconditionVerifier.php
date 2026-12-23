@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Modules\Blog;
 
+use App\Core\Database\MySqlCheckConstraints;
 use App\Core\Modules\Migrations\MigrationDatabaseDriver;
 use App\Core\Modules\Migrations\MigrationPostconditionVerifierInterface;
 use App\Core\Modules\Migrations\MigrationScope;
@@ -290,36 +291,31 @@ final class BlogPrivateDraftPublicationMigrationPostconditionVerifier implements
             ],
             'publication_heads' => ['published_by_user_public_id'],
         ];
-        $expectedCheckCounts = $driver === 'sqlite'
-            ? [
-                'editorial_workspaces' => 4,
-                'category_assignment_heads' => 2,
-                'category_assignment_workspaces' => 5,
-                'category_assignment_workspace_items' => 1,
-                'publication_heads' => 2,
-            ]
-            : [
-                'editorial_workspaces' => 3,
-                'category_assignment_heads' => 2,
-                'category_assignment_workspaces' => 4,
-                'category_assignment_workspace_items' => 1,
-                'publication_heads' => 2,
-            ];
-        foreach ($required as $suffix => $needles) {
-            if ($driver === 'sqlite') {
-                $statement = $pdo->prepare(
-                    "SELECT sql FROM sqlite_master WHERE type = 'table' "
-                        . 'AND name = :name'
-                );
-                $statement->execute(['name' => $scope->tableName($suffix)]);
-                $sql = $statement->fetchColumn();
-            } else {
-                $row = $pdo->query(
-                    'SHOW CREATE TABLE '
-                        . $scope->quotedTable($suffix, 'mysql')
-                )->fetch(PDO::FETCH_NUM);
-                $sql = is_array($row) ? ($row[1] ?? null) : null;
+        if ($driver === 'mysql') {
+            $uuid = "'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'";
+            $checks = [];
+            foreach ($required as $suffix => $expressions) {
+                foreach ($actors[$suffix] as $actor) {
+                    $expressions[] = $actor . ' REGEXP ' . $uuid;
+                }
+                $checks[$scope->tableName($suffix)] = $expressions;
             }
+            return MySqlCheckConstraints::match($pdo, $checks);
+        }
+
+        $expectedCheckCounts = [
+            'editorial_workspaces' => 4,
+            'category_assignment_heads' => 2,
+            'category_assignment_workspaces' => 5,
+            'category_assignment_workspace_items' => 1,
+            'publication_heads' => 2,
+        ];
+        foreach ($required as $suffix => $needles) {
+            $statement = $pdo->prepare(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = :name"
+            );
+            $statement->execute(['name' => $scope->tableName($suffix)]);
+            $sql = $statement->fetchColumn();
             if (!is_string($sql)) {
                 return false;
             }
@@ -334,10 +330,7 @@ final class BlogPrivateDraftPublicationMigrationPostconditionVerifier implements
                 }
             }
             foreach ($actors[$suffix] as $actor) {
-                $needle = $driver === 'sqlite'
-                    ? 'length(' . $actor . ')=36and' . $actor
-                        . '=lower(' . $actor . ')'
-                    : $actor . "regexp'^[0-9a-f]{8}-";
+                $needle = 'length(' . $actor . ')=36and' . $actor . '=lower(' . $actor . ')';
                 if (!str_contains(
                     $canonical,
                     self::canonicalSql($needle)

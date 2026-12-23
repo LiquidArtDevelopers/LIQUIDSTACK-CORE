@@ -733,6 +733,7 @@ class Installer
 
         $synchronizer = self::createManagedFileSynchronizer($event);
         self::queueResources($event, $synchronizer);
+        $synchronizer->guardResourcePeers(dirname(__DIR__, 3));
         $synchronizer->apply();
     }
 
@@ -894,6 +895,9 @@ class Installer
             ['path' => 'App/config/languages', 'type' => 'dir'],
             ['path' => 'App/app/url.php', 'type' => 'file'],
             ['path' => 'App/app/formContact.php', 'type' => 'file'],
+            ['path' => 'App/app/_moduleFormPublic.php', 'type' => 'file'],
+            ['path' => 'App/app/formPublicSubmit.php', 'type' => 'file'],
+            ['path' => 'App/app/formPublicInline.php', 'type' => 'file'],
             ['path' => 'App/app/_phpmailer.php', 'type' => 'file'],
             ['path' => 'App/class/_comprobaciones.php', 'type' => 'file'],
             ['path' => 'App/app/updateLanguage.php', 'type' => 'file'],

@@ -11,12 +11,25 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
     $pad = sprintf('%02d', $i);
     $pref = "navMegamenu01_{$pad}_";
     $root = rtrim((string) ($_ENV['RAIZ'] ?? ''), '/');
+    // Opt-in deferred visibility leaves public HTML independent of identity.
+    // Accounts (or another same-origin provider) supplies the live context.
+    $deferredVisibility = array_key_exists('context_source', $params);
+    $contextSource = $params['context_source'] ?? null;
+    $contextSource = is_string($contextSource)
+        && preg_match('#\A/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\z#D', $contextSource) === 1
+        ? $contextSource : '';
 
     $escape = static fn (mixed $value): string => htmlspecialchars(
         (string) $value,
         ENT_QUOTES | ENT_SUBSTITUTE,
         'UTF-8'
     );
+    $dev = filter_var($_ENV['DEV_MODE'] ?? getenv('DEV_MODE') ?? false, FILTER_VALIDATE_BOOLEAN);
+    // A configured destination or one computed from another field wins over
+    // the historical href. Do not offer an edit that will disappear on reload.
+    $derivedHref = $dev ? ' data-inline-field-meta="' . $escape(json_encode([
+        'href' => ['readOnly' => true, 'helpText' => 'Destino calculado por el menú a partir de su configuración o del dato de contacto.'],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"' : '';
 
     $catalogKey = static function (mixed $suffix) use ($pref): ?string {
         if (!is_string($suffix)) {
@@ -148,18 +161,68 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
             || ($when === 'authenticated' && $authenticated);
     };
 
+    $nodeVisibility = static function (array $node) use ($deferredVisibility, $isVisible): ?string {
+        $when = $node['when'] ?? 'always';
+        if (!in_array($when, ['always', 'guest', 'authenticated'], true)) return null;
+        $permission = $node['permission'] ?? null;
+        if ($permission !== null && (!is_string($permission)
+            || preg_match('/\A[a-z][a-z0-9_.:-]{0,127}\z/D', $permission) !== 1)) return null;
+        if (!$deferredVisibility) {
+            // Legacy callers retain their session contract. A permission
+            // requirement cannot be inferred from a legacy role identifier.
+            return $permission === null && $isVisible($node) ? '' : null;
+        }
+        if ($when === 'always' && $permission === null) return '';
+        return ' data-menu-when="' . $when . '"'
+            . ($permission === null ? '' : ' data-menu-permission="' . $permission . '"')
+            . ' hidden inert';
+    };
+
     $renderImage = static function (
         mixed $suffix,
-        string $fallbackSource = ''
+        string $fallbackSource = '',
+        bool $decorative = false
     ) use ($assetUrl, $catalogField, $catalogKey, $escape): string {
         $key = $catalogKey($suffix);
         if ($key === null) {
             return '';
         }
 
-        $source = (string) $catalogField($suffix, 'src', $fallbackSource);
+        $rawSource = $catalogField($suffix, 'src', $fallbackSource);
+        if (!is_scalar($rawSource)) return '';
+        $source = (string) $rawSource;
         if ($source === '') {
             $source = $fallbackSource;
+        }
+        $iconSource = static function (string $value) use ($assetUrl): string {
+            if ($value === '' || preg_match('/[\x00-\x20\x7f\\\\<>"`]|%0[ad]/i', $value)
+                || str_starts_with($value, '//') || preg_match('#(?:^|/)\.\.(?:/|$)#', $value)) return '';
+            $scheme = strtolower((string) parse_url($value, PHP_URL_SCHEME));
+            if ($scheme !== '' && (!in_array($scheme, ['http', 'https'], true)
+                || !filter_var($value, FILTER_VALIDATE_URL) || parse_url($value, PHP_URL_USER) !== null
+                || parse_url($value, PHP_URL_PASS) !== null)) return '';
+            if (!preg_match('/\.(?:avif|webp|png|jpe?g|gif|svg)$/i', (string) parse_url($value, PHP_URL_PATH))) return '';
+            return $assetUrl($value);
+        };
+        if ($decorative) {
+            $source = $iconSource($source);
+            if ($source === '') return '';
+            $candidates = [];
+            for ($candidate = 1; $candidate <= 5; $candidate++) {
+                $value = $catalogField($suffix . '_srcset' . sprintf('%02d', $candidate), 'text', '');
+                if (!is_string($value) || !preg_match('/^(\S+)\s+([1-9][0-9]{0,4})w$/D', trim($value), $parts)) continue;
+                $url = $iconSource($parts[1]); $width = (int) $parts[2];
+                if ($url !== '' && $width <= 20000) $candidates[$width] = $url . ' ' . $width . 'w';
+            }
+            ksort($candidates);
+            $editorMeta = filter_var($_ENV['DEV_MODE'] ?? getenv('DEV_MODE') ?? false, FILTER_VALIDATE_BOOLEAN)
+                ? ' data-inline-field-meta="' . $escape(json_encode([
+                    'alt' => ['readOnly' => true, 'helpText' => 'Pictograma decorativo: su ALT permanece vacío.'],
+                    'title' => ['readOnly' => true, 'helpText' => 'Pictograma decorativo: el nombre accesible pertenece al enlace; no usa tooltip.'],
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '"' : '';
+            return '<img class="navMegamenu01-link-icon" data-lang="' . $escape($key) . '" src="' . $escape($source)
+                . '" alt="" aria-hidden="true" width="40" height="40" loading="lazy" decoding="async"' . $editorMeta
+                . ($candidates === [] ? '' : ' srcset="' . $escape(implode(', ', $candidates)) . '" sizes="40px"') . '>';
         }
         $source = $assetUrl($source);
         if ($source === '') {
@@ -175,15 +238,22 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
     $forwardIcon = $renderImage('forward');
 
     $renderNodes = null;
+    $groupSequence = 0;
     $renderNodes = static function (mixed $nodes, int $depth = 1) use (
         &$renderNodes,
         $catalogField,
         $catalogKey,
         $escape,
         $forwardIcon,
-        $isVisible,
+        $renderImage,
+        $nodeVisibility,
+        $deferredVisibility,
+        $derivedHref,
+        $dev,
         $linkWindowAttributes,
-        $resolveHref
+        $resolveHref,
+        &$groupSequence,
+        $pad
     ): string {
         if (!is_array($nodes) || $nodes === [] || $depth > 3) {
             return '';
@@ -191,43 +261,66 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
 
         $itemsHtml = '';
         foreach ($nodes as $node) {
-            if (!is_array($node) || !$isVisible($node)) {
+            if (!is_array($node)) {
                 continue;
             }
+            $visibilityAttributes = $nodeVisibility($node);
+            if ($visibilityAttributes === null) continue;
+            // This opt-in contract controls top-level leaf links only.
+            // Unsupported conditional groups/nesting fail closed instead of
+            // leaving an empty disclosure after a context update.
+            if ($deferredVisibility && $visibilityAttributes !== ''
+                && ($depth !== 1 || !empty($node['children']))) continue;
 
             $linkKey = $catalogKey($node['link_key'] ?? null);
             $textKey = $catalogKey($node['text_key'] ?? null);
-            if ($linkKey === null || $textKey === null) {
+            if ($textKey === null) {
                 continue;
             }
 
             $text = (string) $catalogField($node['text_key'], 'text', '');
-            $title = (string) $catalogField(
-                $node['link_key'],
-                'title',
-                ''
-            );
-            $href = $resolveHref($node);
-            if ($href === '') {
-                continue;
-            }
-
-            $linkHtml = '<a data-lang="' . $escape($linkKey) . '" href="'
-                . $escape($href) . '" title="' . $escape($title) . '"'
-                . $linkWindowAttributes($node) . '>' . $forwardIcon
-                . '<span data-lang="' . $escape($textKey) . '">'
-                . $escape($text) . '</span></a>';
-
+            $image = $renderImage($node['image_key'] ?? null, '', true);
+            $labelIcon = $image === '' ? $forwardIcon : $image;
             $childrenHtml = $depth < 3
                 ? $renderNodes($node['children'] ?? [], $depth + 1)
                 : '';
+            // A structural group has children and a label, but no invented URL.
+            $labelHtml = $labelIcon . '<span data-lang="' . $escape($textKey) . '" data-lang-format="text">'
+                . $escape($text) . '</span>';
+            if ($linkKey === null && ($text === '' || $childrenHtml === '')) continue;
+            if ($linkKey !== null) {
+                $title = (string) $catalogField(
+                    $node['link_key'],
+                    'title',
+                    ''
+                );
+                $href = $resolveHref($node);
+                if ($href === '') {
+                    continue;
+                }
+
+                $labelHtml = '<a' . ($image === '' ? '' : ' class="menu-link--icon"') . ' data-lang="' . $escape($linkKey) . '" href="'
+                    . $escape($href) . '" title="' . $escape($title) . '"'
+                    . $linkWindowAttributes($node)
+                    . (array_key_exists('href', $node) ? $derivedHref : '')
+                    . ($catalogField($node['link_key'], 'hidden', false) === true ? ' hidden' : '') . '>' . $labelHtml . '</a>';
+            }
             if ($childrenHtml === '') {
-                $itemsHtml .= '<li>' . $linkHtml . '</li>';
+                $itemsHtml .= '<li' . $visibilityAttributes . '>' . $labelHtml . '</li>';
                 continue;
             }
 
-            $itemsHtml .= '<li><div class="menu-group">' . $linkHtml
-                . '<div class="submenu">' . $childrenHtml . '</div>'
+            $submenuId = 'navMegamenu01-' . $pad . '-submenu-' . (++$groupSequence);
+            $disclosureAttributes = ' data-menu-disclosure type="button" aria-expanded="false" aria-controls="' . $submenuId . '" aria-label="' . $escape($text) . '" data-lang-aria-label="' . $escape($textKey) . '.text"';
+            // Native hover panels keep their parent link. URL-less groups use
+            // the whole label as a keyboard/touch control, without an added +.
+            $row = $linkKey === null
+                ? '<button class="menu-group-label' . ($image === '' ? '' : ' menu-group-label--icon') . '"' . $disclosureAttributes
+                    . ($dev ? ' data-inline-group' : '') . '>' . $labelHtml . '</button>'
+                : $labelHtml . '<button class="menu-disclosure"' . $disclosureAttributes . '><span aria-hidden="true">›</span></button>';
+            $itemsHtml .= '<li' . $visibilityAttributes . '><div class="menu-group">'
+                . '<div class="menu-group-row">' . $row . '</div>'
+                . '<div class="submenu" id="' . $submenuId . '">' . $childrenHtml . '</div>'
                 . '</div></li>';
         }
 
@@ -244,7 +337,7 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
             return '';
         }
 
-        return '<p data-lang="' . $escape($key) . '">'
+        return '<p data-lang="' . $escape($key) . '" data-lang-format="text">'
             . $escape($catalogField($suffix, 'text', '')) . '</p>';
     };
 
@@ -572,7 +665,7 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
                         'target' => $social['target'] ?? '_blank',
                         'external' => $social['external'] ?? true,
                     ]);
-            $socialItemsHtml .= '<a data-lang="' . $escape($linkKey) . '"'
+            $socialItemsHtml .= '<a data-lang="' . $escape($linkKey) . '"' . $derivedHref
                 . $hrefAttributes . ' aria-label="' . $escape($label)
                 . '" title="' . $escape($label) . '">' . $image . '</a>';
         }
@@ -582,7 +675,7 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
     if ($socialItemsHtml !== '') {
         $followKey = $catalogKey($col2['follow_key'] ?? null);
         if ($followKey !== null) {
-            $socialBlock .= '<span data-lang="' . $escape($followKey) . '">'
+            $socialBlock .= '<span data-lang="' . $escape($followKey) . '" data-lang-format="text">'
                 . $escape($catalogField($col2['follow_key'], 'text', ''))
                 . '</span>';
         }
@@ -614,9 +707,9 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
             $col3ItemsHtml .= '<li><a data-lang="' . $escape($linkKey)
                 . '" href="mailto:' . $escape($address) . '" title="'
                 . $escape($catalogField($email['link_key'], 'title', ''))
-                . '" class="si_select linkReducido">'
+                . '" class="si_select linkReducido" data-menu-email' . $derivedHref . '>'
                 . $renderImage($email['image_key'] ?? null)
-                . '<span data-lang="' . $escape($textKey) . '">'
+                . '<span data-lang="' . $escape($textKey) . '" data-lang-format="text">'
                 . $escape($catalogField($email['text_key'], 'text', ''))
                 . '</span></a></li>';
         }
@@ -636,8 +729,8 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
             $officeHtml = $label === ''
                 ? ''
                 : '<p' . ($labelKey !== null
-                    ? ' data-lang="' . $escape($labelKey) . '"'
-                    : '') . ' class="resaltado">' . $escape($label) . '</p>';
+                    ? ' data-lang="' . $escape($labelKey) . '" data-lang-format="text"'
+                    : '') . ' class="megamenu-office-label">' . $escape($label) . '</p>';
 
             $phoneItemsHtml = '';
             $phones = $office['phones'] ?? [];
@@ -660,6 +753,10 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
                         continue;
                     }
 
+                    $numberKey = $catalogKey($phone['number_key'] ?? null);
+                    $numberBinding = $numberKey !== null && is_scalar($GLOBALS[$numberKey] ?? null)
+                        ? ' data-lang="' . $escape($numberKey) . '" data-lang-format="text" data-menu-phone'
+                        : '';
                     $phoneItemsHtml .= '<a data-lang="' . $escape($linkKey)
                         . '" href="tel:' . $escape($dial) . '" title="'
                         . $escape($catalogField(
@@ -667,9 +764,9 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
                             'title',
                             ''
                         ))
-                        . '" class="si_select">'
+                        . '" class="si_select"' . $derivedHref . '>'
                         . $renderImage($phone['image_key'] ?? null)
-                        . '<span>' . $escape($number) . '</span></a>';
+                        . '<span' . $numberBinding . '>' . $escape($number) . '</span></a>';
                 }
             }
             if ($phoneItemsHtml !== '') {
@@ -682,7 +779,7 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
                 : (string) ($office['address'] ?? '');
             if ($address !== '') {
                 $addressLang = $addressKey !== null
-                    ? ' data-lang="' . $escape($addressKey) . '"'
+                    ? ' data-lang="' . $escape($addressKey) . '" data-lang-format="text"'
                     : '';
                 $addressContent = $renderImage(
                     $office['map_image_key'] ?? null
@@ -701,7 +798,7 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
                             ''
                         ))
                         . '" class="si_select" target="_blank" '
-                        . 'rel="noopener noreferrer">' . $addressContent
+                        . 'rel="noopener noreferrer"' . $derivedHref . '>' . $addressContent
                         . '</a>';
                 } else {
                     $officeHtml .= '<span class="si_select">'
@@ -710,7 +807,7 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
             }
 
             if ($officeHtml !== '') {
-                $col3ItemsHtml .= '<li>' . $officeHtml . '</li>';
+                $col3ItemsHtml .= '<li class="megamenu-office">' . $officeHtml . '</li>';
             }
         }
     }
@@ -718,20 +815,26 @@ function controller_navMegamenu01(int $i = 0, array $params = []): string
     $ctaHtml = is_string($col2['cta_html'] ?? null)
         ? $col2['cta_html']
         : '';
+    $actionsColumn = ($col2['actions_column'] ?? 2) === 3 ? 3 : 2;
     $col3Links = $col3ItemsHtml === ''
         ? ''
         : '<ul>' . $col3ItemsHtml . '</ul>';
 
     $pageVars = [
+        '{context-attributes}' => $deferredVisibility
+            ? ' data-menu-context-source="' . $escape($contextSource) . '"' : '',
         '{col1-intro}' => $renderIntro($col1['intro_key'] ?? null),
         '{col1-links}' => $renderNodes($col1['items'] ?? []),
         '{col2-intro}' => $renderIntro($col2['intro_key'] ?? null),
         '{col2-links}' => $renderNodes($col2['items'] ?? []),
-        '{col2-button}' => $ctaHtml,
-        '{col2-social-block}' => $socialBlock,
-        '{col2-logo-business}' => $logoHtml,
+        '{col2-button}' => $actionsColumn === 2 ? $ctaHtml : '',
+        '{col2-social-block}' => $actionsColumn === 2 ? $socialBlock : '',
+        '{col2-logo-business}' => ($logo['position'] ?? '') === 'footer' ? '' : $logoHtml,
+        '{footer-logo-business}' => ($logo['position'] ?? '') === 'footer' ? $logoHtml : '',
         '{col3-intro}' => $renderIntro($col3['intro_key'] ?? null),
         '{col3-links}' => $col3Links,
+        '{col3-button}' => $actionsColumn === 3 ? $ctaHtml : '',
+        '{col3-social-block}' => $actionsColumn === 3 ? $socialBlock : '',
     ];
 
     return render('App/templates/_navMegamenu01.html', $pageVars);

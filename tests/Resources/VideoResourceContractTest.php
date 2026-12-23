@@ -245,7 +245,10 @@ final class VideoResourceContractTest extends TestCase
         self::assertStringContainsString("root.dataset.videoType === 'local'", $javascript);
         self::assertStringContainsString("const LANGUAGE_EVENT = 'app:languagechange'", $javascript);
         self::assertStringContainsString('applyLanguageCatalog(instance, catalog)', $javascript);
-        self::assertStringContainsString("localVideo?.querySelectorAll('source[data-lang]')", $javascript);
+        self::assertStringContainsString("video?.querySelectorAll('source[data-lang]')", $javascript);
+        self::assertStringContainsString('const sourceChanged = updateLocalSources(localVideo, catalog);', $javascript);
+        self::assertStringContainsString("if (sourceChanged && root.dataset.videoType === 'local' && localWasVisible)", $javascript);
+        self::assertStringContainsString('if (updateLocalSources(video, catalog))', $javascript);
         self::assertStringContainsString("localVideo?.querySelectorAll('track[data-lang]')", $javascript);
         self::assertStringContainsString('localVideo.load()', $javascript);
 

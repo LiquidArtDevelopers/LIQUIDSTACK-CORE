@@ -123,17 +123,25 @@ function controller_sectionBlogSlider01(
     );
     $itemsCount = count($seenKeys);
     $escape = 'liquidstack_blog_resource_escape';
+    $labelBinding = static function (mixed $value) use ($escape): string {
+        $key = liquidstack_blog_resource_catalog_key($value);
+        return $key === '' ? '' : ' data-lang-aria-label="' . $escape($key) . '"';
+    };
 
     return render('App/templates/_sectionBlogSlider01.html', [
         '{section-id}' => $escape($context['id']),
         '{heading-id}' => $escape($context['heading_id']),
         '{viewport-id}' => $escape($context['id'] . '-viewport'),
         '{classVar}' => $escape($context['class_var']),
+        '{language-ssr-attributes}' => ($params['reactive_language'] ?? false) === true ? ' data-language-ssr-region' : '',
+        '{empty-attributes}' => ($params['hide_empty'] ?? false) === true && $itemsCount === 0 ? ' hidden data-blog-slider-empty="true"' : '',
         '{items-count}' => (string) $itemsCount,
         '{viewport-tabindex}' => $itemsCount > 1 ? ' tabindex="0"' : '',
         '{header-primary}' => liquidstack_blog_resource_heading($context),
         '{previous-label}' => $escape($previousLabel),
         '{next-label}' => $escape($nextLabel),
+        '{previous-label-binding}' => $labelBinding($params['previous_label_key'] ?? null),
+        '{next-label-binding}' => $labelBinding($params['next_label_key'] ?? null),
         '{pause-label}' => $escape($pauseLabel),
         '{resume-label}' => $escape($resumeLabel),
         '{autoplay}' => $autoplay ? 'true' : 'false',

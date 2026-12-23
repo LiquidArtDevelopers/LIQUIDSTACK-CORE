@@ -77,6 +77,27 @@ PHP
         );
     }
 
+    public function testOptInCatalogShellAndHeadUseNativeProviderWithoutPdoOrPostRedirect(): void
+    {
+        $this->filesystem->dumpFile($this->root . '/App/config/modules/commerce.php', "<?php return ['public' => ['enabled' => true], 'public_paths' => ['es' => '/es/comercio', 'eu' => '/eu/merkataritza']];");
+        $this->filesystem->dumpFile($this->root . '/App/views/commerce.php', '<?php echo "<!DOCTYPE html><h1>Catalog</h1>";');
+        $this->filesystem->dumpFile($this->root . '/App/views/commerce-inquiry.php', '<?php echo "<!DOCTYPE html><h1>Inquiry</h1>";');
+        $context = new ModuleRuntimeContext($this->root, ['LANG_DEFAULT_PREFIX' => '0', 'URL_TRAILING_SLASH' => '1', 'RAIZ' => 'https://example.test', 'DEV_MODE' => '0']);
+        $routes = new \App\Core\Routing\ModulePublicRouteCollection('commerce', CommercePublicRouteProvider::publicRoutePrefixes($context));
+        (new CommercePublicRouteProvider())->registerPublicRoutes($routes, $context);
+        foreach (['/comercio/', '/eu/merkataritza/', '/comercio/inquiry/'] as $path) {
+            $get = $routes->dispatch(\App\Core\Http\Request::fromServer(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $path]));
+            self::assertSame(200, $get->status());
+            self::assertArrayNotHasKey('Location', $get->headers());
+            $head = $routes->dispatch(\App\Core\Http\Request::fromServer(['REQUEST_METHOD' => 'HEAD', 'REQUEST_URI' => $path]));
+            self::assertSame(200, $head->status());
+            self::assertSame('', $head->body());
+            $post = $routes->dispatch(\App\Core\Http\Request::fromServer(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => $path]));
+            self::assertSame(405, $post->status());
+            self::assertArrayNotHasKey('Location', $post->headers());
+        }
+    }
+
     public function testPublicMediaRouteIsFixedAndStrict(): void
     {
         $publicId = '99999999-9999-4999-8999-999999999999';

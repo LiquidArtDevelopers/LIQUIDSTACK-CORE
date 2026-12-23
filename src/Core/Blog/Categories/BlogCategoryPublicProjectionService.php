@@ -79,10 +79,10 @@ final class BlogCategoryPublicProjectionService
         }
         try {
             return array_map(
-                static fn (PublishedPostCard $card): array => [
+                fn (PublishedPostCard $card): array => [
                     'locale' => $card->locale(),
                     'slug' => $card->slug(),
-                    'url' => $basePath . '/' . $card->slug(),
+                    'url' => $this->config->articlePath($card->locale(), $card->slug()),
                     'h1' => $card->h1(),
                     'excerpt' => $card->excerpt(),
                     'published_at' => $card->publishedAt()->format(DATE_ATOM),

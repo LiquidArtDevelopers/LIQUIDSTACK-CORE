@@ -133,7 +133,7 @@ final class BlogCategoryAdminHttpRuntimeFactory implements
                 );
             }
             $languages = $context->languages();
-            $blogConfig = $this->blogConfigLoader->load($root, $languages);
+            $blogConfig = $this->blogConfigLoader->load($root, $languages, $context->environment());
             $canonicalWebAdmin = $this->webAdminConfigLoader->load(
                 $root,
                 $context->environment()

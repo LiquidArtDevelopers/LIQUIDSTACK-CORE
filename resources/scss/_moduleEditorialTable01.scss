@@ -1,0 +1,21 @@
+@use '../config' as c;
+
+.moduleEditorialTable01 {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  color: var(--editorial-ink, #{c.$color01});
+  background: transparent;
+  font: .9rem/1.6 c.$fuente02;
+  scroll-margin-top: 8rem;
+  &:focus-visible { outline: 3px solid var(--editorial-link, #{c.$color03}); outline-offset: 4px; }
+  table { width: max-content; min-width: 100%; max-width: none; border-collapse: collapse; }
+  caption { text-align: start; padding: 1rem .8rem; color: inherit; font-weight: 600; }
+  th, td { padding: .8rem; border: 1px solid currentColor; color: inherit; text-align: start; vertical-align: top; min-width: 8rem; max-width: 30rem; overflow-wrap: anywhere; }
+  thead th { background: rgba(c.$color03, .14); font-weight: 600; }
+  tbody tr:nth-child(even) { background: rgba(c.$color03, .06); }
+  a { color: var(--editorial-link, #{c.$color03}); text-decoration: underline; text-underline-offset: .2em; }
+  a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+}

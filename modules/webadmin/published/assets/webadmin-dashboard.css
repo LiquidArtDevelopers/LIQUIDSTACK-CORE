@@ -1,0 +1,54 @@
+.webadmin .webadminDashboard {
+  display:grid; gap:clamp(1.25rem,2.2vw,2rem); max-width:1440px; margin-inline:auto;
+  --dashboard-blue:var(--ls-webadmin-accent,#367be9); --dashboard-amber:#d9952d; --dashboard-muted:#b3c1d5; --dashboard-slate:#64748b;
+}
+.webadmin .webadminDashboard-header {display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:.5rem;}
+.webadmin .webadminDashboard-header h1 {font-size:clamp(1.7rem,3vw,2.25rem); letter-spacing:-.04em; margin:.25rem 0 .7rem;}
+.webadmin .webadminDashboard-header p:not(.webadminDashboard-eyebrow) {max-width:66ch; margin:0; color:var(--ls-webadmin-muted,#64748b); line-height:1.7;}
+.webadmin .webadminDashboard-eyebrow {font-size:.78rem; font-weight:650; letter-spacing:.08em; text-transform:uppercase; color:var(--ls-webadmin-muted,#64748b); margin:0 0 .5rem;}
+.webadmin .webadminDashboard-profile {white-space:nowrap; padding:.6rem 0; font-size:.85rem;}
+.webadmin .webadminDashboard-actions {display:flex; flex-wrap:wrap; gap:.75rem; padding:0;}
+.webadmin .webadminDashboard-action {display:inline-flex; align-items:center; gap:.65rem; border:1px solid var(--ls-webadmin-border,#dce3ed); padding:.85rem 1.15rem; border-radius:.8rem; background:var(--ls-webadmin-surface,#fff); color:var(--ls-webadmin-text,#1e293b); text-decoration:none; font-size:.9rem; font-weight:650; box-shadow:0 2px 4px #182a4510;}
+.webadmin .webadminDashboard-action:hover {border-color:var(--ls-webadmin-accent,#2563eb); background:#f0f6ff; color:#1d4ed8;}
+.webadmin .webadminDashboard-action>span:last-child {margin-inline-start:.6rem; font-size:1.2rem;}
+.webadmin .webadminDashboard-metrics,.webadmin .webadminDashboard-panels {display:grid; gap:clamp(1rem,2vw,1.5rem); min-width:0;}
+.webadmin .webadminDashboard-metrics {grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));}
+.webadmin .webadminDashboard-panels {grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));}
+.webadmin .webadminDashboard-module {display:grid;gap:clamp(1rem,2vw,1.5rem);min-width:0;align-content:start;}
+.webadmin .webadminDashboard-metric,.webadmin .webadminDashboard-panel {min-width:0; padding:clamp(1.25rem,2.5vw,2rem); background:var(--ls-webadmin-surface,#fff); border:1px solid var(--ls-webadmin-border,#e2e8f0); border-radius:var(--ls-webadmin-radius,1rem); box-shadow:var(--ls-webadmin-card-shadow,0 3px 14px #1e293b04);}
+.webadmin .webadminDashboard-panel {container: webadminDashboardPanel / inline-size;}
+.webadmin .webadminDashboard-metricTop,.webadmin .webadminDashboard-panel>header {display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1.4rem;}
+.webadmin .webadminDashboard-metricTop a,.webadmin .webadminDashboard-panel>header>a {font-size:.8rem; white-space:nowrap; text-decoration:none; font-weight:600;}
+.webadmin .webadminDashboard-icon {display:grid; place-items:center; width:44px; height:44px; border-radius:13px; background:#edf4ff; color:var(--ls-webadmin-accent,#2563eb);}
+.webadmin .webadminDashboard-metric h2 {font-size:.95rem; font-weight:600; margin:0 0 .5rem; color:var(--ls-webadmin-muted,#64748b);}
+.webadmin .webadminDashboard-number {font-size:clamp(2.2rem,4vw,3rem); letter-spacing:-.05em; font-weight:750; line-height:1.1; margin:0 0 1.6rem;}
+.webadmin .webadminDashboard-number span {font-size:.8rem; font-weight:500; letter-spacing:0; margin-inline-start:.75rem; color:var(--ls-webadmin-muted,#64748b);}
+.webadmin .webadminDashboard-stateList {display:grid; gap:.8rem; list-style:none; margin:0; padding:0; font-size:.84rem;}
+.webadmin .webadminDashboard-stateList li {display:flex; align-items:center; justify-content:space-between; gap:1.25rem;}
+.webadmin .webadminDashboard-stateList li>span {display:flex; align-items:center; gap:.55rem; color:var(--ls-webadmin-muted,#64748b);}
+.webadmin .webadminDashboard-dot {display:inline-block; flex:0 0 8px; width:8px; height:8px; border-radius:50%; background:var(--dashboard-muted);}
+.webadmin .webadminDashboard-dot--blue {background:var(--dashboard-blue);}.webadmin .webadminDashboard-dot--amber {background:var(--dashboard-amber);}.webadmin .webadminDashboard-dot--slate {background:var(--dashboard-slate);}
+.webadmin .webadminDashboard-panel h2 {font-size:1.02rem; line-height:1.5; margin:0; font-weight:650; letter-spacing:-.015em;}
+.webadmin .webadminDashboard-chart {margin:1.2rem 0 0;}.webadmin .webadminDashboard-chart>svg {display:block; width:100%; max-height:230px; overflow:visible;}
+.webadmin .webadminDashboard-chart text {font-family:inherit; font-size:16px; fill:var(--ls-webadmin-text,#1e293b); font-weight:600;}
+.webadmin .webadminDashboard-chartTrack {fill:#eef2f7;stroke:#eef2f7;}.webadmin .webadminDashboard-chartBar {fill:var(--dashboard-blue);}
+.webadmin .webadminDashboard-chartLabel {font-family:inherit; font-size:14px!important; fill:var(--ls-webadmin-muted,#64748b)!important; font-weight:450!important;}
+.webadmin .webadminDashboard-data {font-size:.78rem; margin-top:.75rem; color:var(--ls-webadmin-muted,#64748b);}
+.webadmin .webadminDashboard-data summary {cursor:pointer;}.webadmin .webadminDashboard-data ul {display:grid; list-style:none; gap:.5rem; padding:.75rem 0 0; margin:0;}
+.webadmin .webadminDashboard-data li {display:flex; justify-content:space-between; gap:1rem;}
+.webadmin .webadminDashboard-donut {display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:1rem; margin:1.4rem 0;}
+.webadmin .webadminDashboard-donut>svg {width:100%;max-width:160px;margin-inline:auto;}.webadmin .webadminDashboard-donut .webadminDashboard-chartTrack {fill:none;}
+.webadmin .webadminDashboard-ring--blue {stroke:var(--dashboard-blue);}.webadmin .webadminDashboard-ring--muted {stroke:var(--dashboard-muted);}.webadmin .webadminDashboard-ring--amber {stroke:var(--dashboard-amber);}.webadmin .webadminDashboard-ring--slate {stroke:var(--dashboard-slate);}
+.webadmin .webadminDashboard-ringTotal {font-family:inherit; fill:var(--ls-webadmin-text,#1e293b); font-weight:750; font-size:23px; letter-spacing:-.05em;}
+.webadmin .webadminDashboard-note {font-size:.76rem; line-height:1.6; color:var(--ls-webadmin-muted,#64748b); margin:1.2rem 0 0;}
+.webadmin .webadminDashboard-recent {list-style:none; padding:0; margin:0; display:grid;}
+.webadmin .webadminDashboard-recent li+li {border-top:1px solid var(--ls-webadmin-border,#e2e8f0);}
+.webadmin .webadminDashboard-recent a {display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.4rem 1rem; padding:1rem 0; text-decoration:none; color:var(--ls-webadmin-text,#1e293b); font-weight:550; font-size:.85rem; line-height:1.5;}
+.webadmin .webadminDashboard-recent a>span:first-child {overflow-wrap:anywhere;}.webadmin .webadminDashboard-recent a>small {grid-column:1; font-weight:400; color:var(--ls-webadmin-muted,#64748b); font-size:.76rem;}.webadmin .webadminDashboard-recent a>span:last-child {grid-column:2;grid-row:1/3; color:var(--ls-webadmin-muted,#64748b);}
+.webadmin .webadminDashboard-empty,.webadmin .webadminDashboard-unavailable {padding:.5rem 0; color:var(--ls-webadmin-muted,#64748b); line-height:1.7;}
+.webadmin .webadminDashboard-footer {font-size:.75rem; color:var(--ls-webadmin-muted,#64748b); margin:0; line-height:1.6;}
+.webadmin .webadminDashboard :is(a,summary):focus-visible {outline:3px solid var(--ls-webadmin-accent,#2563eb);outline-offset:4px;}
+@media (min-width:450px) {.webadmin .webadminDashboard-header {flex-direction:row;gap:1.5rem;}}
+.webadmin .webadminDashboard-header>div {min-width:0;max-width:100%;overflow-wrap:anywhere;}
+@container webadminDashboardPanel (min-width:320px) {.webadmin .webadminDashboard-donut {grid-template-columns:110px minmax(0,1fr);gap:1rem;}.webadmin .webadminDashboard-donut>svg {max-width:none;}}
+@container webadminDashboardPanel (min-width:400px) {.webadmin .webadminDashboard-donut {grid-template-columns:170px minmax(0,1fr);gap:1.5rem;}}

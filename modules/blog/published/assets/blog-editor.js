@@ -922,8 +922,7 @@
         var count = characters(control.value);
         var byteCount = bytes(control.value);
         var issue = forcedIssue || entryTechnicalIssue(context, control);
-        var message = count + ' caracteres \u00b7 ' + byteCount + ' de '
-            + definition.bytes + ' bytes.';
+        var message = count + ' caracteres.';
         if (
             Number.isInteger(definition.editorial_min_characters)
             && Number.isInteger(definition.editorial_max_characters)
@@ -946,6 +945,10 @@
             )
         );
         if (issue) {
+            if (issue.code === 'bytes_exceeded') {
+                message += ' Tama\u00f1o: ' + byteCount + ' de '
+                    + definition.bytes + ' bytes.';
+            }
             message += issue.code === 'bytes_exceeded'
                 ? ' Supera el l\u00edmite t\u00e9cnico; reduce el contenido para guardar.'
                 : ' Corrige este valor para guardar.';
@@ -25319,6 +25322,15 @@
         );
     }
 
+    function projectedArticlePath(identity, slug) {
+        var base = identity.dataset.blogPublicBase || '';
+        if (slug && identity.dataset.blogPublicSlug === slug && identity.dataset.blogArticlePath) {
+            return identity.dataset.blogArticlePath;
+        }
+        if (!base) return 'Se completará al guardar un slug.';
+        return base + '/' + (slug || '…') + (slug && identity.dataset.blogTrailingSlash === '1' ? '/' : '');
+    }
+
     function initV2Editor(context, slugInput, entryIdentity, publicUrl) {
         context.selectedNodeId = null;
         context.inspectorMode = 'edit';
@@ -25385,10 +25397,7 @@
             ) {
                 return;
             }
-            var base = entryIdentity.dataset.blogPublicBase || '';
-            publicUrl.textContent = base === ''
-                ? 'Se completar\u00e1 al guardar un slug.'
-                : base + '/' + (slugInput.value || '\u2026');
+            publicUrl.textContent = projectedArticlePath(entryIdentity, slugInput.value);
         }
         if (slugInput instanceof HTMLInputElement) {
             slugInput.addEventListener('input', updatePublicUrl);
@@ -25650,10 +25659,7 @@
             ) {
                 return;
             }
-            var base = entryIdentity.dataset.blogPublicBase || '';
-            publicUrl.textContent = base === ''
-                ? 'Se completará al guardar un slug.'
-                : base + '/' + (slugInput.value || '…');
+            publicUrl.textContent = projectedArticlePath(entryIdentity, slugInput.value);
         }
 
         if (context.inspectorRoot) {

@@ -1,0 +1,11 @@
+<div class="moduleBirthCategory01" id="{id}" data-birth-category data-birth-config="{configuration}">
+    <p class="moduleBirthCategory01-season"><span data-lang-format="text" data-lang="{prefix}season">{season-text}</span> <span>{season}</span></p>
+    <p id="{id}-hint" data-lang-format="text" data-lang="{prefix}hint">{hint-text}</p>
+    <div class="moduleBirthCategory01-controls"{inline-controls-group}>
+        <label for="{id}-date" data-lang-format="text" data-lang="{prefix}label">{label-text}</label>
+        <input id="{id}-date" type="date" max="{today}" aria-describedby="{id}-hint {id}-status" data-birth-date autocomplete="off" disabled>
+        <button type="button" data-birth-all data-lang-format="text" data-lang="{prefix}all" hidden>{all-text}</button>
+    </div>
+    <p id="{id}-status" class="moduleBirthCategory01-status" role="status" aria-live="polite" aria-atomic="true"{inline-status-group}><span data-birth-message="missing" data-lang-format="text" data-lang="{prefix}missing">{missing-text}</span><span data-birth-message="invalid" data-lang-format="text" data-lang="{prefix}invalid" hidden>{invalid-text}</span><span data-birth-message="unmatched" data-lang-format="text" data-lang="{prefix}unmatched" hidden>{unmatched-text}</span><span data-birth-message="matched" data-lang-format="text" data-lang="{prefix}matched" hidden>{matched-text}</span></p>
+    <div class="moduleBirthCategory01-categories">{cards}</div>
+</div>

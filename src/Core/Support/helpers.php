@@ -3,6 +3,8 @@
 namespace App\Core\Support {
 
 use App\Core\Environment\DevelopmentServerOrigin;
+use App\Core\Routing\LocalizedRouteMap;
+use App\Core\Routing\PublicUrlPolicy;
 use App\Core\Routing\ShowroomCategoryRoute;
 use DateTime;
 use Exception;
@@ -70,17 +72,24 @@ function homePath(string $lang): string
 {
     $defaultLang    = $_ENV['LANG_DEFAULT'] ?? 'es';
     $esSimplificado = $_ENV['ES_SIMPLIFICADO'] ?? '0';
+    $publicUrlPolicy = new PublicUrlPolicy($_ENV);
     $normalizedLang = trim($lang, '/');
 
     if ($normalizedLang === '') {
         $normalizedLang = $defaultLang;
     }
 
-    if ($esSimplificado === '1' && $normalizedLang === $defaultLang) {
+    if (
+        ($esSimplificado === '1' || $publicUrlPolicy->omitsDefaultLanguagePrefix())
+        && $normalizedLang === $defaultLang
+    ) {
         return '/';
     }
 
-    return '/' . $normalizedLang;
+    $path = '/' . $normalizedLang;
+    return $publicUrlPolicy->isExplicit()
+        ? $publicUrlPolicy->normalizePath($path)
+        : $path;
 }
 
 
@@ -143,6 +152,13 @@ function resolve_localized_href(?string $href, array $options = []): string
     $leadingSlash = $options['leading_slash'] ?? true;
     $baseUrl      = $options['base']          ?? ($_ENV['RAIZ'] ?? '');
     $langValue    = $options['lang']          ?? ($GLOBALS['lang'] ?? null);
+    $publicUrlPolicy = new PublicUrlPolicy($_ENV);
+    if (
+        $publicUrlPolicy->omitsDefaultLanguagePrefix()
+        && $langValue === ($_ENV['LANG_DEFAULT'] ?? 'es')
+    ) {
+        $includeLang = false;
+    }
 
     if ($value === '') {
         $langSegment = '';
@@ -195,6 +211,9 @@ function resolve_localized_href(?string $href, array $options = []): string
     }
 
     $joined = implode('/', $segments);
+    if ($publicUrlPolicy->isExplicit() && $joined !== '') {
+        $joined = $publicUrlPolicy->normalizeHref($joined);
+    }
 
     if ($absolute) {
         $base = rtrim((string) $baseUrl, '/');
@@ -465,6 +484,13 @@ function getMatchRouteByLang($route, $lang){
     foreach ($arrayRoutes as $langSelected => $options_routes) {
         $routeIndex = array_search($route, array_keys($options_routes), true);
         if ($routeIndex !== false) {
+            if (isset($options_routes[$route]['translation_key'])) {
+                return LocalizedRouteMap::equivalents(
+                    (string) $langSelected,
+                    (string) $route,
+                    $arrayRoutes
+                )[(string) $lang] ?? null;
+            }
             $routes_for_lang = isset($arrayRoutes[$lang]) ? array_keys($arrayRoutes[$lang]) : null;
             $route_lang = $routes_for_lang[$routeIndex] ?? null;
             return $route_lang;
@@ -489,13 +515,23 @@ function getMatchRouteByLang($route, $lang){
             return null;
         }
 
-        $targetParent = array_keys($targetRoutes)[$parentIndex] ?? null;
+        $targetParent = isset($options_routes[$parentRoute]['translation_key'])
+            ? (LocalizedRouteMap::equivalents(
+                (string) $langSelected,
+                $parentRoute,
+                $arrayRoutes
+            )[(string) $lang] ?? null)
+            : (array_keys($targetRoutes)[$parentIndex] ?? null);
         $category = $showroomRoute['showroom_category'] ?? null;
         if (!is_string($targetParent) || !is_string($category)) {
             return null;
         }
 
         $localizedRoute = rtrim($targetParent, '/') . '/' . $category;
+        $publicUrlPolicy = new PublicUrlPolicy($_ENV);
+        if ($publicUrlPolicy->isExplicit()) {
+            $localizedRoute = $publicUrlPolicy->normalizePath($localizedRoute);
+        }
         if (
             ShowroomCategoryRoute::resolve($localizedRoute, $targetRoutes)
                 === null
@@ -535,19 +571,19 @@ function hreflangAlternates(string $lang, string $url): string
 
     /* 4. Generamos links alternates para todos los idiomas --------- */
     $links = [];
-    foreach ($arrayRutasGet as $langCode => $routes) {
-        $keys = array_keys($routes);
-        if (isset($keys[$indice])) {            // homóloga por posición
+    foreach (LocalizedRouteMap::equivalents($lang, $url, $arrayRutasGet) as $langCode => $path) {
             $links[] = '<link rel="alternate" hreflang="' . $langCode .
-                       '" href="' . $raiz . $keys[$indice] . '">';
-        }
+                       '" href="' . $raiz . $path . '">';
     }
 
     /* 5. Etiqueta x-default → versión ES de ESTA página */
     $defaultLang = $_ENV['LANG_DEFAULT'];
     $defaultHref = $raiz . $url;               // fallback: canonical actual
 
-    if ($contentKey && isset($arrayRutasGet[$defaultLang])) {
+    $explicitAlternates = LocalizedRouteMap::equivalents($lang, $url, $arrayRutasGet);
+    if (isset($arrayRutasGet[$lang][$url]['translation_key'])) {
+        $defaultHref = $raiz . ($explicitAlternates[$defaultLang] ?? $url);
+    } elseif ($contentKey && isset($arrayRutasGet[$defaultLang])) {
         foreach ($arrayRutasGet[$defaultLang] as $esUrl => $meta) {
             if (($meta['content'] ?? null) === $contentKey) {
                 $defaultHref = $raiz . $esUrl;
@@ -597,22 +633,13 @@ function schemaWebPageAccessibility(
     global $arrayRutasGet;
     $alternates = [];
 
-    $localizedRoutes = is_array($arrayRutasGet[$lang] ?? null)
-        ? $arrayRutasGet[$lang]
-        : [];
-    $indice = array_search($url, array_keys($localizedRoutes), true);
-    if ($indice !== false) {
-        foreach ($arrayRutasGet as $langCode => $routes) {
-            $keys = array_keys($routes);
-            if (isset($keys[$indice])) {
+    foreach (LocalizedRouteMap::equivalents($lang, $url, $arrayRutasGet) as $langCode => $path) {
                 $alternates[] = [
                     '@type'     => 'WebPage',
-                    '@id'       => $raiz . $keys[$indice],
-                    'url'       => $raiz . $keys[$indice],
+                    '@id'       => $raiz . $path,
+                    'url'       => $raiz . $path,
                     'inLanguage'=> $langCode
                 ];
-            }
-        }
     }
     if ( $alternates ) {
         $schema['hasPart'] = $alternates;   // vincula las variantes lingüísticas
@@ -689,7 +716,7 @@ function generarSitemapMultilingue(array $rutas, string $outputDir): void
                 continue;
             }
 
-            $contentKey = $meta['content'] ?? null;
+            $contentKey = $meta['translation_key'] ?? ($meta['content'] ?? null);
             if (!$contentKey) {
                 continue; // rutas técnicas (descargas, etc.)
             }
@@ -721,7 +748,7 @@ function generarSitemapMultilingue(array $rutas, string $outputDir): void
             continue;
         }
 
-        $contentKey = $meta['content'] ?? null;
+        $contentKey = $meta['translation_key'] ?? ($meta['content'] ?? null);
         if (!$contentKey || !isset($mapaContenido[$contentKey])) {
             continue;
         }
@@ -794,6 +821,11 @@ function generarSitemapMultilingue(array $rutas, string $outputDir): void
 
 function shouldExcludeFromSitemap(string $url, array $meta): bool
 {
+    // Router patterns are declarations, never concrete crawlable locations.
+    if (str_contains($url, '{') || str_contains($url, '}')) {
+        return true;
+    }
+
     if (($meta['sitemap'] ?? true) === false) {
         return true;
     }

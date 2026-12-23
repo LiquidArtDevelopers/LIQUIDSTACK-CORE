@@ -24,6 +24,15 @@ use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMediaNavigationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMediaRouteProvider;
 use App\Core\Modules\WebAdmin\WebAdminRouteProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarRouteProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarPublicRouteProvider;
+use App\Core\Modules\WebAdmin\WebAdminFormsRouteProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarNavigationProvider;
+use App\Core\Modules\WebAdmin\WebAdminFormsNavigationProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminFormsMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarEndMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarMediaUsageModuleProvider;
 use App\Core\WebAdmin\Media\Usage\MediaUsageModuleProviderInterface;
 use App\Core\WebAdmin\Media\Usage\MediaUsageProviderRegistryFactory;
 use App\Core\WebAdmin\Media\Usage\MediaUsageStatus;
@@ -94,6 +103,8 @@ final class BlogCanonicalManifestIntegrationTest extends TestCase
                 'module' => 'webadmin',
                 'class' => WebAdminMediaRouteProvider::class,
             ],
+            ['module' => 'webadmin', 'class' => WebAdminCalendarRouteProvider::class],
+            ['module' => 'webadmin', 'class' => WebAdminFormsRouteProvider::class],
             [
                 'module' => 'blog',
                 'class' => BlogRouteProvider::class,
@@ -111,7 +122,9 @@ final class BlogCanonicalManifestIntegrationTest extends TestCase
                 'class' => BlogAnalyticsRouteProvider::class,
             ],
         ];
-        $publicRoutes = [[
+        $publicRoutes = [
+            ['module' => 'webadmin', 'class' => WebAdminCalendarPublicRouteProvider::class],
+            [
             'module' => 'blog',
             'class' => BlogPublicRouteProvider::class,
         ]];
@@ -120,6 +133,8 @@ final class BlogCanonicalManifestIntegrationTest extends TestCase
                 'module' => 'webadmin',
                 'class' => WebAdminMediaNavigationProvider::class,
             ],
+            ['module' => 'webadmin', 'class' => WebAdminCalendarNavigationProvider::class],
+            ['module' => 'webadmin', 'class' => WebAdminFormsNavigationProvider::class],
             [
                 'module' => 'blog',
                 'class' => BlogWebAdminNavigationProvider::class,
@@ -139,12 +154,17 @@ final class BlogCanonicalManifestIntegrationTest extends TestCase
                 'module' => 'webadmin',
                 'class' => WebAdminMigrationProvider::class,
             ],
+            ['module' => 'webadmin', 'class' => WebAdminCalendarMigrationProvider::class],
+            ['module' => 'webadmin', 'class' => WebAdminFormsMigrationProvider::class],
+            ['module' => 'webadmin', 'class' => WebAdminCalendarEndMigrationProvider::class],
             [
                 'module' => 'blog',
                 'class' => BlogMigrationProvider::class,
             ],
         ];
-        $services = [[
+        $services = [
+            ['module' => 'webadmin', 'class' => WebAdminCalendarMediaUsageModuleProvider::class],
+            [
             'module' => 'blog',
             'class' => BlogMediaUsageModuleProvider::class,
         ]];
@@ -152,7 +172,9 @@ final class BlogCanonicalManifestIntegrationTest extends TestCase
         self::assertSame($privateRoutes, $registry->routeProviders());
         self::assertSame($publicRoutes, $registry->publicRouteProviders());
         self::assertSame(
-            array_merge($privateRoutes, $publicRoutes),
+            // Calendar/Forms are intrinsic Admin features. Preserve manifest
+            // order while checking the public/private typed partition too.
+            array_merge(array_slice($privateRoutes, 0, 3), [$publicRoutes[0]], array_slice($privateRoutes, 3), [$publicRoutes[1]]),
             $registry->providers('routes')
         );
         self::assertSame(
@@ -247,6 +269,9 @@ final class BlogCanonicalManifestIntegrationTest extends TestCase
                 'provider' => WebAdminMigrationProvider::class,
                 'migration' => '0005_webadmin_media_quarantine',
             ],
+            ['module' => 'webadmin', 'provider' => WebAdminCalendarMigrationProvider::class, 'migration' => '0006_webadmin_calendar'],
+            ['module' => 'webadmin', 'provider' => WebAdminFormsMigrationProvider::class, 'migration' => '0007_webadmin_forms'],
+            ['module' => 'webadmin', 'provider' => WebAdminCalendarEndMigrationProvider::class, 'migration' => '0008_webadmin_calendar_end'],
             [
                 'module' => 'blog',
                 'provider' => BlogMigrationProvider::class,

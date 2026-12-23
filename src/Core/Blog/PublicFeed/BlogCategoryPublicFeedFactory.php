@@ -90,7 +90,8 @@ final class BlogCategoryPublicFeedFactory
 
             $config = $this->configLoader->load(
                 $projectRoot,
-                $context->languages()
+                $context->languages(),
+                $context->environment()
             );
             $scopes = $this->scopeFactory->create($registry, $projectRoot);
             $blogScope = $scopes->get('blog');

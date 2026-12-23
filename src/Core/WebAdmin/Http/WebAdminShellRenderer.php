@@ -53,8 +53,14 @@ final class WebAdminShellRenderer
             . '<button class="webadminShell-drawerClose" type="button" '
             . 'data-webadmin-sidebar-close>Cerrar men&uacute;</button>'
             . '<a class="webadminShell-brand" href="'
-            . $this->path($basePath, '') . '">LiquidStack</a>'
+            . $this->path($basePath, '') . '">'
+            . '<span class="webadminShell-brandMark">' . $this->icon('layers') . '</span>'
+            . '<span>LiquidStack<small>Administraci&oacute;n</small></span></a>'
+            . '<p class="webadminShell-workspaceLabel">Tu espacio de trabajo</p>'
             . $navigation . '</aside>'
+            . '<button class="webadminShell-backdrop" type="button" '
+            . 'data-webadmin-shell-backdrop aria-label="Cerrar panel" '
+            . 'tabindex="-1" hidden></button>'
             . '<div class="webadminShell-workspace">'
             . '<header class="webadminShell-topbar">'
             . '<button class="webadminShell-menuToggle" type="button" '
@@ -64,8 +70,10 @@ final class WebAdminShellRenderer
             . 'data-webadmin-toggle-icon aria-hidden="true">&lsaquo;</span>'
             . '<span class="webadminShell-visuallyHidden" '
             . 'data-webadmin-toggle-label>Cerrar men&uacute;</span></button>'
+            . '<div class="webadminShell-heading">'
+            . '<p class="webadminShell-eyebrow">Panel de gesti&oacute;n</p>'
             . '<p class="webadminShell-pageTitle">'
-            . $this->escape($title, false) . '</p>'
+            . $this->escape($title, false) . '</p></div>'
             . $inspectorToggle . $logout . '</header>'
             . '<div class="' . $layoutClass . '">'
             . '<main class="webadminShell-main" id="webadmin-main">'
@@ -82,19 +90,21 @@ final class WebAdminShellRenderer
     private function navigation(WebAdminShellContext $context): string
     {
         $activeSuffix = $this->activeNavigationSuffix($context);
-        $items = $this->navigationLink(
+        $groups = ['workspace' => [
+            'label' => 'Espacio de trabajo',
+            'items' => $this->navigationLink(
             $context,
             '',
             'Resumen',
             $activeSuffix
-        );
+        )]];
         if ($context->showUsersLink()) {
-            $items .= $this->navigationLink(
+            $groups['people'] = ['label' => 'Personas', 'items' => $this->navigationLink(
                 $context,
                 '/users',
                 'Editores',
                 $activeSuffix
-            );
+            )];
         }
         foreach ($context->moduleNavigation() as $item) {
             // Built-in authentication and user-management routes are never
@@ -102,19 +112,40 @@ final class WebAdminShellRenderer
             if ($this->isReservedSuffix($item->suffix())) {
                 continue;
             }
-            $items .= $this->navigationLink(
+            [$key, $label] = $this->navigationGroup($item->suffix(), $item->module());
+            $groups[$key] ??= ['label' => $label, 'items' => ''];
+            $groups[$key]['items'] .= $this->navigationLink(
                 $context,
                 $item->suffix(),
                 $item->label(),
                 $activeSuffix
             );
         }
-        $items .= '<li><a class="webadminShell-navLink" href="/">'
-            . 'Ir a la web</a></li>';
+        $html = '<nav class="webadminShell-nav" aria-label="Administraci&oacute;n">';
+        foreach (['workspace', 'publishing', 'calendar', 'commerce', 'people', 'tools', 'settings'] as $key) {
+            if (!isset($groups[$key])) continue;
+            $html .= '<div class="webadminShell-navGroup">'
+                . '<p class="webadminShell-navGroupLabel" id="webadmin-nav-' . $key . '">'
+                . $groups[$key]['label'] . '</p>'
+                . '<ul class="webadminShell-navList" aria-labelledby="webadmin-nav-' . $key . '">'
+                . $groups[$key]['items'] . '</ul></div>';
+        }
+        return $html . '<div class="webadminShell-navFooter">'
+            . '<a class="webadminShell-navLink" href="/">'
+            . $this->icon('external') . '<span>Ir a la web</span></a>'
+            . '<p>Organiza, crea y publica desde un mismo lugar.</p></div></nav>';
+    }
 
-        return '<nav class="webadminShell-nav" '
-            . 'aria-label="Administraci&oacute;n"><ul '
-            . 'class="webadminShell-navList">' . $items . '</ul></nav>';
+    /** @return array{string,string} */
+    private function navigationGroup(string $suffix, string $module): array
+    {
+        if ($suffix === '/calendar' || str_starts_with($suffix, '/calendar/')) return ['calendar', 'Calendario'];
+        if ($module === 'blog' || str_starts_with($suffix, '/blog')) return ['publishing', 'Publicaci&oacute;n'];
+        if ($module === 'commerce') return ['commerce', 'Comercio'];
+        if ($module === 'accounts') return ['people', 'Personas'];
+        if (in_array($suffix, ['/media', '/forms'], true) || str_starts_with($suffix, '/forms/')) return ['tools', 'Herramientas'];
+        if (in_array($suffix, ['/profile', '/editor-preferences'], true) || str_starts_with($suffix, '/settings')) return ['settings', 'Configuraci&oacute;n'];
+        return ['tools', 'Herramientas'];
     }
 
     private function navigationLink(
@@ -129,7 +160,53 @@ final class WebAdminShellRenderer
 
         return '<li><a class="webadminShell-navLink" href="'
             . $this->path($context->basePath(), $suffix) . '"'
-            . $current . '>' . $this->escape($label, false) . '</a></li>';
+            . $current
+            . (substr_count($suffix, '/') > 1 ? ' data-webadmin-nav-depth="1"' : '')
+            . '>' . $this->navigationIcon($suffix)
+            . '<span>' . $this->escape($label, false) . '</span></a></li>';
+    }
+
+    private function navigationIcon(string $suffix): string
+    {
+        $icon = match (true) {
+            $suffix === '' => 'dashboard',
+            str_contains($suffix, '/categories'), str_contains($suffix, '/tags') => 'tag',
+            str_contains($suffix, '/venues') => 'pin',
+            str_contains($suffix, '/organizers') => 'people',
+            str_starts_with($suffix, '/calendar') => 'calendar',
+            str_starts_with($suffix, '/blog') => 'article',
+            str_starts_with($suffix, '/media') => 'image',
+            str_starts_with($suffix, '/forms') => 'form',
+            str_starts_with($suffix, '/users'), str_starts_with($suffix, '/accounts') => 'people',
+            str_starts_with($suffix, '/commerce') => 'bag',
+            str_starts_with($suffix, '/profile') => 'profile',
+            default => 'settings',
+        };
+        return $this->icon($icon);
+    }
+
+    /** Code-owned decorative paths; no request or module-supplied SVG. */
+    private function icon(string $name): string
+    {
+        $paths = match ($name) {
+            'dashboard' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+            'article' => '<path d="M8 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M9 7h6M9 11h6M9 15h4M3 3h2v13"/>',
+            'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2m-8 3h2"/>',
+            'image' => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+            'form' => '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6m-6 5h6m-6 5h3"/>',
+            'tag' => '<path d="m20 13-7 7a2 2 0 0 1-3 0l-7-7V3h10l7 7a2 2 0 0 1 0 3Z"/><circle cx="7.5" cy="7.5" r=".7"/>',
+            'pin' => '<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+            'people' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.9M16 3a4 4 0 0 1 0 8"/><circle cx="9" cy="7" r="4"/>',
+            'profile' => '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>',
+            'bag' => '<path d="M5 7h14l2 14H3L5 7Zm3 0V6a4 4 0 0 1 8 0v1"/>',
+            'external' => '<path d="M14 3h7v7m0-7L10 14M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
+            'logout' => '<path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4m7-14 5 5-5 5M21 12H9"/>',
+            'layers' => '<path d="m12 3 10 5-10 5L2 8l10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5"/>',
+            default => '<path d="m12 3 2 3 4-1 1 4 3 3-3 3-1 4-4-1-2 3-2-3-4 1-1-4-3-3 3-3 1-4 4 1 2-3Z"/><circle cx="12" cy="12" r="3"/>',
+        };
+        return '<svg class="webadminShell-navIcon" viewBox="0 0 24 24" fill="none" '
+            . 'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
+            . 'stroke-linejoin="round" aria-hidden="true" focusable="false">' . $paths . '</svg>';
     }
 
     private function logout(WebAdminShellContext $context): string
@@ -143,7 +220,9 @@ final class WebAdminShellRenderer
             . $this->path($context->basePath(), '/logout') . '">'
             . '<input type="hidden" name="csrf" value="'
             . $this->escape($csrf) . '">'
-            . '<button type="submit">Cerrar sesi&oacute;n</button></form>';
+            . '<button type="submit" aria-label="Cerrar sesi&oacute;n">'
+            . $this->icon('logout') . '<span class="webadminShell-logoutLabel">'
+            . 'Cerrar sesi&oacute;n</span></button></form>';
     }
 
     private function activeNavigationSuffix(

@@ -10,19 +10,24 @@ use App\Core\Blog\PublicFeed\BlogPublicCardTag;
 use App\Core\Blog\PublicFeed\BlogPublicCardTaxonomyBatch;
 use Throwable;
 
-/** Neutral, link-free taxonomy projection shared by public article shells. */
+/** Neutral taxonomy projection; local archive links are explicitly opt-in. */
 final class BlogPublicArticleTaxonomyRenderer
 {
-    /** @param array{categories?:string,tags?:string} $labels */
+    /**
+     * @param array{categories?:string,tags?:string} $labels
+     * @param array{categories?:array<string,string>,tags?:array<string,string>} $links
+     */
     public function render(
         BlogPublicArticleViewModel $article,
-        array $labels = []
+        array $labels = [],
+        array $links = []
     ): string {
         return $this->renderProjection(
             $article->locale(),
             $article->categories(),
             $article->tags(),
-            $labels
+            $labels,
+            $links
         );
     }
 
@@ -30,12 +35,14 @@ final class BlogPublicArticleTaxonomyRenderer
      * @param list<array{locale:string,slug:string,name:string}> $categories
      * @param list<array{locale:string,slug:string,name:string}> $tags
      * @param array{categories?:string,tags?:string} $labels
+     * @param array{categories?:array<string,string>,tags?:array<string,string>} $links
      */
     public function renderProjection(
         string $locale,
         array $categories,
         array $tags,
-        array $labels = []
+        array $labels = [],
+        array $links = []
     ): string {
         $categories = $this->normalizeTerms($categories, $locale, false);
         $tags = $this->normalizeTerms($tags, $locale, true);
@@ -70,9 +77,17 @@ final class BlogPublicArticleTaxonomyRenderer
                 . $this->escape($labels[$kind]) . '</span>'
                 . '<ul class="blogPublicArticleTaxonomies__list">';
             foreach ($terms as $term) {
+                $groupLinks = $links[$kind] ?? [];
+                $path = is_array($groupLinks)
+                    ? ($groupLinks[$term['slug']] ?? null)
+                    : null;
+                $name = $this->escape($term['name']);
+                $content = $this->isSafeLocalPath($path)
+                    ? '<a dir="auto" href="' . $this->escape($path)
+                        . '">' . $name . '</a>'
+                    : '<span dir="auto">' . $name . '</span>';
                 $html .= '<li class="blogPublicArticleTaxonomies__item">'
-                    . '<span dir="auto">' . $this->escape($term['name'])
-                    . '</span></li>';
+                    . $content . '</li>';
             }
             $html .= '</ul></div>';
         }
@@ -139,6 +154,18 @@ final class BlogPublicArticleTaxonomyRenderer
         );
 
         return $normalized;
+    }
+
+    /** Reject schemes, network paths, encoded traversal and attribute payloads. */
+    private function isSafeLocalPath(mixed $path): bool
+    {
+        return is_string($path)
+            && strlen($path) <= 2048
+            && preg_match(
+                '#\A/(?:[a-zA-Z0-9][a-zA-Z0-9._~-]*'
+                    . '(?:/[a-zA-Z0-9][a-zA-Z0-9._~-]*)*/?)?\z#D',
+                $path
+            ) === 1;
     }
 
     private function escape(string $value): string

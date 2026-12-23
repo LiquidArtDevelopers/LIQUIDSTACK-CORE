@@ -21,6 +21,7 @@ class UrlResolver
 
         $multiLang      = trim((string) ($env['MULTILANG'] ?? '0'));
         $esSimplificado = trim((string) ($env['ES_SIMPLIFICADO'] ?? '0'));
+        $publicUrlPolicy = new PublicUrlPolicy($env);
 
         $lang = null;
         if (
@@ -62,14 +63,19 @@ class UrlResolver
             $queryString = '';
         }
 
-        $urlWithQuery = $url;
-        if ($queryString !== '') {
-            $urlWithQuery .= '?' . $queryString;
-        }
-
         $urlLang = null;
 
-        if ($multiLang === '1') {
+        if ($multiLang === '1' && $publicUrlPolicy->omitsDefaultLanguagePrefix()) {
+            // An unprefixed public path explicitly belongs to the default
+            // locale, independent of optional cookies or browser preference.
+            $segments = explode('/', ltrim($url, '/'));
+            $candidate = strtolower($segments[0] ?? '');
+            $urlLang = in_array($candidate, $langs, true)
+                ? $candidate
+                : $defaultLang;
+            $lang = $urlLang;
+            $url = $publicUrlPolicy->omitDefaultPrefix($url, $defaultLang);
+        } elseif ($multiLang === '1') {
             if ($url === '/') {
                 if ($esSimplificado !== '1') {
                     $redirectLang = in_array($lang, $langs, true) ? $lang : $defaultLang;
@@ -101,6 +107,24 @@ class UrlResolver
                 header('Location: /');
                 exit;
             }
+        }
+
+        if ($publicUrlPolicy->isExplicit()) {
+            $url = $publicUrlPolicy->normalizePath($url);
+            $method = strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET'));
+            if ($path !== $url && in_array($method, ['GET', 'HEAD'], true)) {
+                $location = $publicUrlPolicy->redirectLocation($url, $queryString);
+                if ($location !== null) {
+                    header('HTTP/1.1 301 Moved Permanently');
+                    header('Location: ' . $location);
+                    exit;
+                }
+            }
+        }
+
+        $urlWithQuery = $url;
+        if ($queryString !== '') {
+            $urlWithQuery .= '?' . $queryString;
         }
 
         return new UrlContext($langs, $lang, $url, $urlWithQuery, $urlLang);

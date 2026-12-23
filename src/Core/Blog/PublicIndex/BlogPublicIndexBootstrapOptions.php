@@ -18,7 +18,8 @@ final class BlogPublicIndexBootstrapOptions
     public function __construct(
         private readonly ?BlogPublicIndexPreviewSourceInterface $preview,
         private readonly BlogPublicShellSecurityPolicyInterface
-            $securityPolicy
+            $securityPolicy,
+        private readonly bool $privateCache = false
     ) {
     }
 
@@ -46,7 +47,7 @@ final class BlogPublicIndexBootstrapOptions
             $defaultSecurityPolicy
                 ?? new BlogPublicIndexDefaultSecurityPolicy()
         );
-        $defaults = self::defaults($sharedSecurity->securityPolicy());
+        $defaults = new self(null, $sharedSecurity->securityPolicy(), $sharedSecurity->privateCache());
         $path = $root . '/' . self::PROJECT_FILE;
         if (!file_exists($path) && !is_link($path)) {
             return $defaults;
@@ -150,7 +151,7 @@ final class BlogPublicIndexBootstrapOptions
             }
         }
 
-        return new self($preview, $security);
+        return new self($preview, $security, $sharedSecurity->privateCache());
     }
 
     public function preview(): ?BlogPublicIndexPreviewSourceInterface
@@ -161,5 +162,10 @@ final class BlogPublicIndexBootstrapOptions
     public function securityPolicy(): BlogPublicShellSecurityPolicyInterface
     {
         return $this->securityPolicy;
+    }
+
+    public function privateCache(): bool
+    {
+        return $this->privateCache;
     }
 }

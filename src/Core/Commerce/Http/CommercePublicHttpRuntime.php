@@ -39,6 +39,24 @@ final class CommercePublicHttpRuntime
         return $this->catalog;
     }
 
+    public function resolvePublicPath(string $path, string $locale): ?\App\Core\Commerce\ProductPathResolution
+    {
+        $matched = null;
+        foreach ($this->config->storageLookupPaths($path, $locale) as $lookupPath) {
+            $resolution = $this->catalog->resolvePublicPath($lookupPath, $locale, $this->config->defaultLocale());
+            if ($resolution !== null) {
+                if ($matched !== null && (
+                    $matched->product()->publicId() !== $resolution->product()->publicId()
+                    || $this->config->publicUrlPath($matched->currentPath()) !== $this->config->publicUrlPath($resolution->currentPath())
+                )) {
+                    throw new CommercePublicHttpRuntimeException('commerce.public_path_policy_collision');
+                }
+                $matched ??= $resolution;
+            }
+        }
+        return $matched;
+    }
+
     public function origin(): string
     {
         return $this->origin;
@@ -136,6 +154,6 @@ final class CommercePublicHttpRuntime
             );
         }
 
-        return rtrim($this->origin, '/') . $path;
+        return rtrim($this->origin, '/') . $this->config->publicUrlPath($path);
     }
 }

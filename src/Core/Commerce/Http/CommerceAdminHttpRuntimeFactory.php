@@ -91,7 +91,7 @@ final class CommerceAdminHttpRuntimeFactory implements CommerceAdminHttpRuntimeF
                 );
             }
             $languages = $context->languages();
-            $commerceConfig = $this->commerceConfigLoader->load($root, $languages);
+            $commerceConfig = $this->commerceConfigLoader->load($root, $languages, $context->environment());
             $canonicalWebAdmin = $this->webAdminConfigLoader->load(
                 $root,
                 $context->environment()

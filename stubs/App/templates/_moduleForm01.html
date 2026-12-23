@@ -1,0 +1,26 @@
+<div class="moduleForm01{modifier}" data-module-form="{configuration}" data-form-key="{key}" data-form-owner="{owner}" data-form-revision="{revision}" data-form-locale="{locale}">
+    <form id="{id}" action="{action}" method="post" novalidate aria-labelledby="{id}-legend" data-universal-form>
+        <input type="hidden" name="form_key" value="{key}">
+        <input type="hidden" name="lang" value="{locale}">
+        <input type="hidden" name="nonce" value="{nonce}">
+        <input type="hidden" name="csrf" value="{csrf}">
+        <fieldset class="moduleForm01-body"{disabled}>
+            <legend id="{id}-legend" class="moduleForm01-title">{title}</legend>
+            {intro}
+            <div class="moduleForm01-preview" data-form-preview role="status" aria-live="polite" hidden><p data-form-ui="review">{review}</p><dl data-form-preview-values></dl></div>
+            <div class="moduleForm01-fields">{fields}</div>
+            <div class="moduleForm01-information">{blocks}</div>
+            <div class="moduleForm01-validation">
+                <div class="moduleForm01-field moduleForm01-captcha">
+                    <label for="{id}-captcha"><span data-form-ui="captcha">{captcha}</span> <strong data-form-challenge>{challenge}</strong></label>
+                    <input id="{id}-captcha" name="captcha_answer" type="number" min="0" max="99" step="1" inputmode="numeric" autocomplete="off" aria-describedby="{id}-captcha_answer-error"{captcha-invalid} required>
+                    {captcha-error}
+                </div>
+                <div class="moduleForm01-honeypot" aria-hidden="true"><label for="{id}-website">Website</label><input id="{id}-website" name="website" type="text" tabindex="-1" autocomplete="off" value=""></div>
+                <button type="submit" data-form-submit>{submit}</button>
+                <span data-form-loading data-form-ui="sending" hidden>{sending}</span>
+            </div>
+        </fieldset>
+        <p class="moduleForm01-status" role="status" aria-live="polite" tabindex="-1" data-form-status data-status="{status}"{status-hidden}>{message}</p>
+    </form>
+</div>

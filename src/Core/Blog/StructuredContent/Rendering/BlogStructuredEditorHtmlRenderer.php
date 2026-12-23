@@ -6,6 +6,7 @@ namespace App\Core\Blog\StructuredContent\Rendering;
 
 use App\Core\Blog\BlogDraft;
 use App\Core\Blog\BlogPostVariant;
+use App\Core\Blog\Configuration\BlogConfig;
 use App\Core\Blog\Http\BlogLocalePresentation;
 use App\Core\Blog\StructuredContent\Document\BlogDocument;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentCodec;
@@ -119,7 +120,8 @@ final class BlogStructuredEditorHtmlRenderer
         bool $canAssignTags = false,
         array $tagOptions = [],
         int $tagWorkspaceVersion = 0,
-        bool $canViewTags = false
+        bool $canViewTags = false,
+        ?BlogConfig $urlConfig = null
     ): string {
         $basePath = $this->basePath($basePath);
         $this->assertCsrfPresentation($csrf);
@@ -157,11 +159,24 @@ final class BlogStructuredEditorHtmlRenderer
             'locale' => $variant->locale(),
         ]);
         $formId = 'blog-editor-form';
+        $publicationStatus = $this->publicationStatus($variant);
         $body = '<article class="blogEditor" '
             . 'aria-labelledby="blog-editor-title">'
-            . '<h1 id="blog-editor-title" '
-            . 'class="webadminShell-visuallyHidden">Editor visual del Blog'
-            . '</h1>'
+            . '<header class="blogEditor__workspaceHeader"><div>'
+            . '<p class="blogEditor__eyebrow">Blog</p>'
+            . '<h1 id="blog-editor-title">Editor de art&iacute;culos</h1>'
+            . '<p class="blogEditor__workspaceHelp">'
+            . ($readOnly
+                ? 'Consulta el contenido guardado y su vista previa.'
+                : 'Prepara el contenido, guarda tu trabajo y revisa la vista '
+                    . 'previa antes de publicar.')
+            . '</p></div><div class="blogEditor__workspaceContext">'
+            . $this->entryLocale($variant->locale())
+            . '<span class="blogEditor__publicationStatus" '
+            . 'data-blog-editor-publication-status="'
+            . $publicationStatus['value'] . '" data-blog-editor-form="'
+            . $formId . '">' . $publicationStatus['label'] . '</span>'
+            . '</div></header>'
             . ($readOnly
                 ? '<p role="status">Retira la variante antes de modificarla '
                     . 'o restaurar una revisi&oacute;n.</p>'
@@ -260,7 +275,8 @@ final class BlogStructuredEditorHtmlRenderer
             $canAssignTags,
             $tagOptions,
             $tagWorkspaceVersion,
-            $canViewTags
+            $canViewTags,
+            $urlConfig
         );
         $assets = new WebAdminPageAssets(
             array_merge([
@@ -385,7 +401,8 @@ final class BlogStructuredEditorHtmlRenderer
         bool $canAssignTags,
         array $tagOptions,
         int $tagWorkspaceVersion,
-        bool $canViewTags
+        bool $canViewTags,
+        ?BlogConfig $urlConfig
     ): string {
         return '<div class="blogEditor__inspector" data-blog-inspector '
             . 'data-blog-editor-form="' . $formId . '">'
@@ -409,7 +426,14 @@ final class BlogStructuredEditorHtmlRenderer
                 $variant,
                 $presentationDraft,
                 $publicPath,
-                $formId
+                $formId,
+                $urlConfig
+            )
+            . $this->metadata(
+                $presentationDraft,
+                $readOnly,
+                $formId,
+                $dummyCategoryAssigned
             )
             . ($canAssignCategories
                 ? $this->categoryAssignment(
@@ -432,12 +456,6 @@ final class BlogStructuredEditorHtmlRenderer
                     )
                     : $this->tagReadOnly($variant, $tagOptions))
                 : '')
-            . $this->metadata(
-                $presentationDraft,
-                $readOnly,
-                $formId,
-                $dummyCategoryAssigned
-            )
             . $this->templateControl($document, $readOnly, $formId)
             . $this->publicationControl(
                 $basePath,
@@ -452,8 +470,8 @@ final class BlogStructuredEditorHtmlRenderer
             . 'aria-labelledby="blog-editor-tab-block">'
             . '<h2 id="blog-editor-block-panel-title">Editar bloque</h2>'
             . '<div data-blog-block-inspector><p '
-            . 'class="blogEditor__inspectorEmpty">Selecciona una caja del '
-            . 'lienzo para configurarla.</p></div></section>'
+            . 'class="blogEditor__inspectorEmpty">Selecciona un bloque del '
+            . 'art&iacute;culo para editar su contenido y dise&ntilde;o.</p></div></section>'
             . '<section id="blog-editor-panel-seo" role="tabpanel" '
             . 'class="blogEditor__inspectorPanel" hidden '
             . 'data-blog-inspector-panel="seo" '
@@ -552,16 +570,22 @@ final class BlogStructuredEditorHtmlRenderer
         BlogPostVariant $variant,
         BlogDraft $draft,
         ?string $publicPath,
-        string $formId
+        string $formId,
+        ?BlogConfig $urlConfig
     ): string {
         $publicationStatus = $this->publicationStatus($variant);
         $path = $publicPath === null ? '' : rtrim($publicPath, '/');
         $slug = $draft->slug();
-        $url = $path === ''
+        $articlePath = $slug === null ? null : $urlConfig?->articlePath($variant->locale(), $slug);
+        $trailingSlash = str_ends_with($urlConfig?->publicIndexPath($variant->locale()) ?? '', '/');
+        $url = $articlePath ?? ($path === ''
             ? 'Se completará al guardar un slug.'
-            : $path . ($slug === null ? '/…' : '/' . $slug);
+            : $path . ($slug === null ? '/…' : '/' . $slug));
 
         return '<dl class="blogEditor__entryIdentity" data-blog-entry-identity '
+            . 'data-blog-public-slug="' . $this->escape($slug ?? '') . '" '
+            . 'data-blog-article-path="' . $this->escape($articlePath ?? '') . '" '
+            . 'data-blog-trailing-slash="' . ($trailingSlash ? '1' : '0') . '" '
             . 'data-blog-public-base="' . $this->escape($path) . '">'
             . '<div><dt>Idioma</dt>'
             . '<dd>' . $this->entryLocale($variant->locale())
@@ -893,11 +917,11 @@ final class BlogStructuredEditorHtmlRenderer
 
         return '<div class="blogEditor__metadata" '
             . 'aria-labelledby="blog-editor-metadata-title">'
-            . '<h3 id="blog-editor-metadata-title">Contenido y metadatos</h3>'
+            . '<h3 id="blog-editor-metadata-title">Informaci&oacute;n del art&iacute;culo</h3>'
             . '<p id="blog-editor-h1-help">El H1 pertenece al art&iacute;culo '
             . 'y nunca forma parte de sus bloques.</p><div '
             . 'class="blogEditor__metadataGrid">'
-            . '<div><label for="blog-editor-h1">H1</label><input '
+            . '<div><label for="blog-editor-h1">T&iacute;tulo del art&iacute;culo (H1)</label><input '
             . 'id="blog-editor-h1" name="h1" type="text"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="h1"'
             . ' value="'
@@ -910,7 +934,7 @@ final class BlogStructuredEditorHtmlRenderer
                 BlogDraft::MAX_H1_BYTES,
                 'Recomendaci&oacute;n SEO orientativa: 20&ndash;80 caracteres.'
             ) . '</div>'
-            . '<div><label for="blog-editor-slug">Slug</label><input '
+            . '<div><label for="blog-editor-slug">Direcci&oacute;n del art&iacute;culo</label><input '
             . 'id="blog-editor-slug" name="slug" type="text"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="slug"'
             . ' pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="'
@@ -923,7 +947,7 @@ final class BlogStructuredEditorHtmlRenderer
                 BlogDraft::MAX_SLUG_BYTES,
                 'Recomendaci&oacute;n SEO orientativa: hasta 75 caracteres.'
             ) . '</div>'
-            . '<div><label for="blog-editor-seo-title">Title SEO</label>'
+            . '<div><label for="blog-editor-seo-title">T&iacute;tulo en buscadores</label>'
             . '<input id="blog-editor-seo-title" name="seo_title" '
             . 'type="text"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="seo_title"'
@@ -936,7 +960,7 @@ final class BlogStructuredEditorHtmlRenderer
                 BlogDraft::MAX_SEO_TITLE_BYTES,
                 'Recomendaci&oacute;n SEO orientativa: 30&ndash;65 caracteres.'
             ) . '</div>'
-            . '<div><label for="blog-editor-description">Meta description</label>'
+            . '<div><label for="blog-editor-description">Descripci&oacute;n en buscadores</label>'
             . '<textarea id="blog-editor-description" '
             . 'name="meta_description"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="meta_description"'
@@ -999,8 +1023,9 @@ final class BlogStructuredEditorHtmlRenderer
         return '<p id="' . $id . '" class="blogEditor__fieldFeedback" '
             . 'data-blog-field-feedback="' . $field . '" '
             . 'data-blog-technical-limit="' . $limit . '" '
-            . 'aria-live="polite">L&iacute;mite t&eacute;cnico: ' . $limit
-            . ' bytes.' . ($advice === '' ? '' : ' ' . $advice) . '</p>';
+            . 'aria-live="polite">' . ($advice === ''
+                ? 'Este texto acompa&ntilde;a al art&iacute;culo en sus listados.'
+                : $advice) . '</p>';
     }
 
     /** @param list<BlogEditorMediaOption> $mediaOptions */

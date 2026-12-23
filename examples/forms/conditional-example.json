@@ -1,0 +1,558 @@
+{
+    "schema_version": 1,
+    "key": "conditional_example",
+    "revision": 1,
+    "action": "showroom_preview",
+    "locales": [
+        "es",
+        "eu",
+        "en"
+    ],
+    "timezone": "Europe/Madrid",
+    "fields": [
+        {
+            "id": "name",
+            "type": "text",
+            "required": true,
+            "derived": false,
+            "max_length": 160,
+            "autocomplete": "name",
+            "options": []
+        },
+        {
+            "id": "email",
+            "type": "email",
+            "required": true,
+            "derived": false,
+            "max_length": 254,
+            "autocomplete": "email",
+            "options": []
+        },
+        {
+            "id": "birth_date",
+            "type": "date",
+            "required": true,
+            "derived": false,
+            "max_length": 500,
+            "autocomplete": "off",
+            "options": [],
+            "past_only": true,
+            "date_range": {
+                "mode": "calendar_birth_age",
+                "min": 0,
+                "max": 100
+            }
+        },
+        {
+            "id": "sex",
+            "type": "select",
+            "required": true,
+            "derived": false,
+            "max_length": 500,
+            "autocomplete": "off",
+            "options": [
+                {
+                    "id": "female",
+                    "disabled": false
+                },
+                {
+                    "id": "male",
+                    "disabled": false
+                },
+                {
+                    "id": "other",
+                    "disabled": false
+                }
+            ]
+        },
+        {
+            "id": "level",
+            "type": "radio",
+            "required": true,
+            "derived": false,
+            "max_length": 500,
+            "autocomplete": "off",
+            "options": [
+                {
+                    "id": "beginner",
+                    "disabled": false
+                },
+                {
+                    "id": "experienced",
+                    "disabled": false
+                }
+            ]
+        },
+        {
+            "id": "category_id",
+            "type": "select",
+            "required": true,
+            "derived": false,
+            "max_length": 500,
+            "autocomplete": "off",
+            "options": [
+                {
+                    "id": "junior",
+                    "disabled": false
+                },
+                {
+                    "id": "open",
+                    "disabled": false
+                }
+            ]
+        },
+        {
+            "id": "schedule_id",
+            "type": "select",
+            "required": true,
+            "derived": false,
+            "max_length": 500,
+            "autocomplete": "off",
+            "options": [
+                {
+                    "id": "afternoon",
+                    "disabled": false
+                },
+                {
+                    "id": "evening",
+                    "disabled": false
+                }
+            ]
+        },
+        {
+            "id": "message",
+            "type": "textarea",
+            "required": true,
+            "derived": false,
+            "max_length": 4000,
+            "autocomplete": "off",
+            "options": []
+        },
+        {
+            "id": "privacy",
+            "type": "checkbox",
+            "required": true,
+            "derived": false,
+            "max_length": 500,
+            "autocomplete": "off",
+            "options": []
+        }
+    ],
+    "blocks": [
+        {
+            "id": "junior_info",
+            "type": "table"
+        },
+        {
+            "id": "open_info",
+            "type": "notice"
+        },
+        {
+            "id": "experienced_info",
+            "type": "text"
+        }
+    ],
+    "rule_sets": [
+        {
+            "id": "birth_categories",
+            "fallback": "show_all",
+            "rules": [
+                {
+                    "id": "junior",
+                    "when": {
+                        "field": "birth_date",
+                        "op": "birth_year_age",
+                        "min": 0,
+                        "max": 15
+                    },
+                    "show_fields": [],
+                    "show_blocks": [
+                        "junior_info"
+                    ],
+                    "allow_options": {
+                        "category_id": [
+                            "junior"
+                        ],
+                        "schedule_id": [
+                            "afternoon"
+                        ]
+                    },
+                    "required_fields": [],
+                    "set_values": {
+                        "category_id": "junior"
+                    }
+                },
+                {
+                    "id": "open",
+                    "when": {
+                        "field": "birth_date",
+                        "op": "birth_year_age",
+                        "min": 16,
+                        "max": null
+                    },
+                    "show_fields": [],
+                    "show_blocks": [
+                        "open_info"
+                    ],
+                    "allow_options": {
+                        "category_id": [
+                            "open"
+                        ],
+                        "schedule_id": [
+                            "evening"
+                        ]
+                    },
+                    "required_fields": [],
+                    "set_values": {
+                        "category_id": "open"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "level_information",
+            "fallback": "hide",
+            "rules": [
+                {
+                    "id": "experienced",
+                    "when": {
+                        "all": [
+                            {
+                                "field": "level",
+                                "op": "eq",
+                                "value": "experienced"
+                            },
+                            {
+                                "field": "sex",
+                                "op": "in",
+                                "values": [
+                                    "female",
+                                    "male",
+                                    "other"
+                                ]
+                            }
+                        ]
+                    },
+                    "show_fields": [],
+                    "show_blocks": [
+                        "experienced_info"
+                    ],
+                    "allow_options": [],
+                    "required_fields": [],
+                    "set_values": []
+                }
+            ]
+        }
+    ],
+    "copy": {
+        "es": {
+            "title": "Formulario condicional",
+            "intro": "Ejemplo de {year}. Usa datos ficticios. La prueba valida los campos sin enviar correos ni registrar inscripciones.",
+            "submit": "Probar formulario",
+            "success": "Validación completada. No se ha registrado ninguna inscripción.",
+            "fields": {
+                "name": {
+                    "label": "Nombre y apellidos",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "email": {
+                    "label": "Correo electrónico",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "birth_date": {
+                    "label": "Fecha de nacimiento",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "sex": {
+                    "label": "Sexo",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "female": "Femenino",
+                        "male": "Masculino",
+                        "other": "Otro / prefiero no indicarlo"
+                    }
+                },
+                "level": {
+                    "label": "Nivel",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "beginner": "Iniciación",
+                        "experienced": "Con experiencia"
+                    }
+                },
+                "category_id": {
+                    "label": "Categoría",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "junior": "Escuela",
+                        "open": "Abierta"
+                    }
+                },
+                "schedule_id": {
+                    "label": "Horario",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "afternoon": "17:00–18:30",
+                        "evening": "18:30–20:00"
+                    }
+                },
+                "message": {
+                    "label": "Mensaje",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "privacy": {
+                    "label": "Confirmo que estoy usando datos ficticios.",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                }
+            },
+            "blocks": {
+                "junior_info": {
+                    "title": "Escuela",
+                    "text": "Categoría hasta 15 años según año de nacimiento.",
+                    "columns": [
+                        "Modalidad",
+                        "Información"
+                    ],
+                    "rows": [
+                        [
+                            "Mensual",
+                            "Consulta las condiciones del curso."
+                        ]
+                    ]
+                },
+                "open_info": {
+                    "title": "Categoría abierta",
+                    "text": "Desde 16 años según año de nacimiento.",
+                    "columns": [],
+                    "rows": []
+                },
+                "experienced_info": {
+                    "title": "Con experiencia",
+                    "text": "Indica tu experiencia en el mensaje.",
+                    "columns": [],
+                    "rows": []
+                }
+            }
+        },
+        "eu": {
+            "title": "Baldintzapeko formularioa",
+            "intro": "{year}ko adibidea. Erabili fikziozko datuak. Probak eremuak egiaztatzen ditu, mezurik bidali edo izen-ematerik egin gabe.",
+            "submit": "Probatu formularioa",
+            "success": "Egiaztapena eginda. Ez da izen-ematerik egin.",
+            "fields": {
+                "name": {
+                    "label": "Izen-abizenak",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "email": {
+                    "label": "Helbide elektronikoa",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "birth_date": {
+                    "label": "Jaioteguna",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "sex": {
+                    "label": "Sexua",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "female": "Emakumea",
+                        "male": "Gizona",
+                        "other": "Beste bat / ez dut adierazi nahi"
+                    }
+                },
+                "level": {
+                    "label": "Maila",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "beginner": "Hastapena",
+                        "experienced": "Esperientziarekin"
+                    }
+                },
+                "category_id": {
+                    "label": "Kategoria",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "junior": "Eskola",
+                        "open": "Irekia"
+                    }
+                },
+                "schedule_id": {
+                    "label": "Ordutegia",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "afternoon": "17:00–18:30",
+                        "evening": "18:30–20:00"
+                    }
+                },
+                "message": {
+                    "label": "Mezua",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "privacy": {
+                    "label": "Fikziozko datuak erabiltzen ari naizela berresten dut.",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                }
+            },
+            "blocks": {
+                "junior_info": {
+                    "title": "Eskola",
+                    "text": "15 urte arteko kategoria, jaiotza-urtearen arabera.",
+                    "columns": [
+                        "Modalitatea",
+                        "Informazioa"
+                    ],
+                    "rows": [
+                        [
+                            "Hilekoa",
+                            "Kontsultatu ikastaroaren baldintzak."
+                        ]
+                    ]
+                },
+                "open_info": {
+                    "title": "Kategoria irekia",
+                    "text": "16 urtetik aurrera, jaiotza-urtearen arabera.",
+                    "columns": [],
+                    "rows": []
+                },
+                "experienced_info": {
+                    "title": "Esperientziarekin",
+                    "text": "Adierazi zure esperientzia mezuan.",
+                    "columns": [],
+                    "rows": []
+                }
+            }
+        },
+        "en": {
+            "title": "Conditional form",
+            "intro": "Sample for {year}. Use fictitious details. This test validates the fields without sending emails or registering participants.",
+            "submit": "Test form",
+            "success": "Validation complete. No registration has been made.",
+            "fields": {
+                "name": {
+                    "label": "Full name",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "email": {
+                    "label": "Email",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "birth_date": {
+                    "label": "Date of birth",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "sex": {
+                    "label": "Sex",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "female": "Female",
+                        "male": "Male",
+                        "other": "Other / Prefer not to say"
+                    }
+                },
+                "level": {
+                    "label": "Level",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "beginner": "Beginner",
+                        "experienced": "Experienced"
+                    }
+                },
+                "category_id": {
+                    "label": "Category",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "junior": "Junior",
+                        "open": "Open"
+                    }
+                },
+                "schedule_id": {
+                    "label": "Time",
+                    "help": "",
+                    "placeholder": "",
+                    "options": {
+                        "afternoon": "17:00–18:30",
+                        "evening": "18:30–20:00"
+                    }
+                },
+                "message": {
+                    "label": "Message",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                },
+                "privacy": {
+                    "label": "I confirm that I am using fictitious details.",
+                    "help": "",
+                    "placeholder": "",
+                    "options": []
+                }
+            },
+            "blocks": {
+                "junior_info": {
+                    "title": "Junior",
+                    "text": "Up to age 15 based on year of birth.",
+                    "columns": [
+                        "Frequency",
+                        "Details"
+                    ],
+                    "rows": [
+                        [
+                            "Monthly",
+                            "Check the course terms."
+                        ]
+                    ]
+                },
+                "open_info": {
+                    "title": "Open category",
+                    "text": "From age 16 based on year of birth.",
+                    "columns": [],
+                    "rows": []
+                },
+                "experienced_info": {
+                    "title": "Experienced",
+                    "text": "Tell us about your experience in the message.",
+                    "columns": [],
+                    "rows": []
+                }
+            }
+        }
+    }
+}

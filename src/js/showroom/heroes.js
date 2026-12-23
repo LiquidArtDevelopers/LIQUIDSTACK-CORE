@@ -1,4 +1,5 @@
 import '../../scss/showroom/heroes.scss';
+import initHeroSports01 from '../resources/_heroSports01.js';
 
 // IMPORTS POR RECURSO
 // Copia únicamente los imports de los héroes presentes en la vista.
@@ -12,7 +13,11 @@ import gsapParallax from '../resources/_gsapParallaxScroll.js';
 // HERO00 · PARALLAX: conserva este cleanup si copias el bloque con HMR.
 let parallaxCleanup = null;
 
+let heroSports01Cleanup = null;
+
 export default function initShowroomHeroes() {
+  heroSports01Cleanup?.();
+  heroSports01Cleanup = initHeroSports01();
   parallaxCleanup?.();
 
   // INICIALIZACIONES SIN CONFIGURACIÓN
@@ -47,5 +52,7 @@ if (import.meta.hot) {
     // HERO00 · PARALLAX — LIMPIEZA HMR (parte del bloque copiable).
     parallaxCleanup?.();
     parallaxCleanup = null;
+    heroSports01Cleanup?.();
+    heroSports01Cleanup = null;
   });
 }

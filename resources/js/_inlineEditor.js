@@ -1,4 +1,5 @@
 import configScss from "../../scss/_config.scss?raw";
+import { getInlineEditProvider, inlineProviderName } from './_inlineEditProviders.mjs';
 import {
   applyInlineResponsivePicture,
   resolveInlineBackgroundContainer,
@@ -200,23 +201,37 @@ const ensureStyles = () => {
   const style = document.createElement("style");
   style.id = STYLE_ID;
   style.textContent = `
-    .dev-inline-editor-backdrop {
-      position: fixed;
-      inset: 0;
+    .dev-inline-editor-backdrop::backdrop {
       background: rgba(17, 24, 39, 0.45);
       backdrop-filter: blur(2px);
+    }
+    .dev-inline-editor-backdrop[open] {
+      position: fixed;
+      inset: 0;
+      background: transparent;
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      margin: 0;
+      border: 0;
+      overscroll-behavior: contain;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 1.5rem;
-      z-index: 9999;
+      padding: clamp(.5rem, 3vmin, 1.5rem);
     }
     .dev-inline-editor-modal {
       background: #fff;
       background-image: none;
       color: #0f172a;
       width: min(480px, 100%);
-      max-height: calc(100vh - 3rem);
+      max-height: 100%;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      text-align: left;
       border-radius: 0.75rem;
       box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.45);
       overflow: hidden;
@@ -248,6 +263,7 @@ const ensureStyles = () => {
     .dev-inline-editor-body {
       padding: 1rem 1.5rem;
       overflow-y: auto;
+      overscroll-behavior: contain;
       flex: 1 1 auto;
     }
     .dev-inline-editor-div {
@@ -376,6 +392,7 @@ const ensureStyles = () => {
       border-top: 1px solid rgba(148, 163, 184, 0.35);
     }
     .dev-inline-editor-footer button {
+      min-height: 2.75rem;
       border-radius: 999px;
       border: none;
       padding: 0.55rem 1.3rem;
@@ -402,6 +419,26 @@ const ensureStyles = () => {
     .dev-inline-editor-footer button:active {
       transform: translateY(1px);
     }
+    .dev-inline-editor-modal :is(input, textarea, select, button) {
+      box-sizing: border-box;
+      max-width: 100%;
+      min-width: 0;
+    }
+    .dev-inline-editor-modal :is(button, select):focus-visible {
+      outline: 2px solid #1d4ed8;
+      outline-offset: 2px;
+    }
+    .dev-inline-editor-modal button:disabled { cursor: not-allowed; opacity: .7; }
+    .dev-inline-editor-form[aria-busy="true"] button { cursor: wait; }
+    .dev-inline-editor-toolbar button, .dev-inline-editor-toolbar select { min-height: 2.5rem; }
+    .dev-inline-editor-body .dev-inline-editor-div:only-of-type { padding-top: 0; }
+    @media (max-width: 32rem), (max-height: 30rem) {
+      .dev-inline-editor-modal :is(.dev-inline-editor-header, .dev-inline-editor-body, .dev-inline-editor-footer) {
+        padding: .75rem 1rem;
+      }
+      .dev-inline-editor-modal .dev-inline-editor-footer button { flex: 1; padding-inline: .5rem; }
+      .dev-inline-editor-field :is(input, textarea, select, button) { font-size: 1rem; min-height: 2.75rem; }
+    }
     .dev-inline-editor-error {
       margin: 0 0 1rem;
       padding: 0.75rem 0.95rem;
@@ -409,6 +446,17 @@ const ensureStyles = () => {
       background: rgba(248, 113, 113, 0.15);
       color: #b91c1c;
       font-size: 0.85rem;
+    }
+    .dev-inline-editor-media-preview { width: min(16rem, 100%); max-height: 12rem; object-fit: contain; }
+    .dev-inline-editor-media-host {
+      --ls-webadmin-text: #17202a; --ls-webadmin-surface-strong: #fff;
+      --ls-webadmin-border: #b8c2cc; --ls-webadmin-muted: #45556b;
+      --ls-webadmin-accent: #24658e; --ls-webadmin-accent-soft: #e9f5ff;
+      --ls-webadmin-focus: #24658e; --ls-webadmin-shadow: 0 1rem 3rem #0005;
+      font-family: system-ui, sans-serif; font-size: 1rem;
+    }
+    .dev-inline-editor-media-host button, .dev-inline-editor-media-host input {
+      font: inherit; min-height: 2.75rem; padding: .5rem .75rem;
     }
   `;
 
@@ -559,8 +607,13 @@ const parseInlineJsonObject = (element, attribute) => {
   }
 };
 
-const getInlineFieldMeta = (element) =>
-  parseInlineJsonObject(element, "data-inline-field-meta");
+const getInlineFieldMeta = (element) => {
+  const meta = parseInlineJsonObject(element, "data-inline-field-meta");
+  if (element?.getAttribute?.("data-lang-format") === "text") {
+    meta.text = {...(meta.text || {}), richText: false};
+  }
+  return meta;
+};
 
 const getInlineAttributeTargets = (element) =>
   parseInlineJsonObject(element, "data-inline-attribute-targets");
@@ -793,9 +846,13 @@ const applyValuesToElement = (element, rawValues, config) => {
   const values = normalizeForDom(rawValues);
   const origin = window.location.origin;
   const attributeTargets = getInlineAttributeTargets(element);
+  const fieldMeta = getInlineFieldMeta(element);
 
   Object.entries(values).forEach(([attribute, rawValue]) => {
-    const value = typeof rawValue === "string" ? rawValue : "";
+    // A derived attribute (for example decorative ALT) must keep the server's
+    // projection when another editable property of the same object is saved.
+    if (fieldMeta[attribute]?.readOnly === true) return;
+    const value = valueToString(rawValue);
     const mappedTarget = String(attributeTargets[attribute] ?? "");
 
     if (/^data-[a-z0-9-]+$/i.test(mappedTarget)) {
@@ -808,8 +865,14 @@ const applyValuesToElement = (element, rawValues, config) => {
     }
 
     switch (attribute) {
+      case "ariaLabel":
+        if (value) element.setAttribute("aria-label", value);
+        else element.removeAttribute("aria-label");
+        break;
       case "text":
-        element.innerHTML = value;
+        if (element.tagName === "A" && element.querySelector("[data-lang]")) break;
+        if (element.getAttribute("data-lang-format") === "text") element.textContent = value;
+        else element.innerHTML = value;
         break;
       case "content":
         if ("content" in element) {
@@ -818,6 +881,7 @@ const applyValuesToElement = (element, rawValues, config) => {
         element.setAttribute("content", value);
         break;
       case "href": {
+        if (!["A", "AREA", "LINK"].includes(element.tagName)) break;
         if (!element.hasAttribute("href")) {
           element.setAttribute("href", value);
           break;
@@ -866,6 +930,12 @@ const applyValuesToElement = (element, rawValues, config) => {
         break;
       }
       default: {
+        if (typeof rawValue === "boolean" && typeof element[attribute] === "boolean") {
+          element[attribute] = rawValue;
+          if (rawValue) element.setAttribute(attribute, "");
+          else element.removeAttribute(attribute);
+          break;
+        }
         element.setAttribute(attribute, value);
         if (attribute in element) {
           try {
@@ -891,6 +961,151 @@ const applyValuesToElement = (element, rawValues, config) => {
   }
 };
 
+let inlineMediaAssets = null;
+let inlineMediaStyles = null;
+let inlineMediaPickerSequence = 0;
+const inlineMediaCleanups = new Set();
+const inlineMediaUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+const loadInlineMediaStyles = () => {
+  let style = document.querySelector('link[data-inline-media-picker-style]');
+  if (style?.sheet) return Promise.resolve();
+  if (!inlineMediaStyles) {
+    inlineMediaStyles = new Promise((resolve, reject) => {
+      if (!style) {
+        style = document.createElement("link"); style.rel = "stylesheet";
+        style.href = "/assets/modules/webadmin/webadmin-media-picker.css";
+        style.dataset.inlineMediaPickerStyle = "";
+      }
+      const timeout = setTimeout(() => fail(), 15000);
+      const finish = () => { clearTimeout(timeout); style.onload = null; style.onerror = null; };
+      const fail = () => {
+        finish(); style.remove(); inlineMediaStyles = null;
+        reject(new Error("No se pudo cargar el diseño de la biblioteca. Puedes volver a intentarlo."));
+      };
+      style.onload = () => { finish(); resolve(); };
+      style.onerror = fail;
+      if (!style.isConnected) document.head.appendChild(style);
+    });
+  }
+  return inlineMediaStyles;
+};
+
+const loadInlineMediaPicker = async () => {
+  const styles = loadInlineMediaStyles();
+  if (typeof window.__liquidStackMediaPickerRuntime?.mount === "function") {
+    await styles;
+    return window.__liquidStackMediaPickerRuntime;
+  }
+  if (!inlineMediaAssets) {
+    inlineMediaAssets = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const timeout = setTimeout(() => script.onerror(), 15000);
+      script.src = "/assets/modules/webadmin/webadmin-media-picker.js";
+      script.onload = () => {
+        clearTimeout(timeout);
+        script.remove();
+        const runtime = window.__liquidStackMediaPickerRuntime;
+        if (typeof runtime?.mount === "function") resolve(runtime);
+        else { inlineMediaAssets = null; reject(new Error("No se pudo iniciar la biblioteca de imágenes.")); }
+      };
+      script.onerror = () => {
+        clearTimeout(timeout);
+        script.remove(); inlineMediaAssets = null;
+        reject(new Error("No se pudo cargar la biblioteca de imágenes. Puedes volver a intentarlo."));
+      };
+      document.head.appendChild(script);
+    });
+  }
+  const [runtime] = await Promise.all([inlineMediaAssets, styles]);
+  return runtime;
+};
+
+/** Reuses the authenticated WebAdmin picker, including its paging and guards. */
+const attachInlineMediaPicker = (wrapper, control, {pickerUrl, preview}) => {
+  let catalog;
+  try {
+    catalog = new URL(pickerUrl, window.location.href);
+    if (typeof pickerUrl !== "string" || !pickerUrl.startsWith("/") || pickerUrl.startsWith("//")
+      || catalog.origin !== window.location.origin || catalog.search || catalog.hash
+      || !catalog.pathname.endsWith("/media/catalog")) return;
+  } catch { return; }
+  control.readOnly = true;
+  const controls = document.createElement("div");
+  controls.className = "dev-inline-editor-toolbar";
+  const choose = document.createElement("button");
+  choose.type = "button"; choose.textContent = "Elegir imagen";
+  const clear = document.createElement("button");
+  clear.type = "button"; clear.textContent = "Quitar imagen";
+  const state = document.createElement("p");
+  state.setAttribute("role", "status"); state.setAttribute("aria-live", "polite");
+  const image = document.createElement("img");
+  image.className = "dev-inline-editor-media-preview"; image.alt = ""; image.hidden = true;
+  let selected = preview && typeof preview === "object" ? preview : null;
+  const safePreview = item => {
+    if (!item || item.public_id !== control.value || !inlineMediaUuid.test(control.value)) return false;
+    try {
+      const url = new URL(item.thumbnail_url, window.location.href);
+      return url.origin === window.location.origin && /\/media\/file$/.test(url.pathname)
+        && url.searchParams.get("asset") === control.value && /^[1-9][0-9]{0,3}$/.test(url.searchParams.get("width") || "");
+    } catch { return false; }
+  };
+  const render = () => {
+    const show = safePreview(selected);
+    image.hidden = !show;
+    if (show) image.src = selected.thumbnail_url;
+    else image.removeAttribute("src");
+    clear.disabled = control.value === "";
+  };
+  clear.addEventListener("click", () => { control.value = ""; selected = null; render(); });
+  choose.addEventListener("click", async () => {
+    choose.disabled = true; state.textContent = "Cargando biblioteca…";
+    try {
+      const runtime = await loadInlineMediaPicker();
+      if (!control.isConnected) return;
+      const host = document.createElement("div");
+      host.className = "webadmin dev-inline-editor-media-host";
+      const dialog = document.createElement("dialog");
+      const pickerId = `dev-inline-media-${Date.now()}-${++inlineMediaPickerSequence}`;
+      const searchId = `${pickerId}-search`;
+      const titleId = `${pickerId}-title`;
+      const fallbackId = `${pickerId}-fallback`;
+      dialog.className = "webadminMediaPicker";
+      dialog.setAttribute("data-webadmin-media-picker", "");
+      dialog.setAttribute("data-webadmin-media-picker-owner", pickerId);
+      dialog.setAttribute("data-webadmin-media-picker-catalog", catalog.pathname);
+      dialog.setAttribute("aria-labelledby", titleId);
+      // This is the native picker contract. No parallel catalog, media store or
+      // one-off array of the first 200 images is introduced by the editor.
+      dialog.innerHTML = '<div class="webadminMediaPicker__inner"><header class="webadminMediaPicker__header"><h2 id="' + titleId + '">Elegir imagen</h2><button type="button" data-webadmin-media-picker-close aria-label="Cerrar">×</button></header>'
+        + '<form role="search" data-webadmin-media-picker-search><label for="' + searchId + '">Buscar en la biblioteca</label><input id="' + searchId + '" name="q" type="search" maxlength="120" autocomplete="off"><button type="submit">Buscar</button></form>'
+        + '<p data-webadmin-media-picker-status role="status" aria-live="polite"></p><section aria-label="Imagen seleccionada" data-webadmin-media-picker-active hidden></section><div data-webadmin-media-picker-results></div>'
+        + '<nav aria-label="Paginación de imágenes"><button type="button" data-webadmin-media-picker-previous disabled>Anterior</button><button type="button" data-webadmin-media-picker-next disabled>Siguiente</button></nav>'
+        + '<div data-webadmin-media-picker-fallback><label for="' + fallbackId + '">Biblioteca</label><select id="' + fallbackId + '" data-webadmin-media-picker-select><option value="">Selecciona una imagen</option></select><button type="button" data-webadmin-media-picker-confirm disabled>Usar imagen</button></div></div>';
+      const fallback = dialog.querySelector("[data-webadmin-media-picker-select]");
+      if (safePreview(selected)) {
+        const option = document.createElement("option"); option.value = control.value;
+        option.textContent = String(selected.label || "Imagen actual");
+        option.setAttribute("data-thumbnail-url", selected.thumbnail_url);
+        fallback.appendChild(option); fallback.value = control.value;
+      }
+      host.appendChild(dialog); document.body.appendChild(host);
+      const unmount = runtime.mount(dialog);
+      const cleanup = () => { unmount(); host.remove(); inlineMediaCleanups.delete(cleanup); choose.focus(); };
+      inlineMediaCleanups.add(cleanup);
+      dialog.addEventListener("close", cleanup, {once: true});
+      dialog.addEventListener("liquidstack:webadmin-media-picker:selected", event => {
+        if (!inlineMediaUuid.test(String(event.detail?.public_id || ""))) { event.preventDefault(); return; }
+        control.value = event.detail.public_id; selected = event.detail; render();
+        control.dispatchEvent(new Event("change", {bubbles: true}));
+      });
+      dialog.showModal(); state.textContent = "";
+    } catch (error) { state.textContent = error instanceof Error ? error.message : "No se pudo abrir la biblioteca."; }
+    finally { choose.disabled = false; }
+  });
+  controls.append(choose, clear); wrapper.append(controls, image, state); render();
+};
+
 const createField = ({
   entryId,
   name,
@@ -900,10 +1115,14 @@ const createField = ({
   groupIndex = 0,
   dataset = {},
   enableRichText = false,
+  richTextActions = null,
   controlType = "",
   options = [],
   helpText = "",
   rows = null,
+  readOnly = false,
+  pickerUrl = "",
+  preview = null,
 }) => {
   const fieldWrapper = document.createElement("div");
   fieldWrapper.className = "dev-inline-editor-field";
@@ -933,6 +1152,9 @@ const createField = ({
     control = document.createElement("textarea");
   } else {
     control = document.createElement("input");
+    if (["date", "datetime-local", "time", "number", "email", "url", "tel"].includes(controlType)) {
+      control.type = controlType;
+    }
   }
 
   const controlNameParts = [
@@ -956,6 +1178,11 @@ const createField = ({
     control.dataset[key] = String(val);
   });
   control.value = value ?? "";
+  if (readOnly) {
+    if (control instanceof HTMLSelectElement) control.disabled = true;
+    else control.readOnly = true;
+    control.setAttribute("aria-readonly", "true");
+  }
   if (control instanceof HTMLTextAreaElement) {
     control.rows = Number.isInteger(rows)
       ? Math.min(16, Math.max(3, rows))
@@ -966,12 +1193,15 @@ const createField = ({
   if (helpText) {
     const help = document.createElement("span");
     help.className = "dev-inline-editor-field-help";
+    help.id = control.id + "-help";
+    control.setAttribute("aria-describedby", help.id);
     help.textContent = helpText;
     fieldWrapper.appendChild(help);
   }
-  if (enableRichText && (control instanceof HTMLTextAreaElement || control instanceof HTMLInputElement)) {
+  if (!readOnly && enableRichText && (control instanceof HTMLTextAreaElement || control instanceof HTMLInputElement)) {
     const toolbar = document.createElement("div");
     toolbar.className = "dev-inline-editor-toolbar";
+    const allowedActions = new Set(Array.isArray(richTextActions) ? richTextActions : ["b", "u", "br", "color"]);
 
     const insertContent = (before, after = "", placeholder = "") => {
       const currentValue = control.value ?? "";
@@ -990,11 +1220,13 @@ const createField = ({
     };
 
     const addButton = (text, title, handler) => {
+      if (!allowedActions.has(text.toLowerCase())) return;
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = text;
       if (title) {
         button.title = title;
+        button.setAttribute("aria-label", title);
       }
       button.addEventListener("click", handler);
       toolbar.appendChild(button);
@@ -1004,8 +1236,10 @@ const createField = ({
     addButton("U", "Subrayado (<u>)", () => insertContent("<u>", "</u>", "texto"));
     addButton("br", "Salto de línea (<br>)", () => insertContent("<br>", ""));
 
+    if (allowedActions.has("color")) {
     const colorSelect = document.createElement("select");
     colorSelect.className = "dev-inline-editor-color";
+    colorSelect.setAttribute("aria-label", "Color del texto");
 
     const populateColorSelect = (options) => {
       colorSelect.innerHTML = "";
@@ -1048,11 +1282,14 @@ const createField = ({
     });
 
     toolbar.appendChild(colorSelect);
-    fieldWrapper.appendChild(toolbar);
+    }
+    if (toolbar.childElementCount) fieldWrapper.appendChild(toolbar);
   }
   fieldWrapper.appendChild(control);
 
-  if (control instanceof HTMLSelectElement && options.length) {
+  if (controlType === "media" && !readOnly) attachInlineMediaPicker(fieldWrapper, control, {pickerUrl, preview});
+
+  if (control instanceof HTMLSelectElement && options.some(option => option?.preview || option?.description)) {
     const preview = document.createElement("div");
     preview.className = "dev-inline-editor-icon-preview";
 
@@ -1190,8 +1427,30 @@ const elementSupportsText = (element) => {
 
 const cloneFields = (fields = {}) => Object.fromEntries(Object.entries(fields));
 
+// Read-only attributes describe the server's rendered projection, while the
+// source fields remain untouched in the payload clone. Other read-only fields
+// (provider IDs, templates or copy) keep their authoritative source display.
+const readonlyAttributeDisplay = (element, field, sourceValue, fieldMeta = {}) => {
+  if (fieldMeta.readOnly !== true || !(element instanceof Element)) return sourceValue;
+  const mapped = getInlineAttributeTargets(element)[field];
+  const attribute = typeof mapped === "string" && /^data-[a-z0-9-]+$/i.test(mapped)
+    ? mapped : field === "ariaLabel" ? "aria-label" : field;
+  const attributes = new Set(["href", "src", "alt", "title", "poster", "width", "height", "loading", "decoding",
+    "srcset", "sizes", "placeholder", "content", "value", "datetime", "type", "target", "rel", "aria-label"]);
+  if (!attributes.has(attribute) && !/^data-[a-z0-9-]+$/i.test(attribute)) return sourceValue;
+  return element.getAttribute(attribute) ?? "";
+};
+
 const COMPOUND_WITH_DESCENDANTS = new Set(["A", "VIDEO"]);
 const INLINE_EDITOR_HANDLER_KEY = "__liquidStackInlineEditorDblClickHandler";
+const INLINE_EDITOR_MODULE_TOKEN = {};
+const INLINE_FIELD_LABELS = new Map([
+  ["text", "Texto"], ["src", "Archivo o URL de origen"], ["alt", "Texto alternativo"],
+  ["title", "Título"], ["href", "Destino del enlace"], ["ariaLabel", "Nombre accesible"],
+  ["width", "Ancho (px)"], ["height", "Alto (px)"], ["poster", "Portada del vídeo"],
+  ["placeholder", "Ejemplo del campo"], ["srcset", "Imágenes alternativas (srcset)"],
+  ["sizes", "Tamaños de imagen (sizes)"],
+]);
 
 const showModal = ({
   entries,
@@ -1199,19 +1458,21 @@ const showModal = ({
   onClose,
 }) => {
   ensureStyles();
+  const editingContext = getGlobalConfig();
 
-  const backdrop = document.createElement("div");
+  const backdrop = document.createElement("dialog");
   backdrop.className = "dev-inline-editor-backdrop";
-  backdrop.setAttribute("role", "presentation");
+  backdrop.setAttribute("aria-labelledby", "dev-inline-editor-title");
 
   const modal = document.createElement("div");
   modal.className = "dev-inline-editor-modal";
-  modal.setAttribute("role", "dialog");
-  modal.setAttribute("aria-modal", "true");
 
   const header = document.createElement("div");
   header.className = "dev-inline-editor-header";
   const title = document.createElement("h3");
+  title.id = "dev-inline-editor-title";
+  title.tabIndex = -1;
+  title.autofocus = true;
   if (entries.length === 1) {
     title.textContent = `Editar: ${entries[0].key}`;
   } else {
@@ -1237,6 +1498,7 @@ const showModal = ({
 
   const errorBox = document.createElement("div");
   errorBox.className = "dev-inline-editor-error";
+  errorBox.tabIndex = -1;
   errorBox.setAttribute("role", "alert");
   errorBox.setAttribute("aria-live", "polite");
   errorBox.style.display = "none";
@@ -1248,9 +1510,10 @@ const showModal = ({
 
     const sectionTitle = document.createElement("h4");
     sectionTitle.textContent = entry.key;
+    sectionTitle.hidden = entries.length === 1;
     section.appendChild(sectionTitle);
 
-    if (entry.scope) {
+    if (entries.length > 1 && entry.scope) {
       const sectionScope = document.createElement("p");
       sectionScope.textContent = entry.scope === "global"
         ? "Fuente: global"
@@ -1269,14 +1532,18 @@ const showModal = ({
         createField({
           entryId: entryIndex,
           name,
-          value,
+          value: readonlyAttributeDisplay(entry.element, name, value, fieldMeta),
           group: "main",
-          label: fieldMeta.label ?? name,
-          enableRichText: supportsText && name === "text",
+          label: fieldMeta.label ?? INLINE_FIELD_LABELS.get(name) ?? name,
+          enableRichText: supportsText && name === "text" && fieldMeta.richText !== false,
+          richTextActions: fieldMeta.richTextActions ?? null,
           controlType: fieldMeta.controlType ?? "",
           options: fieldMeta.options ?? [],
           helpText: fieldMeta.helpText ?? "",
           rows: fieldMeta.rows ?? null,
+          readOnly: fieldMeta.readOnly === true,
+          pickerUrl: fieldMeta.pickerUrl ?? "",
+          preview: fieldMeta.preview ?? null,
           dataset: fieldMeta.dataset ?? {},
         }),
       );
@@ -1343,23 +1610,22 @@ const showModal = ({
   modal.appendChild(form);
   backdrop.appendChild(modal);
   document.body.appendChild(backdrop);
+  backdrop.showModal();
 
   const close = () => {
-    document.body.removeChild(backdrop);
-    document.removeEventListener("keydown", onKeydown);
+    if (submitBtn.disabled || !backdrop.open) return;
+    for (const cleanup of [...inlineMediaCleanups]) cleanup();
+    backdrop.close();
+    backdrop.remove();
     if (typeof onClose === "function") {
       onClose();
     }
   };
 
-  const onKeydown = (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      close();
-    }
-  };
-
-  document.addEventListener("keydown", onKeydown);
+  backdrop.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    close();
+  });
 
   cancelBtn.addEventListener("click", () => {
     close();
@@ -1383,36 +1649,24 @@ const showModal = ({
   });
 
   form.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter") {
-      return;
-    }
-
-    const target = event.target;
-    if (
-      target instanceof HTMLTextAreaElement
-      && target.dataset.multiline === "true"
-    ) {
-      if (event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-        if (!submitBtn.disabled) {
-          submitBtn.click();
-        }
-      }
-      return;
-    }
-
-    if (event.shiftKey && target instanceof HTMLTextAreaElement) {
-      return;
-    }
-
+    // Buttons, selects and line breaks keep their native keyboard behaviour.
+    if (event.key !== "Enter" || event.isComposing || event.defaultPrevented
+      || !(event.target instanceof HTMLTextAreaElement) || !(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    if (!submitBtn.disabled) {
-      submitBtn.click();
-    }
+    if (!submitBtn.disabled) form.requestSubmit(submitBtn);
   });
+
+  const setSaving = (saving) => {
+    form.setAttribute("aria-busy", String(saving));
+    body.inert = saving;
+    cancelBtn.disabled = saving;
+    submitBtn.disabled = saving;
+    submitBtn.textContent = saving ? "Guardando…" : "Guardar";
+  };
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (submitBtn.disabled || !backdrop.open) return;
     errorBox.style.display = "none";
 
     const formData = new FormData(form);
@@ -1445,6 +1699,7 @@ const showModal = ({
       const field = parts[2];
 
       if (group === "main") {
+        if (entries[entryIndex].fieldMeta?.[field]?.readOnly === true) continue;
         valuesByEntry[entryIndex].main[field] = value;
         continue;
       }
@@ -1467,12 +1722,14 @@ const showModal = ({
       key: entry.key,
       scope: entry.scope,
       element: entry.element,
+      elements: entry.elements || [entry.element],
       valueType: entry.valueType,
       fieldMeta: entry.fieldMeta || {},
       values: valuesByEntry[index].main,
       related: Array.isArray(entry.related)
         ? entry.related.map((relatedEntry, relatedIndex) => ({
           key: relatedEntry.key,
+          scope: relatedEntry.scope || entry.scope,
           valueType: relatedEntry.type,
           values: valuesByEntry[index].related[relatedIndex] || {},
           meta: relatedEntry.meta,
@@ -1481,16 +1738,23 @@ const showModal = ({
     }));
 
     try {
+      const currentContext = getGlobalConfig();
+      if (currentContext.lang !== editingContext.lang || currentContext.route !== editingContext.route) {
+        throw new Error("El idioma o la página han cambiado. Cierra este editor y vuelve a abrirlo antes de guardar.");
+      }
       validateSelectEntries(payload);
       validateVideoResourceEntries(payload);
       validateLocalMediaEntries(payload);
-      submitBtn.disabled = true;
+      setSaving(true);
       await onSubmit(payload);
+      setSaving(false);
       close();
     } catch (error) {
-      submitBtn.disabled = false;
+      setSaving(false);
       errorBox.textContent = error instanceof Error ? error.message : String(error);
       errorBox.style.display = "block";
+      errorBox.focus({ preventScroll: true });
+      body.scrollTop = 0;
     }
   });
 };
@@ -1515,9 +1779,9 @@ const prepareEntryForForm = (entry) => {
   };
 };
 
-export default function initInlineEditor() {
+export default function initInlineEditor({ providersOnly = false } = {}) {
   const config = { ...getGlobalConfig() };
-  if (!config.devMode) {
+  if (!config.devMode && !providersOnly) {
     return;
   }
 
@@ -1525,6 +1789,17 @@ export default function initInlineEditor() {
     console.warn("Inline editor: no se pudo detectar el idioma actual.");
     return;
   }
+
+  const installedHandlers = window[INLINE_EDITOR_HANDLER_KEY];
+  if (installedHandlers?.moduleToken === INLINE_EDITOR_MODULE_TOKEN && installedHandlers.isActive?.()) return;
+  let active = true;
+  let openingGeneration = 0;
+  let isOpen = false;
+  const cancelPendingOpening = () => { openingGeneration++; isOpen = false; };
+  const openingIsCurrent = generation => active && generation === openingGeneration;
+  const releasePendingOpening = generation => {
+    if (openingIsCurrent(generation) && !document.querySelector(".dev-inline-editor-modal")) isOpen = false;
+  };
 
   const cache = createCache();
 
@@ -1540,7 +1815,7 @@ export default function initInlineEditor() {
     cache.route[key] = value;
   };
 
-  const buildRelatedEntries = (baseKey, scopeData, element) => {
+  const buildRelatedEntries = (baseKey, scopeData, element, sourceScopes = {}) => {
     if (!scopeData || typeof scopeData !== "object") {
       return [];
     }
@@ -1563,6 +1838,7 @@ export default function initInlineEditor() {
 
       related.push({
         key: candidateKey,
+        scope: sourceScopes[candidateKey],
         suffix,
         fields: prepared.fields,
         type: prepared.type,
@@ -1579,7 +1855,7 @@ export default function initInlineEditor() {
       return;
     }
 
-    const source = getCacheForScope(scope);
+    const source = { ...(cache.global || {}), ...(cache.route || {}) };
     if (!source) {
       return;
     }
@@ -1589,7 +1865,7 @@ export default function initInlineEditor() {
       const origin = window.location.origin;
 
       const enumerated = Object.entries(source)
-        .filter(([candidateKey]) => candidateKey.startsWith(prefix) && /srcset\d+$/i.test(candidateKey.slice(prefix.length)))
+        .filter(([candidateKey]) => candidateKey.startsWith(prefix) && /^\d+$/.test(candidateKey.slice(prefix.length)))
         .map(([candidateKey, candidateValue]) => {
           const match = candidateKey.match(/srcset(\d+)/i);
           const order = match ? Number(match[1]) || 0 : 0;
@@ -1721,13 +1997,13 @@ export default function initInlineEditor() {
 
     if (shouldReset) {
       resetCache();
+      cancelPendingOpening();
     }
   };
 
   const handleInlineEditorLanguageChange = (event) => {
     rehydrateConfig(event?.detail || {});
   };
-  let isOpen = false;
 
   const handleInlineEditorAnchorClick = (event) => {
     if (!event.ctrlKey) {
@@ -1737,18 +2013,20 @@ export default function initInlineEditor() {
       return;
     }
 
-    const langElement = event.target.closest("[data-lang]");
+    const langElement = event.target.closest("[data-lang]")
+      ?? event.target.closest("[data-inline-group]")?.querySelector("[data-lang]");
     if (!langElement) {
       return;
     }
-
-    const anchor = event.target.closest("a");
-    if (!anchor) {
+    if ((!config.devMode || inlineProviderName(langElement)) && !getInlineEditProvider(langElement)) return;
+    if (getInlineEditProvider(langElement)) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
 
-    const related = anchor.contains(langElement) || langElement.contains(anchor);
-    if (!related) {
+    const action = event.target.closest('a[href], button, [role="button"], summary, label[for]');
+    if (!action) {
       return;
     }
 
@@ -1761,50 +2039,61 @@ export default function initInlineEditor() {
       return null;
     }
 
+    const generation = openingGeneration;
+    const language = config.lang;
     if (scope === "global") {
       if (!cache.global) {
-        cache.global = await fetchJson("global", config.lang);
+        const value = await fetchJson("global", language);
+        if (!openingIsCurrent(generation)) return null;
+        cache.global = value;
       }
       return cache.global;
     }
 
     if (!cache.route) {
-      cache.route = await fetchJson(scope, config.lang);
+      const value = await fetchJson(scope, language);
+      if (!openingIsCurrent(generation)) return null;
+      cache.route = value;
     }
     return cache.route;
   };
 
   const resolveValues = async (key, element) => {
-    const globalData = await loadScope("global");
-    if (globalData && Object.prototype.hasOwnProperty.call(globalData, key)) {
-      const prepared = prepareEntryForForm(globalData[key]);
-      return {
-        scope: "global",
-        fields: prepared.fields,
-        type: prepared.type,
-        fieldMeta: getInlineFieldMeta(element),
-        related: buildRelatedEntries(key, globalData, element),
-      };
+    if (inlineProviderName(element)) {
+      const provider = getInlineEditProvider(element);
+      return provider ? provider.resolve({ key, element, lang: config.lang }) : null;
     }
-
-    if (config.route) {
-      const routeData = await loadScope(config.route);
-      if (routeData && Object.prototype.hasOwnProperty.call(routeData, key)) {
-        const prepared = prepareEntryForForm(routeData[key]);
-        return {
-          scope: config.route,
-          fields: prepared.fields,
-          type: prepared.type,
-          fieldMeta: getInlineFieldMeta(element),
-          related: buildRelatedEntries(key, routeData, element),
-        };
-      }
-    }
-
-    return null;
+    if (!config.devMode) return null;
+    // SSR and hydration merge the route over global, including intentional
+    // empty values. Related attributes can each have a different real owner.
+    const [globalData, routeData] = await Promise.all([
+      loadScope("global"),
+      config.route ? loadScope(config.route) : Promise.resolve(null),
+    ]);
+    const merged = { ...(globalData || {}), ...(routeData || {}) };
+    if (!Object.prototype.hasOwnProperty.call(merged, key)) return null;
+    const sourceScopes = Object.fromEntries([
+      ...Object.keys(globalData || {}).map((name) => [name, "global"]),
+      ...Object.keys(routeData || {}).map((name) => [name, config.route]),
+    ]);
+    const prepared = prepareEntryForForm(merged[key]);
+    return {
+      scope: sourceScopes[key],
+      fields: prepared.fields,
+      type: prepared.type,
+      fieldMeta: getInlineFieldMeta(element),
+      related: buildRelatedEntries(key, merged, element, sourceScopes),
+    };
   };
 
   const saveValues = async ({ key, scope, values, element, valueType, applyMeta }) => {
+    if (inlineProviderName(element)) {
+      const provider = getInlineEditProvider(element);
+      if (!provider) throw new Error('La edición ya no está disponible. Recarga la página.');
+      await provider.save({ key, scope, values, element, lang: config.lang, applyMeta });
+      return;
+    }
+    if (!config.devMode) throw new Error('Edición no autorizada.');
     const payloadValues = valueType === "object"
       ? values
       : values.text ?? "";
@@ -1882,6 +2171,32 @@ export default function initInlineEditor() {
       scope: result.scope || scope,
       updates: savedUpdates,
     };
+  };
+
+  const saveCodeValues = async (entries) => {
+    const groups = new Map();
+    const descriptors = [];
+    const add = (entry, element, fallbackScope, applyMeta = null) => {
+      const scope = entry.scope || fallbackScope;
+      if (!scope) throw new Error("No se pudo resolver el archivo de idioma.");
+      if (!groups.has(scope)) groups.set(scope, new Map());
+      const values = entry.valueType === "object" ? entry.values : entry.values.text ?? "";
+      groups.get(scope).set(entry.key, {key: entry.key, values});
+      descriptors.push({...entry, element, elements: entry.elements || [element], scope, applyMeta});
+    };
+    for (const entry of entries) {
+      add(entry, entry.element, entry.scope);
+      for (const related of entry.related || []) add({...related, elements: entry.elements}, entry.element, entry.scope, related.meta);
+    }
+    // One native atomic write per owning catalog prevents HMR from interrupting
+    // a partially saved image/video group after its first individual field.
+    for (const [scope, updates] of groups) await saveBatchValues({scope, updates: [...updates.values()]});
+    for (const entry of descriptors) {
+      for (const element of entry.elements) {
+        if (entry.applyMeta) applyRelatedAttribute({element, scope: entry.scope, key: entry.key, meta: entry.applyMeta});
+        else applyValuesToElement(element, getCacheForScope(entry.scope)?.[entry.key], config);
+      }
+    }
   };
 
   const parseCollectionIconOptions = (collection) => {
@@ -2024,7 +2339,7 @@ export default function initInlineEditor() {
       .filter((definition) => definition.key !== "");
   };
 
-  const openBackgroundEditor = async (container) => {
+  const openBackgroundEditor = async (container, generation) => {
     const targetSelector = String(container.dataset.inlineBackgroundTarget || "").trim();
     let target = container;
 
@@ -2069,6 +2384,7 @@ export default function initInlineEditor() {
 
     for (const definition of definitions) {
       const resolved = await resolveValues(definition.key, target);
+      if (!openingIsCurrent(generation) || !container.isConnected) return;
       if (!resolved) {
         missingKeys.push(definition.key);
         continue;
@@ -2084,7 +2400,7 @@ export default function initInlineEditor() {
         fields,
         valueType: resolved.type,
         element: target,
-        related: [],
+        related: resolved.related || [],
         backgroundDefinition: definition,
         fieldMeta: {
           src: {
@@ -2097,6 +2413,7 @@ export default function initInlineEditor() {
           title: {
             label: "Título de la imagen",
           },
+          ...(resolved.fieldMeta || {}),
         },
       });
     }
@@ -2147,6 +2464,14 @@ export default function initInlineEditor() {
             values: nextValue,
           });
           nextValues.set(entry.key, nextValue);
+          for (const related of payloadEntry.related || []) {
+            const relatedScope = related.scope || scope;
+            if (!updatesByScope.has(relatedScope)) updatesByScope.set(relatedScope, []);
+            updatesByScope.get(relatedScope).push({
+              key: related.key,
+              values: related.valueType === "object" ? related.values : String(related.values.text ?? ""),
+            });
+          }
         });
 
         const savedByKey = new Map();
@@ -2193,12 +2518,19 @@ export default function initInlineEditor() {
           }
         });
 
+        for (const entry of payloadEntries) for (const related of entry.related || []) {
+          applyRelatedAttribute({element: target, scope: related.scope || entry.scope, key: related.key, meta: related.meta});
+        }
+
         if (definitions.some((definition) => definition.variant !== "image")) {
           const refreshed = applyResponsiveBackground(target, container);
           if (pictureSourceSelector !== "" && !refreshed) {
             throw new Error("No se pudo refrescar el fondo responsive.");
           }
         }
+        document.dispatchEvent(new CustomEvent("liquidstack:inlineupdated", {
+          detail: {elements: [target], keys: entries.map(entry => entry.key), lang: config.lang, scope: "code"},
+        }));
       },
       onClose: () => {
         isOpen = false;
@@ -2206,7 +2538,7 @@ export default function initInlineEditor() {
     });
   };
 
-  const openLineCollectionEditor = async (collection) => {
+  const openLineCollectionEditor = async (collection, generation) => {
     const itemElements = Array.from(
       collection.querySelectorAll("[data-inline-collection-item][data-lang]"),
     ).filter(
@@ -2228,6 +2560,7 @@ export default function initInlineEditor() {
       }
 
       const resolved = await resolveValues(key, element);
+      if (!openingIsCurrent(generation) || !collection.isConnected) return;
       if (!resolved) {
         missingKeys.push(key);
         continue;
@@ -2251,6 +2584,7 @@ export default function initInlineEditor() {
     const iconResolved = iconKey
       ? await resolveValues(iconKey, collection)
       : null;
+    if (!openingIsCurrent(generation) || !collection.isConnected) return;
     const iconOptions = parseCollectionIconOptions(collection);
     const allowedIcons = new Set(iconOptions.map((option) => option.value));
     const hasIconControl = iconKey !== "" && iconOptions.length > 0;
@@ -2505,6 +2839,7 @@ export default function initInlineEditor() {
     const eventTarget = event.target instanceof Element
       ? event.target
       : null;
+    if ((!config.devMode || inlineProviderName(eventTarget)) && !getInlineEditProvider(eventTarget)) return;
     const collectionCandidate = eventTarget
       ? event.target.closest('[data-inline-collection="lines"]')
       : null;
@@ -2537,35 +2872,39 @@ export default function initInlineEditor() {
     event.preventDefault();
     event.stopImmediatePropagation();
 
-    if (isOpen) {
+    if (!active || isOpen || document.querySelector(".dev-inline-editor-modal")) {
       return;
     }
     isOpen = true;
+    const generation = openingGeneration;
 
     if (collection) {
       try {
-        await openLineCollectionEditor(collection);
+        await openLineCollectionEditor(collection, generation);
       } catch (error) {
+        if (!openingIsCurrent(generation)) return;
         console.error(error);
         alert(error instanceof Error ? error.message : String(error));
         isOpen = false;
-      }
+      } finally { releasePendingOpening(generation); }
       return;
     }
 
     if (background) {
       try {
-        await openBackgroundEditor(background);
+        await openBackgroundEditor(background, generation);
       } catch (error) {
+        if (!openingIsCurrent(generation)) return;
         console.error(error);
         alert(error instanceof Error ? error.message : String(error));
         isOpen = false;
-      }
+      } finally { releasePendingOpening(generation); }
       return;
     }
 
     try {
       const entries = [];
+      const codeBindings = new Map();
       const missingKeys = [];
 
       for (const element of targets) {
@@ -2575,20 +2914,35 @@ export default function initInlineEditor() {
         }
 
         const resolved = await resolveValues(key, element);
+        if (!openingIsCurrent(generation) || !element.isConnected) return;
+        if (typeof resolved?.notice === 'string' && resolved.notice) {
+          alert(resolved.notice);
+          isOpen = false;
+          return;
+        }
         if (!resolved) {
           missingKeys.push(key);
           continue;
         }
 
-        entries.push({
+        const bindingId = resolved.scope + ":" + key;
+        const existing = !inlineProviderName(element) ? codeBindings.get(bindingId) : null;
+        if (existing) {
+          if (!existing.elements.includes(element)) existing.elements.push(element);
+          continue;
+        }
+        const entry = {
           key,
           scope: resolved.scope,
           fields: resolved.fields,
           valueType: resolved.type,
           fieldMeta: resolved.fieldMeta || {},
           element,
+          elements: [element],
           related: resolved.related || [],
-        });
+        };
+        entries.push(entry);
+        if (!inlineProviderName(element)) codeBindings.set(bindingId, entry);
       }
 
       if (!entries.length) {
@@ -2606,7 +2960,9 @@ export default function initInlineEditor() {
       showModal({
         entries,
         onSubmit: async (payloadEntries) => {
+          await saveCodeValues(payloadEntries.filter(entry => !inlineProviderName(entry.element)));
           for (const entry of payloadEntries) {
+            if (!inlineProviderName(entry.element)) continue;
             await saveValues({
               key: entry.key,
               scope: entry.scope,
@@ -2623,7 +2979,7 @@ export default function initInlineEditor() {
 
                 await saveValues({
                   key: relatedEntry.key,
-                  scope: entry.scope,
+                  scope: relatedEntry.scope || entry.scope,
                   values: relatedEntry.values,
                   element: entry.element,
                   valueType: relatedEntry.valueType,
@@ -2632,17 +2988,26 @@ export default function initInlineEditor() {
               }
             }
           }
+          document.dispatchEvent(new CustomEvent("liquidstack:inlineupdated", {
+            detail: {
+              elements: [...new Set(payloadEntries.flatMap((entry) => entry.elements || [entry.element]))],
+              keys: payloadEntries.map((entry) => entry.key),
+              lang: config.lang,
+              scope: "code",
+            },
+          }));
         },
         onClose: () => {
           isOpen = false;
         },
       });
     } catch (error) {
+      if (!openingIsCurrent(generation)) return;
       console.error(error);
       alert(error instanceof Error ? error.message : String(error));
       isOpen = false;
       return;
-    }
+    } finally { releasePendingOpening(generation); }
   };
 
   const removeDoubleClickHandler = (handler) => {
@@ -2658,6 +3023,7 @@ export default function initInlineEditor() {
     // Compatibilidad con inicializaciones anteriores durante HMR.
     removeDoubleClickHandler(previousHandlers);
   } else if (previousHandlers && typeof previousHandlers === "object") {
+    previousHandlers.invalidate?.();
     removeDoubleClickHandler(previousHandlers.doubleClick);
     if (typeof previousHandlers.anchorClick === "function") {
       document.removeEventListener("click", previousHandlers.anchorClick, true);
@@ -2671,11 +3037,15 @@ export default function initInlineEditor() {
   }
 
   const handlers = {
+    moduleToken: INLINE_EDITOR_MODULE_TOKEN,
+    isActive: () => active,
+    invalidate: () => { active = false; cancelPendingOpening(); },
     doubleClick: handleInlineEditorDoubleClick,
     anchorClick: handleInlineEditorAnchorClick,
     languageChange: handleInlineEditorLanguageChange,
   };
   const cleanupHandlers = () => {
+    handlers.invalidate();
     removeDoubleClickHandler(handlers.doubleClick);
     document.removeEventListener("click", handlers.anchorClick, true);
     window.removeEventListener(

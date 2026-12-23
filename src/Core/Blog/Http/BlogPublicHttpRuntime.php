@@ -54,7 +54,8 @@ final class BlogPublicHttpRuntime
             $cardMediaRepository = null,
         private readonly BlogPublicShellSecurityPolicyInterface
             $publicShellSecurityPolicy =
-                new BlogPublicShellDefaultSecurityPolicy()
+                new BlogPublicShellDefaultSecurityPolicy(),
+        private readonly bool $publicShellPrivateCache = false
     ) {
     }
 
@@ -87,6 +88,11 @@ final class BlogPublicHttpRuntime
         BlogPublicShellSecurityPolicyInterface
     {
         return $this->publicShellSecurityPolicy;
+    }
+
+    public function publicShellPrivateCache(): bool
+    {
+        return $this->publicShellPrivateCache;
     }
 
     public function urlResolution(

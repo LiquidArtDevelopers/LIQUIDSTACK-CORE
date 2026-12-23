@@ -114,6 +114,7 @@ final class ModuleRegistry
      */
     public function webAdminNavigationProviders(): array
     {
+        if (!$this->isEnabled('webadmin')) return [];
         $providers = $this->providers('navigation');
 
         foreach ($providers as $provider) {

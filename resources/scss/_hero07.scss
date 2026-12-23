@@ -1,6 +1,11 @@
 @use '../config' as c;
 
 .hero07 {
+    --moduleButtonType02-text-color: #{c.$color00};
+    --moduleButtonType02-hover-text-color: #{c.$color00};
+    --moduleButtonType02-icon-filter: #{c.$color00SVG};
+    --moduleButtonType02-hover-icon-filter: #{c.$color00SVG};
+    --moduleButtonType02-focus-color: #{c.$color00};
     position: relative;
     isolation: isolate;
     width: c.$anchoFull;
@@ -16,7 +21,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background-color: rgba(c.$color02, 0.78);
+        background-color: rgba(c.$color03, 0.78);
     }
 
     &-media {

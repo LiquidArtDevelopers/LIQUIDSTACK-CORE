@@ -1,0 +1,115 @@
+<?php
+declare(strict_types=1);
+namespace App\Core\Accounts\Http\Admin;
+use App\Core\Accounts\Domain\{AccountRole,RoleConflict,InvalidRole,RolesUnavailable};
+use App\Core\Accounts\Http\AccountsHttpResponseFactory;
+use App\Core\Http\{Request,Response};
+use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
+use App\Core\WebAdmin\Security\ConstantTime;
+use Throwable;
+final class AccountsAdminController
+{
+    private readonly WebAdminHttpResponseFactory $responses;
+    public function __construct(private readonly AccountsAdminRuntime $runtime, private readonly AccountsAdminRequestPolicy $policy = new AccountsAdminRequestPolicy(), private readonly AccountsAdminHtmlRenderer $renderer = new AccountsAdminHtmlRenderer()) { $this->responses = new WebAdminHttpResponseFactory($runtime->webadmin); }
+    public function handle(string $operation, Request $request): Response
+    {
+        if (!$this->policy->accepts($operation, $request)) return $this->responses->plain(400, 'Bad request');
+        $actor = $this->runtime->access->resolve($request);
+        if ($actor instanceof Response) return $request->method() === 'HEAD' ? $actor->withoutBody() : $actor;
+        if ($request->method() === 'HEAD') {
+            try {
+                $missing = $operation === 'user' && $this->runtime->roles->account((string)$request->query('id')) === null
+                    || $operation === 'roles' && $request->query('role') !== null && $this->runtime->roles->role((string)$request->query('role')) === null;
+                return $this->html($missing ? 404 : 200, '');
+            } catch (Throwable) { return $this->html(503, ''); }
+        }
+        if ($request->method() === 'GET') return $this->read($operation, $request, $actor);
+        $input = $request->formParams();
+        if (!ConstantTime::equals($actor->csrfToken(), (string)$request->form('csrf', ''))) return $this->failure($operation, $request, $actor, 403, 'El formulario ha caducado. Revisa los datos y vuelve a enviarlo.', $input);
+        $capabilities = in_array($operation, ['suspend', 'resume'], true) ? [AccountsAdminAccess::MANAGE, AccountsAdminAccess::SUSPEND] : [AccountsAdminAccess::MANAGE];
+        if (array_filter($capabilities, fn(string $cap): bool => !$this->runtime->access->can($actor, $cap)) !== []) return $this->failure($operation, $request, $actor, 403, 'No tienes permiso para esta operación.', $input);
+        $guard = fn() => $this->runtime->access->authorizeMutation($actor, $capabilities);
+        try {
+            switch ($operation) {
+                case 'assign':
+                    $this->runtime->roles->assignRoles((string)$input['id'], $input['roles'] ?? [], (int)$input['version'], $guard);
+                    $redirect = $this->userPath((string)$input['id'], true); break;
+                case 'direct':
+                    $this->runtime->roles->setDirectPermissions((string)$input['id'], $input['permissions'] ?? [], (int)$input['version'], $guard);
+                    $redirect = $this->userPath((string)$input['id'], true); break;
+                case 'suspend': case 'resume':
+                    $method = $operation === 'suspend' ? 'suspendAccount' : 'resumeAccount';
+                    $this->runtime->roles->{$method}((string)$input['id'], (int)$input['version'], $guard);
+                    $redirect = $this->userPath((string)$input['id'], true); break;
+                case 'saveRole':
+                    $role = (int)$input['revision'] === 0
+                        ? $this->runtime->roles->createRole((string)$input['code'], (string)($input['label'] ?? ''), $input['permissions'] ?? [], $guard)
+                        : $this->runtime->roles->updateRole((string)$input['code'], (int)$input['revision'], (string)($input['label'] ?? ''), $input['permissions'] ?? [], $guard);
+                    $redirect = $this->runtime->basePath() . '/roles?' . http_build_query(['role' => $role->code(), 'saved' => '1']); break;
+                case 'deleteRole':
+                    if (($input['confirm'] ?? null) !== 'delete') return $this->failure($operation, $request, $actor, 422, 'Confirma que quieres eliminar el rol.', $input);
+                    $this->runtime->roles->deleteRole((string)$input['code'], (int)$input['revision'], $guard);
+                    $redirect = $this->runtime->basePath() . '/roles?deleted=1'; break;
+                default: return $this->responses->plain(404, 'Not found');
+            }
+            return $this->policy->wantsJson($request) ? (new AccountsHttpResponseFactory())->json(200, ['ok' => true, 'redirect_url' => $redirect]) : $this->responses->redirect($redirect);
+        } catch (Throwable $error) {
+            if ($error instanceof AccountsAdminDenied) {
+                $message = 'La autorización ha cambiado. No se han guardado los cambios.';
+                return $this->policy->wantsJson($request)
+                    ? (new AccountsHttpResponseFactory())->json(403, ['ok' => false, 'message' => $message])
+                    : $this->html(403, $this->renderer->failure($this->runtime, $actor, 403, $message));
+            }
+            [$status, $message] = match (true) {
+                $error instanceof RoleConflict => [409, 'El registro ha cambiado o está en uso. Conserva tus cambios y carga la versión guardada antes de continuar.'],
+                $error instanceof InvalidRole => [422, 'Revisa el código, el nombre y los accesos seleccionados. Sólo se permiten los accesos declarados para esta web.'],
+                default => [503, 'No se ha podido completar la operación. No se han confirmado los cambios.'],
+            };
+            return $this->failure($operation, $request, $actor, $status, $message, $input);
+        }
+    }
+    private function read(string $operation, Request $request, AccountsAdminActor $actor): Response
+    {
+        try {
+            if ($operation === 'index') {
+                $search = (string)$request->query('q', ''); $status = (string)$request->query('status', '');
+                $page = $this->runtime->roles->listAccounts($search, $status, (int)$request->query('page', '1'), 30);
+                return $this->html(200, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), $page->page(), $page->perPage(), $search, $status));
+            }
+            if ($operation === 'user') return $this->userResponse(200, $actor, (string)$request->query('id'), [], $request->query('saved') === '1' ? 'Cambios guardados. Las sesiones de la cuenta se han actualizado.' : '', $request->query('saved') === '1');
+            $editing = $request->query('role') === null ? null : $this->runtime->roles->role((string)$request->query('role'));
+            if ($request->query('role') !== null && $editing === null) return $this->html(404, $this->renderer->failure($this->runtime, $actor, 404, 'El rol ya no está disponible.'));
+            $message = $request->query('saved') === '1' ? 'Rol guardado.' : ($request->query('deleted') === '1' ? 'Rol eliminado.' : '');
+            return $this->html(200, $this->renderer->roles($this->runtime, $actor, $this->roles(), $editing === null ? null : $this->role($editing), message: $message, success: $message !== ''));
+        } catch (Throwable) { return $this->html(503, $this->renderer->failure($this->runtime, $actor, 503, 'La gestión de cuentas no está disponible temporalmente.')); }
+    }
+    private function failure(string $operation, Request $request, AccountsAdminActor $actor, int $status, string $message, array $input): Response
+    {
+        $roleOperation = in_array($operation, ['saveRole', 'deleteRole'], true);
+        $reload = $roleOperation ? $this->runtime->basePath() . '/roles?' . http_build_query(['role' => (string)($input['code'] ?? '')]) : $this->userPath((string)($input['id'] ?? ''));
+        if ($this->policy->wantsJson($request)) return (new AccountsHttpResponseFactory())->json($status, ['ok' => false, 'message' => $message, 'csrf_token' => $actor->csrfToken(), 'reload_url' => $status === 409 ? $reload : null]);
+        try {
+            if (!$roleOperation) return $this->userResponse($status, $actor, (string)($input['id'] ?? ''), $input, $message, false, $status === 409);
+            $editing = (int)($input['revision'] ?? 0) > 0 ? $this->runtime->roles->role((string)($input['code'] ?? '')) : null;
+            return $this->html($status, $this->renderer->roles($this->runtime, $actor, $this->roles(), $editing === null ? null : $this->role($editing), $input, $message, false, $status === 409));
+        } catch (Throwable) { return $this->html($status, $this->renderer->failure($this->runtime, $actor, $status, $message)); }
+    }
+    private function userResponse(int $status, AccountsAdminActor $actor, string $id, array $input = [], string $message = '', bool $success = false, bool $conflict = false): Response
+    {
+        $account = $this->runtime->roles->account($id);
+        if ($account === null) return $this->html(404, $this->renderer->failure($this->runtime, $actor, 404, 'La cuenta ya no está disponible.'));
+        $state = $this->runtime->roles->accountRoles($id);
+        $view = ['version' => $state->authVersion(), 'roles' => $state->roles(), 'direct_permissions' => $state->directPermissions(), 'effective_permissions' => $state->effectivePermissions()];
+        return $this->html($status, $this->renderer->user($this->runtime, $actor, $account, $view, $this->roles(), $input, $message, $success, $this->runtime->access->can($actor, AccountsAdminAccess::SUSPEND), $conflict));
+    }
+    private function roles(): array { return array_map($this->role(...), $this->runtime->roles->roles()); }
+    private function html(int $status, string $body): Response
+    {
+        return $this->responses->html($status, $body, [
+            'Content-Security-Policy' => "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            'Referrer-Policy' => 'same-origin',
+        ]);
+    }
+    private function role(AccountRole $role): array { return ['code' => $role->code(), 'label' => $role->label(), 'permissions' => $role->permissions(), 'revision' => $role->revision(), 'usage_count' => $role->usageCount()]; }
+    private function userPath(string $id, bool $saved = false): string { return $this->runtime->basePath() . '/user?' . http_build_query(['id' => $id] + ($saved ? ['saved' => '1'] : [])); }
+}

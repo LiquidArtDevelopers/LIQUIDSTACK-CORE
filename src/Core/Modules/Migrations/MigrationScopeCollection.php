@@ -29,6 +29,26 @@ final class MigrationScopeCollection
 
         ksort($scopes, SORT_STRING);
 
+        // A scope owns its entire prefix namespace, not just today's table
+        // suffixes. Nested prefixes would make one module's future tables or
+        // namespace inspection overlap another module's existing tables.
+        $checked = [];
+        foreach ($scopes as $scope) {
+            foreach ($checked as $other) {
+                if (
+                    str_starts_with($scope->tablePrefix(), $other->tablePrefix())
+                    || str_starts_with($other->tablePrefix(), $scope->tablePrefix())
+                ) {
+                    throw new InvalidArgumentException(sprintf(
+                        'Los módulos %s y %s necesitan prefijos de tablas independientes; sus namespaces de migración se solapan.',
+                        $other->moduleId(),
+                        $scope->moduleId()
+                    ));
+                }
+            }
+            $checked[] = $scope;
+        }
+
         return new self($scopes);
     }
 

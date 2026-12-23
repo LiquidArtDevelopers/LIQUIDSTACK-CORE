@@ -12,6 +12,8 @@ require_once __DIR__ . '/_moduleBlogResources.php';
  * - Estados de carga: 2-8 palabras, concretos y orientados a recuperación.
  * - Si existe una `thumbnail` segura, se prefiere a la portada original.
  * - `pagination_mode=external` delega los controles sin anunciar un final falso.
+ * - `surface=dark` adapta tarjetas y controles sin depender del compositor.
+ * - `spacing=flush` integra el módulo sin fondo ni padding exterior propios.
  */
 function controller_moduleBlogGrid02(
     int $i = 0,
@@ -41,6 +43,12 @@ function controller_moduleBlogGrid02(
     $paginationMode = ($params['pagination_mode'] ?? 'internal') === 'external'
         ? 'external'
         : 'internal';
+    $surface = ($params['surface'] ?? 'default') === 'dark'
+        ? 'dark'
+        : 'default';
+    $spacing = ($params['spacing'] ?? 'standard') === 'flush'
+        ? 'flush'
+        : 'standard';
 
     $nextUrl = liquidstack_blog_resource_safe_url(
         $params['next_url'] ?? ''
@@ -137,6 +145,8 @@ function controller_moduleBlogGrid02(
         '{module-id}' => $escape($context['id']),
         '{classVar}' => $escape($context['class_var']),
         '{layout}' => $layout,
+        '{surface}' => $surface,
+        '{spacing}' => $spacing,
         '{load-mode}' => $loadMode,
         '{items-count}' => (string) $renderedCount,
         '{items}' => $items,

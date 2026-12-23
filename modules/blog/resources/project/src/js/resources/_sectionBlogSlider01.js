@@ -191,7 +191,11 @@ const installSlider = (root) => {
     if (!enhanced || step <= 0) {
       return;
     }
-    const position = proxyX();
+    // Copies fill a short loop visually; the proxy must remain unbounded so
+    // InertiaPlugin can preserve a fast release across several complete laps.
+    const position = loopCopiesEnabled
+      ? -modulo(-proxyX(), loopWidth)
+      : proxyX();
     if (loopEnabled && !loopCopiesEnabled) {
       const wrapPosition = gsap.utils.wrap(-step, loopWidth - step);
       setters.forEach((setX, index) => {
@@ -209,10 +213,6 @@ const installSlider = (root) => {
       return 0;
     }
     const snapped = Math.round(value / step) * step;
-
-    if (loopCopiesEnabled) {
-      return clamp(snapped, -loopWidth, loopWidth);
-    }
 
     return loopEnabled ? snapped : clamp(snapped, -maximumTravel, 0);
   };
@@ -253,6 +253,12 @@ const installSlider = (root) => {
     });
 
     return closestIndex;
+  };
+
+  const nativeScrollLeft = (card) => {
+    const offset = (card?.offsetLeft ?? 0) - (cards[0]?.offsetLeft ?? 0);
+
+    return isRtl() ? Math.min(0, offset) : Math.max(0, offset);
   };
 
   const updateControls = () => {
@@ -371,15 +377,7 @@ const installSlider = (root) => {
       0,
       cards.length - 1,
     );
-    const targetRect = cards[targetIndex].getBoundingClientRect();
-    const viewportRect = viewport.getBoundingClientRect();
-    const left = isRtl()
-      ? targetRect.right - viewportRect.right
-      : targetRect.left - viewportRect.left;
-    viewport.scrollBy({
-      left,
-      behavior: reducedMotion() ? 'auto' : 'smooth',
-    });
+    moveToIndex(targetIndex);
   };
 
   function moveBy(offset, userInitiated = true) {
@@ -410,11 +408,11 @@ const installSlider = (root) => {
     const target = cards[safeIndex];
     if (typeof viewport.scrollTo === 'function') {
       viewport.scrollTo({
-        left: Math.max(0, target.offsetLeft),
+        left: nativeScrollLeft(target),
         behavior: reducedMotion() ? 'auto' : 'smooth',
       });
     } else {
-      viewport.scrollLeft = Math.max(0, target.offsetLeft);
+      viewport.scrollLeft = nativeScrollLeft(target);
     }
   };
 
@@ -556,7 +554,8 @@ const installSlider = (root) => {
       trigger: viewport,
       type: 'x',
       inertia: true,
-      allowNativeTouchScrolling: true,
+      // The x-axis default preserves native vertical scrolling. Explicit true
+      // makes a detached proxy's trigger use manipulation and cancels touch drag.
       minimumMovement: 4,
       snap: { x: snappedX },
       onPress() {
@@ -590,10 +589,7 @@ const installSlider = (root) => {
       },
       onThrowComplete: finishDrag,
     };
-    if (loopCopiesEnabled) {
-      options.bounds = { minX: -loopWidth, maxX: loopWidth };
-      options.edgeResistance = 0.85;
-    } else if (!loopEnabled) {
+    if (!loopEnabled) {
       options.bounds = { minX: -maximumTravel, maxX: 0 };
       options.edgeResistance = 0.85;
     }
@@ -644,7 +640,7 @@ const installSlider = (root) => {
       } else {
         viewport.removeAttribute('tabindex');
       }
-      viewport.scrollLeft = Math.max(0, cards[currentIndex]?.offsetLeft ?? 0);
+      viewport.scrollLeft = nativeScrollLeft(cards[currentIndex]);
       updateControls();
       return;
     }
@@ -735,9 +731,15 @@ const installSlider = (root) => {
     scheduleAutoplay(true);
   }, listenerOptions);
   viewport.addEventListener('scroll', () => {
-    if (!enhanced) {
-      scheduleControlsUpdate();
+    if (enhanced) {
+      // Focusing an offscreen link can scroll an overflow-hidden viewport.
+      // Transforms own navigation here; retain native scrolling in the fallback.
+      if (viewport.scrollLeft !== 0) {
+        viewport.scrollTo({ left: 0, behavior: 'instant' });
+      }
+      return;
     }
+    scheduleControlsUpdate();
   }, { passive: true, signal: listenerController.signal });
   viewport.addEventListener('keydown', (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) {
@@ -772,6 +774,7 @@ const installSlider = (root) => {
     capture: true,
     signal: listenerController.signal,
   });
+  view.addEventListener('app:languagechange', scheduleRebuild, listenerOptions);
   root.addEventListener('pointerenter', () => {
     pointerInside = true;
     stopAutoplayMotion();
@@ -885,10 +888,16 @@ const installSlider = (root) => {
       }
       const fallbackCard = cardElements()[fallbackIndex];
       if (fallbackCard) {
-        viewport.scrollLeft = Math.max(0, fallbackCard.offsetLeft);
+        viewport.scrollLeft = nativeScrollLeft(fallbackCard);
       }
     },
   };
+};
+
+// Scoped lifecycle port for SSR-region replacement; other sliders keep their
+// current drag/inertia, observers and focus state. Default cleanup stays global.
+export const cleanupSectionBlogSlider01Root = root => {
+  root?.[ROOT_OWNER]?.cleanup?.();
 };
 
 export const cleanupSectionBlogSlider01 = () => {

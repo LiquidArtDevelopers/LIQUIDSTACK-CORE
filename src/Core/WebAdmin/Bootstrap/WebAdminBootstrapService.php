@@ -563,15 +563,32 @@ final class WebAdminBootstrapService
     /**
      * @param list<array<string, mixed>> $rows
      * @param list<string> $requiredCodes
+     * @param list<string> $editorialFeatures
      */
     private function assertRoleCapabilities(
         array $rows,
         array $requiredCodes,
         bool $mediaFeatureApplied,
-        bool $mediaDeleteCapabilityApplied
+        bool $mediaDeleteCapabilityApplied,
+        array $editorialFeatures
     ): void {
         $actual = [];
         $optionalPresent = [];
+        $optionalSpecs = self::OPTIONAL_CAPABILITY_SPECS;
+        $expectedOptional = $mediaFeatureApplied ? self::MEDIA_BASE_CAPABILITIES : [];
+        if ($mediaDeleteCapabilityApplied) {
+            $expectedOptional[] = 'webadmin.media.delete';
+        }
+        foreach ($editorialFeatures as $feature) {
+            foreach (['view', 'manage', 'publish'] as $action) {
+                $code = 'webadmin.' . $feature . '.' . $action;
+                $expectedOptional[] = $code;
+                $optionalSpecs[$code] = [
+                    'label' => 'webadmin.capabilities.' . $feature . '_' . $action,
+                    'delegable' => 1,
+                ];
+            }
+        }
         foreach ($rows as $row) {
             $code = $row['code'] ?? null;
             if (!is_string($code) || isset($actual[$code])) {
@@ -588,7 +605,7 @@ final class WebAdminBootstrapService
                 ($row['module_id'] ?? null) === 'webadmin'
                 && !in_array($code, $requiredCodes, true)
             ) {
-                $expected = self::OPTIONAL_CAPABILITY_SPECS[$code] ?? null;
+                $expected = $optionalSpecs[$code] ?? null;
                 if (
                     $expected === null
                     || ($row['label_key'] ?? null) !== $expected['label']
@@ -606,12 +623,6 @@ final class WebAdminBootstrapService
         }
 
         $actualOptional = array_keys($optionalPresent);
-        $expectedOptional = $mediaFeatureApplied
-            ? self::MEDIA_BASE_CAPABILITIES
-            : [];
-        if ($mediaDeleteCapabilityApplied) {
-            $expectedOptional[] = 'webadmin.media.delete';
-        }
         sort($actualOptional, SORT_STRING);
         sort($expectedOptional, SORT_STRING);
         if ($actualOptional !== $expectedOptional) {
@@ -709,7 +720,8 @@ final class WebAdminBootstrapService
             $repository->roleCapabilities($roleId),
             $spec['capabilities'],
             $repository->mediaFeatureIsApplied(),
-            $repository->capabilityIsPresent('webadmin.media.delete')
+            $repository->capabilityIsPresent('webadmin.media.delete'),
+            $repository->editorialFeatures()
         );
 
         return $roleId;

@@ -4369,5 +4369,701 @@
         "text": "Return to sign in",
         "href": "#artAuth02-00-heading",
         "title": "Return to the sign-in form"
+    },
+    "moduleSportsFixtures01_00_caption": {
+        "text": "moduleSportsFixtures01 · Example fixtures"
+    },
+    "moduleSportsFixtures01_00_hint": {
+        "text": "Scroll the table horizontally to read all the columns."
+    },
+    "moduleSportsFixtures01_00_versus": {
+        "text": "versus"
+    },
+    "moduleSportsFixtures01_00_header_match": {
+        "text": "Fixture"
+    },
+    "moduleSportsFixtures01_00_header_category": {
+        "text": "Category"
+    },
+    "moduleSportsFixtures01_00_header_date": {
+        "text": "Date"
+    },
+    "moduleSportsFixtures01_00_header_time": {
+        "text": "Time"
+    },
+    "moduleSportsFixtures01_00_header_venue": {
+        "text": "Venue"
+    },
+    "sectionEventAgenda01_00_heading": {
+        "text": "sectionEventAgenda01 · Example agenda"
+    },
+    "sectionEventAgenda01_00_intro": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vitae neque quis sapien posuere facilisis."
+    },
+    "moduleSportsFixtures01_00_a_home": {
+        "text": "Matrix Club"
+    },
+    "moduleSportsFixtures01_00_a_away": {
+        "text": "Trinity Club"
+    },
+    "moduleSportsFixtures01_00_a_category": {
+        "text": "Test matchday"
+    },
+    "moduleSportsFixtures01_00_a_date": {
+        "text": "4 May 2030"
+    },
+    "moduleSportsFixtures01_00_a_time": {
+        "text": "10:00–11:30"
+    },
+    "moduleSportsFixtures01_00_a_venue": {
+        "text": "Matrix venue"
+    },
+    "sectionEventAgenda01_00_a_title": {
+        "text": "Matrix: example fixture"
+    },
+    "sectionEventAgenda01_00_a_description": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt."
+    },
+    "sectionEventAgenda01_00_a_category": {
+        "text": "Test matchday"
+    },
+    "sectionEventAgenda01_00_a_date": {
+        "text": "4 May 2030",
+        "datetime": "2030-05-04T10:00:00+02:00"
+    },
+    "sectionEventAgenda01_00_a_time": {
+        "text": "10:00–11:30"
+    },
+    "sectionEventAgenda01_00_a_venue": {
+        "text": "Matrix venue"
+    },
+    "sectionEventAgenda01_00_a_link": {
+        "text": "View fixture",
+        "href": "#showroom-fixtures"
+    },
+    "moduleSportsFixtures01_00_b_home": {
+        "text": "Zion Club"
+    },
+    "moduleSportsFixtures01_00_b_away": {
+        "text": "Matrix Club"
+    },
+    "moduleSportsFixtures01_00_b_category": {
+        "text": "Friendly fixture"
+    },
+    "moduleSportsFixtures01_00_b_date": {
+        "text": "5 May 2030"
+    },
+    "moduleSportsFixtures01_00_b_time": {
+        "text": "12:00–13:30"
+    },
+    "moduleSportsFixtures01_00_b_venue": {
+        "text": "Zion sports hall"
+    },
+    "sectionEventAgenda01_00_b_title": {
+        "text": "Zion: example matchday"
+    },
+    "sectionEventAgenda01_00_b_description": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt."
+    },
+    "sectionEventAgenda01_00_b_category": {
+        "text": "Friendly fixture"
+    },
+    "sectionEventAgenda01_00_b_date": {
+        "text": "5 May 2030",
+        "datetime": "2030-05-05T12:00:00+02:00"
+    },
+    "sectionEventAgenda01_00_b_time": {
+        "text": "12:00–13:30"
+    },
+    "sectionEventAgenda01_00_b_venue": {
+        "text": "Zion sports hall"
+    },
+    "sectionEventAgenda01_00_b_link": {
+        "text": "View fixture",
+        "href": "#showroom-fixtures"
+    },
+    "moduleSportsFixtures01_00_c_home": {
+        "text": "Trinity Club"
+    },
+    "moduleSportsFixtures01_00_c_away": {
+        "text": "Zion Club"
+    },
+    "moduleSportsFixtures01_00_c_category": {
+        "text": "Open activity"
+    },
+    "moduleSportsFixtures01_00_c_date": {
+        "text": "6 May 2030"
+    },
+    "moduleSportsFixtures01_00_c_time": {
+        "text": "16:00–17:30"
+    },
+    "moduleSportsFixtures01_00_c_venue": {
+        "text": "Trinity room"
+    },
+    "sectionEventAgenda01_00_c_title": {
+        "text": "Trinity: example activity"
+    },
+    "sectionEventAgenda01_00_c_description": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt."
+    },
+    "sectionEventAgenda01_00_c_category": {
+        "text": "Open activity"
+    },
+    "sectionEventAgenda01_00_c_date": {
+        "text": "6 May 2030",
+        "datetime": "2030-05-06T16:00:00+02:00"
+    },
+    "sectionEventAgenda01_00_c_time": {
+        "text": "16:00–17:30"
+    },
+    "sectionEventAgenda01_00_c_venue": {
+        "text": "Trinity room"
+    },
+    "sectionEventAgenda01_00_c_link": {
+        "text": "View fixture",
+        "href": "#showroom-fixtures"
+    },
+    "sectionEditorial01_00_title": {
+        "text": "sectionEditorial01 · Example editorial"
+    },
+    "sectionEditorial01_00_intro": {
+        "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt. Integer vitae neque quis sapien posuere facilisis."
+    },
+    "moduleContacts01_00_title": {
+        "text": "moduleContacts01 · Example contacts"
+    },
+    "moduleEditorialBody01_00_body": {
+        "text": "<h3>moduleEditorialBody01 · Matrix ipsum</h3><p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Donec posuere neque non felis tempus, vitae consequat arcu tincidunt. Integer vitae neque quis sapien posuere facilisis.</p><ul><li>Matrix ipsum dolor sit amet.</li><li>Trinity ipsum vitae neque.</li></ul><p><a href=\"#showroom-local-images\">Lorem ipsum Matrix</a></p>"
+    },
+    "moduleContacts01_00_a_name": {
+        "text": "Matrix Contact"
+    },
+    "moduleContacts01_00_a_role": {
+        "text": "Example team"
+    },
+    "moduleContacts01_00_a_phone": {
+        "text": "+1 202 555 0100"
+    },
+    "moduleContacts01_00_a_email": {
+        "text": "matrix@example.test"
+    },
+    "moduleContacts01_00_b_name": {
+        "text": "Trinity Contact"
+    },
+    "moduleContacts01_00_b_role": {
+        "text": "Example team"
+    },
+    "moduleContacts01_00_b_phone": {
+        "text": "+1 202 555 0101"
+    },
+    "moduleContacts01_00_b_email": {
+        "text": "trinity@example.test"
+    },
+    "moduleImageGrid01_00_a_link": {
+        "href": "/showroom/media/",
+        "title": "Lorem ipsum Matrix"
+    },
+    "moduleImageGrid01_00_b_link": {
+        "href": "/showroom/media/",
+        "title": "Lorem ipsum Matrix"
+    },
+    "moduleImageGrid01_00_c_link": {
+        "href": "/showroom/media/",
+        "title": "Lorem ipsum Matrix"
+    },
+    "moduleImageGrid01_00_a_heading": {
+        "text": "Matrix ipsum 1"
+    },
+    "moduleImageGrid01_00_a_description": {
+        "text": "Lorem ipsum dolor sit amet. Neo et Trinity."
+    },
+    "moduleImageGrid01_00_a_cta": {
+        "text": "Lorem ipsum"
+    },
+    "moduleImageGrid01_00_b_heading": {
+        "text": "Matrix ipsum 2"
+    },
+    "moduleImageGrid01_00_b_description": {
+        "text": "Lorem ipsum dolor sit amet. Neo et Trinity."
+    },
+    "moduleImageGrid01_00_b_cta": {
+        "text": "Lorem ipsum"
+    },
+    "moduleImageGrid01_00_c_heading": {
+        "text": "Matrix ipsum 3"
+    },
+    "moduleImageGrid01_00_c_description": {
+        "text": "Lorem ipsum dolor sit amet. Neo et Trinity."
+    },
+    "moduleImageGrid01_00_c_cta": {
+        "text": "Lorem ipsum"
+    },
+    "moduleImageGrid01_00_a_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "width": 2560,
+        "height": 1600,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_00_a_caption": {
+        "text": "Lorem ipsum Matrix 1"
+    },
+    "moduleImageGrid01_00_a_img_srcset01": "assets/img/dummy/dummy01.avif 2560w",
+    "moduleImageGrid01_00_a_img_srcset02": "",
+    "moduleImageGrid01_00_a_img_srcset03": "",
+    "moduleImageGrid01_00_a_img_srcset04": "",
+    "moduleImageGrid01_00_a_img_srcset05": "",
+    "moduleImageGrid01_00_b_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "width": 2560,
+        "height": 1722,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_00_b_caption": {
+        "text": "Lorem ipsum Matrix 2"
+    },
+    "moduleImageGrid01_00_b_img_srcset01": "assets/img/dummy/dummy02.avif 2560w",
+    "moduleImageGrid01_00_b_img_srcset02": "",
+    "moduleImageGrid01_00_b_img_srcset03": "",
+    "moduleImageGrid01_00_b_img_srcset04": "",
+    "moduleImageGrid01_00_b_img_srcset05": "",
+    "moduleImageGrid01_00_c_img": {
+        "src": "assets/img/dummy/dummy03.avif",
+        "width": 2560,
+        "height": 1696,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_00_c_caption": {
+        "text": "Lorem ipsum Matrix 3"
+    },
+    "moduleImageGrid01_00_c_img_srcset01": "assets/img/dummy/dummy03.avif 2560w",
+    "moduleImageGrid01_00_c_img_srcset02": "",
+    "moduleImageGrid01_00_c_img_srcset03": "",
+    "moduleImageGrid01_00_c_img_srcset04": "",
+    "moduleImageGrid01_00_c_img_srcset05": "",
+    "heroSports01_00_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "alt": "Matrix ipsum · Neo and Trinity",
+        "title": "Matrix ipsum",
+        "width": 2560,
+        "height": 1600
+    },
+    "heroSports01_00_img_srcset01": "assets/img/dummy/responsive/dummy01-480.avif 480w",
+    "heroSports01_00_img_srcset02": "assets/img/dummy/responsive/dummy01-900.avif 900w",
+    "heroSports01_00_img_srcset03": "assets/img/dummy/responsive/dummy01-1800.avif 1800w",
+    "heroSports01_00_img_srcset04": "assets/img/dummy/responsive/dummy01-2560.avif 2560w",
+    "heroSports01_00_img_srcset05": "",
+    "heroSports01_00_img_sizes": {
+        "text": "100vw"
+    },
+    "heroSports01_00_emblem": {
+        "src": "assets/img/system/shield-checkmark-outline.svg",
+        "alt": "Matrix ipsum",
+        "title": "",
+        "width": 96,
+        "height": 96
+    },
+    "heroSports01_00_icon": {
+        "src": "assets/img/system/star-outline.svg",
+        "alt": "",
+        "title": "",
+        "width": 80,
+        "height": 80
+    },
+    "moduleH1Type04_10_h1_text": {
+        "text": "heroSports01 · moduleH1Type04"
+    },
+    "moduleH1Type04_10_eyebrow_text": {
+        "text": "Matrix ipsum"
+    },
+    "moduleH1Type04_10_p01_text": {
+        "text": "Lorem ipsum dolor sit amet, Neo et Trinity trans systema."
+    },
+    "moduleButtonType02_10_cta_link": {
+        "href": "#main-content",
+        "title": "Lorem ipsum Matrix"
+    },
+    "moduleButtonType02_10_cta_span": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "moduleButtonType02_10_cta_img": {
+        "src": "assets/img/system/arrow-forward-outline.svg",
+        "alt": "",
+        "title": ""
+    },
+    "footerClub01_10_sponsors_title": {
+        "text": "footerClub01 · Lorem ipsum"
+    },
+    "footerClub01_10_sponsors_intro": {
+        "text": "Lorem ipsum Matrix."
+    },
+    "footerClub01_10_contact_title": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "footerClub01_10_contact_intro": {
+        "text": "Lorem ipsum dolor sit amet."
+    },
+    "footerClub01_10_contact_a_link": {
+        "text": "+34 000 000 000",
+        "href": "tel:+34000000000"
+    },
+    "footerClub01_10_contact_email_link": {
+        "text": "matrix@example.test",
+        "href": "mailto:matrix@example.test"
+    },
+    "footerClub01_10_contact_address_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": ""
+    },
+    "footerClub01_10_navigation_label": {
+        "text": "footerClub01"
+    },
+    "footerClub01_10_navigation_aria": {
+        "ariaLabel": "footerClub01"
+    },
+    "footerClub01_10_copyright": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "footerClub01_10_credit": {
+        "text": "Lorem ipsum"
+    },
+    "footerClub01_10_sponsor_a_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "Lorem ipsum Matrix",
+        "title": "Lorem ipsum",
+        "width": 1200,
+        "height": 800
+    },
+    "footerClub01_10_sponsor_a_img_srcset01": "",
+    "footerClub01_10_sponsor_a_img_srcset02": "",
+    "footerClub01_10_sponsor_a_img_srcset03": "",
+    "footerClub01_10_sponsor_a_img_srcset04": "",
+    "footerClub01_10_sponsor_a_img_srcset05": "",
+    "footerClub01_10_sponsor_a_link": {
+        "href": "",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_nav_a_title": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "footerClub01_10_nav_a_a_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": "/showroom/common/",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_nav_a_b_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": "/showroom/common/",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_sponsor_b_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "Lorem ipsum Matrix",
+        "title": "Lorem ipsum",
+        "width": 1200,
+        "height": 800
+    },
+    "footerClub01_10_sponsor_b_img_srcset01": "",
+    "footerClub01_10_sponsor_b_img_srcset02": "",
+    "footerClub01_10_sponsor_b_img_srcset03": "",
+    "footerClub01_10_sponsor_b_img_srcset04": "",
+    "footerClub01_10_sponsor_b_img_srcset05": "",
+    "footerClub01_10_sponsor_b_link": {
+        "href": "",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_nav_b_title": {
+        "text": "Lorem ipsum Matrix"
+    },
+    "footerClub01_10_nav_b_a_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": "/showroom/common/",
+        "title": "Lorem ipsum"
+    },
+    "footerClub01_10_nav_b_b_link": {
+        "text": "Lorem ipsum Matrix",
+        "href": "/showroom/common/",
+        "title": "Lorem ipsum"
+    },
+    "heroSports01_01_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "alt": "Matrix ipsum · Neo and Trinity",
+        "title": "Matrix ipsum",
+        "width": 2560,
+        "height": 1600
+    },
+    "heroSports01_01_img_srcset01": "assets/img/dummy/responsive/dummy01-480.avif 480w",
+    "heroSports01_01_img_srcset02": "assets/img/dummy/responsive/dummy01-900.avif 900w",
+    "heroSports01_01_img_srcset03": "assets/img/dummy/responsive/dummy01-1800.avif 1800w",
+    "heroSports01_01_img_srcset04": "assets/img/dummy/responsive/dummy01-2560.avif 2560w",
+    "heroSports01_01_img_srcset05": "",
+    "heroSports01_01_img_sizes": {
+        "text": "100vw"
+    },
+    "heroSports01_01_emblem": {
+        "src": "assets/img/system/shield-checkmark-outline.svg",
+        "alt": "Matrix ipsum",
+        "title": "",
+        "width": 96,
+        "height": 96
+    },
+    "heroSports01_01_icon": {
+        "src": "assets/img/system/star-outline.svg",
+        "alt": "",
+        "title": "",
+        "width": 80,
+        "height": 80
+    },
+    "heroSports01_01_video_webm": {
+        "src": "assets/video/dummy/dummy.webm"
+    },
+    "heroSports01_01_video_mp4": {
+        "src": "assets/video/dummy/dummy.mp4"
+    },
+    "heroSports01_01_video_play": {
+        "text": "Play video"
+    },
+    "heroSports01_01_video_pause": {
+        "text": "Pause video"
+    },
+    "sectionEditorial01_24_title": {
+        "text": "sectionEditorial01 · moduleImageGrid01 teaser · Matrix"
+    },
+    "sectionEditorial01_24_intro": {
+        "text": "Lorem ipsum dolor sit amet. Matrix, Neo et Trinity."
+    },
+    "footerClub01_10_nav_a_a_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "",
+        "title": ""
+    },
+    "footerClub01_10_nav_a_a_img_srcset01": {
+        "text": ""
+    },
+    "footerClub01_10_nav_a_a_img_srcset02": {
+        "text": ""
+    },
+    "footerClub01_10_nav_a_a_img_srcset03": {
+        "text": ""
+    },
+    "sectionEditorial01_66_title": {
+        "text": "moduleMap01 · Matrix"
+    },
+    "sectionEditorial01_66_intro": {
+        "text": "Matrix ipsum dolor sit amet."
+    },
+    "moduleMap01_10_map": {
+        "src": "https://www.openstreetmap.org/export/embed.html?bbox=-0.14,51.50,-0.10,51.52&layer=mapnik&marker=51.51,-0.12",
+        "title": "Map of London"
+    },
+    "moduleMap01_10_link": {
+        "href": "https://www.openstreetmap.org/?mlat=51.51&mlon=-0.12#map=16/51.51/-0.12",
+        "text": "View map"
+    },
+    "sectionEditorial01_68_title": {
+        "text": "moduleEditorialTable01"
+    },
+    "sectionEditorial01_68_intro": {
+        "text": ""
+    },
+    "moduleEditorialTable01_00_table": {
+        "text": "<table><caption>Example editorial history</caption><thead><tr><th>Field 1</th><th>Field 2</th><th>Field 3</th><th>Field 4</th><th>Field 5</th><th>Field 6</th><th>Field 7</th><th>Field 8</th><th>Field 9</th><th>Field 10</th><th>Field 11</th></tr></thead><tbody><tr><td>Matrix 1.1</td><td>Matrix 1.2</td><td>Matrix 1.3</td><td>Matrix 1.4</td><td>Matrix 1.5</td><td>Matrix 1.6</td><td>Matrix 1.7</td><td>Matrix 1.8</td><td>Matrix 1.9</td><td>Matrix 1.10</td><td>Matrix 1.11</td></tr><tr><td>Matrix 2.1</td><td>Matrix 2.2</td><td>Matrix 2.3</td><td>Matrix 2.4</td><td>Matrix 2.5</td><td>Matrix 2.6</td><td>Matrix 2.7</td><td>Matrix 2.8</td><td>Matrix 2.9</td><td>Matrix 2.10</td><td>Matrix 2.11</td></tr><tr><td>Matrix 3.1</td><td>Matrix 3.2</td><td>Matrix 3.3</td><td>Matrix 3.4</td><td>Matrix 3.5</td><td>Matrix 3.6</td><td>Matrix 3.7</td><td>Matrix 3.8</td><td>Matrix 3.9</td><td>Matrix 3.10</td><td>Matrix 3.11</td></tr><tr><td>Matrix 4.1</td><td>Matrix 4.2</td><td>Matrix 4.3</td><td>Matrix 4.4</td><td>Matrix 4.5</td><td>Matrix 4.6</td><td>Matrix 4.7</td><td>Matrix 4.8</td><td>Matrix 4.9</td><td>Matrix 4.10</td><td>Matrix 4.11</td></tr></tbody></table>"
+    },
+    "sectionDocumentLibrary01_00_heading": {
+        "text": "sectionDocumentLibrary01 · Matrix ipsum"
+    },
+    "sectionDocumentLibrary01_00_intro": {
+        "text": "Matrix ipsum dolor sit amet. Trinity and Neo browse the Zion archives while Morpheus prepares the next connection."
+    },
+    "sectionEditorial01_87_title": {
+        "text": "moduleBirthCategory01"
+    },
+    "sectionEditorial01_87_intro": {
+        "text": "Check a category by season. This demo uses fictional dates and categories."
+    },
+    "moduleBirthCategory01_00_label": {
+        "text": "Date of birth"
+    },
+    "moduleBirthCategory01_00_range_from": {
+        "text": "Born on or after"
+    },
+    "moduleBirthCategory01_00_range_to": {
+        "text": "Born on or before"
+    },
+    "moduleBirthCategory01_00_range_empty": {
+        "text": "No birth dates fall within this range."
+    },
+    "moduleBirthCategory01_00_hint": {
+        "text": "This demo uses sample ranges. Your date stays on this page and is never sent or saved."
+    },
+    "moduleBirthCategory01_00_all": {
+        "text": "Show all categories"
+    },
+    "moduleBirthCategory01_00_missing": {
+        "text": "Enter a date to see your category or browse all the information below."
+    },
+    "moduleBirthCategory01_00_invalid": {
+        "text": "Check that the date exists and is not in the future. All categories are shown."
+    },
+    "moduleBirthCategory01_00_unmatched": {
+        "text": "No category matches this date. Check the information below or contact the club."
+    },
+    "moduleBirthCategory01_00_matched": {
+        "text": "The category for this date is shown. You can return to all categories."
+    },
+    "moduleBirthCategory01_00_season": {
+        "text": "Sample season"
+    },
+    "moduleBirthCategory01_00_a_title": {
+        "text": "Neo · Sample category"
+    },
+    "moduleBirthCategory01_00_a_body": {
+        "text": "Matrix ipsum. This first age group is for demonstration only. Schedules, fees and registration are not available."
+    },
+    "moduleBirthCategory01_00_b_title": {
+        "text": "Trinity · Sample category"
+    },
+    "moduleBirthCategory01_00_b_body": {
+        "text": "Matrix ipsum. Enter another date to update the second age group without reloading."
+    },
+    "moduleBirthCategory01_00_c_title": {
+        "text": "Morpheus · Sample category"
+    },
+    "moduleBirthCategory01_00_c_body": {
+        "text": "Matrix ipsum. The third age group shifts when a new season starts."
+    },
+    "sectionDocumentLibrary01_00_demo_group_a": {
+        "text": "Matrix ipsum"
+    },
+    "sectionDocumentLibrary01_00_demo_group_b": {
+        "text": "Neo · Previous archive"
+    },
+    "sectionDocumentLibrary01_00_demo_period_a": {
+        "text": "Trinity · Zion"
+    },
+    "sectionDocumentLibrary01_00_demo_period_b": {
+        "text": "Morpheus"
+    },
+    "sectionDocumentLibrary01_00_demo_date_a": {
+        "text": "10/11/2026"
+    },
+    "sectionDocumentLibrary01_00_demo_date_b": {
+        "text": "--"
+    },
+    "sectionDocumentLibrary01_00_demo_doc_a": {
+        "text": "Matrix ipsum · Sample document",
+        "title": "Matrix ipsum · Sample document",
+        "href": "/showroom/modules-sections/"
+    },
+    "sectionDocumentLibrary01_00_demo_doc_b": {
+        "text": "Trinity · Sample file",
+        "title": "Trinity · Sample file",
+        "href": "/showroom/modules-sections/"
+    },
+    "sectionDocumentLibrary01_00_demo_doc_c": {
+        "text": "Zion · Undated document",
+        "title": "Zion · Undated document",
+        "href": "/showroom/modules-sections/"
+    },
+    "moduleMap01_00_editor": {
+        "text": "Edit map · Ctrl + double click"
+    },
+    "moduleMap01_00_invalid": {
+        "text": "Map unavailable. Check the OpenStreetMap HTTPS embed URL and title."
+    },
+    "heroSports01_00_editor": {
+        "text": "Edit video · Ctrl + double click"
+    },
+    "moduleMap01_10_editor": {
+        "text": "Edit map · Ctrl + double click"
+    },
+    "moduleMap01_10_invalid": {
+        "text": "Map unavailable. Check the OpenStreetMap HTTPS embed URL and title."
+    },
+    "heroSports01_01_editor": {
+        "text": "Edit video · Ctrl + double click"
+    },
+    "sectionEditorial01_67_title": {
+        "text": "moduleSportsFixtures01"
+    },
+    "sectionEditorial01_67_intro": {
+        "text": ""
+    },
+    "moduleH1Type04_86_h1_text": {
+        "text": "heroCalendar01 · Sample event calendar"
+    },
+    "sectionCalendar01_86_title": {
+        "text": "sectionCalendar01 · Activity calendar"
+    },
+    "sectionCalendar01_86_intro": {
+        "text": "moduleCalendarGrid01 · Filter sample events by category and open each event from the calendar."
+    },
+    "sectionCalendar01_86_all": {
+        "text": "All categories"
+    },
+    "moduleCalendarGrid01_86_empty": {
+        "text": "There are no sample activities in this period."
+    },
+    "sectionCalendarEvent01_86_workshop": {
+        "text": "Workshops"
+    },
+    "sectionCalendarEvent01_86_walk": {
+        "text": "Walks"
+    },
+    "sectionCalendarEvent01_86_hall": {
+        "text": "Activity room"
+    },
+    "sectionCalendarEvent01_86_park": {
+        "text": "Central park"
+    },
+    "sectionCalendarEvent01_86_organizer": {
+        "text": "Activities team"
+    },
+    "sectionCalendarEvent01_86_a_title": {
+        "text": "Photography open day"
+    },
+    "sectionCalendarEvent01_86_b_title": {
+        "text": "Riverside walk"
+    },
+    "sectionCalendarEvent01_86_c_title": {
+        "text": "Orienteering workshop"
+    },
+    "sectionCalendarEvent01_86_d_title": {
+        "text": "Scenic viewpoints walk"
+    },
+    "sectionCalendarEvent01_86_e_title": {
+        "text": "Nature sketching workshop"
+    },
+    "sectionCalendarEvent01_86_f_title": {
+        "text": "Botanical garden walk"
+    },
+    "sectionCalendarEvent01_86_a_body": {
+        "text": "Explore a photography exhibition and practise framing your own shots at drop-in sessions throughout the day."
+    },
+    "sectionCalendarEvent01_86_b_body": {
+        "text": "Meet at the park entrance and follow the river. The return time will depend on the pace of the group."
+    },
+    "sectionCalendarEvent01_86_c_body": {
+        "text": "Learn to use a map and compass before planning a short route."
+    },
+    "sectionCalendarEvent01_86_d_body": {
+        "text": "Stop at each viewpoint to identify landmarks along the route."
+    },
+    "sectionCalendarEvent01_86_e_body": {
+        "text": "Sketch leaves and branches in pencil and share your drawings at the end of the session."
+    },
+    "sectionCalendarEvent01_86_f_body": {
+        "text": "Identify local species and see how plants change with the seasons on this guided walk."
+    },
+    "sectionCalendarSlider01_86_title": {
+        "text": "sectionCalendarSlider01 · Upcoming events"
+    },
+    "moduleH1Type04_86_eyebrow_text": {
+        "text": "Resource catalog"
+    },
+    "moduleH1Type04_86_p01_text": {
+        "text": "Explore sample activities. Switch between periods, filter results and open event details to check dates, times and locations."
     }
 }

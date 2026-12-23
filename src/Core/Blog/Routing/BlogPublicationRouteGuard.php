@@ -9,6 +9,7 @@ use App\Core\Blog\BlogInput;
 use App\Core\Blog\Configuration\BlogConfig;
 use App\Core\Routing\StaticRouteCollisionInspector;
 use Throwable;
+use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 
 final class BlogPublicationRouteGuard
 {
@@ -31,7 +32,15 @@ final class BlogPublicationRouteGuard
         if ($base === null) {
             throw new BlogException(BlogException::INVALID_INPUT);
         }
-        $path = $base . '/' . $slug;
+        $path = $config->articlePath($locale, $slug);
+        if ($config->externalArticlePaths()->pathFor($locale, $slug) !== null) {
+            try { $privatePrefix = (new WebAdminConfigLoader())->load($projectRoot)->basePath(); }
+            catch (Throwable) { throw new BlogException(BlogException::STORAGE_UNAVAILABLE); }
+            if ($path === $privatePrefix || str_starts_with($path, rtrim($privatePrefix,'/').'/')) throw new BlogException(BlogException::SLUG_CONFLICT);
+            foreach (array_merge($config->publicIndex()->categoryArchives()->toArray(), $config->publicIndex()->tagArchives()->toArray()) as $archive) {
+                if (rtrim($archive['path'],'/') === rtrim($path,'/') || str_starts_with($path,rtrim($archive['path'],'/').'/')) throw new BlogException(BlogException::SLUG_CONFLICT);
+            }
+        }
 
         try {
             $assessment = $this->inspector->inspect($projectRoot, $path);
@@ -42,7 +51,7 @@ final class BlogPublicationRouteGuard
             throw new BlogException(BlogException::STORAGE_UNAVAILABLE);
         }
         foreach ($assessment['collisions'] as $collision) {
-            if ($collision['route'] === $path) {
+            if (rtrim($config->publicLookupPath($collision['route']), '/') === rtrim($config->publicLookupPath($path), '/')) {
                 throw new BlogException(BlogException::SLUG_CONFLICT);
             }
         }

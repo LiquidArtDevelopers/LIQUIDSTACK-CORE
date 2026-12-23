@@ -1,0 +1,25 @@
+.formsAdmin{max-width:88rem;margin-inline:auto;padding:clamp(1rem,3vw,2.5rem);color:#182432}.formsAdmin header{margin-bottom:2rem}.formsAdmin h1{font-size:clamp(1.7rem,3vw,2.5rem)}.formsAdmin h2{margin-top:2rem}.formsAdmin p{max-width:78ch;line-height:1.6}.formsAdmin input,.formsAdmin select,.formsAdmin textarea{box-sizing:border-box;max-width:100%;width:100%;padding:.65rem;border:1px solid #8895a4;border-radius:.35rem;background:#fff;color:#172433;font:inherit}.formsAdmin input[type=checkbox]{width:auto;min-width:1.1rem;min-height:1.1rem}.formsAdmin input:disabled,.formsAdmin textarea:disabled,.formsAdmin select:disabled{background:#edf1f4;color:#4c5864;opacity:1}.formsAdmin input:focus-visible,.formsAdmin textarea:focus-visible,.formsAdmin select:focus-visible,.formsAdmin button:focus-visible,.formsAdmin summary:focus-visible{outline:3px solid #2579bc;outline-offset:3px}.formsAdmin button{font:inherit;padding:.65rem .9rem;border:1px solid #61788d;border-radius:.35rem;background:#eef4f9;color:#103a5d;cursor:pointer}.formsAdmin button:disabled{cursor:default;opacity:.55}.formsAdmin button[type=submit],[data-forms-publish]{background:#145e94;color:#fff;border-color:#145e94}.formsAdmin fieldset{min-width:0;border:1px solid #cbd4de;border-radius:.45rem;padding:1rem;margin:1rem 0}.formsAdmin legend{font-weight:700;padding-inline:.35rem}.formsAdmin-field{display:flex;flex-direction:column;gap:.4rem;min-width:0;margin:.5rem 0}.formsAdmin-field>span{font-weight:600}.formsAdmin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.5rem 1rem}.formsAdmin-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:.8rem 0}.formsAdmin-toolbar>input{flex:1 1 15rem;width:auto}.formsAdmin-card,.formsAdmin-locale{border:1px solid #cad3dd;background:#fff;padding:1rem;border-radius:.5rem;margin:1rem 0}.formsAdmin-card>summary,.formsAdmin-locale>summary{font-weight:700;cursor:pointer;line-height:1.6}.formsAdmin-condition{background:#f5f8fb}.formsAdmin-condition>.formsAdmin-condition{background:#fff}.formsAdmin-option{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.7rem;border-bottom:1px solid #d7dfe7;padding-block:.7rem}.formsAdmin-notice{background:#e9f2fa;border-radius:.5rem;padding:1rem;margin-bottom:1.5rem}.formsAdmin-notice label{display:block;line-height:1.6;margin-bottom:1rem}.formsAdmin-error{color:#9d1628;font-weight:600}.formsAdmin-sticky{position:sticky;bottom:0;z-index:5;background:#edf3f9;border:1px solid #c6d4e2;border-radius:.4rem;padding:.85rem;display:flex;flex-wrap:wrap;align-items:center;gap:1rem;box-shadow:0 -.2rem 1rem #17243315}.formsAdmin-table{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}.formsAdmin-table table{width:100%;border-collapse:collapse;min-width:38rem}.formsAdmin-table th,.formsAdmin-table td{text-align:left;padding:.8rem;border:1px solid #b9c7d4;vertical-align:top}.formsAdmin-table th{background:#eaf0f6}.formsAdmin select[multiple]{min-height:8rem}.formsAdmin-simulationResult{padding:1rem;background:#f2f6fa;border-radius:.5rem;margin-top:1rem}.formsAdmin-previewBlock{background:#fff;padding:1rem;border:1px solid #d2dce6;border-radius:.4rem;margin:1rem 0}.formsAdmin-previewBlock p{white-space:pre-line}.formsAdmin-preview{border-top:1px solid #c7d2dd;margin-top:2rem;padding-top:1rem}.formsAdmin [role=status]{white-space:pre-line;scroll-margin-top:6rem}@media(max-width:40rem){.formsAdmin{padding:.8rem}.formsAdmin fieldset,.formsAdmin-card,.formsAdmin-locale{padding:.7rem}.formsAdmin-sticky{position:static}.formsAdmin-toolbar button{flex:1}.formsAdmin-condition{padding:.6rem}}
+
+.formsAdmin [data-forms-status]:empty { margin: 0; padding: 0; border: 0; }
+.formsAdmin-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-block: 1.25rem;
+}
+.formsAdmin-jump a {
+    flex: 1 1 6rem;
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    text-align: center;
+    font-weight: 600;
+    color: var(--ls-webadmin-accent);
+    background: var(--ls-webadmin-surface-strong);
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: .5rem;
+}
+.formsAdmin-jump a:is(:hover, :focus-visible) { border-color: currentColor; }
+.formsAdmin [id^="forms-section-"] { scroll-margin-block-start: 6rem; }
+.formsAdmin [id^="forms-section-"]:focus-visible,
+.formsAdmin-table:focus-visible { outline: 2px solid var(--ls-webadmin-accent); outline-offset: .25rem; }

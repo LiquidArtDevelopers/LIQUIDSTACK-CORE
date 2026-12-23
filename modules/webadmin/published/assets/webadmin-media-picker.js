@@ -8,6 +8,7 @@
 
     var runtime = new AbortController();
     var instances = [];
+    var initialized = new WeakMap();
     var selectionEvent = 'liquidstack:webadmin-media-picker:selected';
     var uuidV4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -117,6 +118,9 @@
     }
 
     function initialize(dialog) {
+        if (initialized.has(dialog)) {
+            return initialized.get(dialog);
+        }
         var endpoint = dialog.getAttribute(
             'data-webadmin-media-picker-catalog'
         );
@@ -163,6 +167,9 @@
             return;
         }
         dialog.setAttribute('data-webadmin-media-picker-enhanced', 'true');
+        var instanceRuntime = new AbortController();
+        var abortInstance = function () { instanceRuntime.abort(); };
+        runtime.signal.addEventListener('abort', abortInstance, { once: true });
 
         var state = {
             page: 1,
@@ -343,7 +350,7 @@
                 );
                 button.addEventListener('click', function () {
                     choose(item);
-                }, { signal: runtime.signal });
+                }, { signal: instanceRuntime.signal });
                 entry.append(button);
                 list.append(entry);
             });
@@ -408,30 +415,30 @@
             event.preventDefault();
             state.query = String(searchInput.value || '').trim();
             load(1);
-        }, { signal: runtime.signal });
+        }, { signal: instanceRuntime.signal });
         previousButton.addEventListener('click', function () {
             if (state.page > 1) {
                 load(state.page - 1);
             }
-        }, { signal: runtime.signal });
+        }, { signal: instanceRuntime.signal });
         nextButton.addEventListener('click', function () {
             load(state.page + 1);
-        }, { signal: runtime.signal });
+        }, { signal: instanceRuntime.signal });
         confirmButton.addEventListener('click', function () {
             confirmSelection();
-        }, { signal: runtime.signal });
+        }, { signal: instanceRuntime.signal });
         closeButton.addEventListener('click', function () {
             closeDialog(true);
-        }, { signal: runtime.signal });
+        }, { signal: instanceRuntime.signal });
         dialog.addEventListener('cancel', function (event) {
             event.preventDefault();
             closeDialog(true);
-        }, { signal: runtime.signal });
+        }, { signal: instanceRuntime.signal });
         select.addEventListener('change', function () {
             var selected = optionMedia(select.selectedOptions[0]);
             state.active = selected;
             renderActive();
-        }, { signal: runtime.signal });
+        }, { signal: instanceRuntime.signal });
 
         if (upload instanceof HTMLFormElement) {
             ['label', 'image'].forEach(function (name) {
@@ -444,7 +451,7 @@
                         if (idempotency instanceof HTMLInputElement) {
                             idempotency.value = '';
                         }
-                    }, { signal: runtime.signal });
+                    }, { signal: instanceRuntime.signal });
                 }
             });
             upload.addEventListener('submit', function (event) {
@@ -525,7 +532,7 @@
                         uploadProgress.hidden = true;
                     }
                 });
-            }, { signal: runtime.signal });
+            }, { signal: instanceRuntime.signal });
         }
 
         var observer = new MutationObserver(function (records) {
@@ -554,8 +561,10 @@
         observer.observe(dialog, { attributes: true, attributeFilter: ['open'] });
         observer.observe(select, { childList: true });
         renderActive();
-        instances.push({
+        var instance = {
             destroy: function () {
+                instanceRuntime.abort();
+                runtime.signal.removeEventListener('abort', abortInstance);
                 if (state.request) {
                     state.request.abort();
                 }
@@ -563,14 +572,40 @@
                     state.uploadRequest.abort();
                 }
                 observer.disconnect();
+                initialized.delete(dialog);
             }
-        });
+        };
+        instances.push(instance);
+        var cleanup = function () {
+            instance.destroy();
+            instances = instances.filter(function (candidate) {
+                return candidate !== instance;
+            });
+        };
+        initialized.set(dialog, cleanup);
+        return cleanup;
     }
 
-    document.querySelectorAll('[data-webadmin-media-picker]')
-        .forEach(initialize);
+    function mount(scope) {
+        scope = scope || document;
+        var dialogs = Array.from(scope.querySelectorAll(
+            '[data-webadmin-media-picker]'
+        ));
+        if (scope.matches && scope.matches('[data-webadmin-media-picker]')) {
+            dialogs.unshift(scope);
+        }
+        var cleanups = dialogs.map(initialize).filter(function (cleanup) {
+            return typeof cleanup === 'function';
+        });
+        return function () {
+            cleanups.forEach(function (cleanup) { cleanup(); });
+        };
+    }
+
+    mount(document);
 
     window.__liquidStackMediaPickerRuntime = {
+        mount: mount,
         destroy: function () {
             runtime.abort();
             instances.forEach(function (instance) {

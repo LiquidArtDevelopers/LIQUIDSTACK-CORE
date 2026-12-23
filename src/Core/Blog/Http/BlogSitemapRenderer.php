@@ -45,7 +45,7 @@ final class BlogSitemapRenderer
                 continue;
             }
             $location = $origin->absoluteUrl(
-                $base . '/' . $entry->slug()
+                $config->articlePath($entry->locale(), $entry->slug())
             );
             $group = $entry->postPublicId() === null
                 ? 'route:' . $entry->locale() . ':' . $entry->slug()

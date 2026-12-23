@@ -790,6 +790,21 @@ try {
             'id' => '0005_webadmin_media_quarantine',
         ],
         [
+            'module' => 'webadmin',
+            'target_scope_module' => 'webadmin',
+            'id' => '0006_webadmin_calendar',
+        ],
+        [
+            'module' => 'webadmin',
+            'target_scope_module' => 'webadmin',
+            'id' => '0007_webadmin_forms',
+        ],
+        [
+            'module' => 'webadmin',
+            'target_scope_module' => 'webadmin',
+            'id' => '0008_webadmin_calendar_end',
+        ],
+        [
             'module' => 'blog',
             'target_scope_module' => 'blog',
             'id' => '0001_blog_posts',

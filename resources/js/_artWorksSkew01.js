@@ -1,152 +1,185 @@
 import gsap from 'gsap';
 import ScrollTrigger from 'gsap/ScrollTrigger';
-import ScrollSmoother from 'gsap/ScrollSmoother';
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-
-const parseFloatSafe = (value, fallback) => {
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
+const ROOT = '[data-works-skew]';
+const MOTION_QUERY = '(min-width: 800px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)';
+const instances = new Map();
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const number = (raw, fallback, min, max) => {
+  const parsed = Number.parseFloat(raw);
+  return Number.isFinite(parsed) ? clamp(parsed, min, max) : fallback;
 };
 
-function initWorksSkew(section) {
-  const items = Array.from(section.querySelectorAll('[data-works-item]'));
-  if (items.length === 0) {
-    return;
-  }
-
-  const mediaEls = items
-    .map((item) => item.querySelector('[data-works-media]'))
-    .filter((el) => el);
-  const textEls = items
-    .map((item) => item.querySelector('[data-works-text]'))
-    .filter((el) => el);
-
-  const maxSkew = clamp(parseFloatSafe(section.dataset.worksSkewMax, 14), 2, 30);
-  const factor = clamp(parseFloatSafe(section.dataset.worksSkewFactor, 12), 6, 30);
-  const textFactor = clamp(parseFloatSafe(section.dataset.worksTextFactor, 0.6), 0.2, 1);
-  const ease = clamp(parseFloatSafe(section.dataset.worksEase, 0.12), 0.02, 0.4);
-  const returnEase = clamp(parseFloatSafe(section.dataset.worksReturn, 0.22), 0.02, 0.6);
-  const mediaShift = clamp(parseFloatSafe(section.dataset.worksMediaShift, 40), 0, 160);
-  const textShift = clamp(parseFloatSafe(section.dataset.worksTextShift, 220), 0, 500);
-  const direction = clamp(parseFloatSafe(section.dataset.worksDirection, -1), -1, 1) || -1;
-  const inputIdleDelay = 120;
-
-  const mediaSkew = mediaEls.map((el) => gsap.quickSetter(el, 'skewY', 'deg'));
-  const textSkew = textEls.map((el) => gsap.quickSetter(el, 'skewY', 'deg'));
-  const mediaY = mediaEls.map((el) => gsap.quickSetter(el, 'y', 'px'));
-  const textY = textEls.map((el) => gsap.quickSetter(el, 'y', 'px'));
-
-  gsap.set([...mediaEls, ...textEls], {
-    transformOrigin: 'center',
-    force3D: true,
-    willChange: 'transform',
-  });
-
-  let currentSkew = 0;
-  let currentTextSkew = 0;
-  let targetSkew = 0;
-  let parallaxFactor = 0;
-
-  const smoother = ScrollSmoother.get && ScrollSmoother.get();
-  const getScroll = smoother
-    ? () => smoother.scrollTop()
-    : ScrollTrigger.getScrollFunc
-      ? ScrollTrigger.getScrollFunc(window)
-      : () => window.pageYOffset || document.documentElement.scrollTop || 0;
-
-  let lastScroll = getScroll();
-  let lastTime = performance.now();
-  let lastInputAt = lastTime;
-
-  const markInput = () => {
-    lastInputAt = performance.now();
-  };
-
-  const onKey = (event) => {
-    const keys = ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', 'Space', ' '];
-    if (keys.includes(event.key)) {
-      markInput();
-    }
-  };
-
-  const inputTarget = smoother && smoother.wrapper ? smoother.wrapper() : window;
-  inputTarget.addEventListener('wheel', markInput, { passive: true });
-  inputTarget.addEventListener('touchmove', markInput, { passive: true });
-  inputTarget.addEventListener('touchstart', markInput, { passive: true });
-  window.addEventListener('keydown', onKey);
-
-  const isSectionVisible = () => {
-    const rect = section.getBoundingClientRect();
-    return rect.bottom > 0 && rect.top < window.innerHeight;
-  };
-
-  const applyParallax = (progress) => {
-    parallaxFactor = (progress - 0.5) * 2;
-    const mediaOffset = parallaxFactor * mediaShift;
-    const textOffset = parallaxFactor * textShift;
-    mediaY.forEach((set) => set(mediaOffset));
-    textY.forEach((set) => set(textOffset));
-  };
-
-  ScrollTrigger.create({
-    trigger: section,
-    start: 'top bottom',
-    end: 'bottom top',
-    onUpdate: (self) => {
-      applyParallax(self.progress);
-    },
-    onRefresh: (self) => {
-      applyParallax(self.progress);
-    },
-  });
-
-  const tick = () => {
-    const now = performance.now();
-    const scrollPos = getScroll();
-    const dt = Math.max(16, now - lastTime);
-    const velocity = ((scrollPos - lastScroll) / dt) * 1000;
-    lastScroll = scrollPos;
-    lastTime = now;
-
-    const inputIdle = now - lastInputAt > inputIdleDelay;
-
-    if (isSectionVisible() && !inputIdle) {
-      const next = clamp((velocity / factor) * direction, -maxSkew, maxSkew);
-      targetSkew = next;
-    } else {
-      targetSkew = 0;
-    }
-
-    const easing = targetSkew === 0 ? returnEase : ease;
-    const textEasing = clamp(easing * textFactor + 0.02, 0.02, 0.5);
-    currentSkew += (targetSkew - currentSkew) * easing;
-    currentTextSkew += (targetSkew * textFactor - currentTextSkew) * textEasing;
-
-    mediaSkew.forEach((set) => set(currentSkew));
-    textSkew.forEach((set) => set(currentTextSkew));
-  };
-
-  gsap.ticker.add(tick);
+function collectRoots(scope) {
+  const result = [];
+  if (scope?.matches?.(ROOT)) result.push(scope);
+  scope?.querySelectorAll?.(ROOT).forEach(root => result.push(root));
+  return [...new Set(result)];
 }
 
-export default function initArtWorksSkew01() {
-  gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
-  const sections = Array.from(document.querySelectorAll('[data-works-skew]'));
-  if (sections.length === 0) {
-    return;
-  }
+function install(root) {
+  const targets = [...root.querySelectorAll('[data-works-item]')].map(item => ({
+    media: item.querySelector('[data-works-media]'),
+    text: item.querySelector('[data-works-text]'),
+  })).filter(item => item.media && item.text);
+  if (!targets.length) return { destroy() {} };
 
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const matchMedia = gsap.matchMedia();
+  const geometryListeners = new AbortController();
+  let destroyed = false;
+  let refreshFrame = null;
+  const requestRefresh = () => {
+    if (refreshFrame !== null || destroyed) return;
+    refreshFrame = requestAnimationFrame(() => {
+      refreshFrame = null;
+      // A global refresh also remeasures the existing ScrollSmoother content height.
+      if (!destroyed) ScrollTrigger.refresh();
+    });
+  };
+  root.querySelectorAll('img').forEach(image => image.addEventListener('load', requestRefresh, { signal: geometryListeners.signal }));
+  root.querySelectorAll('[data-works-services]').forEach(details => details.addEventListener('toggle', requestRefresh, { signal: geometryListeners.signal }));
+  root.dataset.worksInit = 'true';
+  root.dataset.worksMotion = 'static';
 
-  sections.forEach((section) => {
-    if (section.dataset.worksInit === 'true') {
-      return;
+  matchMedia.add(MOTION_QUERY, () => {
+    const all = targets.flatMap(item => [item.media, item.text]);
+    const skewMax = number(root.dataset.worksSkewMax, 14, 0, 30);
+    const factor = number(root.dataset.worksSkewFactor, 12, 6, 30);
+    const textFactor = number(root.dataset.worksTextFactor, .5, 0, 1);
+    const ease = number(root.dataset.worksEase, .12, .02, .4);
+    const returnEase = number(root.dataset.worksReturn, .22, .02, .6);
+    const mediaShift = number(root.dataset.worksMediaShift, 40, 0, 160);
+    const textShift = number(root.dataset.worksTextShift, 220, 0, 500);
+    const direction = number(root.dataset.worksDirection, -1, -1, 1);
+    const listeners = new AbortController();
+    let active = false;
+    let tickInstalled = false;
+    let lastInputAt = -Infinity;
+    let skew = 0;
+    let suppressTouch = false;
+    let disposed = false;
+    let trigger = null;
+    root.dataset.worksMotion = 'active';
+    gsap.set(all, { transformOrigin: 'center', force3D: true, willChange: 'transform' });
+    const setters = targets.map(({ media, text }) => ({
+      mediaSkew: gsap.quickSetter(media, 'skewY', 'deg'),
+      textSkew: gsap.quickSetter(text, 'skewY', 'deg'),
+      mediaY: gsap.quickSetter(media, 'y', 'px'),
+      textY: gsap.quickSetter(text, 'y', 'px'),
+    }));
+    const setOffset = progress => {
+      const shift = suppressTouch ? 0 : (progress - .5) * 2;
+      setters.forEach(setter => {
+        setter.mediaY(shift * mediaShift);
+        setter.textY(shift * textShift);
+      });
+    };
+    const tick = () => {
+      if (disposed || !active) return;
+      const hasRecentInput = performance.now() - lastInputAt < 180;
+      const velocity = trigger?.getVelocity() || 0;
+      const target = suppressTouch || !hasRecentInput ? 0 : clamp((velocity / factor) * direction, -skewMax, skewMax);
+      skew += (target - skew) * (target === 0 ? returnEase : ease);
+      if (Math.abs(skew) < .002 && target === 0) skew = 0;
+      setters.forEach(setter => {
+        setter.mediaSkew(skew);
+        setter.textSkew(skew * textFactor);
+      });
+      if (skew === 0 && !hasRecentInput) stopTick();
+    };
+    const startTick = () => {
+      if (active && !tickInstalled && !disposed) {
+        tickInstalled = true;
+        gsap.ticker.add(tick);
+      }
+    };
+    const stopTick = () => {
+      if (tickInstalled) {
+        gsap.ticker.remove(tick);
+        tickInstalled = false;
+      }
+    };
+    const markInput = () => {
+      suppressTouch = false;
+      lastInputAt = performance.now();
+      startTick();
+    };
+    const markKeyboard = event => {
+      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ', 'Space'].includes(event.key)) markInput();
+    };
+    const markTouch = () => {
+      suppressTouch = true;
+      skew = 0;
+      stopTick();
+      setters.forEach(setter => {
+        setter.mediaSkew(0); setter.textSkew(0); setter.mediaY(0); setter.textY(0);
+      });
+    };
+    window.addEventListener('wheel', markInput, { passive: true, signal: listeners.signal });
+    window.addEventListener('keydown', markKeyboard, { signal: listeners.signal });
+    window.addEventListener('touchstart', markTouch, { passive: true, signal: listeners.signal });
+    trigger = ScrollTrigger.create({
+      trigger: root,
+      start: 'top bottom',
+      end: 'bottom top',
+      invalidateOnRefresh: true,
+      onUpdate(self) { setOffset(self.progress); if (active) startTick(); },
+      onRefresh(self) { setOffset(self.progress); },
+      onToggle(self) {
+        active = self.isActive;
+        if (active) startTick(); else stopTick();
+      },
+    });
+    active = trigger.isActive;
+    setOffset(trigger.progress);
+    if (active) startTick();
+
+    return () => {
+      disposed = true;
+      listeners.abort();
+      stopTick();
+      trigger?.kill();
+      root.dataset.worksMotion = 'static';
+      // gsap.matchMedia reverts the animation context and restores preexisting styles.
+    };
+  });
+
+  return {
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      geometryListeners.abort();
+      if (refreshFrame !== null) cancelAnimationFrame(refreshFrame);
+      matchMedia.revert();
+      delete root.dataset.worksInit;
+      delete root.dataset.worksMotion;
+    },
+  };
+}
+
+export default function initArtWorksSkew01(scope = document) {
+  gsap.registerPlugin(ScrollTrigger);
+  const roots = collectRoots(scope);
+  const owned = roots.map(root => {
+    let state = instances.get(root);
+    if (!state) {
+      state = install(root);
+      instances.set(root, state);
     }
-    section.dataset.worksInit = 'true';
+    return { root, state };
+  });
+  return () => {
+    owned.forEach(({ root, state }) => {
+      if (instances.get(root) !== state) return;
+      state.destroy();
+      instances.delete(root);
+    });
+  };
+}
 
-    if (!prefersReducedMotion) {
-      initWorksSkew(section);
-    }
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    instances.forEach(state => state.destroy());
+    instances.clear();
   });
 }

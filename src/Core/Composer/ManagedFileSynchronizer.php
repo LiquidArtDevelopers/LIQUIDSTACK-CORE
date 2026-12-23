@@ -39,6 +39,9 @@ final class ManagedFileSynchronizer
      */
     private array $queue = [];
 
+    /** @var array<string, true> Existing peers checked for conflicts, never published by a resource-only sync. */
+    private array $readOnlyPeers = [];
+
     /** @var array<string, string> */
     private array $queuedTargets = [];
 
@@ -364,6 +367,26 @@ final class ManagedFileSynchronizer
         return $blockers;
     }
 
+    public function guardResourcePeers(string $packageRoot): void
+    {
+        $groups = array_fill_keys(array_filter(array_column($this->queue, 'group')), true);
+        foreach (['App/controllers/*.php', 'App/templates/*.html', 'App/app/updateLanguage.php'] as $pattern) {
+            $root = $packageRoot . '/stubs/';
+            foreach (glob($root . $pattern, GLOB_NOSORT) ?: [] as $source) {
+                $relative = str_replace('\\', '/', substr($source, strlen($root)));
+                $id = 'stubs/' . $relative;
+                $group = ManagedFileRegistry::groupForSource($id);
+                $target = $this->projectRoot . '/' . $relative;
+                if ($group === null || !isset($groups[$group])
+                    || (!file_exists($target) && !is_link($target))) {
+                    continue;
+                }
+                $this->queueFile($source, $target, $id, $relative);
+                $this->readOnlyPeers[$id] = true;
+            }
+        }
+    }
+
     public function bindPlanInput(string $id, string $path): void
     {
         if (preg_match('/\A[a-z0-9_.-]+\z/', $id) !== 1) {
@@ -684,6 +707,13 @@ final class ManagedFileSynchronizer
         }
         unset($entry);
 
+        // Include peers in collision and customization checks, but keep the
+        // build command scoped to assets. Only a full update may change PHP.
+        foreach ($evaluated as $key => $entry) {
+            if (isset($this->readOnlyPeers[$entry['item']['source_id']])) {
+                unset($evaluated[$key]);
+            }
+        }
         return $evaluated;
     }
 

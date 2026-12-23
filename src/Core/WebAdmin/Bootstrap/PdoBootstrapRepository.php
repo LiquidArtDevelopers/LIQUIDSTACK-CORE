@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\Bootstrap;
 
+use App\Core\WebAdmin\Calendar\CalendarMigrationVerifier;
+use App\Core\WebAdmin\Forms\FormsMigrationVerifier;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use PDO;
 use PDOStatement;
@@ -23,6 +25,8 @@ final class PdoBootstrapRepository
     public const STATE_COMPLETED = 'completed';
 
     private bool $transactionActive = false;
+    /** @var list<string>|null Schema evidence scoped to one bootstrap transaction. */
+    private ?array $editorialFeatures = null;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -95,6 +99,7 @@ final class PdoBootstrapRepository
             }
             $started = true;
             $this->transactionActive = true;
+            $this->editorialFeatures = null;
 
             $result = $operation($this);
             if ($sqlite) {
@@ -177,6 +182,46 @@ final class PdoBootstrapRepository
         }
 
         return true;
+    }
+
+    /**
+     * Discover the installed 0006/0007 frontier independently of grants.
+     * A missing permission must not make an installed feature appear absent.
+     *
+     * @return list<string>
+     */
+    public function editorialFeatures(): array
+    {
+        if ($this->transactionActive && $this->editorialFeatures !== null) {
+            return $this->editorialFeatures;
+        }
+        $groups = [
+            'calendar' => array_keys(CalendarMigrationVerifier::TABLES),
+            'forms' => array_keys(FormsMigrationVerifier::TABLES),
+        ];
+        $names = [];
+        foreach (array_merge(...array_values($groups)) as $suffix) {
+            $names[$suffix] = substr($this->tables->table($suffix), 1, -1);
+        }
+        $sql = $this->tables->driver() === 'mysql'
+            ? "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND TABLE_NAME"
+            : "SELECT name FROM sqlite_master WHERE type='table' AND name";
+        $statement = $this->prepare($sql . ' IN (:' . implode(',:', array_keys($names)) . ')');
+        $this->execute($statement, $names);
+        $present = $statement->fetchAll(PDO::FETCH_COLUMN);
+        $installed = [];
+        foreach ($groups as $feature => $suffixes) {
+            $expected = array_intersect_key($names, array_flip($suffixes));
+            $found = array_intersect($expected, $present);
+            if ($found === []) {
+                continue;
+            }
+            if ($found !== $expected || ($feature === 'forms' && $installed === [])) {
+                throw new BootstrapException('bootstrap.schema_not_ready');
+            }
+            $installed[] = $feature;
+        }
+        return $this->editorialFeatures = $installed;
     }
 
     public function capabilityIsPresent(string $code): bool

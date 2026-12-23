@@ -548,68 +548,29 @@ JS;
             dirname(__DIR__, 2) . '/resources/js/_traducciones.js'
         );
 
-        self::assertStringContainsString(
-            'persistLanguagePreference(window.CookieLAD, idioma);',
-            $source
-        );
-        self::assertStringNotContainsString(
-            "if (typeof window.CookieLAD === 'undefined')",
-            $source
-        );
-        self::assertStringContainsString(
-            'const fallbackHref = btn.getAttribute("href");',
-            $source
-        );
-        self::assertStringContainsString(
-            'await traduccion.traducirTodo(idioma, requestToken);',
-            $source
-        );
-        self::assertStringContainsString(
-            'const requestToken = languageRequests.next();',
-            $source
-        );
-        self::assertStringContainsString(
-            'async traducirTodo(idioma, requestToken = null)',
-            $source
-        );
-        self::assertSame(3, substr_count(
-            $source,
-            'languageRequests.isCurrent('
-        ));
-        self::assertStringContainsString(
-            'const catalogs = await loadLanguageCatalogs(',
-            $source
-        );
-        $method = substr(
-            $source,
-            (int) strpos(
-                $source,
-                'async traducirTodo(idioma, requestToken = null)'
-            )
-        );
-        $loadedAt = strpos($method, 'await loadLanguageCatalogs(');
-        $appliedAt = strpos($method, 'this.aplicarCatalogo(');
-        $eventAt = strpos($method, 'window.dispatchEvent(');
-        $historyAt = strpos($method, 'history.pushState(');
-        self::assertIsInt($loadedAt);
-        self::assertIsInt($appliedAt);
-        self::assertIsInt($eventAt);
-        self::assertIsInt($historyAt);
-        self::assertLessThan($appliedAt, $loadedAt);
-        self::assertLessThan($eventAt, $appliedAt);
-        self::assertLessThan($historyAt, $eventAt);
-        self::assertStringContainsString(
+        self::assertStringContainsString('persistLanguagePreference(window.CookieLAD, language);', $source);
+        self::assertStringNotContainsString("if (typeof window.CookieLAD === 'undefined')", $source);
+        self::assertStringContainsString('void changeLanguage(link.id, link.href);', $source);
+        self::assertStringContainsString('const token = languageRequests.next();', $source);
+        self::assertStringContainsString('await traduccionClass.getInstance().traducirTodo(language, token, {historyMode, href});', $source);
+        self::assertStringContainsString('if (languageRequests.isCurrent(token))', $source);
+        self::assertStringContainsString('navigateToLanguageHref(window, href);', $source);
+        $method = substr($source, (int) strpos($source, 'async traducirTodo(idioma, requestToken = null,'));
+        $previous = -1;
+        foreach ([
+            'await loadLanguageCatalogs(',
             'if (!languageRequests.isCurrent(activeRequestToken))',
-            $method
-        );
-        self::assertStringNotContainsString('.catch(', $method);
-        self::assertSame(
-            2,
-            substr_count(
-                $source,
-                'navigateToLanguageHref(window, fallbackHref);'
-            )
-        );
+            "new CustomEvent('app:beforelanguagechange'",
+            'this.aplicarCatalogo(',
+            'history.pushState(',
+            'updateLanguageMetadata(',
+            'new CustomEvent("app:languagechange"',
+        ] as $step) {
+            $offset = strpos($method, $step);
+            self::assertIsInt($offset, $step);
+            self::assertGreaterThan($previous, $offset, $step);
+            $previous = $offset;
+        }
     }
 
     public function testTranslationRuntimePreservesNonLocalizedHrefForms(): void
@@ -639,7 +600,7 @@ JS;
             $source
         );
         self::assertSame(
-            3,
+            2,
             substr_count($source, 'this.resolveLocalizedHref('),
             'El helper debe usarse en los flujos de traducción activos'
         );
@@ -651,18 +612,64 @@ JS;
             dirname(__DIR__, 2) . '/resources/js/_traducciones.js'
         );
 
+        $catalog = (string) file_get_contents(dirname(__DIR__, 2) . '/resources/js/_languageCatalog.mjs');
+        self::assertStringContainsString('resolveLanguageCatalogHref(value, origin, language, config)', $catalog);
+        self::assertStringNotContainsString('innerHTML = entry.ariaLabel', $catalog);
         self::assertSame(4, substr_count(
             $source,
             'objGroupJson[dataLangValue]["ariaLabel"]'
         ));
         self::assertStringContainsString(
-            'datalang.setAttribute("aria-label", entry.ariaLabel);',
-            $source
+            "set(node, 'aria-label', entry.ariaLabel)",
+            $catalog
         );
         self::assertStringNotContainsString(
             'datalang.innerHTML = entry.ariaLabel',
             $source
         );
+    }
+
+    public function testAmbiguousLegacyRoutesFollowOnlyTheLocalNavigationHref(): void
+    {
+        $script = <<<'JS'
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {createLatestLanguageRequestTracker, navigateToLanguageHref, resolveReactiveLanguagePage}
+  from './resources/js/_languagePreference.mjs';
+
+const source = readFileSync('resources/js/_traducciones.js', 'utf8');
+const assigned = [];
+const state = {
+  URL, navigateToLanguageHref, resolveReactiveLanguagePage,
+  languageRequests: createLatestLanguageRequestTracker(),
+  rutas: {
+    es: {'/es/templates': 'templates', '/es/showroom': 'templates'},
+    eu: {'/eu/templates': 'templates', '/eu/showroom': 'templates'},
+  },
+  document: {body: {dataset: {showroomCategory: 'modules-sections'}}},
+  window: {location: {
+    origin: 'https://demo.test',
+    pathname: '/es/showroom/modules-sections',
+    href: 'https://demo.test/es/showroom/modules-sections',
+    assign: href => assigned.push(href),
+  }},
+};
+const runtime = vm.runInNewContext(
+  source.slice(source.indexOf('class traduccionClass')) + '\nnew traduccionClass()', state
+);
+const target = '/eu/showroom/modules-sections?view=week#calendar';
+await runtime.traducirTodo('eu', null, {href: target});
+await runtime.traducirTodo('eu', null, {href: '//other.example/foreign'});
+await runtime.traducirTodo('eu', null, {href: 'javascript:alert(1)'});
+await runtime.traducirTodo('eu', 1, {href: target});
+assert.deepEqual(assigned, ['https://demo.test' + target]);
+state.window.__APP_CONFIG__ = {languagePages: {eu: {url: '/eu/agenda', route: 'agenda'}}};
+assert.equal(runtime.resolveRouteContext(state.window.location.pathname, 'es', 'eu').path, '/eu/agenda');
+JS;
+        $process = new Process(['node', '--input-type=module', '-e', $script], dirname(__DIR__, 2));
+        $process->run();
+        self::assertTrue($process->isSuccessful(), $process->getErrorOutput());
     }
 
     public function testTranslationRuntimePreservesSegmentedShowroomRoute(): void

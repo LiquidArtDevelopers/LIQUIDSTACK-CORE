@@ -1,0 +1,7 @@
+@use './global';
+@use './resources/heroCalendar01';
+@use './resources/sectionCalendar01';
+@use './resources/moduleCalendarGrid01';
+@use './resources/sectionCalendarSlider01';
+@use './resources/sectionCalendarEvent01';
+.calendarBack { width:min(calc(100% - 3rem),75rem); margin:1rem auto 3rem; }

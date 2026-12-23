@@ -4,6 +4,29 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-23
+
+### Añadido
+
+- WebAdmin incorpora Calendar y Forms. Incluye la gestión de eventos, repeticiones y excepciones, categorías, formularios condicionales con revisión y vista previa, y la edición en línea de sus fuentes.
+- Accounts añade acceso privado opcional, recuperación, roles y perfiles con permisos y proveedores de identidad del proyecto. Mantiene sus sesiones separadas del panel de administración.
+- Dieciocho recursos con ejemplos en el showroom, incluidos cinco de Calendar, el formulario universal y doce recursos visuales y editoriales.
+
+### Cambiado
+
+- Panel de control, navegación, editor de Blog y biblioteca Media. El Blog admite enlaces permanentes externos y enlaces a taxonomías configuradas.
+- Idiomas reactivos con equivalencias por ruta, control de respuestas tardías y política de URL configurable. El editor identifica la fuente de texto, imagen, enlace, vídeo y atributos.
+- Megamenú con pictogramas, acciones y visibilidad según contexto. Ajustes de tablas, galerías, vídeo, GSAP y desplazamiento táctil.
+
+### Corregido
+
+- La resincronización de recursos comprueba las personalizaciones del resto del componente antes de cambiar JS y estilos. El arranque de Admin reconoce los permisos de los módulos integrados.
+- Compatibilidad de migraciones con prefijos largos y revisión de consultas de esquema de Accounts. Composer admite PHPMailer 7.5 y mantiene la compatibilidad con los consumidores de la rama 6.
+
+### Actualización
+
+Consulta la [guía de adopción](docs/adopcion-1.37.md). Las migraciones de WebAdmin requieren aplicación explícita. Los archivos de proyecto tienen pasos propios de adopción.
+
 ## [1.36.2] - 2026-11-17
 
 ### Corregido

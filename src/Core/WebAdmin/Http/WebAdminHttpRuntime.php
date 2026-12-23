@@ -11,6 +11,7 @@ use App\Core\WebAdmin\CredentialAction\CredentialActionService;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
 use App\Core\WebAdmin\Profile\WebAdminProfileService;
 use App\Core\WebAdmin\UserManagement\UserManagementService;
+use App\Core\WebAdmin\Dashboard\WebAdminDashboardService;
 
 final class WebAdminHttpRuntime
 {
@@ -23,7 +24,8 @@ final class WebAdminHttpRuntime
         private readonly ?CredentialActionService $credentialActions = null,
         private readonly ?UserManagementService $userManagement = null,
         ?WebAdminNavigationCatalog $navigation = null,
-        private readonly ?WebAdminProfileService $profiles = null
+        private readonly ?WebAdminProfileService $profiles = null,
+        private readonly ?WebAdminDashboardService $dashboard = null
     ) {
         $this->navigation = $navigation ?? new WebAdminNavigationCatalog();
     }
@@ -83,5 +85,10 @@ final class WebAdminHttpRuntime
     public function profilesReady(): bool
     {
         return $this->profiles instanceof WebAdminProfileService;
+    }
+
+    public function dashboard(): WebAdminDashboardService
+    {
+        return $this->dashboard ?? new WebAdminDashboardService();
     }
 }

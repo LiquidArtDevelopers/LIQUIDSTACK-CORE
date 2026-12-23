@@ -38,6 +38,9 @@ final class ManagedFileRegistry
         'src/scss/templates.scss',
         'stubs/README.LIQUIDSTACK.md',
         'stubs/App/app/_phpmailer.php',
+        'stubs/App/app/_moduleFormPublic.php',
+        'stubs/App/app/formPublicSubmit.php',
+        'stubs/App/app/formPublicInline.php',
         'stubs/App/app/formContact.php',
         'stubs/App/app/updateLanguage.php',
         'stubs/App/app/url.php',
@@ -129,6 +132,8 @@ final class ManagedFileRegistry
 
         if (in_array($sourceId, [
             'resources/js/_languagePreference.mjs',
+            'resources/js/_languageCatalog.mjs',
+            'resources/js/_languageStructure.mjs',
             'resources/js/_traducciones.js',
         ], true)) {
             return 'runtime:translations';
@@ -172,6 +177,25 @@ final class ManagedFileRegistry
             'stubs/public/index.php',
         ], true)) {
             return 'runtime:bootstrap';
+        }
+
+        if (in_array($sourceId, [
+            'stubs/App/app/_moduleFormPublic.php',
+            'stubs/App/app/formPublicSubmit.php',
+            'stubs/App/app/formPublicInline.php',
+        ], true)) {
+            return 'resource:moduleForm01';
+        }
+
+        if (in_array($sourceId, [
+            'stubs/App/templates/_artForm01LegacyDetails.html',
+            'stubs/App/templates/_artForm01LegacyForm.html',
+        ], true)) {
+            return 'resource:artForm01';
+        }
+
+        if ($sourceId === 'resources/js/_navMegamenuContext.mjs') {
+            return 'resource:navMegamenu01';
         }
 
         $patterns = [

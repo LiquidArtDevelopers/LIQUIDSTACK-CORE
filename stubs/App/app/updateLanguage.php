@@ -248,6 +248,39 @@ if (!is_array($decodedJson)) {
     ]);
 }
 
+// HTML controls submit strings. Preserve the authoritative catalogue's scalar
+// types so editing ALT cannot silently change numeric image dimensions or flags.
+$preserveSourceTypes = static function ($next, $previous) use (&$preserveSourceTypes) {
+    if (is_array($next) && is_array($previous)) {
+        foreach ($next as $attribute => $value) {
+            if (array_key_exists($attribute, $previous)) $next[$attribute] = $preserveSourceTypes($value, $previous[$attribute]);
+        }
+        return $next;
+    }
+    if (is_int($previous)) {
+        if (!is_string($next) || preg_match('/\A-?(?:0|[1-9][0-9]*)\z/D', $next) !== 1 || filter_var($next, FILTER_VALIDATE_INT) === false) throw new UnexpectedValueException();
+        return (int) $next;
+    }
+    if (is_float($previous)) {
+        if (!is_string($next) || !is_numeric($next) || !is_finite((float) $next)) throw new UnexpectedValueException();
+        return (float) $next;
+    }
+    if (is_bool($previous)) {
+        if (in_array($next, ['true', '1'], true)) return true;
+        if (in_array($next, ['false', '0', ''], true)) return false;
+        throw new UnexpectedValueException();
+    }
+    return $previous === null && $next === '' ? null : $next;
+};
+try {
+    foreach ($updates as $updateKey => $value) {
+        if (array_key_exists($updateKey, $decodedJson)) $updates[$updateKey] = $preserveSourceTypes($value, $decodedJson[$updateKey]);
+    }
+} catch (UnexpectedValueException) {
+    flock($handle, LOCK_UN); fclose($handle);
+    $respond(400, ['status' => 'error', 'message' => 'Invalid value for a typed language attribute.']);
+}
+
 $results = [];
 foreach ($updates as $updateKey => $normalizedValue) {
     $decodedJson[$updateKey] = $normalizedValue;
@@ -257,7 +290,7 @@ foreach ($updates as $updateKey => $normalizedValue) {
     ];
 }
 
-$encoded = json_encode($decodedJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$encoded = json_encode($decodedJson, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
 if ($encoded === false) {
     $respond(500, [
         'status'  => 'error',

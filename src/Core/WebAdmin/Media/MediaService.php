@@ -22,8 +22,8 @@ final class MediaService
     public const UPLOAD_CAPABILITY = 'webadmin.media.upload';
     public const DELETE_CAPABILITY = 'webadmin.media.delete';
     public const DEFAULT_QUOTA_BYTES = 2_147_483_648;
-    public const USER_UPLOADS_PER_HOUR = 20;
-    public const IP_UPLOADS_PER_HOUR = 40;
+    public const USER_UPLOADS_PER_HOUR = MediaUploadRateLimits::DEFAULT_USER_PER_HOUR;
+    public const IP_UPLOADS_PER_HOUR = MediaUploadRateLimits::DEFAULT_IP_PER_HOUR;
     private readonly MediaUsageProviderRegistry $usageProviders;
     private readonly MediaDeletionReferenceGate $deletionReferenceGate;
 
@@ -37,7 +37,8 @@ final class MediaService
         private readonly UuidGeneratorInterface $uuidGenerator =
             new RandomUuidV4Generator(),
         private readonly int $quotaBytes = self::DEFAULT_QUOTA_BYTES,
-        ?MediaUsageProviderRegistry $usageProviders = null
+        ?MediaUsageProviderRegistry $usageProviders = null,
+        private readonly MediaUploadRateLimits $uploadRateLimits = new MediaUploadRateLimits()
     ) {
         $this->usageProviders = $usageProviders
             ?? new MediaUsageProviderRegistry();
@@ -178,7 +179,7 @@ final class MediaService
                     $userHash,
                     $now,
                     3600,
-                    self::USER_UPLOADS_PER_HOUR
+                    $this->uploadRateLimits->userPerHour()
                 )) {
                     throw new MediaException('webadmin.media.upload_rate_limited');
                 }
@@ -193,7 +194,7 @@ final class MediaService
                         $ipHash,
                         $now,
                         3600,
-                        self::IP_UPLOADS_PER_HOUR
+                        $this->uploadRateLimits->ipPerHour()
                     )) {
                         throw new MediaException('webadmin.media.upload_rate_limited');
                     }

@@ -10,6 +10,7 @@ use App\Core\Blog\BlogDraft;
 use App\Core\Blog\BlogPostSummary;
 use App\Core\Blog\BlogPostVariant;
 use App\Core\Blog\BlogService;
+use App\Core\Blog\Configuration\BlogConfig;
 use App\Core\Blog\Seo\BlogSeoScore;
 use App\Core\Blog\Seo\BlogUrlResolution;
 use App\Core\WebAdmin\Http\WebAdminPageAssets;
@@ -69,7 +70,8 @@ final class BlogAdminHtmlRenderer
         ?WebAdminPublicProfile $viewerProfile = null,
         array $seoScoresByLocalization = [],
         bool $canBulkPublish = false,
-        bool $canManageRobots = false
+        bool $canManageRobots = false,
+        ?BlogConfig $urlConfig = null
     ): string {
         if (
             $offset < 0
@@ -134,7 +136,10 @@ final class BlogAdminHtmlRenderer
                 && is_string($publicPath)
                 && $slug !== null
             ) {
-                $viewHref = $this->publicArticlePath($publicPath, $slug);
+                $canonical = $urlConfig?->articlePath($summary->locale(), $slug);
+                $viewHref = $canonical === null
+                    ? $this->publicArticlePath($publicPath, $slug)
+                    : $this->escape($canonical);
                 $viewLabel = 'Vista web';
             } else {
                 $viewHref = $preview;
@@ -317,7 +322,8 @@ final class BlogAdminHtmlRenderer
                 . '">Crear art&iacute;culo</a></p>'
             : '';
         $trash = $canDelete
-            ? '<p class="blogAdminPage__trashLink"><a href="'
+            ? '<p class="blogAdminPage__trashLink"><a '
+                . 'class="webadminAction webadminAction--secondary" href="'
                 . $this->path($basePath, '/trash')
                 . '">Ver papelera</a></p>'
             : '';
@@ -364,14 +370,18 @@ final class BlogAdminHtmlRenderer
             'Art&iacute;culos del Blog',
             '<article class="blogAdminPage blogAdminPage--index" '
             . 'aria-labelledby="blog-admin-title">'
+            . '<header class="blogAdminPage__header"><div>'
+            . '<p class="blogAdminPage__eyebrow">Publicaciones</p>'
             . '<h1 id="blog-admin-title">Art&iacute;culos del Blog</h1>'
-            . '<p>Gestiona cada idioma, consulta su rendimiento y abre la '
-            . 'acci&oacute;n que necesitas sin alterar las dem&aacute;s variantes.</p>'
+            . '<p>Escribe, revisa y publica. Gestiona cada idioma y encuentra '
+            . 'r&aacute;pidamente el art&iacute;culo que necesitas.</p></div>'
+            . '<div class="blogAdminPage__headerActions">' . $create
+            . $trash . '</div></header>'
+            . '<details class="blogAdminPage__help"><summary>'
+            . 'Publicar, retirar y recuperar art&iacute;culos</summary>'
             . '<p><strong>Retirar</strong> despublica y conserva contenido, '
             . 'revisiones y opci&oacute;n de republicar. <strong>Borrar</strong> '
-            . 'solo mueve un borrador a una papelera recuperable.</p>'
-            . $create
-            . $trash
+            . 'solo mueve un borrador a una papelera recuperable.</p></details>'
             . $filter
             . '<p data-blog-admin-filter-status role="status" '
             . 'aria-live="polite" hidden></p>'
@@ -1288,12 +1298,22 @@ final class BlogAdminHtmlRenderer
             $postPublicId === null
                 ? 'Crear art&iacute;culo'
                 : 'A&ntilde;adir idioma',
-            '<article class="blogAdminPage" aria-labelledby="blog-create-title">'
+            '<article class="blogAdminPage blogAdminPage--create" '
+            . 'aria-labelledby="blog-create-title">'
+            . '<header class="blogAdminPage__header"><div>'
+            . '<p class="blogAdminPage__eyebrow">Blog</p>'
             . '<h1 id="blog-create-title">'
             . ($postPublicId === null
                 ? 'Crear art&iacute;culo'
                 : 'A&ntilde;adir variante de idioma')
-            . '</h1>' . $this->formError($failed)
+            . '</h1><p>Empieza por el idioma y un t&iacute;tulo. El contenido '
+            . 'se prepara en un borrador antes de publicarse.</p></div></header>'
+            . '<ol class="blogAdminPage__steps" '
+            . 'aria-label="Proceso de publicaci&oacute;n">'
+            . '<li aria-current="step"><span>1</span> T&iacute;tulo e idioma</li>'
+            . '<li><span>2</span> Contenido</li>'
+            . '<li><span>3</span> Revisar y publicar</li></ol>'
+            . $this->formError($failed)
             . '<form method="post" action="'
             . $this->path($basePath, '/posts/create') . '">'
             . $this->csrfInput($csrf)
@@ -1308,6 +1328,13 @@ final class BlogAdminHtmlRenderer
             . '<button class="webadminAction webadminAction--primary" '
             . 'type="submit">Crear borrador y abrir editor</button>'
             . '</form>'
+            . '<aside class="blogAdminPage__createGuide" '
+            . 'aria-labelledby="blog-create-guide-title">'
+            . '<h2 id="blog-create-guide-title">Tu art&iacute;culo, paso a paso</h2>'
+            . '<ul><li>A&ntilde;ade texto, im&aacute;genes y v&iacute;deos en el editor.</li>'
+            . '<li>Completa la portada, el resumen y las categor&iacute;as.</li>'
+            . '<li>Revisa c&oacute;mo se ver&aacute; antes de publicar.</li></ul>'
+            . '<p>Crear un borrador no lo muestra en la web.</p></aside>'
             . $this->backToBlog($basePath)
             . '</article>',
             $basePath,
@@ -1718,7 +1745,7 @@ final class BlogAdminHtmlRenderer
 
     private function creationFields(): string
     {
-        return '<div><label for="blog-h1">H1 inicial</label><input '
+        return '<div><label for="blog-h1">T&iacute;tulo del art&iacute;culo</label><input '
             . 'id="blog-h1" name="h1" type="text" maxlength="'
             . BlogDraft::MAX_H1_BYTES . '" required></div>'
             . '<p>El slug, los metadatos, la portada y el contenido se '

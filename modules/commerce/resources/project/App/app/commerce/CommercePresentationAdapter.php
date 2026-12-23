@@ -352,12 +352,16 @@ final class CommercePublicProductAdapter
 {
     public static function adapt(
         CommercePublicProduct $detail,
-        callable $text
+        callable $text,
+        ?callable $publicPath = null
     ): ?CommerceProductViewModel {
         $product = $detail->product();
         $path = $product->publicPath();
         if ($path === null) {
             return null;
+        }
+        if ($publicPath !== null) {
+            $path = $publicPath($path);
         }
         $read = Closure::fromCallable($text);
         $cover = $detail->cover();
@@ -435,7 +439,8 @@ final class CommercePublicItemPageAdapter
         };
         $viewProduct = CommercePublicProductAdapter::adapt(
             $page->detail(),
-            $read
+            $read,
+            static fn (string $path): string => $page->publicProductPath() ?? $path
         );
         if (!$viewProduct instanceof CommerceProductViewModel) {
             throw new RuntimeException('The Commerce item is unavailable.');
@@ -530,11 +535,7 @@ final class CommerceCorePresentationAdapter implements CommercePresentationAdapt
     public function item(string $locale, string $path): CommerceItemViewModel
     {
         $config = $this->publicRuntime->config();
-        $resolution = $this->publicRuntime->catalog()->resolvePublicPath(
-            $path,
-            $locale,
-            $config->defaultLocale()
-        );
+        $resolution = $this->publicRuntime->resolvePublicPath($path, $locale);
         $localized = $resolution?->product();
         $product = $localized instanceof LocalizedProduct
             ? $this->publicRuntime->product(
@@ -553,7 +554,7 @@ final class CommerceCorePresentationAdapter implements CommercePresentationAdapt
 
         return new CommerceItemViewModel(
             $viewModel,
-            $catalogPath,
+            $config->publicUrlPath($catalogPath),
             $this->inquiryPath($locale),
             array_replace($this->sharedLabels(), [
                 'features_heading' => $this->t(
@@ -652,7 +653,8 @@ final class CommerceCorePresentationAdapter implements CommercePresentationAdapt
     ): ?CommerceProductViewModel {
         return CommercePublicProductAdapter::adapt(
             $product,
-            fn (string $key): string => $this->t($key)
+            fn (string $key): string => $this->t($key),
+            fn (string $path): string => $this->publicRuntime->config()->publicUrlPath($path)
         );
     }
 
@@ -745,7 +747,7 @@ final class CommerceCorePresentationAdapter implements CommercePresentationAdapt
             throw new RuntimeException('The Commerce inquiry path is unavailable.');
         }
 
-        return $path;
+        return $this->publicRuntime->config()->publicUrlPath($path);
     }
 
     private function t(string $key): string

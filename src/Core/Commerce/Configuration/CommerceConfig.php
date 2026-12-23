@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Commerce\Configuration;
 
 use App\Core\Database\DatabaseConnectionProfile;
+use App\Core\Routing\PublicUrlPolicy;
 
 final class CommerceConfig
 {
@@ -40,12 +41,13 @@ final class CommerceConfig
         private readonly bool $socialProofEnabled,
         private readonly int $socialProofMinimumCount,
         private readonly string $source,
-        private readonly string $defaultLocale
+        private readonly string $defaultLocale,
+        private readonly PublicUrlPolicy $publicUrlPolicy = new PublicUrlPolicy([])
     ) {
     }
 
     /** @param list<string> $languages */
-    public static function defaults(array $languages): self
+    public static function defaults(array $languages, ?PublicUrlPolicy $urlPolicy = null): self
     {
         $paths = [];
         foreach (array_values($languages) as $index => $language) {
@@ -80,7 +82,8 @@ final class CommerceConfig
             false,
             self::DEFAULT_SOCIAL_PROOF_MINIMUM_COUNT,
             'defaults',
-            $defaultLocale
+            $defaultLocale,
+            $urlPolicy ?? new PublicUrlPolicy([])
         );
     }
 
@@ -92,23 +95,53 @@ final class CommerceConfig
     /** @return array<string, string> */
     public function publicPaths(): array
     {
-        return $this->publicPaths;
+        return array_map(
+            fn (string $path): string => $this->publicUrlPolicy->moduleBasePath($path, $this->defaultLocale),
+            $this->publicPaths
+        );
     }
 
     public function publicPath(string $locale): ?string
     {
-        return $this->publicPaths[strtolower($locale)] ?? null;
+        return $this->publicPaths()[strtolower($locale)] ?? null;
     }
 
     /** @return array<string, string> */
     public function inquiryPaths(): array
     {
-        return $this->inquiryPaths;
+        return array_map(
+            fn (string $path): string => $this->publicUrlPolicy->moduleBasePath($path, $this->defaultLocale),
+            $this->inquiryPaths
+        );
     }
 
     public function inquiryPath(string $locale): ?string
     {
-        return $this->inquiryPaths[strtolower($locale)] ?? null;
+        return $this->inquiryPaths()[strtolower($locale)] ?? null;
+    }
+
+    public function publicUrlPath(string $path): string
+    {
+        return $this->publicUrlPolicy->publicPath($path, $this->defaultLocale);
+    }
+
+    public function publicLookupPath(string $path): string
+    {
+        return $this->publicUrlPolicy->lookupPath($path);
+    }
+
+    /** Preserve persisted product URLs/history; a policy opt-in never rewrites DB. */
+    public function storageLookupPaths(string $path, string $locale): array
+    {
+        $path = $this->publicLookupPath($path);
+        $paths = [$path];
+        $base = $this->publicPath($locale);
+        $configured = $this->publicPaths[strtolower($locale)] ?? null;
+        if (is_string($base) && is_string($configured) && $base !== $configured
+            && ($path === $base || str_starts_with($path, $base . '/'))) {
+            $paths[] = $configured . substr($path, strlen($base));
+        }
+        return array_values(array_unique($paths));
     }
 
     public function sitemapPath(): string
@@ -167,8 +200,8 @@ final class CommerceConfig
         return [
             'source' => $this->source,
             'public' => ['enabled' => $this->publicEnabled],
-            'public_paths' => $this->publicPaths,
-            'inquiry_paths' => $this->inquiryPaths,
+            'public_paths' => $this->publicPaths(),
+            'inquiry_paths' => $this->inquiryPaths(),
             'sitemap_path' => $this->sitemapPath,
             'transaction_mode' => $this->transactionMode,
             'database' => [

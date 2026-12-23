@@ -4,7 +4,7 @@
          data-blog-slider
          data-blog-slider-autoplay="{autoplay}"
          data-blog-slider-autoplay-delay="{autoplay-delay}"
-         data-blog-slider-duration="{transition-duration}">
+         data-blog-slider-duration="{transition-duration}"{language-ssr-attributes}{empty-attributes}>
     <div class="sectionBlogSlider01-heading">
         {header-primary}
 
@@ -12,11 +12,11 @@
             <button type="button"
                     data-blog-slider-previous
                     aria-controls="{viewport-id}"
-                    aria-label="{previous-label}">&larr;</button>
+                    aria-label="{previous-label}"{previous-label-binding}>&larr;</button>
             <button type="button"
                     data-blog-slider-next
                     aria-controls="{viewport-id}"
-                    aria-label="{next-label}">&rarr;</button>
+                    aria-label="{next-label}"{next-label-binding}>&rarr;</button>
             <button type="button"
                     class="sectionBlogSlider01-autoplay"
                     data-blog-slider-autoplay-toggle

@@ -1,0 +1,10 @@
+@use '../config' as c;
+.heroCalendar01 {
+  position:relative; isolation:isolate; padding:calc(var(--site-navigation-height,3.25rem) + 2.5rem) c.$padMin 3rem; color:c.$color01; background:c.$color00bis;
+  &-content { position:relative; z-index:1; width:min(100%,c.$textMax); margin-inline:auto; }
+  >img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  &--image { color:c.$color00; min-height:22rem; display:flex; align-items:center; &::after {content:'';position:absolute;inset:0;z-index:0;background:linear-gradient(90deg,#000b,#0007);pointer-events:none;} }
+  &--contained { display:flex;flex-direction:column;gap:clamp(1.5rem,4vw,3rem);padding-inline:max(#{c.$padMin},calc((100% - #{c.$textMax}) / 2)); >img {position:static;inset:auto;order:2;width:min(100%,var(--calendar-media-native-width,36rem));max-width:36rem;height:auto;object-fit:contain;margin-inline:auto;} .heroCalendar01-content {order:1;min-width:0;} @media(min-width:c.$tablet) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center; >img {justify-self:center;} } }
+  .moduleH1Type04 { color:inherit; }
+  .moduleH1Type04-title { color:inherit; font-size:clamp(2rem,5vw,4.5rem); line-height:1.1; }
+}

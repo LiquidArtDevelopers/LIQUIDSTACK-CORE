@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Modules\Migrations;
 
 use InvalidArgumentException;
+use PDO;
 
 final class MigrationDefinition
 {
@@ -18,6 +19,8 @@ final class MigrationDefinition
     /** @var array<string, list<string>> */
     private array $statementsByDriver = [];
 
+    private ?MySqlConstraintNames $mySqlConstraintNames = null;
+
     /** @var list<string> */
     private array $transactionalDrivers = [];
 
@@ -29,6 +32,74 @@ final class MigrationDefinition
 
     /** @var list<string> */
     private array $supersededPostconditionIds = [];
+
+    private array $mySqlSchemaWidening = [];
+    private ?MigrationResumptionVerifierInterface $resumptionVerifier = null;
+
+    /**
+     * Schema-6 is opt-in. Historical SQL contracts/checksums remain untouched.
+     * MySQL performs a bounded, introspected ALTER per table; SQLite keeps its
+     * explicit transactional rebuild. Intermediate states require a separate
+     * read-only whole-schema proof before the planner may resume a superseder.
+     */
+    public static function schemaWidening(
+        string $id,
+        string $description,
+        array $mySqlOperations,
+        array $sqliteStatements,
+        MigrationPostconditionVerifierInterface $postconditionVerifier,
+        MigrationResumptionVerifierInterface $resumptionVerifier,
+        array $supersedesPostconditions
+    ): self {
+        $operations=MySqlSchemaWidening::normalize($mySqlOperations);
+        // Reuse the existing SQLite/token validation without widening its SQL
+        // grammar. The harmless CREATE is validation-only, never executed.
+        self::assertSqlContract($id,['mysql'=>['CREATE TABLE IF NOT EXISTS {{table:schema_validation}} (id INTEGER)'],'sqlite'=>$sqliteStatements],true,['sqlite'],true);
+        $post=self::postconditionContract($id,$postconditionVerifier);
+        $resume=self::conditionContract($id,$resumptionVerifier,'reanudación');
+        $superseded=self::normalizeSupersessions($id,$postconditionVerifier,$supersedesPostconditions);
+        if($superseded===[]) throw new InvalidArgumentException('Una ampliación de esquema requiere su contrato anterior.');
+        $contract=['schema'=>6,'id'=>$id,'destructive'=>true,'retry_safe'=>true,'transactional_drivers'=>['sqlite'],
+            'mysql_schema_widening'=>$operations,'sqlite_statements'=>array_values($sqliteStatements),
+            'postcondition'=>$post,'resumption'=>$resume,'supersedes_postconditions'=>$superseded];
+        $definition=new self($id,$description,hash('sha256',json_encode($contract,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)),true);
+        $definition->statementsByDriver=['mysql'=>[],'sqlite'=>array_values($sqliteStatements)];
+        $definition->transactionalDrivers=['sqlite'];$definition->retrySafe=true;
+        $definition->postconditionVerifier=$postconditionVerifier;$definition->resumptionVerifier=$resumptionVerifier;
+        $definition->supersededPostconditionIds=$superseded;$definition->mySqlSchemaWidening=$operations;
+        return $definition;
+    }
+
+    public function resumptionVerifier(): ?MigrationResumptionVerifierInterface { return $this->resumptionVerifier; }
+
+    /** Structural validation also works while predecessor tables are pending. */
+    public function runtimeContractIsValidFor(string $driver, MigrationScope $scope): bool
+    {
+        if($driver==='mysql' && $this->mySqlSchemaWidening!==[]) {
+            foreach($this->mySqlSchemaWidening as $operation) {
+                $scope->tableName($operation['table']);
+                foreach($operation['replace_checks'] as $check)foreach($check['to'] as $target)$scope->tableName($target['name']);
+            }
+            return true;
+        }
+        return $this->statementsFor($driver,$scope)!==[];
+    }
+
+    /** Database-aware resolution is read-only and never invoked by catalog discovery. */
+    public function executionStatementsFor(PDO $pdo, string $driver, MigrationScope $scope): array
+    {
+        if($this->resumptionVerifier!==null && $this->resumptionVerifier->preflightIssueCodes($pdo,$scope)!==[]) {
+            throw new InvalidArgumentException('La comprobación previa de la ampliación de esquema ha fallado.');
+        }
+        if($driver==='mysql' && $this->mySqlSchemaWidening!==[]) {
+            foreach($this->mySqlSchemaWidening as $operation) {
+                $scope->tableName($operation['table']);
+                foreach($operation['replace_checks'] as $check)foreach($check['to'] as $target)$scope->tableName($target['name']);
+            }
+            return MySqlSchemaWidening::statements($pdo,$scope,$this->mySqlSchemaWidening);
+        }
+        return $this->statementsFor($driver,$scope);
+    }
 
     public function __construct(
         private readonly string $id,
@@ -91,7 +162,8 @@ final class MigrationDefinition
         ?MigrationPostconditionVerifierInterface $postconditionVerifier = null,
         array $supersedesPostconditions = [],
         ?MigrationPreconditionVerifierInterface $preconditionVerifier = null,
-        ?string $targetScopeModuleId = null
+        ?string $targetScopeModuleId = null,
+        ?MySqlConstraintNames $mySqlConstraintNames = null
     ): self {
         self::assertSqlContract(
             $id,
@@ -210,6 +282,7 @@ final class MigrationDefinition
             $targetScopeModuleId
         );
         $definition->statementsByDriver = $normalizedStatements;
+        $definition->mySqlConstraintNames = $mySqlConstraintNames;
         $definition->transactionalDrivers = $normalizedTransactions;
         $definition->retrySafe = $retrySafe;
         $definition->postconditionVerifier = $postconditionVerifier;
@@ -297,12 +370,23 @@ final class MigrationDefinition
         string $driver,
         MigrationScope $scope
     ): array {
+        if($driver==='mysql' && $this->mySqlSchemaWidening!==[]) {
+            throw new InvalidArgumentException('Esta migración requiere resolución nativa del esquema con PDO.');
+        }
         if (!$this->isExecutableFor($driver)) {
             throw new InvalidArgumentException(sprintf(
                 'La migración %s no contiene SQL para %s.',
                 $this->id,
                 $driver
             ));
+        }
+
+        $statements = $this->statementsByDriver[$driver];
+        if ($driver === 'mysql' && $this->mySqlConstraintNames !== null) {
+            $statements = array_map(
+                fn (string $sql): string => $this->mySqlConstraintNames->render($sql, $scope),
+                $statements
+            );
         }
 
         return array_map(
@@ -316,7 +400,7 @@ final class MigrationDefinition
             ) ?? throw new InvalidArgumentException(
                 'No se pudo resolver una plantilla SQL de migración.'
             ),
-            $this->statementsByDriver[$driver]
+            $statements
         );
     }
 

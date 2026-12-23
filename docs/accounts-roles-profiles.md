@@ -1,0 +1,119 @@
+# Accounts: roles y perfiles opcionales
+
+La migración 0002_accounts_roles_and_profiles añade roles, permisos por rol, asignaciones
+y perfiles con namespace. No altera el SQL ni el checksum de 0001.
+
+## Autorización
+
+AccountsRoleService recibe AccountsRoleRepository, un catálogo explícito
+de permisos del proyecto y un Clock opcional. No instancia proveedores de
+autenticación, API ni correo, y no depende de WebAdmin.
+
+Puertos de lectura:
+
+- knownPermissions(), roles(), role(code).
+- account(id): metadatos de cuenta, sin hash.
+- listAccounts(search, status, page, perPage): página limitada a 100 filas.
+- accountRoles(id): versión de autenticación, roles, permisos directos
+  y permisos efectivos.
+
+Puertos de mutación:
+
+- createRole(code, label, permissions).
+- updateRole(code, expectedRevision, label, permissions).
+- deleteRole(code, expectedRevision): rechaza roles todavía asignados.
+- assignRoles(id, roles, expectedAuthVersion): conserva los permisos directos.
+- setDirectPermissions(id, permissions, expectedAuthVersion).
+- suspendAccount(id, expectedAuthVersion).
+- resumeAccount(id, expectedAuthVersion): activa una contraseña local
+  existente; sin contraseña deja pendiente la identidad hasta su prueba.
+
+Cada mutación admite al final un callback guard opcional y confiable.
+El adaptador HTTP administrativo debe revalidar dentro de ese callback
+la sesión, CSRF y capacidades del operador, lanzando una excepción si
+se deniega. El callback se ejecuta al principio de la misma transacción
+PDO; no autoriza por sí solo a quien invoque el puerto. Los comandos
+internos autorizados pueden usar estos puertos sin adaptador HTTP.
+
+Las revisiones evitan sobreescrituras por formularios obsoletos. Cambiar
+permisos de un rol invalida sesiones y acciones de todas sus cuentas;
+cambiar asignaciones, permisos directos o estado invalida los de la cuenta.
+Las operaciones sin cambios conservan su versión. Un rol asignado no se
+borra en cascada desde el puerto administrativo.
+
+Los permisos deben estar declarados por el proyecto. Se rechaza el
+namespace webadmin.* y no se transforma ningún rol de Accounts en rol o
+capacidad administrativa. Tablas, identidades y sesiones son independientes.
+
+AccountPrincipal expone roles()/hasRole() y permisos efectivos: la unión
+sin duplicados de permisos directos y heredados de roles. Los guards de
+URLs y contenidos deben consumir esta autorización en servidor. El código
+de cada rol es estable; la etiqueta visible se puede editar con CAS.
+
+Admission recibe permissions=[] y roles=[] por defecto. El proveedor del
+proyecto debe declarar ambos explícitamente cuando corresponda. Una
+identidad verificada no obtiene acceso por omisión. Si se declaran roles,
+la incorporación copia la asignación dentro de la transacción de alta;
+un esquema ausente o un rol desconocido hace fallar toda el alta.
+
+## Perfiles
+
+AccountsProfileStore recibe AccountsProfileRepository y un Clock opcional.
+
+~~~php
+get(string $accountId, string $namespace): ?AccountProfile
+put(string $accountId, string $namespace, array $data,
+    int $expectedRevision, ?callable $guard = null): AccountProfile
+~~~
+
+La revisión 0 solicita creación. Las posteriores exigen la revisión
+guardada; un payload idéntico conserva la revisión. Un namespace tiene
+hasta 64 caracteres ASCII de identificador. JSON exige UTF-8 válido,
+profundidad máxima 64 y como máximo 65.536 bytes. No se permiten perfiles
+huérfanos. La representación opaca en memoria evita exportar sus datos
+mediante debug/casts/serialización.
+
+Core no declara campos de socio, teléfono, cursos o proveedores. El
+proyecto valida su propio esquema dentro del namespace. Actualizar un
+perfil no concede permisos ni modifica la versión de autenticación:
+los perfiles no son una fuente de autorización genérica. No se registra
+un endpoint público para escribir perfiles.
+
+## Esquema y compatibilidad
+
+RoleSchemaInspector verifica las cuatro tablas nuevas, columnas, claves,
+relaciones, constraints JSON/tamaño/revisión y el índice de asignaciones.
+El postverificador 0002 exige también la base 0001 correcta. El framework
+deriva su checksum del contrato DDL y del verificador.
+
+El dominio puede seguir leyendo permisos directos de un esquema 0001
+cuando ninguna tabla opcional existe. Una extensión parcial falla cerrada.
+Roles y perfiles exigen 0002. El runtime HTTP actual requiere el gate
+completo; doctor informa roles_schema_ready y no ejecuta la factory del
+proyecto ni sus proveedores para diagnosticarlo.
+
+## Coste y alcance de la verificación
+
+El runtime HTTP crea un repositorio con `AccountsRepository::withRoles()`
+por petición. Valida 0001 y 0002 antes de cargar proveedores. Solo conserva
+en esa instancia el resultado positivo de la comprobación del esquema.
+Cada consulta de permisos o roles vuelve a leer los datos vigentes. Una
+nueva petición o conexión requiere validar otra vez el esquema.
+
+La inspección agrupa las once tablas del prefijo en seis consultas MySQL
+o siete MariaDB, incluida la comprobación de la sesión SQL. Rechaza tablas
+ausentes, motores incorrectos, referencias fuera del esquema, índices
+obligatorios incompletos, controles desactivados y disparadores. El modo
+de diagnóstico vuelve a inspeccionar 0001 por separado si la comprobación
+conjunta falla, para distinguir un fallo de base de una extensión incompleta.
+
+## Pruebas
+
+Las pruebas aisladas cubren CRUD, CAS, revocación, guard en la transacción,
+rollback, ausencia de grants implícitos, perfiles/UTF-8/límites, compatibilidad
+0001, adopción nativa inicial y actualización 0001→0002. Dos procesos y
+dos PDO de SQLite prueban un único ganador ante escrituras concurrentes
+de revisión de rol y perfil. AccountsSchemaBatchTest valida el coste por
+inspección, las denegaciones ante cambios y la lectura de permisos actuales.
+Su proyección de metadatos en memoria se complementa con la comprobación
+de las migraciones en una base aislada del motor de destino.

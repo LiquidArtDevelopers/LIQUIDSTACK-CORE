@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Blog\PublicIndex;
 
 use App\Core\Http\Response;
+use App\Core\Blog\PublicShell\BlogPublicShellCachePolicy;
 use RuntimeException;
 
 /** Resolves the index and prepares all non-HTML HTTP/security state. */
@@ -42,10 +43,9 @@ final class BlogPublicIndexBootstrap
                 new Response(
                     $redirect->status(),
                     '',
-                    array_replace(
-                        $redirect->headers(),
-                        $security->headers()
-                    )
+                    BlogPublicShellCachePolicy::apply(array_replace(
+                        $redirect->headers(), $security->headers()
+                    ), $options->privateCache())
                 ),
                 null,
                 $security,
@@ -64,6 +64,10 @@ final class BlogPublicIndexBootstrap
                 'Content-Language' => $page->locale(),
             ],
             $security->headers()
+        );
+        $headers = BlogPublicShellCachePolicy::apply(
+            $headers,
+            $options->privateCache()
         );
 
         return new BlogPublicIndexBootstrapResult(

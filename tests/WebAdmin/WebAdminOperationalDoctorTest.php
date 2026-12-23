@@ -160,6 +160,11 @@ final class WebAdminOperationalDoctorTest extends TestCase
         self::assertSame('applied', $webAdmin['readiness']['migrations']);
         self::assertSame('sqlite', $webAdmin['database']['connection']['driver']);
         self::assertSame([
+            'public/assets/modules/webadmin/forms-admin.css',
+            'public/assets/modules/webadmin/forms-admin.js',
+            'public/assets/modules/webadmin/webadmin-calendar.css',
+            'public/assets/modules/webadmin/webadmin-calendar.js',
+            'public/assets/modules/webadmin/webadmin-dashboard.css',
             'public/assets/modules/webadmin/webadmin-media-picker.css',
             'public/assets/modules/webadmin/webadmin-media-picker.js',
             'public/assets/modules/webadmin/webadmin.css',

@@ -537,6 +537,42 @@ final class BlogStructuredEditorService
         #[\SensitiveParameter] ?callable $publicationRouteGate = null,
         int $expectedTagWorkspaceVersion = 0
     ): BlogPostVariant {
+        return $this->publishSavedWithImportDate($actorGate, $postPublicId, $locale,
+            $expectedLockVersion, $expectedCategoryWorkspaceVersion,
+            $publicationRouteGate, $expectedTagWorkspaceVersion);
+    }
+
+    /**
+     * Explicit importer entry point. A real authorized actor is still required;
+     * only a first publication may retain a past content date.
+     * @param callable(PDO): string $actorGate
+     * @param null|callable(string, string): void $publicationRouteGate
+     */
+    public function publishImportedSaved(
+        #[\SensitiveParameter] callable $actorGate,
+        string $postPublicId,
+        string $locale,
+        int $expectedLockVersion,
+        int $expectedCategoryWorkspaceVersion,
+        BlogImportedPublicationDate $publicationDate,
+        #[\SensitiveParameter] ?callable $publicationRouteGate = null,
+        int $expectedTagWorkspaceVersion = 0
+    ): BlogPostVariant {
+        return $this->publishSavedWithImportDate($actorGate, $postPublicId, $locale,
+            $expectedLockVersion, $expectedCategoryWorkspaceVersion,
+            $publicationRouteGate, $expectedTagWorkspaceVersion, $publicationDate);
+    }
+
+    private function publishSavedWithImportDate(
+        #[\SensitiveParameter] callable $actorGate,
+        string $postPublicId,
+        string $locale,
+        int $expectedLockVersion,
+        int $expectedCategoryWorkspaceVersion,
+        #[\SensitiveParameter] ?callable $publicationRouteGate = null,
+        int $expectedTagWorkspaceVersion = 0,
+        ?BlogImportedPublicationDate $publicationDate = null
+    ): BlogPostVariant {
         $postPublicId = BlogInput::publicId($postPublicId);
         $locale = BlogInput::locale($locale);
         BlogInput::expectedLockVersion($expectedLockVersion);
@@ -560,6 +596,7 @@ final class BlogStructuredEditorService
                 $expectedTagWorkspaceVersion,
                 $workflow,
                 $publicationRouteGate,
+                $publicationDate,
                 &$sitemapFence
             ): BlogPostVariant {
                 $actorPublicId = $this->authorizedActor($actorGate, $pdo);
@@ -587,6 +624,17 @@ final class BlogStructuredEditorService
                     true
                 );
                 $publicationVersion = $head?->publicationVersion() ?? 0;
+                if ($publicationDate !== null) {
+                    if ($state->status() !== BlogPostVariant::DRAFT || $head !== null) {
+                        throw new BlogException(BlogException::INVALID_STATE);
+                    }
+                    if ($publicationDate->publishedAt() > $now) {
+                        throw new BlogException(BlogException::INVALID_INPUT);
+                    }
+                    if (!$workflow instanceof \App\Core\Blog\EditorialWorkflow\Persistence\BlogHistoricalPublicationPortInterface) {
+                        throw new BlogStructuredContentException(BlogStructuredContentException::STORAGE_UNAVAILABLE);
+                    }
+                }
                 $this->assertWorkspaceBase($workspace, $publicationVersion);
                 $categoryWorkspaceVersion = $workflow
                     ->categoryWorkspaceVersion($postPublicId, true);
@@ -748,14 +796,18 @@ final class BlogStructuredEditorService
                     $slug,
                     $now
                 );
-                if (!$workflow->publishSnapshot(
+                $published = $publicationDate === null ? $workflow->publishSnapshot(
                     $state->localizationPublicId(),
                     $expectedLockVersion,
                     $state->status(),
                     $compatibility,
                     $actorPublicId,
                     $now
-                )) {
+                ) : $workflow->publishImportedSnapshot(
+                    $state->localizationPublicId(), $expectedLockVersion,
+                    $compatibility, $actorPublicId, $now, $publicationDate->publishedAt()
+                );
+                if (!$published) {
                     throw new BlogException(BlogException::LOCK_CONFLICT);
                 }
                 $this->contentRepository->upsertCurrent(

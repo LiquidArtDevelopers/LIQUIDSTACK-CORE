@@ -177,6 +177,36 @@ final class UrlResolverTest extends TestCase
      * @param array<string, mixed> $cookies
      * @param array<string, string> $env
      */
+    public function testPrefixlessPublicLocaleIsAuthoritativeWhenOptedIn(): void
+    {
+        $context = $this->resolve('/tenis/', [
+            'cookie_custom' => 'true',
+            'cookie_custom_lang' => 'eu',
+        ], 'fr-FR', [
+            'MULTILANG' => '1',
+            'LANG_DEFAULT_PREFIX' => '0',
+            'URL_TRAILING_SLASH' => '1',
+        ]);
+        self::assertSame('es', $context->lang);
+        self::assertSame('es', $context->urlLang);
+        self::assertSame('/tenis/', $context->url);
+    }
+
+    public function testExplicitSecondaryLocaleAndTrailingSlashRemainStable(): void
+    {
+        $context = $this->resolve('/eu/tenisa/', [], 'es-ES', [
+            'MULTILANG' => '1',
+            'LANG_DEFAULT_PREFIX' => '0',
+            'URL_TRAILING_SLASH' => '1',
+        ]);
+        self::assertSame('eu', $context->lang);
+        self::assertSame('/eu/tenisa/', $context->url);
+    }
+
+    /**
+     * @param array<string, mixed> $cookies
+     * @param array<string, string> $env
+     */
     private function resolve(
         string $requestUri,
         array $cookies,
