@@ -14,7 +14,11 @@ final class ConsumerOperationsGuideTest extends TestCase
         self::assertIsString($readme);
 
         foreach ([
-            'composer require "liquidstack/core:^1.35" --with-all-dependencies',
+            'composer require "liquidstack/core:^1.37" --with-all-dependencies',
+            'composer require "liquidstack/accounts:*"',
+            'LIQUIDSTACK_ACCOUNTS_SECURITY_KEY',
+            'formPublicInline.php',
+            'URL_TRAILING_SLASH=1',
             'composer require "liquidstack/blog:*"',
             'composer require "liquidstack/commerce:*"',
             'composer liquidstack:migrate --plan --format=json',
@@ -37,7 +41,7 @@ final class ConsumerOperationsGuideTest extends TestCase
         }
 
         self::assertStringNotContainsString(
-            '"liquidstack/core:1.35"',
+            '"liquidstack/core:1.37"',
             $readme
         );
     }

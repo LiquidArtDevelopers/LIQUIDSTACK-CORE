@@ -93,7 +93,7 @@ final class CalendarIntrinsicIntegrationTest extends TestCase
         yield 'environment' => ['.env'];
         yield 'private admin configuration' => ['App/config/modules/webadmin.php'];
         yield 'router' => ['App/config/routes/get.php'];
-        yield 'unrelated project controller' => ['App/controllers/atssContact.php'];
+        yield 'unrelated project controller' => ['App/controllers/projectContact.php'];
         yield 'unrelated Blog shell' => ['App/app/_moduleBlogPublicArticle.php'];
         yield 'directory takeover' => ['App/app'];
     }

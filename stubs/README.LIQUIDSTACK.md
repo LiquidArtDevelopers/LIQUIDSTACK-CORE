@@ -5,6 +5,45 @@
 
 Todos los comandos se ejecutan desde la raíz del stack.
 
+## Incorporar los cambios de 1.37
+
+WebAdmin incluye Calendar y Forms sin activar Blog ni Commerce. Las migraciones
+0006 a 0008 incorporan categorías, eventos y excepciones, formularios con
+revisiones y eventos sin hora de fin. Revisa los permisos de los roles propios.
+La migración 0008 está marcada como destructiva por el cambio de restricciones.
+Comprueba el plan y una copia restaurable antes de autorizarla. Repite el
+ensayo tras aplicar los cambios. Composer por sí solo no migra la base.
+
+Para habilitar el formulario universal añade estas dos entradas al array
+existente de `App/config/routes/post.php`.
+
+```php
+'/_liquidstack/forms/submit' => 'formPublicSubmit.php',
+'/_liquidstack/forms/inline' => 'formPublicInline.php',
+```
+
+Registra las fuentes JSON y los destinos locales en los ficheros de proyecto
+`App/config/forms.php`, `forms-actions.php` y `forms-public.php`. El ejemplo sin
+envío de BASE se basa en `vendor/liquidstack/core/examples/forms/conditional-example.json`.
+Cada acción debe estar expresamente registrada por el proyecto.
+
+El acceso privado se selecciona de forma independiente.
+
+```powershell
+composer require "liquidstack/accounts:*" --with-all-dependencies
+```
+
+Define `LIQUIDSTACK_ACCOUNTS_SECURITY_KEY` con una clave aleatoria independiente,
+las rutas del portal y un proveedor de admisión. Los permisos se comprueban
+en cada destino, incluso si su enlace está oculto en el megamenú.
+
+Las rutas de varios idiomas admiten una `translation_key` compartida. Usa
+`LANG_DEFAULT_PREFIX=0` para omitir el prefijo principal y
+`URL_TRAILING_SLASH=1` para activar la barra final si tu mapa de rutas y
+servidor lo admiten. La cabecera y las rutas siguen perteneciendo al proyecto.
+Consulta `vendor/liquidstack/core/docs/adopcion-1.37.md` para adaptar la
+navegación, los recursos, el editor en línea y las vistas del Blog.
+
 ## Levantar y compilar
 
 ```powershell
@@ -34,7 +73,7 @@ ni desactives la protección de WebAdmin.
 
 ```powershell
 git status --short
-composer require "liquidstack/core:^1.35" --with-all-dependencies
+composer require "liquidstack/core:^1.37" --with-all-dependencies
 npm install
 composer show liquidstack/core --locked
 composer liquidstack:doctor --format=json
@@ -42,9 +81,9 @@ composer liquidstack:migrate --plan --format=json
 composer liquidstack:migrate --dry-run --format=json
 ```
 
-El comando anterior deja `^1.35` en `composer.json`. Ese caret permite que cada
+El comando anterior deja `^1.37` en `composer.json`. Ese caret permite que cada
 actualización instale la última release estable `1.x`; no lo sustituyas por una
-versión exacta como `1.35`.
+versión exacta como `1.37`.
 
 Un update sincroniza código y recursos. Nunca migra la DB, crea cuentas,
 inicializa Media ni envía correo automáticamente.
@@ -210,7 +249,7 @@ propia raíz Media coherente con esas mismas filas.
 Primero actualiza CORE:
 
 ```powershell
-composer require "liquidstack/core:^1.35" --with-all-dependencies
+composer require "liquidstack/core:^1.37" --with-all-dependencies
 ```
 
 Después ejecuta solo la opción necesaria. Blog y Commerce incluyen WebAdmin,

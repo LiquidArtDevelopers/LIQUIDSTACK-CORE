@@ -85,7 +85,7 @@ final class CalendarPublicTest extends TestCase
         $config=new CalendarPublicConfig(true,['es'=>['index'=>'/eventos/','event'=>'/evento/{slug}/','category'=>'/eventos/categoria/{slug}/'],'eu'=>['index'=>'/eu/ekitaldiak/','event'=>'/eu/ekitaldia/{slug}/','category'=>'/eu/ekitaldiak/kategoria/{slug}/']],defaultTimezone:'Europe/Madrid',urlPolicy:new \App\Core\Routing\PublicUrlPolicy(['URL_TRAILING_SLASH'=>'1','LANG_DEFAULT_PREFIX'=>'0']),defaultLocale:'es');
         $page=(new CalendarPublicPageBuilder(new CalendarPublicNativeFixtureReader([],[$category]),$config,new CalendarPublicNativeFixtureClock()))->index('es',['date'=>'2026-11-11'],'deporte');
         self::assertSame('/eu/ekitaldiak/kategoria/deporte/',$page->alternates['eu']);
-        $atss=(new CalendarPublicPageBuilder(new CalendarPublicNativeFixtureReader([],[$category]),calendarPublicNativeFixtureConfig(),new CalendarPublicNativeFixtureClock()))->index('es',['date'=>'2026-11-11'],'deporte');self::assertArrayNotHasKey('eu',$atss->alternates);
+        $singleLocale=(new CalendarPublicPageBuilder(new CalendarPublicNativeFixtureReader([],[$category]),calendarPublicNativeFixtureConfig(),new CalendarPublicNativeFixtureClock()))->index('es',['date'=>'2026-11-11'],'deporte');self::assertArrayNotHasKey('eu',$singleLocale->alternates);
     }
     public function testOccurrenceDetailUsesMovedDateCancelledStatusAndCleanSeriesCanonical():void
     {

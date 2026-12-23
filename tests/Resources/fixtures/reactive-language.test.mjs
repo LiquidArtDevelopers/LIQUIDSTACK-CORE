@@ -22,7 +22,7 @@ test('foreign and javascript targets cannot replace a public localized URL',()=>
   for(const target of ['https://another.test/eu/','javascript:alert(1)'])assert.equal(resolveReactiveLanguagePage({languagePages:{eu:{url:target,route:'wp-page-18'}}},'eu','https://club.test/'),null);
 });
 test('localized root paths and dedicated route catalogues retain their identity',()=>{
-  assert.equal(resolveReactiveLanguagePage({languagePages:{eu:{url:'https://club.test/eu/lege-oharra/',route:'atss-legal-notice'}}},'eu','https://club.test/aviso-legal/').route,'atss-legal-notice');
+  assert.equal(resolveReactiveLanguagePage({languagePages:{eu:{url:'https://club.test/eu/lege-oharra/',route:'site-legal-notice'}}},'eu','https://club.test/aviso-legal/').route,'site-legal-notice');
 });
 test('nested native item bindings read data without flattening or duplicating catalogues',()=>{
   const c={news:{items:[{title:'Albistea',media:{src:'/one.avif'}}]}};
