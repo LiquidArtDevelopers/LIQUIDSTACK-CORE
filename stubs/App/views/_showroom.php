@@ -288,7 +288,7 @@ if ($showroomCategory === 'modules-sections'
                 ]);
             }
             ?>
-            <main class="showroomCatalog">
+            <main id="main" class="showroomCatalog">
                 <div class="showroomCatalog-header">
                     <p
                         class="showroomCatalog-title"

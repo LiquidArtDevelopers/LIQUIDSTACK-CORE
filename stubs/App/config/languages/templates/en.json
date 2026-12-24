@@ -5116,5 +5116,147 @@
         "src": "/assets/img/dummy/responsive/dummy03-900.avif",
         "alt": "Morpheus’s ship",
         "title": "Morpheus’s ship"
+    },
+    "moduleReleaseNotice01_00_title": {
+        "text": "A new version is available"
+    },
+    "moduleReleaseNotice01_00_body": {
+        "text": "Refresh this page to continue using the latest version."
+    },
+    "moduleReleaseNotice01_00_changes": {
+        "text": "You may have unsaved changes. Finish editing before refreshing the page."
+    },
+    "moduleReleaseNotice01_00_refresh": {
+        "text": "Refresh now"
+    },
+    "moduleReleaseNotice01_00_later": {
+        "text": "Keep editing"
+    },
+    "moduleReleaseNotice01_00_preview": {
+        "text": "Preview update notice"
+    },
+    "sectionEditorial01_94_title": {
+        "text": "moduleReleaseNotice01 · Update notice"
+    },
+    "sectionEditorial01_94_intro": {
+        "text": "Preview the message shown after a release. This example lets you close the dialog without refreshing the page."
+    },
+    "sectionEditorial01_95_title": {
+        "text": "Explore the catalogue"
+    },
+    "sectionEditorial01_95_intro": {
+        "text": "Drag the cards or use the arrows to browse the resources."
+    },
+    "moduleGlassCards01_00_previous": {
+        "text": "Previous"
+    },
+    "moduleGlassCards01_00_next": {
+        "text": "Next"
+    },
+    "moduleGlassCards01_00_a_label": {
+        "text": "Openings"
+    },
+    "moduleGlassCards01_00_a_title": {
+        "text": "The top of a page",
+        "href": "/en/showroom/heroes"
+    },
+    "moduleGlassCards01_00_a_summary": {
+        "text": "Combine a heading, image and call to action."
+    },
+    "moduleGlassCards01_00_a_caption": {
+        "text": "Headers"
+    },
+    "moduleGlassCards01_00_b_label": {
+        "text": "Galleries"
+    },
+    "moduleGlassCards01_00_b_title": {
+        "text": "Images and video",
+        "href": "/en/showroom/media"
+    },
+    "moduleGlassCards01_00_b_summary": {
+        "text": "Show a project in a gallery or a video with a cover image."
+    },
+    "moduleGlassCards01_00_b_caption": {
+        "text": "Media"
+    },
+    "moduleGlassCards01_00_c_label": {
+        "text": "Collections"
+    },
+    "moduleGlassCards01_00_c_title": {
+        "text": "Cards and grids",
+        "href": "/en/showroom/cards-grids"
+    },
+    "moduleGlassCards01_00_c_summary": {
+        "text": "Arrange items to fit the available space."
+    },
+    "moduleGlassCards01_00_c_caption": {
+        "text": "Layout"
+    },
+    "moduleGlassCards01_00_d_label": {
+        "text": "Interaction"
+    },
+    "moduleGlassCards01_00_d_title": {
+        "text": "Contact forms",
+        "href": "/en/showroom/forms-interactive"
+    },
+    "moduleGlassCards01_00_d_summary": {
+        "text": "Group fields, hints and confirmation messages."
+    },
+    "moduleGlassCards01_00_d_caption": {
+        "text": "Forms"
+    },
+    "moduleGlassCards01_00_e_label": {
+        "text": "Backgrounds"
+    },
+    "moduleGlassCards01_00_e_title": {
+        "text": "Particle scenes",
+        "href": "/en/showroom/particles"
+    },
+    "moduleGlassCards01_00_e_summary": {
+        "text": "See how each background responds to pointer movement."
+    },
+    "moduleGlassCards01_00_e_caption": {
+        "text": "Effects"
+    },
+    "navInline01_80_aria": {
+        "ariaLabel": "Main navigation"
+    },
+    "navInline01_80_toggle": {
+        "ariaLabel": "Menu"
+    },
+    "navInline01_80_brand_link": {
+        "href": "#main",
+        "title": "Go to homepage"
+    },
+    "navInline01_80_brand_img": {
+        "src": "/assets/img/logos/logo-black.svg",
+        "alt": "LiquidStack",
+        "width": 121,
+        "height": 54
+    },
+    "navInline01_80_a_link": {
+        "text": "Home",
+        "href": "#main",
+        "title": "Home"
+    },
+    "navInline01_80_b_link": {
+        "text": "Services",
+        "href": "#main",
+        "title": "Services"
+    },
+    "navInline01_80_c_link": {
+        "text": "Projects",
+        "href": "#main",
+        "title": "Projects"
+    },
+    "navInline01_80_d_link": {
+        "text": "News",
+        "href": "#main",
+        "title": "News"
+    },
+    "navInline01_80_e_link": {
+        "text": "Contact",
+        "href": "#main",
+        "title": "Contact"
     }
 }

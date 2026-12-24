@@ -4,6 +4,19 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.40.0] - 2026-12-24
+
+### Añadido
+
+- `navInline01` ofrece navegación horizontal, enlaces localizados, un menú móvil accesible y un espacio opcional para acciones del proyecto.
+- `moduleGlassCards01` presenta colecciones en cuadrícula o carrusel con teclado, desplazamiento táctil y arrastre con inercia. Admite datos del catálogo o filas del servidor.
+- `moduleReleaseNotice01` compara la versión visible con un marcador del mismo origen. Ofrece recarga automática en vistas de lectura y permite aplazarla mientras se edita. El ejemplo del showroom funciona sin sondeos.
+- La guía de GitHub Actions cubre la comprobación de dos publicaciones consecutivas, la recuperación de la versión anterior y la coordinación con tareas que dependen de la versión activa.
+
+### Actualización
+
+Actualizar `liquidstack/core` con Composer, sincronizar los recursos gestionados y recompilar el frontend. El showroom incorpora los ejemplos en Comunes, Formularios interactivos y Especiales GSAP con traducciones en castellano, euskera e inglés. Los proyectos que activen el aviso proporcionan su propio identificador de versión y un marcador HTTP revalidable. Esta versión no añade tablas, tareas programadas ni dependencias de frontend.
+
 ## [1.39.0] - 2026-12-24
 
 ### Añadido

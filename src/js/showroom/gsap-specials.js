@@ -2,6 +2,7 @@ import '../../scss/showroom/gsap-specials.scss';
 import initArtHeroScroll01 from '../resources/_artHeroScroll01.js';
 import initArtMarquee01 from '../resources/_artMarquee01.js';
 import initArtPricingGlass01 from '../resources/_artPricingGlass01.js';
+import initModuleGlassCards01 from '../resources/_moduleGlassCards01.js';
 import initArtScale01 from '../resources/_artScale01.js';
 import initArtScatter01 from '../resources/_artScatter01.js';
 import initArtWorksSkew01 from '../resources/_artWorksSkew01.js';
@@ -22,5 +23,6 @@ export default function initShowroomGsapSpecials() {
   initSectionHScroll01();
   initArtHeroScroll01();
   initArtPricingGlass01();
+  initModuleGlassCards01();
   initArtZipper();
 }

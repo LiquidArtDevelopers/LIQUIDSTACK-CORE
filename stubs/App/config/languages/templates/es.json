@@ -5100,5 +5100,147 @@
         "src": "/assets/img/dummy/responsive/dummy03-900.avif",
         "alt": "Nave de Morfeo",
         "title": "Nave de Morfeo"
+    },
+    "moduleReleaseNotice01_00_title": {
+        "text": "Nueva versión disponible"
+    },
+    "moduleReleaseNotice01_00_body": {
+        "text": "Actualiza esta página para seguir usando la versión más reciente."
+    },
+    "moduleReleaseNotice01_00_changes": {
+        "text": "Puede haber cambios sin guardar. Termina de editarlos antes de actualizar la página."
+    },
+    "moduleReleaseNotice01_00_refresh": {
+        "text": "Actualizar ahora"
+    },
+    "moduleReleaseNotice01_00_later": {
+        "text": "Seguir editando"
+    },
+    "moduleReleaseNotice01_00_preview": {
+        "text": "Ver aviso de actualización"
+    },
+    "sectionEditorial01_94_title": {
+        "text": "moduleReleaseNotice01 · Aviso de actualización"
+    },
+    "sectionEditorial01_94_intro": {
+        "text": "Prueba el aviso al publicar una nueva versión. Esta demostración permite cerrar el diálogo sin recargar la página."
+    },
+    "sectionEditorial01_95_title": {
+        "text": "Explora el catálogo"
+    },
+    "sectionEditorial01_95_intro": {
+        "text": "Desliza las fichas o usa las flechas para recorrer los recursos."
+    },
+    "moduleGlassCards01_00_previous": {
+        "text": "Anterior"
+    },
+    "moduleGlassCards01_00_next": {
+        "text": "Siguiente"
+    },
+    "moduleGlassCards01_00_a_label": {
+        "text": "Portadas"
+    },
+    "moduleGlassCards01_00_a_title": {
+        "text": "El inicio de una página",
+        "href": "/es/showroom/heroes"
+    },
+    "moduleGlassCards01_00_a_summary": {
+        "text": "Combina un título, una imagen y una llamada a la acción."
+    },
+    "moduleGlassCards01_00_a_caption": {
+        "text": "Cabeceras"
+    },
+    "moduleGlassCards01_00_b_label": {
+        "text": "Galerías"
+    },
+    "moduleGlassCards01_00_b_title": {
+        "text": "Imagen y vídeo",
+        "href": "/es/showroom/media"
+    },
+    "moduleGlassCards01_00_b_summary": {
+        "text": "Muestra un proyecto con una galería o un vídeo con portada."
+    },
+    "moduleGlassCards01_00_b_caption": {
+        "text": "Multimedia"
+    },
+    "moduleGlassCards01_00_c_label": {
+        "text": "Colecciones"
+    },
+    "moduleGlassCards01_00_c_title": {
+        "text": "Fichas y retículas",
+        "href": "/es/showroom/cards-grids"
+    },
+    "moduleGlassCards01_00_c_summary": {
+        "text": "Organiza los elementos según el espacio disponible."
+    },
+    "moduleGlassCards01_00_c_caption": {
+        "text": "Composición"
+    },
+    "moduleGlassCards01_00_d_label": {
+        "text": "Interacción"
+    },
+    "moduleGlassCards01_00_d_title": {
+        "text": "Formularios de contacto",
+        "href": "/es/showroom/forms-interactive"
+    },
+    "moduleGlassCards01_00_d_summary": {
+        "text": "Reúne campos, mensajes de ayuda y confirmaciones de envío."
+    },
+    "moduleGlassCards01_00_d_caption": {
+        "text": "Formularios"
+    },
+    "moduleGlassCards01_00_e_label": {
+        "text": "Ambientes"
+    },
+    "moduleGlassCards01_00_e_title": {
+        "text": "Escenas de partículas",
+        "href": "/es/showroom/particles"
+    },
+    "moduleGlassCards01_00_e_summary": {
+        "text": "Explora cómo responde cada fondo al movimiento del puntero."
+    },
+    "moduleGlassCards01_00_e_caption": {
+        "text": "Efectos"
+    },
+    "navInline01_80_aria": {
+        "ariaLabel": "Navegación principal"
+    },
+    "navInline01_80_toggle": {
+        "ariaLabel": "Menú"
+    },
+    "navInline01_80_brand_link": {
+        "href": "#main",
+        "title": "Ir al inicio"
+    },
+    "navInline01_80_brand_img": {
+        "src": "/assets/img/logos/logo-black.svg",
+        "alt": "LiquidStack",
+        "width": 121,
+        "height": 54
+    },
+    "navInline01_80_a_link": {
+        "text": "Inicio",
+        "href": "#main",
+        "title": "Inicio"
+    },
+    "navInline01_80_b_link": {
+        "text": "Servicios",
+        "href": "#main",
+        "title": "Servicios"
+    },
+    "navInline01_80_c_link": {
+        "text": "Proyectos",
+        "href": "#main",
+        "title": "Proyectos"
+    },
+    "navInline01_80_d_link": {
+        "text": "Noticias",
+        "href": "#main",
+        "title": "Noticias"
+    },
+    "navInline01_80_e_link": {
+        "text": "Contacto",
+        "href": "#main",
+        "title": "Contacto"
     }
 }

@@ -1,0 +1,12 @@
+<div class="moduleReleaseNotice01" {mode}>
+    {launcher}
+    <dialog id="{id}" aria-labelledby="{id}-title" aria-describedby="{id}-body {id}-changes">
+        <{heading} id="{id}-title" data-lang-format="text" data-lang="{prefix}title">{title}</{heading}>
+        <p id="{id}-body" data-lang-format="text" data-lang="{prefix}body">{body}</p>
+        <p id="{id}-changes" data-release-changes data-lang-format="text" data-lang="{prefix}changes">{changes}</p>
+        <div>
+            <button type="button" data-release-later data-lang-format="text" data-lang="{prefix}later">{later}</button>
+            <button type="button" data-release-refresh><span data-lang-format="text" data-lang="{prefix}refresh">{refresh}</span> <span data-release-count></span></button>
+        </div>
+    </dialog>
+</div>

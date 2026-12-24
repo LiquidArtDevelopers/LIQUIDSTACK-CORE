@@ -1,0 +1,47 @@
+// Loaded in the standalone WebAdmin shell too. Avoid the page reset in _config.scss.
+
+.moduleReleaseNotice01 {
+  --release-accent: #24658e;
+  --release-surface: #161a20;
+  --release-text: #f7fafc;
+  --release-ink: #fff;
+  > dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(28rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    padding: clamp(1.25rem, 5vw, 2rem);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    border-radius: 1.25rem;
+    color: var(--release-text);
+    background-color: var(--release-surface);
+    border: 1px solid #fff3;
+    box-sizing: border-box;
+    font: 1rem/1.5 system-ui, sans-serif;
+    box-shadow: 0 1.5rem 5rem #0005;
+    &[open] { display: block; }
+    &:not([open]) { display: none; }
+    &::backdrop { background: #070a0fd9; backdrop-filter: blur(.45rem); }
+    > :is(h2,h3,h4,h5,h6) { color: inherit; margin: 0; font: 700 1.45rem/1.22 system-ui, sans-serif; }
+    > p { margin: .875rem 0 0; color: inherit; font: inherit; }
+    > [data-release-changes] { color: #fee59d; }
+    > div { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; margin-top: 1.5rem; }
+    [hidden] { display: none; }
+  }
+  > button, > dialog > div > button {
+    background-color: var(--release-accent);
+    color: var(--release-ink);
+    font: 650 .95rem/1.35 system-ui, sans-serif;
+    border: 1px solid transparent;
+    border-radius: .75rem;
+    padding: .8rem 1rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+    &[data-release-later] { background: transparent; color: inherit; border-color: #fff6; }
+    &:focus-visible { outline: 2px solid currentColor; outline-offset: .2rem; }
+    &:hover { filter: brightness(1.08); }
+  }
+  [data-release-count] { font-variant-numeric: tabular-nums; }
+}

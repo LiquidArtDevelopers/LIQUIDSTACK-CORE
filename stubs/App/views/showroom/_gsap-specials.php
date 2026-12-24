@@ -113,6 +113,16 @@ echo controller('artPricingGlass01', 0, [
     '{glass-chroma}' => '1',
     '{glass-text-scale}' => '1.6',
 ]);
+
+// moduleGlassCards01. 0–26 items de catálogo o filas de items_data.
+// layout grid para listados o rail con Draggable e Inertia. Los slots por
+// índice {leading}, {action} y {details} reciben HTML confiable del servidor.
+$glassCards = controller('moduleGlassCards01', 0, [
+    'items' => 5,
+    'layout' => 'rail',
+    'header_level' => 2,
+]);
+echo controller('sectionEditorial01', 95, ['{content}' => $glassCards]);
 ?>
 <section>
 <?php

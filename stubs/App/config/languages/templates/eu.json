@@ -5100,5 +5100,147 @@
         "src": "/assets/img/dummy/responsive/dummy03-900.avif",
         "alt": "Morfeoren ontzia",
         "title": "Morfeoren ontzia"
+    },
+    "moduleReleaseNotice01_00_title": {
+        "text": "Bertsio berria eskuragarri"
+    },
+    "moduleReleaseNotice01_00_body": {
+        "text": "Eguneratu orria azken bertsioa erabiltzen jarraitzeko."
+    },
+    "moduleReleaseNotice01_00_changes": {
+        "text": "Baliteke aldaketak gorde gabe egotea. Amaitu edizioa orria eguneratu aurretik."
+    },
+    "moduleReleaseNotice01_00_refresh": {
+        "text": "Eguneratu orain"
+    },
+    "moduleReleaseNotice01_00_later": {
+        "text": "Jarraitu editatzen"
+    },
+    "moduleReleaseNotice01_00_preview": {
+        "text": "Ikusi eguneratze-oharra"
+    },
+    "sectionEditorial01_94_title": {
+        "text": "moduleReleaseNotice01 · Eguneratze-oharra"
+    },
+    "sectionEditorial01_94_intro": {
+        "text": "Probatu bertsio berria argitaratzean agertzen den oharra. Adibide honetan leihoa itxi dezakezu orria berriro kargatu gabe."
+    },
+    "sectionEditorial01_95_title": {
+        "text": "Arakatu katalogoa"
+    },
+    "sectionEditorial01_95_intro": {
+        "text": "Irristatu fitxak edo erabili geziak baliabideak ikusteko."
+    },
+    "moduleGlassCards01_00_previous": {
+        "text": "Aurrekoa"
+    },
+    "moduleGlassCards01_00_next": {
+        "text": "Hurrengoa"
+    },
+    "moduleGlassCards01_00_a_label": {
+        "text": "Azalak"
+    },
+    "moduleGlassCards01_00_a_title": {
+        "text": "Orri baten hasiera",
+        "href": "/eu/showroom/heroes"
+    },
+    "moduleGlassCards01_00_a_summary": {
+        "text": "Konbinatu izenburua, irudia eta ekintzarako deia."
+    },
+    "moduleGlassCards01_00_a_caption": {
+        "text": "Goiburuak"
+    },
+    "moduleGlassCards01_00_b_label": {
+        "text": "Galeriak"
+    },
+    "moduleGlassCards01_00_b_title": {
+        "text": "Irudia eta bideoa",
+        "href": "/eu/showroom/media"
+    },
+    "moduleGlassCards01_00_b_summary": {
+        "text": "Erakutsi proiektua galeria baten bidez edo azala duen bideo batekin."
+    },
+    "moduleGlassCards01_00_b_caption": {
+        "text": "Multimedia"
+    },
+    "moduleGlassCards01_00_c_label": {
+        "text": "Bildumak"
+    },
+    "moduleGlassCards01_00_c_title": {
+        "text": "Fitxak eta saretak",
+        "href": "/eu/showroom/cards-grids"
+    },
+    "moduleGlassCards01_00_c_summary": {
+        "text": "Antolatu elementuak lekuaren arabera."
+    },
+    "moduleGlassCards01_00_c_caption": {
+        "text": "Konposizioa"
+    },
+    "moduleGlassCards01_00_d_label": {
+        "text": "Elkarreragina"
+    },
+    "moduleGlassCards01_00_d_title": {
+        "text": "Harremanetarako inprimakiak",
+        "href": "/eu/showroom/forms-interactive"
+    },
+    "moduleGlassCards01_00_d_summary": {
+        "text": "Bildu eremuak, laguntza mezuak eta bidalketaren baieztapenak."
+    },
+    "moduleGlassCards01_00_d_caption": {
+        "text": "Inprimakiak"
+    },
+    "moduleGlassCards01_00_e_label": {
+        "text": "Giroak"
+    },
+    "moduleGlassCards01_00_e_title": {
+        "text": "Partikulen eszenak",
+        "href": "/eu/showroom/particles"
+    },
+    "moduleGlassCards01_00_e_summary": {
+        "text": "Ikusi nola erantzuten dion atzeko plano bakoitzak erakuslearen mugimenduari."
+    },
+    "moduleGlassCards01_00_e_caption": {
+        "text": "Efektuak"
+    },
+    "navInline01_80_aria": {
+        "ariaLabel": "Nabigazio nagusia"
+    },
+    "navInline01_80_toggle": {
+        "ariaLabel": "Menua"
+    },
+    "navInline01_80_brand_link": {
+        "href": "#main",
+        "title": "Joan hasierara"
+    },
+    "navInline01_80_brand_img": {
+        "src": "/assets/img/logos/logo-black.svg",
+        "alt": "LiquidStack",
+        "width": 121,
+        "height": 54
+    },
+    "navInline01_80_a_link": {
+        "text": "Hasiera",
+        "href": "#main",
+        "title": "Hasiera"
+    },
+    "navInline01_80_b_link": {
+        "text": "Zerbitzuak",
+        "href": "#main",
+        "title": "Zerbitzuak"
+    },
+    "navInline01_80_c_link": {
+        "text": "Proiektuak",
+        "href": "#main",
+        "title": "Proiektuak"
+    },
+    "navInline01_80_d_link": {
+        "text": "Berriak",
+        "href": "#main",
+        "title": "Berriak"
+    },
+    "navInline01_80_e_link": {
+        "text": "Kontaktua",
+        "href": "#main",
+        "title": "Kontaktua"
     }
 }

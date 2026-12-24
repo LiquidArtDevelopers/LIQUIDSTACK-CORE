@@ -8,8 +8,10 @@ import initModuleFormContact from '../resources/_moduleFormContact.js';
 import initModuleFormAuth from '../resources/_moduleFormAuth.js';
 import initModuleFormAuth02 from '../resources/_moduleFormAuth02.js';
 import initSectTabs01 from '../resources/_sectTabs01.js';
+import initModuleReleaseNotice01 from '../resources/_moduleReleaseNotice01.js';
 
 let moduleForm01Cleanup = null;
+let releaseNoticeCleanup = null;
 let moduleBirthCategory01Cleanup = null;
 
 export default function initShowroomFormsInteractive() {
@@ -19,6 +21,8 @@ export default function initShowroomFormsInteractive() {
   moduleForm01Cleanup = initModuleForm01();
   initSectTabs01();
   initGlobalForm();
+  releaseNoticeCleanup?.();
+  releaseNoticeCleanup = initModuleReleaseNotice01();
   initModuleFormContact();
   initModuleFormAuth();
   initModuleFormAuth02();
@@ -32,5 +36,7 @@ if (import.meta.hot) {
     moduleBirthCategory01Cleanup = null;
     moduleForm01Cleanup?.();
     moduleForm01Cleanup = null;
+    releaseNoticeCleanup?.();
+    releaseNoticeCleanup = null;
   });
 }

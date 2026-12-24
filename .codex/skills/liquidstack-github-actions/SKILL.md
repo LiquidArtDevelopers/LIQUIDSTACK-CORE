@@ -69,6 +69,12 @@ Antes de escribir el workflow:
 - Serializar los despliegues del mismo entorno con `concurrency`. En producción
   usar `cancel-in-progress: false` para no interrumpir una promoción remota a
   mitad de camino.
+- Si un trabajo programado depende de la versión desplegada desde que obtiene
+  un lote hasta que lo valida, compartir un grupo de concurrencia entre ese
+  workflow completo y el job que cambia la versión activa. Dejar el build
+  fuera de esa sección. Comprobar la política de cola para que una petición
+  nueva no descarte otro tipo de tarea pendiente. Conservar la validación de
+  la versión en el servidor ante operaciones fuera de GitHub.
 - Proteger producción con las aprobaciones disponibles. No cambiar reglas,
   environments o secrets sin autorización expresa.
 - Evitar interpolar inputs, nombres de rama o datos no confiables dentro de
@@ -149,6 +155,30 @@ Media externa está completa, el marker es válido, staging está vacío, hashes
 recuentos coinciden, el usuario PHP puede operarla, la configuración efectiva
 apunta directamente a ella, el usuario de deploy no puede borrarla, el dry-run
 solo alcanza código y el rollback ha sido ensayado.
+
+## Verificar la publicación real
+
+- En una primera publicación por releases, probar el artefacto con el PHP
+  efectivo del hosting en una raíz aislada antes de conectar el dominio.
+  Comprobar el document root real, la resolución de enlaces, la configuración
+  web y las diferencias con el PHP de consola. Mantener el alta inicial y
+  el cambio de raíz fuera del despliegue recurrente.
+- Distinguir en la evidencia el build, la instalación privada y la activación
+  pública. Un job omitido por un flag o un entorno protegido no demuestra
+  que la versión esté publicada. Comprobar la rama y el SHA más reciente
+  antes de promover para evitar activar una ejecución obsoleta.
+- Comparar por HTTPS un identificador de versión no sensible del HTML con el
+  del artefacto y comprobar una referencia real a un asset generado. Cuando
+  exista un marcador de actualización, exigir su revalidación en caché.
+  Probar también el acceso privado sin sesión y las rutas de descubrimiento.
+- Ensayar una segunda entrega con identificador distinto. Verificar que la
+  aplicación y los estáticos cambian juntos a través del proxy. Ante una
+  inconsistencia, acotar los reintentos, recuperar la release válida y comprobar
+  de nuevo su versión. No invalidar datos, Media ni sesiones para forzar el cambio.
+- Si existe aviso de versión en el navegador, comprobar con dos pestañas la
+  actualización de una vista de lectura y la protección de cambios sin guardar.
+  Si hay workflows programados, verificar que su YAML está en la rama
+  predeterminada y que los permisos y secretos se limitan a las fases necesarias.
 
 ## Entrega
 

@@ -1,0 +1,32 @@
+.navInline01 {
+    color: var(--nav-inline-ink, inherit);
+    background: var(--nav-inline-bg, transparent);
+    width: 100%;
+    position: relative;
+    z-index: 5;
+    > div, > div > ul, .navInline01-actions { display: flex; align-items: center; gap: var(--nav-inline-gap, 1.5rem); }
+    > div { width: var(--nav-inline-width, 94%); margin-inline: auto; min-height: var(--nav-inline-height, 5rem); justify-content: space-between; }
+    > div > a img { display: block; width: var(--nav-inline-logo, 7.5rem); height: auto; }
+    > div > ul {
+        margin: 0; padding: 0; list-style: none; flex-wrap: wrap;
+        > li { padding: 0; margin: 0; }
+        a {
+            display: inline-flex; align-items: center; min-height: 2.75rem;
+            text-decoration: none; font: inherit; color: inherit;
+            &:hover, &[aria-current] { color: var(--nav-inline-accent, currentColor); text-decoration: underline; text-underline-offset: .5em; }
+        }
+    }
+    [data-nav-toggle] { display: none; place-items: center; padding: .5rem; border: 0; color: inherit; background: transparent; cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--nav-inline-accent, currentColor); outline-offset: 3px; }
+    @media (max-width: 900px) {
+        > div { flex-wrap: wrap; padding-block: .7rem; gap: .5rem; }
+        > div > ul { order: 3; flex: 1 0 100%; gap: .25rem 1.25rem; justify-content: space-between; }
+        &[data-nav-ready] [data-nav-toggle] { display: grid; }
+        &[data-nav-ready]:not(:has([data-nav-toggle][aria-expanded="true"])) > div > ul { display: none; }
+    }
+    @media (max-width: 640px) {
+        > div > ul { flex-direction: column; align-items: stretch; }
+        > div > ul a { width: 100%; }
+        .navInline01-actions { gap: .5rem; }
+    }
+}

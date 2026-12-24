@@ -78,3 +78,10 @@ echo controller('sectionEditorial01', 87, [
     <?php echo controller('moduleForm01', 88, ['state' => $showroomUniversalFormState]); ?>
 </section>
 <?php endif; ?>
+
+<?php
+// Demostración local sin sondeo HTTP ni recarga del navegador.
+echo controller('sectionEditorial01', 94, [
+    '{content}' => controller('moduleReleaseNotice01', 0, ['preview' => true, 'header_level' => 3]),
+]);
+?>

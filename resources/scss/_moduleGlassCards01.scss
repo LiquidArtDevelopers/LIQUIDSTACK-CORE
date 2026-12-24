@@ -1,0 +1,184 @@
+@use '../config' as c;
+@use 'artPricingGlass01';
+
+// Reuse the pricing resource's card, lens, body, radius and stacking rules.
+// Collections use a compositor layer instead of a separate WebGL context per item.
+.moduleGlassCards01 {
+    @extend .artPricingGlass01;
+
+    --glass-gap: clamp(1rem, 1.65vw, 1.4rem);
+    --glass-surface: #{c.$color00};
+    --glass-ink: #{c.$color01};
+    --glass-muted: #{c.$color01bis};
+    --glass-accent: #{c.$color02};
+    --glass-edge: #{c.$color01bis5};
+
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    background: transparent;
+    color: var(--glass-ink);
+    container-type: inline-size;
+
+    [data-glass-viewport] {
+        min-width: 0;
+        &:focus-visible { outline: 2px solid var(--glass-accent); outline-offset: 3px; }
+    }
+
+    [data-glass-track] {
+        display: grid;
+        gap: var(--glass-gap);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, max(18rem, 29%)), 1fr));
+    }
+
+    &--rail {
+        [data-glass-viewport] {
+            overflow-x: auto;
+            overscroll-behavior-inline: contain;
+            scroll-snap-type: x mandatory;
+            scrollbar-width: thin;
+            scroll-behavior: auto;
+            padding-block: .4rem;
+        }
+
+        [data-glass-track] {
+            display: flex;
+            width: 100%;
+        }
+
+        .artPricingGlass01-card {
+            flex: 0 0 min(90%, 24rem);
+            scroll-snap-align: start;
+            @container (min-width: 39rem) { flex-basis: calc((100% - var(--glass-gap)) / 2); }
+            @container (min-width: 60rem) { flex-basis: calc((100% - var(--glass-gap) * 2) / 3); }
+        }
+
+        &[data-glass-drag] [data-glass-viewport] {
+            scroll-snap-type: none;
+            scrollbar-width: none;
+            &::-webkit-scrollbar { display: none; }
+        }
+    }
+
+    .artPricingGlass01-card {
+        --tone: var(--glass-accent);
+        min-width: 0;
+        min-height: 0;
+        color: var(--glass-ink);
+        background:
+            radial-gradient(ellipse at 2% 0, color-mix(in srgb, var(--tone) 13%, transparent), transparent 64%),
+            color-mix(in srgb, var(--glass-surface) 86%, transparent);
+        border-color: var(--glass-edge);
+        backdrop-filter: blur(1rem) saturate(135%);
+        box-shadow: inset 0 1px 0 c.$color00bis3;
+        will-change: auto;
+        overflow-wrap: anywhere;
+        transition: border-color .2s ease;
+
+        &:focus-within, &:hover { border-color: color-mix(in srgb, var(--tone) 56%, var(--glass-edge)); }
+        &:focus-within { outline: 2px solid var(--tone); outline-offset: -3px; }
+    }
+
+    .artPricingGlass01-glass {
+        background:
+            radial-gradient(ellipse 66% 80% at var(--light-x, 0%) var(--light-y, 0%), color-mix(in srgb, var(--tone) 14%, transparent), transparent 92%),
+            linear-gradient(120deg, c.$color00bis3, transparent 26%, transparent 76%, c.$color00bis3);
+        box-shadow: inset 0 0 0 1px c.$color00bis3;
+        opacity: .46;
+        transition: opacity .25s ease;
+    }
+
+    .artPricingGlass01-card:is(:hover, :focus-within) .artPricingGlass01-glass { opacity: 1; }
+
+    .artPricingGlass01-cardBody {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        height: 100%;
+        text-align: start;
+        color: inherit;
+        gap: .75rem;
+        padding: clamp(1.15rem, 2.15cqw, 1.6rem);
+
+        > :is(h2,h3,h4,h5,h6) {
+            margin: 0;
+            font-size: clamp(1.13rem, 1.75cqw, 1.36rem);
+            line-height: 1.28;
+            letter-spacing: -.025em;
+            font-family: inherit;
+            color: var(--glass-ink);
+            a, span { color: inherit; font: inherit; letter-spacing: inherit; text-decoration: none; }
+            a:hover { color: var(--tone); }
+            a:focus-visible { outline: 2px solid var(--tone); outline-offset: .15rem; }
+        }
+
+        > p { font-family: inherit; letter-spacing: normal; margin: 0 0 .6rem; color: var(--glass-muted); font-size: .9rem; line-height: 1.5; }
+    }
+
+    &-top, &-details {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        color: var(--glass-muted);
+        font-size: .84rem;
+        line-height: 1.4;
+        > span { font: inherit; letter-spacing: inherit; color: inherit; }
+    }
+
+    &-top { margin-bottom: .5rem; }
+    &-details {
+        flex-wrap: wrap;
+        margin-top: auto;
+        border-top: 1px solid var(--glass-edge);
+        padding-top: 1rem;
+    }
+
+    [data-glass-controls]:not([hidden]) {
+        display: flex;
+        align-items: center;
+        margin-top: .6rem;
+        gap: .6rem;
+        button {
+            display: grid;
+            place-items: center;
+            gap: .45rem;
+            grid-auto-flow: column;
+            color: var(--glass-ink);
+            background: var(--glass-surface);
+            min-height: 2.75rem;
+            min-width: 2.75rem;
+            padding-inline: .8rem;
+            border: 1px solid var(--glass-edge);
+            border-radius: 2rem;
+            font: inherit;
+            font-size: .81rem;
+            cursor: pointer;
+            &:focus-visible { outline: 2px solid var(--glass-accent); outline-offset: .15rem; }
+            span { color: inherit; font: inherit; letter-spacing: normal; }
+            &:enabled:hover { color: var(--glass-accent); border-color: currentColor; }
+            &:disabled { opacity: .45; cursor: default; }
+        }
+        [data-glass-previous] svg { order: -1; }
+    }
+
+    [data-glass-progress] {
+        flex: 1;
+        height: .2rem;
+        border-radius: 1rem;
+        margin-inline-end: .35rem;
+        background: var(--glass-edge);
+        &::before {
+            content: '';
+            display: block;
+            height: 100%;
+            border-radius: inherit;
+            background: var(--glass-accent);
+            width: var(--glass-progress, 0%);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .artPricingGlass01-card, .artPricingGlass01-glass { transition: none; }
+    }
+}
