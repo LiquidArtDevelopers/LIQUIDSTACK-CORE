@@ -3,7 +3,7 @@
   display:grid; gap:1.5rem; font-family:c.$fuente02;
   &:not(&--year) { container-type: inline-size; min-width: 0; }
   &-hint { display: none; }
-  @container (width < 63rem) {
+  @container (width < 70rem) {
     &-hint {
       display: flex;
       align-items: center;
@@ -14,6 +14,9 @@
       text-align: start;
       > span { flex: none; font-size: 1.35rem; }
     }
+  }
+  @container (width >= 63rem) {
+    &--month &-hint { display: none; }
   }
   &-period { overflow:auto; overscroll-behavior-inline:contain; }
   table { border-collapse:collapse; table-layout:fixed; width:100%; min-width:63rem; }

@@ -9,6 +9,14 @@ use PHPUnit\Framework\TestCase;
 
 final class ManagedFileManifestTest extends TestCase
 {
+    public function testGeneratedHistoryUsesCanonicalRepositoryLineEndings(): void
+    {
+        $json = file_get_contents(dirname(__DIR__, 2).'/manifests/managed-file-history.json');
+        self::assertIsString($json);
+        self::assertStringEndsWith("}\n", $json);
+        self::assertStringNotContainsString("\r", $json);
+    }
+
     public function testHistoryContainsEveryCurrentManagedSource(): void
     {
         $root = dirname(__DIR__, 2);

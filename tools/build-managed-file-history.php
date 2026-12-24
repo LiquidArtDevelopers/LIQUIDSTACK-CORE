@@ -222,7 +222,7 @@ try {
             | JSON_UNESCAPED_SLASHES
             | JSON_UNESCAPED_UNICODE
             | JSON_THROW_ON_ERROR
-    ) . PHP_EOL;
+    ) . "\n"; // Match the repository's eol=lf, also on Windows.
 
     if ($checkOnly) {
         $current = is_file($manifestPath)

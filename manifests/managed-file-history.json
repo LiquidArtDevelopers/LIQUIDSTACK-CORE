@@ -651,9 +651,9 @@
         ],
         "modules/webadmin/resources/project/src/scss/resources/_moduleCalendarGrid01.scss": [
             "sha256:48b68ee5214a4344243331c331fd2cb1ce0b0d778259331d06e86d8385c538cb",
-            "sha256:5de3cb6cd8e1d492b6c551a794cd2825eb758463696b4b7a6eb77c7400797e07",
             "sha256:a98893ffcf9be610773c195e9da2a0f40f92e01cee964378450627818810c231",
-            "sha256:cb7bb67705ae9fbd44d6ecd3411e000dbda1ce689c33bae49c607efd45265c87"
+            "sha256:cb7bb67705ae9fbd44d6ecd3411e000dbda1ce689c33bae49c607efd45265c87",
+            "sha256:d1f91f61d58d94ad0998a96682506f798ba6726f6b49a25c38ad4187ec0200f1"
         ],
         "modules/webadmin/resources/project/src/scss/resources/_sectionCalendar01.scss": [
             "sha256:0867a1fb08fe268a66a8bb3121e39a5c3ff3630e23c8a63018886ce23c0a0d98",
