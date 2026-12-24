@@ -404,6 +404,11 @@ const installCatalogFilters = (scope) => {
 };
 
 const installInterestScope = (root) => {
+  // Only a development fixture simulates a basket in the URL. Real buttons,
+  // counters and links are rendered from the server's basket on every response.
+  if (!root.querySelector('form[data-commerce-development-fixture]')) {
+    return () => {};
+  }
   const documentRef = root.ownerDocument;
   const view = documentRef.defaultView ?? globalThis;
   const selected = parseItems(root, view);

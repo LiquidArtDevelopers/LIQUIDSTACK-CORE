@@ -234,6 +234,16 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/blog/resources/project/src/scss/resources/_artBlogArticle01.scss',
             'modules/blog/resources/project/src/scss/showroom/blog.scss',
             'modules/commerce/resources/project/App/views/showroom/_commerce.php',
+            'modules/commerce/resources/project/App/app/commerce/CommerceStockCard.php',
+            'modules/commerce/resources/project/App/controllers/sectionCommerceStock01.php',
+            'modules/commerce/resources/project/App/templates/_sectionCommerceStock01.html',
+            'modules/commerce/resources/project/App/templates/_sectionCommerceStock01Button.html',
+            'modules/commerce/resources/project/App/templates/_sectionCommerceStock01Card.html',
+            'modules/commerce/resources/project/App/templates/_sectionCommerceStock01Empty.html',
+            'modules/commerce/resources/project/App/templates/_sectionCommerceStock01Form.html',
+            'modules/commerce/resources/project/App/templates/_sectionCommerceStock01Image.html',
+            'modules/commerce/resources/project/src/js/resources/_sectionCommerceStock01.js',
+            'modules/commerce/resources/project/src/scss/resources/_sectionCommerceStock01.scss',
             'modules/commerce/resources/project/src/js/showroom/commerce.js',
             'modules/commerce/resources/project/src/scss/showroom/commerce.scss',
             'modules/webadmin/published/assets/webadmin.css',
@@ -282,6 +292,6 @@ final class CanonicalModuleDistributionTest extends TestCase
         ], array_values(array_filter($published, static fn (string $source): bool =>
             str_starts_with($source, 'modules/webadmin/published/assets/')
         )));
-        self::assertCount(158, $published);
+        self::assertCount(168, $published);
     }
 }

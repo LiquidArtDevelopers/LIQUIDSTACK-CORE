@@ -10,7 +10,8 @@
         "sectionCommerceCatalog01",
         "sectionCommerceCatalog02",
         "sectionCommerceInquiry01",
-        "sectionCommerceSlider01"
+        "sectionCommerceSlider01",
+        "sectionCommerceStock01"
     ],
     "providers": {
         "routes": [
@@ -264,6 +265,76 @@
             "type": "file",
             "policy": "managed_hash",
             "group": "resource-sectionCommerceSlider01"
+        },
+        {
+            "source": "resources/project/App/controllers/sectionCommerceStock01.php",
+            "target": "App/controllers/sectionCommerceStock01.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/App/app/commerce/CommerceStockCard.php",
+            "target": "App/app/commerce/CommerceStockCard.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCommerceStock01.html",
+            "target": "App/templates/_sectionCommerceStock01.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCommerceStock01Button.html",
+            "target": "App/templates/_sectionCommerceStock01Button.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCommerceStock01Card.html",
+            "target": "App/templates/_sectionCommerceStock01Card.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCommerceStock01Empty.html",
+            "target": "App/templates/_sectionCommerceStock01Empty.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCommerceStock01Form.html",
+            "target": "App/templates/_sectionCommerceStock01Form.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/App/templates/_sectionCommerceStock01Image.html",
+            "target": "App/templates/_sectionCommerceStock01Image.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/src/js/resources/_sectionCommerceStock01.js",
+            "target": "src/js/resources/_sectionCommerceStock01.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
+        },
+        {
+            "source": "resources/project/src/scss/resources/_sectionCommerceStock01.scss",
+            "target": "src/scss/resources/_sectionCommerceStock01.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "showroom-hooks"
         },
         {
             "source": "resources/project/App/views/showroom/_commerce.php",

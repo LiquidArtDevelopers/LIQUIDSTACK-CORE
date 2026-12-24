@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Core\Blog\Http\BlogPublicArticleShellContext;
+use App\Core\Blog\PublicShell\BlogPublicShellSecurityContext;
 use App\Core\Blog\StructuredContent\Presentation\BlogH1ModuleCatalog;
 use App\Core\Blog\StructuredContent\Presentation\BlogHeroCatalog;
 use PHPUnit\Framework\TestCase;
@@ -58,6 +60,10 @@ final class BlogPublicArticleShellContractTest extends TestCase
             self::assertIsInt($position);
         }
         self::assertLessThan($doctype, $bootstrap);
+        self::assertSame(
+            "<?php declare(strict_types=1); require __DIR__ . '/../app/_moduleBlogPublicArticle.php'; ?>",
+            trim((string) preg_replace('/\s+/', ' ', substr($source, 0, $doctype)))
+        );
         self::assertLessThan($taxonomies, $hero);
         self::assertLessThan($article, $taxonomies);
         self::assertLessThan($related, $article);
@@ -76,6 +82,41 @@ final class BlogPublicArticleShellContractTest extends TestCase
         ] as $forbidden) {
             self::assertStringNotContainsString($forbidden, $source);
         }
+    }
+
+    public function testArticleNavigationUsesTheProjectCatalogAndLocalizedFallbacks(): void
+    {
+        $nonce = '1234567890abcdef';
+        $shell = new BlogPublicArticleShellContext(
+            new BlogPublicShellSecurityContext($nonce, [
+                'Content-Security-Policy' => "script-src 'nonce-{$nonce}'",
+            ])
+        );
+        self::assertSame(
+            ['related' => 'Noticias relacionadas', 'index' => 'Ver todas las noticias'],
+            $shell->navigationLabels('es-ES', [])
+        );
+        self::assertSame(
+            ['related' => 'Lotutako albisteak', 'index' => 'Albiste guztiak ikusi'],
+            $shell->navigationLabels('EU', [
+                'blog_article_related_heading' => (object) ['text' => '  '],
+                'blog_article_all_news_label' => ['text' => false],
+            ])
+        );
+        self::assertSame(
+            ['related' => 'Related news', 'index' => 'View all news'],
+            $shell->navigationLabels('en', [])
+        );
+        self::assertSame(
+            ['related' => 'One & two', 'index' => 'Browse "all"'],
+            $shell->navigationLabels('en', [
+                'blog_article_related_heading' => (object) ['text' => ' One & two '],
+                'blog_article_all_news_label' => ['text' => 'Browse "all" '],
+            ])
+        );
+        $view = $this->source('App/views/blog-article.php');
+        self::assertStringContainsString('$blogArticleShell->navigationLabels(', $view);
+        self::assertSame(2, substr_count($view, '$escape($articleNavigationLabels[\'index\'])'));
     }
 
     public function testJavascriptEntryOwnsGlobalAndLanguageRuntimes(): void

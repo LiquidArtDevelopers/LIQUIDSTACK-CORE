@@ -10,6 +10,7 @@ use App\Core\Commerce\LocalizedProduct;
 use App\Core\Commerce\ProductAvailabilityStatus;
 use App\Core\Commerce\ProductEditorialStatus;
 use App\Core\Modules\ModuleCatalog;
+use App\Core\Modules\ModuleDefinition;
 use App\Core\Modules\ModuleSelection;
 use Composer\IO\BufferIO;
 use Composer\Util\Filesystem as ComposerFilesystem;
@@ -18,6 +19,19 @@ use Symfony\Component\Filesystem\Filesystem;
 
 final class CommerceResourceDistributionTest extends TestCase
 {
+    private const STOCK_FILES = [
+        'App/controllers/sectionCommerceStock01.php',
+        'App/app/commerce/CommerceStockCard.php',
+        'App/templates/_sectionCommerceStock01.html',
+        'App/templates/_sectionCommerceStock01Button.html',
+        'App/templates/_sectionCommerceStock01Card.html',
+        'App/templates/_sectionCommerceStock01Empty.html',
+        'App/templates/_sectionCommerceStock01Form.html',
+        'App/templates/_sectionCommerceStock01Image.html',
+        'src/js/resources/_sectionCommerceStock01.js',
+        'src/scss/resources/_sectionCommerceStock01.scss',
+    ];
+
     private string $root;
     private string $project;
     private string $temporary;
@@ -54,9 +68,10 @@ final class CommerceResourceDistributionTest extends TestCase
             'sectionCommerceCatalog02',
             'sectionCommerceInquiry01',
             'sectionCommerceSlider01',
+            'sectionCommerceStock01',
         ], $manifest['resources']);
         self::assertNotEmpty($manifest['project_files']);
-        self::assertCount(36, $manifest['project_files']);
+        self::assertCount(46, $manifest['project_files']);
 
         $targets = [];
         foreach ($manifest['project_files'] as $entry) {
@@ -68,6 +83,22 @@ final class CommerceResourceDistributionTest extends TestCase
         }
 
         self::assertNotContains('App/config/routes/get.php', $targets);
+        // The three hooks import the optional resource directly. They must
+        // advance together, even if a consumer has only one custom stock file.
+        $stock = array_filter(
+            $manifest['project_files'],
+            static fn (array $file): bool => $file['group'] === 'showroom-hooks'
+        );
+        self::assertEqualsCanonicalizing([
+            ...self::STOCK_FILES,
+            'App/views/showroom/_commerce.php',
+            'src/js/showroom/commerce.js',
+            'src/scss/showroom/commerce.scss',
+        ], array_column($stock, 'target'));
+        foreach ($stock as $file) {
+            self::assertSame('managed_hash', $file['policy']);
+            self::assertSame('file', $file['type']);
+        }
         self::assertNotContains('App/config/rutas.js', $targets);
         self::assertContains('App/views/commerce.php', $targets);
         self::assertContains(
@@ -86,6 +117,42 @@ final class CommerceResourceDistributionTest extends TestCase
             'src/scss/showroom/commerce.scss',
         ] as $showroomTarget) {
             self::assertContains($showroomTarget, $targets);
+        }
+    }
+
+    public function testStockCompanionsAreRestrictedToTheirDeclaredResource(): void
+    {
+        $filesystem = new Filesystem();
+        $resource = ['sectionCommerceStock01'];
+        foreach ([
+            ['commerce', [], 'App/app/commerce/CommerceStockCard.php'],
+            ['commerce', [], 'App/templates/_sectionCommerceStock01Form.html'],
+            ['blog', $resource, 'App/app/commerce/CommerceStockCard.php'],
+            ['blog', $resource, 'App/templates/_sectionCommerceStock01Card.html'],
+            ['commerce', $resource, 'App/app/commerce/OtherCard.php'],
+            ['commerce', $resource, 'App/templates/_sectionCommerceStock01Other.html'],
+            ['commerce', $resource, 'App/app/commerce/CommerceStockCard.php', 'dir'],
+        ] as $case) {
+            [$id, $resources, $target] = $case;
+            $manifest = $this->temporary . '/' . $id . '/module.json';
+            $filesystem->dumpFile($manifest, json_encode([
+                'schema' => 1,
+                'id' => $id,
+                'package' => 'liquidstack/' . $id,
+                'resources' => $resources,
+                'project_files' => [[
+                    'source' => 'resources/project/' . $target,
+                    'target' => $target,
+                    'type' => $case[3] ?? 'file',
+                ]],
+            ], JSON_THROW_ON_ERROR));
+            try {
+                ModuleDefinition::fromManifest($manifest);
+                self::fail("Unexpected access to $target for $id");
+            } catch (RuntimeException $error) {
+                self::assertStringContainsString($target, $error->getMessage());
+                self::assertStringContainsString('no pertenece al espacio público', $error->getMessage());
+            }
         }
     }
 
@@ -108,6 +175,7 @@ final class CommerceResourceDistributionTest extends TestCase
             "controller('sectionCommerceCatalog01'",
             "controller('sectionCommerceCatalog02'",
             "controller('sectionCommerceSlider01'",
+            "controller('sectionCommerceStock01'",
             "controller('artCommerceItem01'",
             "controller('sectionCommerceInquiry01'",
             "'development_fixture' => '1'",
@@ -128,12 +196,15 @@ final class CommerceResourceDistributionTest extends TestCase
             "initCommerce(document)",
             $javascript
         );
+        self::assertSame(1, substr_count($javascript, 'initSectionCommerceStock01(document)'));
+        self::assertStringContainsString('cleanupCommerceStock01();', $javascript);
         foreach ([
             "@use '../resources/artCommerceItem01';",
             "@use '../resources/sectionCommerceCatalog01';",
             "@use '../resources/sectionCommerceCatalog02';",
             "@use '../resources/sectionCommerceInquiry01';",
             "@use '../resources/sectionCommerceSlider01';",
+            "@use '../resources/sectionCommerceStock01';",
         ] as $import) {
             self::assertStringContainsString($import, $styles);
         }
@@ -307,6 +378,7 @@ final class CommerceResourceDistributionTest extends TestCase
                 . '/src/scss/resources/_sectionCommerceCatalog01.scss'
         );
         foreach ([
+            ...self::STOCK_FILES,
             'App/controllers/sectionCommerceCatalog02.php',
             'App/templates/_sectionCommerceCatalog02.html',
             'src/scss/resources/_sectionCommerceCatalog02.scss',
@@ -340,6 +412,72 @@ final class CommerceResourceDistributionTest extends TestCase
             512,
             JSON_THROW_ON_ERROR
         )['title']['text']);
+    }
+
+    public function testStockAndShowroomUpgradeTogetherWithoutBlockingIndependentCommerceUpdates(): void
+    {
+        $filesystem = new Filesystem();
+        $history = $this->temporary . '/history.json';
+        $root = $this->root . '/modules/commerce/resources/project/';
+        $hooks = [
+            'App/views/showroom/_commerce.php' => "<?php // Previous showroom\n",
+            'src/js/showroom/commerce.js' => "// Previous showroom\n",
+            'src/scss/showroom/commerce.scss' => "/* Previous showroom */\n",
+        ];
+        $support = 'src/js/resources/_commerce.js';
+        $previous = $hooks + [$support => "// Previous commerce runtime\n"];
+        $fingerprints = [];
+        foreach ($previous as $target => $content) {
+            $filesystem->dumpFile($this->project . '/' . $target, $content);
+            $fingerprints['modules/commerce/resources/project/' . $target] = ['sha256:' . hash('sha256', $content)];
+        }
+        $filesystem->dumpFile($history, json_encode([
+            'schema' => 1,
+            'algorithm' => 'sha256-eol-lf-v1',
+            'files' => $fingerprints,
+        ], JSON_THROW_ON_ERROR));
+        $style = 'src/scss/resources/_sectionCommerceStock01.scss';
+        $local = $this->project . '/' . $style;
+        $filesystem->dumpFile($local, '/* Local stock customization */');
+        $sync = $this->synchronize($history);
+        self::assertSame([], $sync->blockers());
+        self::assertSame('/* Local stock customization */', file_get_contents($local));
+        self::assertFileDoesNotExist($this->project . '/App/controllers/sectionCommerceStock01.php');
+        foreach ($hooks as $target => $content) {
+            self::assertSame($content, file_get_contents($this->project . '/' . $target));
+        }
+        self::assertFileEquals($root . $support, $this->project . '/' . $support);
+
+        // Once the owner has reconciled the local file, adopt a byte-identical
+        // LAB copy and install the remaining pieces and hooks exactly once.
+        $filesystem->dumpFile($local, file_get_contents($root . $style));
+        self::assertSame([], $this->synchronize($history)->blockers());
+        foreach ([...self::STOCK_FILES, ...array_keys($hooks)] as $target) {
+            self::assertFileEquals($root . $target, $this->project . '/' . $target);
+        }
+    }
+
+    public function testCustomShowroomDoesNotBlockThePublicCatalog(): void
+    {
+        $filesystem = new Filesystem();
+        $hook = $this->project . '/src/js/showroom/commerce.js';
+        $filesystem->dumpFile($hook, '// Custom showroom');
+        $history = $this->temporary . '/history.json';
+        $filesystem->dumpFile($history, '{"schema":1,"files":[]}');
+        $sync = $this->synchronize($history);
+        self::assertSame([], $sync->blockers());
+        self::assertSame('// Custom showroom', file_get_contents($hook));
+        self::assertFileDoesNotExist($this->project . '/src/js/resources/_sectionCommerceStock01.js');
+        foreach ([
+            'App/controllers/sectionCommerceCatalog01.php',
+            'App/app/commerce/CommercePresentationAdapter.php',
+            'src/js/resources/_commerce.js',
+        ] as $target) {
+            self::assertFileEquals(
+                $this->root . '/modules/commerce/resources/project/' . $target,
+                $this->project . '/' . $target
+            );
+        }
     }
 
     public function testPresentationAdapterConsumesTheTypedPublicProjection(): void

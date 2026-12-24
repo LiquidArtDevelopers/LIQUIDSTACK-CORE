@@ -47,10 +47,11 @@ export const createUpdateLanguagesPlugin = (env = {}, options = {}) => {
   const skipFlag = String(env.LANG_SKIP_UPDATE ?? "").toLowerCase();
   const shouldSkipUpdate = SKIP_VALUES.has(skipFlag);
   const logger = options.logger ?? console;
-  const runUpdate = options.runUpdate ?? ((slug) => {
+  const runUpdate = options.runUpdate ?? ((slug, view) => {
     execFileSync(
       options.phpBinary ?? "php",
-      [options.scriptPath ?? "App/tools/update-languages.php", slug],
+      [options.scriptPath ?? "App/tools/update-languages.php", slug,
+        ...(view ? ["--view-file", view] : [])],
       {
         cwd: options.cwd ?? process.cwd(),
         stdio: "inherit",
@@ -73,7 +74,14 @@ export const createUpdateLanguagesPlugin = (env = {}, options = {}) => {
         return;
       }
 
-      runUpdate(update.slug);
+      // El nombre por sí solo no distingue dos parciales homónimos. El
+      // actualizador conoce las rutas y los includes literales de cada vista.
+      const view = update.file.match(/(?:^|\/)app\/views\/(.+)$/i)?.[1];
+      if (view && !/^showroom\//i.test(view)) {
+        runUpdate(update.slug, view);
+      } else {
+        runUpdate(update.slug);
+      }
     },
   };
 };

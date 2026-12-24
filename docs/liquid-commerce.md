@@ -96,6 +96,11 @@ CookieLad y no se replica en `localStorage` ni `sessionStorage`. El JavaScript
 público trabaja contra los endpoints de Commerce y el servidor mantiene el
 estado autoritativo.
 
+Los parámetros de simulación como `?items=` solo se interpretan en los
+ejemplos de desarrollo identificados como tales. En la web pública, los
+contadores, los botones y los enlaces proceden de la cesta del servidor,
+también al sustituir los resultados de una búsqueda.
+
 Las rutas localizadas de la lista se declaran en `inquiry_paths`. El
 destinatario se obtiene de `LIQUIDSTACK_COMMERCE_INQUIRY_RECIPIENT` y conserva
 `MAIL_ADMIN` solo como compatibilidad; la version del consentimiento se fija
@@ -106,6 +111,10 @@ instantanea de titulo, URL, imagen, precio visible y locale. En la misma
 operacion se crean dos trabajos idempotentes del outbox Commerce: confirmacion
 al visitante y aviso al destinatario administrativo configurado. Commerce
 reutiliza el transporte SMTP de WebAdmin, pero no su outbox de credenciales.
+Si el visitante cambia de idioma antes del envío, el idioma validado en el
+formulario determina la consulta, sus líneas y las dos notificaciones. Los
+consumidores que omiten el idioma opcional de contacto conservan el idioma
+de creación de la cesta. Un reintento conserva el envío original.
 Un fallo de correo no pierde la consulta y puede reintentarse mediante
 `composer liquidstack:commerce-mail-dispatch`.
 
@@ -147,14 +156,67 @@ consulta. Las vistas no consultan PDO ni emiten cabeceras de seguridad.
 Los recursos visuales Commerce pueden inspirarse en Blog, pero conservan
 controladores, templates, SCSS, JS y semantica propios. Commerce distribuye
 `artCommerceItem01`, `sectionCommerceCatalog01`,
-`sectionCommerceCatalog02`, `sectionCommerceSlider01` y
-`sectionCommerceInquiry01`. Commerce no consulta tablas, repositorios ni
+`sectionCommerceCatalog02`, `sectionCommerceSlider01`,
+`sectionCommerceStock01` y `sectionCommerceInquiry01`. Commerce no consulta tablas, repositorios ni
 clases del dominio Blog.
 
 Los dos catálogos comparten filtros reactivos de texto, categoría y etiqueta,
 paginación de seis elementos y fallback GET sin JavaScript. El filtrado vuelve
 a la primera página y actualiza resultados, historial y paginación sin una
 recarga completa.
+
+### Selección breve de productos
+
+`sectionCommerceStock01` presenta de una a tres fichas sin filtros ni
+carrusel. Consumirla solo con Commerce activo. Una vista que ya haya
+requerido `App/app/_moduleCommercePublic.php` para el catálogo puede usar el
+modelo que recibe. En otra página, preparar los productos y la selección
+en un fichero de soporte propio mediante el adaptador de Commerce. Las
+rutas locales de catálogo y contacto proceden de cada instalación.
+
+```php
+// sectionCommerceStock01 · Modelo de catálogo y cesta de Commerce.
+echo controller('sectionCommerceStock01', 0, [
+    'items' => 3,
+    'header_level' => 2,
+    'locale' => $lang,
+    'items_data' => $commerceCatalog->items(),
+    'selected_items' => $commerceCatalog->basketProductIds(),
+    'catalog_path' => $catalogPath,
+    'empty_path' => $contactPath,
+]);
+```
+
+Incluir `@use './resources/sectionCommerceStock01';` en la hoja de la vista.
+Las acciones públicas usan los POST nativos de alta y retirada y funcionan
+sin JavaScript. Por defecto vuelven al catálogo. El soporte puede pasar
+`return_to` cuando el destino esté autorizado por el módulo. Una ficha sin
+consultas disponibles muestra el control desactivado. Con cero productos,
+la sección ofrece el enlace de contacto si se configura `empty_path`.
+Un límite `items` de cero oculta el recurso.
+
+El parámetro `items_data` acepta `CommerceProductViewModel` y, opcionalmente,
+`CommerceStockCard` de `App/app/commerce/CommerceStockCard.php` para indicar
+una imagen de sustitución o identificar un ejemplo. El modelo y los datos
+del catálogo siguen siendo la fuente de las fichas públicas. Hidratar el
+slug de la vista para editar sus etiquetas. Las fichas de muestra de
+`/showroom/commerce` y `/templates/commerce` usan el catálogo `templates`.
+El JavaScript de demostración se carga en esa categoría, no envía datos ni
+modifica la cesta del servidor. El catálogo vacío de desarrollo conserva
+su ejemplo habitual.
+
+El sincronizador agrupa el recurso con los tres hooks de la categoría de
+Commerce porque estos importan el controlador, SCSS y JS. Si un consumidor
+ha personalizado uno de estos ficheros, revisar la preservación del grupo
+antes de incorporar el snippet. El catálogo, la ficha, la consulta y el
+runtime común mantienen sus grupos de actualización independientes.
+
+Al probar la adopción, recorrer en ambos accesos y en la vista real las
+variantes sin productos, con una ficha y con tres. Probar teclado, dos
+instancias, cambio de idioma, edición y recarga, atrás y adelante, imagen
+ausente y producto no disponible. Comprobar la persistencia de la cesta
+tras cada POST y la ausencia de solicitudes POST en la demostración.
+Repetir en móvil, tableta y escritorio.
 
 ## Venta futura
 

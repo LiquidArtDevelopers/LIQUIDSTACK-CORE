@@ -63,6 +63,20 @@ Definir:
 - nivel base de encabezados
 - clases/variantes
 - dependencias JS y ciclo de limpieza
+- soporte de servidor por recurso o familia, datos que consume y punto de carga
+
+### Backend opcional y compatibilidad
+
+Aplicar también «Backend modular y compatibilidad» de `dev-stack`. Separar el
+soporte PHP en un fichero propio y cargarlo desde su punto de entrada. Un
+servicio compartido se limita a su familia. La vista recibe los datos listos.
+Mantener en el consumidor las rutas, adaptadores y reglas del cliente.
+
+Para un módulo opcional, contrastar cada destino con su manifiesto y con las
+rutas permitidas por `ModuleDefinition`. Incluir las subplantillas, los
+modelos y el soporte de servidor. Si faltan destinos, añadir permisos
+explícitos con pruebas y conservar el rechazo de ficheros ajenos. El módulo
+desactivado no debe dejar dependencias en el arranque común ni en el showroom.
 
 ### Edición en línea obligatoria
 
@@ -285,6 +299,15 @@ consumidor. Verificar que `/languages/update` siga apuntando a
    idempotente.
 10. Regenerar y validar `manifests/managed-file-history.json` después del
     último cambio gestionado y antes de ejecutar `composer release`.
+11. Repetir en una copia de un consumidor personalizado que use los snippets
+    anteriores. Probar con y sin el módulo, también si ha quedado su
+    configuración tras retirarlo. Verificar que se conservan los datos,
+    estilos, rutas, efectos y edición, y que una segunda sincronización no
+    duplica recursos, catálogos ni inicializadores.
+12. Documentar la instalación limpia de BASE y la actualización de la copia.
+    Registrar los bloqueos pendientes antes de proponer la publicación. Tras
+    actualizar un consumidor autorizado, retirar solo las copias de LAB
+    cubiertas por CORE y repetir las pruebas en la vista real y en el showroom.
 
 No probar un `composer update` destructivo sobre BASE si tiene cambios locales que colisionan.
 

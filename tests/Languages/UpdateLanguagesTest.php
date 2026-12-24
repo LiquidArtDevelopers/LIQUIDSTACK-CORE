@@ -172,6 +172,107 @@ PHP
         $this->filesystem->remove($this->fixtureRoot);
     }
 
+    public function testCommerceStockHydratesEditorialLabelsWithoutCopyingRuntimeProducts(): void
+    {
+        $core = dirname(__DIR__, 2);
+        $this->filesystem->copy(
+            $core . '/modules/commerce/resources/project/App/controllers/sectionCommerceStock01.php',
+            $this->fixtureRoot . '/App/controllers/sectionCommerceStock01.php'
+        );
+        $this->writeFile(
+            $this->fixtureRoot . '/App/views/home.php',
+            <<<'PHP'
+<?php
+echo controller('sectionCommerceStock01', 1, [
+    'items' => 3,
+    'items_data' => $products,
+    'catalog_path' => $catalog,
+]);
+echo controller('sectionCommerceStock01', 2, [
+    'items' => 2,
+    'showroom' => true,
+    'catalog_path' => $catalog,
+    'item_path' => $detail,
+]);
+PHP
+        );
+        $languages = ['es', 'eu', 'en'];
+        $this->writeFile(
+            $this->fixtureRoot . '/App/config/langs.php',
+            "<?php\nreturn ['es', 'eu', 'en'];\n"
+        );
+        foreach ($languages as $locale) {
+            $this->filesystem->copy(
+                "$core/stubs/App/config/languages/templates/$locale.json",
+                "$this->fixtureRoot/App/config/languages/templates/$locale.json",
+                true
+            );
+            $this->writeJson(
+                "$this->fixtureRoot/App/config/languages/home/$locale.json",
+                ['sectionCommerceStock01_01_stock' => ['text' => "Title $locale"]]
+            );
+        }
+        $this->runUpdater('home');
+        $snapshots = [];
+        foreach ($languages as $locale) {
+            $path = "$this->fixtureRoot/App/config/languages/home/$locale.json";
+            $source = $this->readJson("$core/stubs/App/config/languages/templates/$locale.json");
+            $copy = $this->readJson($path);
+            self::assertSame("Title $locale", $copy['sectionCommerceStock01_01_stock']['text']);
+            foreach (['add', 'remove', 'empty', 'all', 'demo'] as $label) {
+                self::assertSame($source["sectionCommerceStock01_00_$label"], $copy["sectionCommerceStock01_01_$label"]);
+            }
+            foreach (['title', 'price', 'image'] as $field) {
+                self::assertArrayNotHasKey("sectionCommerceStock01_01_a_$field", $copy);
+                self::assertArrayNotHasKey("sectionCommerceStock01_02_c_$field", $copy);
+                foreach (['a', 'b'] as $letter) {
+                    $suffix = $letter . '_' . $field;
+                    self::assertEquals($source['sectionCommerceStock01_00_' . $suffix], $copy['sectionCommerceStock01_02_' . $suffix]);
+                }
+            }
+            $snapshots[$path] = file_get_contents($path);
+        }
+        $this->runUpdater('home');
+        foreach ($snapshots as $path => $before) {
+            self::assertSame($before, file_get_contents($path));
+        }
+    }
+
+    public function testHotUpdateHydratesOnlyOwnersOfTheExactNestedPartial(): void
+    {
+        $app = $this->fixtureRoot . '/App';
+        $this->filesystem->mkdir([$app . '/views/shared', $app . '/views/pages']);
+        $this->writeFile($app . '/views/home.php', "<?php require __DIR__ . '/shared/shell.php';");
+        $this->writeFile($app . '/views/pages/detail.php', "<?php require __DIR__ . '/../shared/shell.php';");
+        $this->writeFile($app . '/views/shared/shell.php', "<?php require __DIR__ . '/partial.php';");
+        $this->writeFile($app . '/views/shared/partial.php', <<<'PHP'
+<?php
+require_once __DIR__ . '/shell.php';
+echo controller('simple', 0);
+PHP);
+        $this->writeFile($app . '/config/routes/get.php', '<?php return ' . var_export([
+            'es' => [
+                '/' => ['content' => 'home', 'view' => '../App/views/home.php'],
+                '/other' => ['content' => 'other', 'view' => '../App/views/partial.php'],
+                '/one' => ['content' => 'one', 'view' => '../App/views/pages/detail.php'],
+                '/two' => ['content' => 'two', 'view' => '../App/views/pages/detail.php'],
+            ],
+        ], true) . ';');
+        $this->runUpdater('partial.php', ['--view-file', 'shared/partial.php']);
+        foreach (['home', 'one', 'two'] as $slug) {
+            $catalog = $this->readJson($app . "/config/languages/{$slug}/es.json");
+            self::assertArrayHasKey('simple_00_note', $catalog);
+        }
+        self::assertSame('Home', $this->readJson($app . '/config/languages/home/es.json')['title']);
+        $this->runUpdater('detail.php', ['--view-file', 'pages/detail.php']);
+        $this->runUpdater('missing.php', ['--view-file', 'shared/missing.php']);
+        $this->runUpdater('partial.php', ['--view-file', '../config/routes/get.php']);
+        foreach (['shared', 'partial', 'other', 'missing', 'detail'] as $slug) {
+            self::assertDirectoryDoesNotExist($app . '/config/languages/' . $slug);
+        }
+        self::assertNotSame(0, $this->executeUpdater('missing.php')['exitCode']);
+    }
+
     public function testUsageReferencesTheManagedProjectPath(): void
     {
         $script = file_get_contents(

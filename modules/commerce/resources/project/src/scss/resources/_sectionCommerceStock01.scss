@@ -1,0 +1,204 @@
+@use '../config' as c;
+
+.sectionCommerceStock01 {
+    display: block;
+    padding: clamp(1.3rem, 1.78vw, 2rem) 0 clamp(2.5rem, 5.5vw, 5.5rem);
+    background: c.$color00;
+    color: c.$color01;
+    font-family: c.$fuente02;
+    overflow-wrap: anywhere;
+
+    > div {
+        width: 92%;
+        margin-inline: auto;
+
+        @media (min-width: c.$tablet) {
+            width: min(94%, 1500px);
+        }
+
+        > div {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 2.4rem;
+
+            @media (min-width: c.$tablet) {
+                gap: 1.15vw;
+            }
+
+            > a {
+                width: fit-content;
+                line-height: 1.5;
+                text-decoration: underline;
+                text-underline-offset: .25em;
+            }
+        }
+    }
+
+    @media (min-width: c.$tablet) {
+        &--items-1 > div > div { max-width: 32%; margin-inline: auto; }
+        &--items-2 > div > div {
+            max-width: 66%;
+            margin-inline: auto;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        &--items-3 > div > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    a:focus-visible, button:focus-visible {
+        outline: 3px solid c.$color02;
+        outline-offset: 4px;
+    }
+
+    header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: .6rem;
+        margin-bottom: clamp(1.3rem, 1.84vw, 2rem);
+
+        @media (min-width: c.$tablet) {
+            align-items: center;
+            gap: 1rem;
+        }
+
+        > :is(h1, h2, h3, h4, h5, h6) {
+            max-width: 70%;
+            font: 800 clamp(1.8rem, 6.65vw, 2.75rem)/1.03 c.$fuente02;
+            letter-spacing: -.05em;
+
+            @media (min-width: c.$tablet) {
+                max-width: none;
+                font-size: clamp(2.1rem, 4.35vw, 4.5rem);
+                letter-spacing: -.055em;
+            }
+        }
+
+        > a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            gap: .3em;
+            min-height: 32px;
+            color: inherit;
+            font-size: .94rem;
+            font-weight: 700;
+            line-height: 1.16;
+            text-decoration: none;
+
+            span:first-child { font: inherit; color: inherit; }
+            span[aria-hidden] { font: 400 1.55em/.6 c.$fuente02; }
+            &:hover { text-decoration: underline; text-underline-offset: .25em; }
+
+            @media (min-width: c.$tablet) {
+                min-height: 46px;
+                gap: .7em;
+                font-size: clamp(1rem, 1.65vw, 1.65rem);
+            }
+        }
+    }
+
+    &[data-stock-showroom] {
+        scroll-margin-top: 8rem;
+
+        header {
+            flex-wrap: wrap;
+
+            > :is(h1, h2, h3, h4, h5, h6) {
+                max-width: c.$anchoFull;
+                font-size: clamp(1.25rem, 6.65vw, 2.75rem);
+            }
+        }
+    }
+
+    article {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+
+        > a {
+            display: block;
+            width: c.$anchoFull;
+            color: inherit;
+            text-decoration: none;
+
+            figure {
+                overflow: hidden;
+                aspect-ratio: 1.55;
+                background: c.$color00bis;
+            }
+
+            img {
+                display: block;
+                width: c.$anchoFull;
+                height: 100%;
+                object-fit: cover;
+            }
+
+            @media (prefers-reduced-motion: no-preference) {
+                img { transition: transform .35s; }
+                &:is(:hover, :focus-visible) img { transform: scale(1.035); }
+            }
+
+            > :is(h2, h3, h4, h5, h6) {
+                display: flex;
+                justify-content: space-between;
+                gap: .4em;
+                border-top: 2px solid c.$color01;
+                margin-top: .85rem;
+                padding-top: .85rem;
+                font-size: 1.6rem;
+                line-height: 1.1;
+                font-weight: 750;
+                letter-spacing: -.04em;
+
+                @media (min-width: c.$tablet) {
+                    font-size: clamp(1.26rem, 2vw, 2.15rem);
+                }
+            }
+        }
+
+        > p { padding: .7rem 0 1.2rem; }
+        > form, > button { margin-top: auto; }
+
+        button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 46px;
+            gap: .7em;
+            background: c.$color01;
+            color: c.$color00;
+            padding: .78em 1em;
+            border: 2px solid c.$color01;
+            border-radius: 0;
+            font: 700 clamp(.94rem, 1.8vw, 1rem)/1.16 c.$fuente02;
+            cursor: pointer;
+
+            span { font: inherit; color: inherit; }
+
+            &::before {
+                content: '+';
+                font: 400 1.6em/.5 c.$fuente02;
+            }
+
+            &[aria-pressed='true'] {
+                color: c.$color01;
+                background: c.$color00;
+                &::before { content: '−'; }
+            }
+
+            &[aria-pressed='false'] > span > span:last-child,
+            &[aria-pressed='true'] > span > span:first-child { display: none; }
+
+            &:enabled:is(:hover, :focus-visible) {
+                color: c.$color00;
+                background: c.$color02;
+                border-color: c.$color02;
+            }
+
+            &:disabled { cursor: not-allowed; opacity: .6; }
+        }
+    }
+}

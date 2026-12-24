@@ -934,6 +934,52 @@ function parse_file(string $file, string $target, array &$map, array &$visited, 
     }
 }
 
+/**
+ * Vite entrega la ruta relativa a App/views. Resolver solo dependencias
+ * literales, sin ejecutar vistas, crear catálogos de parciales ni confundir
+ * dos archivos de igual nombre. La CLI manual conserva sus alias históricos.
+ */
+function language_view_owners(string $relative, array $views, array $routeContents): array {
+    global $appPath;
+    $root = realpath($appPath . '/views');
+    $file = $root ? realpath($root . '/' . $relative) : false;
+    if (!$file || !is_file($file) || !str_starts_with($file, $root . DIRECTORY_SEPARATOR)
+        || strtolower(pathinfo($file, PATHINFO_EXTENSION)) !== 'php') {
+        return [];
+    }
+
+    $owners = [];
+    $dependencies = [];
+    foreach (array_intersect_key($views, $routeContents) as $slug => $path) {
+        $queue = [$path];
+        $seen = [];
+        while ($queue !== []) {
+            $current = array_pop($queue);
+            if ($current === $file) {
+                $owners[] = $slug;
+                break;
+            }
+            if (isset($seen[$current])) {
+                continue;
+            }
+            $seen[$current] = true;
+            if (!isset($dependencies[$current])) {
+                $dependencies[$current] = [];
+                foreach (extract_include_paths((string) file_get_contents($current)) as $include) {
+                    $child = resolve_include_path($include, $current);
+                    if ($child && str_starts_with($child, $root . DIRECTORY_SEPARATOR)
+                        && is_file($child) && strtolower(pathinfo($child, PATHINFO_EXTENSION)) === 'php') {
+                        $dependencies[$current][] = $child;
+                    }
+                }
+            }
+            array_push($queue, ...$dependencies[$current]);
+        }
+    }
+    // Vistas autónomas sin ruta explícita (p. ej. la página de error).
+    return $owners ?: array_keys(array_filter($views, static fn ($path) => $path === $file));
+}
+
 if ($slug === 'global') {
     $dir = $appPath . '/includes';
     $files = glob($dir . '/*.php');
@@ -943,7 +989,12 @@ if ($slug === 'global') {
     }
     $requestedSlugs = ['global'];
 } else {
-    if (isset($views[$slug]) && isset($routeContents[$slug])) {
+    if (($argv[2] ?? '') === '--view-file') {
+        $requestedSlugs = language_view_owners($argv[3] ?? '', $views, $routeContents);
+        if ($requestedSlugs === []) {
+            exit(0);
+        }
+    } elseif (isset($views[$slug]) && isset($routeContents[$slug])) {
         $requestedSlugs = [$slug];
     } else {
         $requestedSlugs = match_slugs_by_view(

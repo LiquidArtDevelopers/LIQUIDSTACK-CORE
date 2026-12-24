@@ -10,15 +10,15 @@ $commerceShowroomLanguage = in_array(
     true
 ) ? (string) $showroomLanguage : 'es';
 
-$commerceShowroomBasePath = isset($commerceShowroomBasePathOverride)
+$commerceShowroomBasePath = '/' . $commerceShowroomLanguage . '/showroom/commerce';
+if (isset($commerceShowroomBasePathOverride)
     && is_string($commerceShowroomBasePathOverride)
-    && str_starts_with($commerceShowroomBasePathOverride, '/')
-        ? $commerceShowroomBasePathOverride
-        : match ($commerceShowroomLanguage) {
-            'en' => '/en/showroom/commerce',
-            'eu' => '/eu/showroom/commerce',
-            default => '/es/showroom/commerce',
-        };
+    && str_starts_with($commerceShowroomBasePathOverride, '/')) {
+    $commerceShowroomBasePath = $commerceShowroomBasePathOverride;
+} elseif (isset($showroomBasePath) && is_string($showroomBasePath)
+    && str_starts_with($showroomBasePath, '/')) {
+    $commerceShowroomBasePath = rtrim($showroomBasePath, '/') . '/commerce';
+}
 $commerceShowroomCopy = [
     'es' => [
         'catalog_heading' => 'sectionCommerceCatalog01 · Catálogo Matrix de moda',
@@ -646,6 +646,26 @@ $commerceShowroomInquiryLabels = [
     'empty_error' => $commerceCopy['empty_error'],
     'development_fixture' => '1',
 ];
+
+// sectionCommerceStock01 · @use '../resources/sectionCommerceStock01'.
+// La muestra editable solo pertenece al showroom. El catálogo vacío de
+// desarrollo reutiliza el resto del parcial con su propia URL y sus textos.
+// En una vista pública, el backend de Commerce aporta las fichas y la cesta.
+// echo controller('sectionCommerceStock01', 0, [
+//     'items' => 3, 'header_level' => 2, 'locale' => $lang,
+//     'items_data' => $commerceCatalog->items(),
+//     'selected_items' => $commerceCatalog->basketProductIds(),
+//     'catalog_path' => $catalogPath, 'empty_path' => $contactPath,
+// ]);
+if (!isset($commerceShowroomBasePathOverride)) {
+    echo controller('sectionCommerceStock01', 0, [
+        'items' => 3,
+        'header_level' => 2,
+        'showroom' => true,
+        'catalog_path' => $commerceShowroomBasePath . '#sectionCommerceCatalog01-00',
+        'item_path' => $commerceShowroomBasePath . '#showroom-commerce-item',
+    ]);
+}
 
 echo controller('sectionCommerceSlider01', 0, [
     'header_level' => 2,

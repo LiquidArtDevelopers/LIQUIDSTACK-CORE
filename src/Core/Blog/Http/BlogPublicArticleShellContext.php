@@ -26,6 +26,45 @@ final class BlogPublicArticleShellContext
         return self::PUBLIC_RUNTIME_URL;
     }
 
+    /**
+     * Resolve the project catalog after the article adapter has loaded it.
+     * The view and adapter can be updated independently by Composer.
+     *
+     * @param array<array-key, mixed> $catalog
+     * @return array{related: string, index: string} Unescaped text for the view.
+     */
+    public function navigationLabels(string $locale, array $catalog): array
+    {
+        $labels = match (strtolower(explode('-', $locale, 2)[0])) {
+            'es' => [
+                'related' => 'Noticias relacionadas',
+                'index' => 'Ver todas las noticias',
+            ],
+            'eu' => [
+                'related' => 'Lotutako albisteak',
+                'index' => 'Albiste guztiak ikusi',
+            ],
+            default => [
+                'related' => 'Related news',
+                'index' => 'View all news',
+            ],
+        };
+        foreach ([
+            'related' => 'blog_article_related_heading',
+            'index' => 'blog_article_all_news_label',
+        ] as $name => $key) {
+            $entry = $catalog[$key] ?? null;
+            $value = is_object($entry)
+                ? ($entry->text ?? null)
+                : (is_array($entry) ? ($entry['text'] ?? null) : null);
+            if (is_string($value) && trim($value) !== '') {
+                $labels[$name] = trim($value);
+            }
+        }
+
+        return $labels;
+    }
+
     public function security(): BlogPublicShellSecurityContext
     {
         return $this->security;

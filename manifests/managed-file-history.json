@@ -253,7 +253,8 @@
             "sha256:76c05cda2de08d75833c3738e7e0943af289f20b3a46d8a466e0fea9a7da8cdd"
         ],
         "modules/blog/resources/project/App/views/blog-article.php": [
-            "sha256:be8a4d1fea8b98ff9a2937f788891991e9f9c7d02d5409bf0b1b075c68271069"
+            "sha256:be8a4d1fea8b98ff9a2937f788891991e9f9c7d02d5409bf0b1b075c68271069",
+            "sha256:d6d3685364ff887017c6f4ea853e3c7a6efc99d71343ff307e104311c4c01c53"
         ],
         "modules/blog/resources/project/App/views/showroom/_blog.php": [
             "sha256:151fe9cb0344c58573a73dd067f7dccdcb8845c47c2f404aeb5469723875019a",
@@ -405,6 +406,9 @@
             "sha256:306443b5893c62ec8f33568aac67b67e3bf7c959ac1241c95ab2ae48450faeaf",
             "sha256:c4ab5be0f9157afe8e18afa32ccc75b45e80cbb29b939da705c9add00f302fd9"
         ],
+        "modules/commerce/resources/project/App/app/commerce/CommerceStockCard.php": [
+            "sha256:6623d830100a5701b0f899aadd279700f07b8b8c171d713286c3ae460ad11eff"
+        ],
         "modules/commerce/resources/project/App/controllers/_moduleCommerceResources.php": [
             "sha256:6550af1696931726342c3d314190a8b51ba147ef5aa2cad78bfcedac97687928",
             "sha256:a93efd086b572ae68dc4f40ed420c9dec56aa577c927b9bd44e28f5f29cb6e47"
@@ -422,10 +426,14 @@
         ],
         "modules/commerce/resources/project/App/controllers/sectionCommerceInquiry01.php": [
             "sha256:05db6a1742424f062c68badab72430dc04eddaa84dd240e89de1b5ff66745686",
+            "sha256:640c7f4be9e205e12c6637913f63300e6c87de0e95c1a88d65187a77b71262eb",
             "sha256:f18cb2b231d346e5da36eaf32f4d7502a24dab9294c78568b04043d68b3f801c"
         ],
         "modules/commerce/resources/project/App/controllers/sectionCommerceSlider01.php": [
             "sha256:b78d3673cc97179735a07fbaa0963af621e475909872e53ff09840e0eba5ea4c"
+        ],
+        "modules/commerce/resources/project/App/controllers/sectionCommerceStock01.php": [
+            "sha256:7f7cb5c859cba785f551fc50cfe501614360973572aa5657b42d17eb36c8f693"
         ],
         "modules/commerce/resources/project/App/templates/_artCommerceItem01.html": [
             "sha256:8ee526db314f5a3c185a824c7cd6d344093b0515431148109f266097333e1f15"
@@ -444,6 +452,24 @@
         "modules/commerce/resources/project/App/templates/_sectionCommerceSlider01.html": [
             "sha256:1e79c4d966d126c53b22f610972b6f2d0b28d37cb7c57c8962386211de042641"
         ],
+        "modules/commerce/resources/project/App/templates/_sectionCommerceStock01.html": [
+            "sha256:9154b74a3db3a7742d8f0e5d75deacaca74d15e9dd7ea63c693ee3b45c0c5c3a"
+        ],
+        "modules/commerce/resources/project/App/templates/_sectionCommerceStock01Button.html": [
+            "sha256:d8c2c4c4f69ed8597e3cf85359c5212d64cccff3cedbb096f3a5f187baae00db"
+        ],
+        "modules/commerce/resources/project/App/templates/_sectionCommerceStock01Card.html": [
+            "sha256:70e8f05c8a5106c6f1b8ee29f4a1ed085de10948decd5b772dc7b2aeda3b3a1f"
+        ],
+        "modules/commerce/resources/project/App/templates/_sectionCommerceStock01Empty.html": [
+            "sha256:2c34dfaeb2e50f38f096d9317a2c42c03fa3c1c89490884952fa03658b2fb4c2"
+        ],
+        "modules/commerce/resources/project/App/templates/_sectionCommerceStock01Form.html": [
+            "sha256:8876944ee787b9c7756e0d8a2a7ec42a6d392b9cc2f3f451b42b2a91ed3811a2"
+        ],
+        "modules/commerce/resources/project/App/templates/_sectionCommerceStock01Image.html": [
+            "sha256:ae2450f1f051387365746766943dae4cf61c73354e460ab855d4ff0b3139ab78"
+        ],
         "modules/commerce/resources/project/App/views/commerce-inquiry.php": [
             "sha256:643ddb05beebbc333f76ae26af5d596edb83835b033cc0769cc2d31d3a22470d"
         ],
@@ -456,6 +482,7 @@
         ],
         "modules/commerce/resources/project/App/views/showroom/_commerce.php": [
             "sha256:2faf9bb9331ab9bb77bdfcf490a3b145561b6489314141940afb596940468621",
+            "sha256:50418ef42455da550a15186cf5e8e2b2c66c3c4129a147ba3c0d31fc6f97a394",
             "sha256:fd73ab74a8cce58015cd666959b93c050528b437062f2c0acbe22837c842ac8a"
         ],
         "modules/commerce/resources/project/src/js/commerce.js": [
@@ -470,13 +497,18 @@
         ],
         "modules/commerce/resources/project/src/js/resources/_commerce.js": [
             "sha256:22822d11b150fd586ff408f45968cbdce1f7ce9f30f92a2ace1141d1894699c6",
+            "sha256:25182a17ce12e02eb85a38a9c56759ea532276884a62459137869613e9dee06c",
             "sha256:3d974740a7a5b330cb29483d8d37250f8b861ec38eba4180060d67e42ddf9df6",
             "sha256:f75f856f1f9abe619c4d33e346ab0317e3c32f544e838c292da3cfedc4c65f7e"
         ],
         "modules/commerce/resources/project/src/js/resources/_sectionCommerceSlider01.js": [
             "sha256:42cea6c126501b1447dcfdeaf30298cf6f7e9cad5e085521dee3765e22505ac5"
         ],
+        "modules/commerce/resources/project/src/js/resources/_sectionCommerceStock01.js": [
+            "sha256:f8ab67fa51d712714e985263132c90b950f03dbd17c9800f093dcbc678eff633"
+        ],
         "modules/commerce/resources/project/src/js/showroom/commerce.js": [
+            "sha256:2b443f8cdc804dd4913f9e4f30f8d4fe9f2938c238583500c582c29fb9a6804c",
             "sha256:6df9b4b82b31056caaf87e07bbc11498be67a915558bd3c656926f7557b85fb3",
             "sha256:d966709d722e3a8da3e75fb7e04aaf041ac19683f4cb44d05868ad15eecacb35"
         ],
@@ -508,8 +540,12 @@
         "modules/commerce/resources/project/src/scss/resources/_sectionCommerceSlider01.scss": [
             "sha256:e6f35d1b854a04680b3bfafe12cf8804336ba78d48d9073d722a4c6750614a86"
         ],
+        "modules/commerce/resources/project/src/scss/resources/_sectionCommerceStock01.scss": [
+            "sha256:1e3a12bcfeccc288f12c55db8592b078772e01ba3171b2dd9a282fe8de03b179"
+        ],
         "modules/commerce/resources/project/src/scss/showroom/commerce.scss": [
             "sha256:5722bd2b0807421450dba3c7b3d53a32839339e59b2f60d1ae3db44eda1d518d",
+            "sha256:65cf3c819aef36afa736e0cdfba8d733071786d9ad6bd6ca448be9bff691a3d2",
             "sha256:83cb3f28aa4ce31faae2c35d09479d304bb3d0f509996b9972a35876fee80464"
         ],
         "modules/webadmin/published/assets/forms-admin.css": [
@@ -2849,7 +2885,8 @@
             "sha256:aaf912c2bbc7168f5ad263062e8b0b60aabadbc81603cb75dbbacb96e966dde8",
             "sha256:d8d1f726cad5633949342976da372923be8897a35c4ede370c5c065932b274ea",
             "sha256:d9d4e0530a49172428f20514e5f00fd5a5821de89cdec3f7715bba2a8948831a",
-            "sha256:e3ec3b71203efc4f48ca99c7a5deb478875be0b34809aa68c272690f4f3ea663"
+            "sha256:e3ec3b71203efc4f48ca99c7a5deb478875be0b34809aa68c272690f4f3ea663",
+            "sha256:faf4d7f19ef8606b83105a943a3ee82c6d82fdb395f5b3f43661576670e280b3"
         ],
         "stubs/App/views/_showroom.php": [
             "sha256:2522e6217a1ca49c71969e2968a2b9ed9a7a78df2c55bd6a0d2d57bb83d70d13",
@@ -2936,6 +2973,7 @@
         ],
         "stubs/tools/liquidstack/vite/update-languages-plugin.mjs": [
             "sha256:3c29f94f3b20fe34c2bdfa1a0fd1391e7980ee18e47d2a4ec628f69a49a0db91",
+            "sha256:877a001ed8640d5d6e6b769b9b9fc824932c975b1d607c089c5fe25bcf9b89f7",
             "sha256:f4173b553b8b23fb072b72526c9102358ceb3650e3ebc190abac353b78b92f19",
             "sha256:f7c0eaf37a9e37ed2c1ea2a655e4c1b3cb2cb9e110d690a4d1d60918825349fb"
         ]

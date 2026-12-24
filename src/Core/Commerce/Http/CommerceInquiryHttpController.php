@@ -121,7 +121,8 @@ final class CommerceInquiryHttpController
                 (string) $request->form('name'),
                 (string) $request->form('email'),
                 $this->optional($request->form('phone')),
-                $this->optional($request->form('message'))
+                $this->optional($request->form('message')),
+                preferredLocale: $locale
             );
             $abuseGuard = $this->runtime->abuseGuard();
             if (

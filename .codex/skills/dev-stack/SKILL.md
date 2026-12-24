@@ -1,19 +1,139 @@
 ---
 name: dev-stack
-description: "Desarrollo y mantenimiento de proyectos LiquidStack PHP/Vite: creación o mejora de recursos, templates, vistas/snipers, controladores PHP, placeholders, data-lang, JSON de idiomas, SCSS, JS, items variables, jerarquía semántica, hidratación y promoción posterior a liquidstack/core. Usar cuando Codex deba crear, refactorizar, revisar o registrar recursos y lógica de renderizado de un stack consumidor."
+description: "Desarrollo y mantenimiento de proyectos LiquidStack PHP/Vite: arranque con npm run lad, HMR, integración de backend propio, aislamiento de tablas, creación o mejora de recursos, templates, vistas/snipers, controladores PHP, placeholders, data-lang, JSON de idiomas, SCSS, JS, items variables, jerarquía semántica, hidratación y promoción posterior a liquidstack/core. Usar cuando Codex deba crear, refactorizar, revisar o registrar recursos y lógica de renderizado de un stack consumidor."
 ---
 
 # Dev Stack
 
 ## Preparación
 
-1. Respetar las instrucciones aplicables del repositorio y cargar las skills
-   locales complementarias cuando existan; no depender de guías legacy en la
-   raíz del proyecto.
+Al instalar BASE, deja que Composer publique las skills de CORE. Antes del
+primer cambio de la aplicación, revisa el `AGENTS.md` del consumidor y lee
+la versión instalada de esta skill y las específicas de los módulos usados.
+Si aún faltan, revisa la instalación y la sincronización de Composer antes
+de empezar a maquetar. Repite esta lectura al cambiar de versión de CORE.
+
+1. Antes de crear o modificar componentes, leer las instrucciones del
+   repositorio y aplicar las skills globales y del stack que correspondan.
+   Usar las guías vigentes sin depender de documentos antiguos en la raíz.
 2. Ejecutar `git status --short` antes de editar y preservar cambios ajenos.
-3. Inspeccionar un recurso de la misma familia antes de crear otro. Mantener sus convenciones de nombres, firma del controlador, placeholders e imports.
-4. Verificar la firma vigente de `controller()` y `resolve_header_levels()` en `src/Core/Support/helpers.php` o en el paquete instalado. Si una guía antigua contradice el helper real, seguir el código vigente y corregir la guía del proyecto.
-5. Tratar el proyecto consumidor como laboratorio. No modificar `vendor/liquidstack/core` como fuente.
+3. Verificar la firma vigente de `controller()` y `resolve_header_levels()` en `src/Core/Support/helpers.php` o en el paquete instalado. Si una guía antigua contradice el helper real, seguir el código vigente y corregir la guía del proyecto.
+
+## Arranque y extensiones en cualquier consumidor
+
+1. Conservar los scripts de BASE y el ciclo de desarrollo de CORE, también
+   al migrar una SPA o al añadir un backend propio. `npm run lad` ejecuta
+   `node scripts/swap-env.mjs development && node App/tools/liquidstack-dev.mjs`.
+   El supervisor inicia PHP y Vite juntos, reserva puertos y publica los
+   orígenes efectivos. Usar la URL de PHP que imprime. Conservar el router
+   de desarrollo, `public/index.php`, los perfiles y el ciclo de
+   `prebuild` y `build`. Añadir pasos de proyecto mediante hooks separados.
+2. En desarrollo usar la integración de assets del stack. Si la vista tiene
+   una cabecera propia, resolver `liquidstack_dev_vite_origin()` para
+   `/@vite/client` y la entrada de la vista. Reservar el manifiesto compilado
+   para producción. Evitar puertos fijos, servidores paralelos y dependencias
+   de una compilación previa. Probar los dos procesos con puertos ocupados,
+   una edición Sass por HMR, la carga de fuentes y un build de producción.
+3. Mantener el dominio propio bajo `App/<Proyecto>/<Área>`, con adaptadores
+   pequeños en los puntos de extensión del consumidor y comandos CLI fuera
+   de la raíz pública. Documentar sus responsabilidades y pruebas. Mantener
+   libres de reglas del cliente los archivos gestionados y los módulos CORE.
+4. Usar el perfil de conexión del stack y las migraciones oficiales de los
+   módulos activos. Reservar sus prefijos y registro de migraciones para CORE.
+   Aislar las extensiones con prefijo, esquema, plan y comprobación propios.
+   Si dependen de claves foráneas del stack, compartir la base del proyecto.
+   Si requieren otros permisos o un ciclo de vida independiente, considerar
+   otra base. Validar destino, copia y plan antes de modificar producción.
+
+## Orden de decisión obligatorio para cada componente
+
+1. **Recurso existente.** Revisar el showroom y el código de su familia.
+   Probar primero el recurso de CORE con sus parámetros y slots disponibles.
+2. **Recurso existente con modificador SCSS.** Si solo cambia la presentación,
+   mantener el HTML, el controlador y el comportamiento del recurso. Aplicar
+   el modificador en la hoja de la vista si es exclusivo de ella. Si la misma
+   adaptación se repite en varias vistas, centralizarla bajo la raíz del
+   recurso en `src/scss/_global.scss` o en un parcial cargado allí mediante
+   `@use`. Mantener la clase de variante si el cambio no es universal.
+3. **Recurso nuevo en LAB.** Solo si falta una capacidad estructural o funcional,
+   explicar qué recurso se evaluó y qué no cubre. Seguir el contrato de
+   LiquidStack desde el primer cambio para poder promoverlo después a CORE.
+
+## Construir sobre BASE
+
+- Antes de personalizar, comprobar la vista de referencia, el showroom y
+  las entradas globales de JS y SCSS. Conservar su forma de composición, el
+  editor, los idiomas, la navegación y los efectos que trae la instalación.
+  No sustituir el arranque por una implementación paralela al cambiar de diseño.
+- Verificar ScrollSmoother (`_gsapScroll.js`, `#smooth-wrapper` y
+  `#smooth-content`), el círculo y las ondas de clic
+  (`_createCursorTraking.js`, `_createCursorRippleEffect.js`, `cursorTracking`
+  y `rippleCursor`). Mantenerlos en las entradas compartidas, una vez, también
+  en las páginas públicas. Respetar dispositivos táctiles y movimiento reducido.
+  Al retirar o sustituir un comportamiento por petición del proyecto,
+  documentar el motivo y comprobar las demás vistas.
+- Por cada recurso, tomar el snippet configurable del showroom, identificarlo
+  con un comentario corto en la vista y llamar a `controller()`. El
+  controlador prepara los placeholders del template. Usar sus parámetros y
+  slots, sin reproducir el HTML en la vista ni inventar argumentos.
+- Seguir el enlace de la ruta a `src/js/<vista>.js` y a su SCSS. En esa hoja
+  importar `global` y los recursos propios con `@use './resources/<nombre>'`.
+  Registrar el JS y su inicialización cuando haya comportamiento. Comprobar
+  también los hijos inyectados. Si ya se cargan globalmente, evitar duplicados.
+  Mantener los originales gestionados y el ciclo de Vite de BASE.
+
+## Ciclo de recursos en proyectos derivados de BASE
+
+1. **Reutilizar CORE primero.** Aplicar el orden anterior. Si basta un recurso
+   existente, validar la integración según la sección «Validación».
+2. **Desarrollar en el consumidor como LAB.** Si falta una capacidad, distinguir
+   lo específico del proyecto de una mejora reutilizable. Aplicar en ambos casos
+   el contrato completo de esta skill desde la primera versión. Seguir las
+   convenciones de nombres, firma, placeholders e imports de la familia. Separar
+   la marca, el contenido y las integraciones del cliente. Mantener intactos
+   los originales gestionados y `vendor/liquidstack/core`.
+3. **Registrar y validar en el showroom local.** Para recursos nuevos o
+   ampliados, usar `App/views/showroom/_local.php` por categoría y, cuando
+   proceda, `src/js/showroom/local/<categoria>.js` para estilos e inicialización.
+   Probar la categoría en `/showroom` y su alias `/templates`, y el recurso
+   en la vista real. Verificar hidratación y edición inline en los idiomas activos y
+   el resultado en móvil, tableta y escritorio.
+4. **Promover a CORE lo reutilizable.** Una vez validado y con autorización,
+   seguir `liquidstack-resource-migration` para trasladar el recurso completo,
+   su ejemplo genérico y sus pruebas. Verificar su instalación en un consumidor
+   limpio y la actualización de uno ya personalizado. Lo exclusivo del cliente
+   permanece en su proyecto. Verificar los dos casos de compatibilidad de abajo.
+5. **Actualizar los consumidores y verificar la integración.** Cuando se
+   autorice la actualización a la versión publicada, comprobar también el
+   proyecto donde nació el recurso. Revisar el plan de sincronización y las
+   copias locales preservadas. Resolver las diferencias antes de sustituir
+   una copia local. Confirmar que se usa la versión gestionada por
+   CORE y retirar solo las piezas de LAB ya sustituidas. Repetir las pruebas
+   del paso 3 sin duplicar ejemplos, imports ni inicializaciones y comprobar
+   que se conservan el contenido, el diseño y la funcionalidad del proyecto.
+
+## Backend modular y compatibilidad
+
+- Cada recurso con lógica de servidor debe identificar un fichero de soporte
+  independiente, su entrada y el modelo de datos que recibe la vista. Un
+  servicio genérico puede atender varias variantes de la misma familia.
+  Mantener separados los adaptadores de cada dominio. La cabecera, el pie,
+  el bootstrap y los helpers globales no son contenedores de lógica de negocio.
+- Un módulo opcional declara sus dependencias, rutas, permisos, configuración,
+  migraciones y recursos en los puntos de extensión del stack. Cargar su
+  soporte solo cuando se use. Al desactivarlo, el resto del sitio debe poder
+  arrancar sin sus clases, consultas, enlaces, acciones ni inicializadores.
+  Comprobarlo en un entorno de prueba sin tocar los datos del cliente.
+- Preparar LAB para su promoción desde el primer cambio. Mantener compatibles
+  los snippets, parámetros, claves de idioma, valores por defecto y contratos
+  anteriores. Hacer optativas las nuevas capacidades. Una ruptura requiere
+  plan de migración, versión adecuada y pruebas antes de publicar.
+- En la promoción, ensayar en BASE limpia y en un consumidor de prueba con
+  personalizaciones y módulos opcionales activados y desactivados. Probar
+  instalación, actualización, segunda sincronización sin cambios, vistas
+  anteriores, estilos, efectos, editor y showroom. Comprobar que se preservan
+  configuración, rutas, contenidos y secretos locales. Registrar los resultados
+  y lo pendiente según `liquidstack-resource-migration`.
 
 ## Modelo del stack
 
@@ -37,15 +157,13 @@ Un recurso reutilizable completo suele incluir:
   fichero dedicado y exponer un view model o contrato tipado, nunca quedar
   incrustado en la vista
 - imports SCSS/JS en la entrada de la vista
-- ejemplo e hidratación en el partial de categoría
-  `App/views/showroom/_<categoria>.php`; `_showroom.php` es el shell canónico
-  y `_templates.php` carga ese mismo catálogo como alias compatible
+- ejemplo e hidratación en `App/views/showroom/_local.php` durante LAB y en
+  `App/views/showroom/_<categoria>.php` al promoverlo a CORE. `_showroom.php`
+  es el shell canónico y `_templates.php` carga el mismo catálogo
 - valores de referencia en `App/config/languages/templates/{es,eu,en}.json`, según los idiomas presentes
 
-Seguir siempre el patrón real del repositorio si una ruta difiere.
-Cuando se promueva a CORE, tratar controlador, template, SCSS, JS, backend
-opcional, ejemplo showroom y pruebas como la mochila completa del recurso; no
-promover una pieza que dependa de código oculto en la vista consumidora.
+Seguir siempre el patrón real del repositorio si una ruta difiere. El recurso
+debe funcionar sin depender de código oculto en la vista consumidora.
 
 ## Contrato del recurso
 
@@ -82,7 +200,12 @@ Determinar la familia semántica antes de escribir el template. Las etiquetas no
 - Usar placeholders para todo contenido y atributo dinámico.
 - Evitar encabezados rígidos cuando el recurso deba adaptarse a distintas posiciones de la jerarquía.
 - Permitir un número variable de items cuando corresponda; no duplicar manualmente bloques que el controlador puede generar.
-- Mantener clases estables como hooks de SCSS y JS.
+- Seguir el patrón de `art01` y `art02`. Una clase raíz identifica el recurso.
+  Seleccionar sus hijos semánticos con nesting local y combinadores directos.
+  Añadir una clase interior solo para distinguir una parte ambigua, una
+  variante o un estado necesario. Conservar los hooks funcionales y de
+  accesibilidad, edición e interacción. Evitar cadenas frágiles por posición.
+  Respetar los selectores públicos ya usados por otros proyectos.
 
 ### Vista o sniper
 
@@ -142,7 +265,7 @@ controller('nombre', $index, [
 - Incluir nav, footer y demás piezas globales sin condiciones propias de un
   recurso. Las variantes parciales, HEAD, redirects o respuestas tempranas se
   resuelven antes de maquetar, en el soporte backend correspondiente.
-- Registrar una instancia completa y funcional en el partial adecuado de
+- En CORE, registrar una instancia completa y funcional en el partial adecuado de
   `App/views/showroom/`: `heroes`, `particles`, `gsap-specials`, `common`,
   `cards-grids`, `media`, `forms-interactive` o `modules-sections`. Comprobar
   que `/showroom/<categoria>` y `/templates/<categoria>` cargan el mismo
@@ -273,6 +396,9 @@ Aplicar también el contrato obligatorio de la skill
 - Usar nesting dentro del selector del recurso, incluidos los `@media`.
 - Usar `@media (min-width: c.$tablet)` y `@media (min-width: c.$desktop)`; evitar `max-width` salvo motivo concreto.
 - Usar variables de configuración para colores, tipografías, medidas y breakpoints siempre que existan.
+- Antes de crear una variable, buscar su equivalente en la configuración
+  compartida. No duplicar la paleta, los breakpoints ni las medidas con
+  alias del cliente. Mantener los ajustes de marca en el consumidor.
 - Limitar los recursos estándar a las familias cromáticas `color00`,
   `color01`, `color02` y `color03`, incluidos sus `bis` y filtros
   `colorNNSVG`. `color04` es un terciario opcional del tema y no debe ser una
@@ -303,17 +429,23 @@ Aplicar también el contrato obligatorio de la skill
 - Acotar selectores a la raíz del recurso y soportar varias instancias.
 - Basar items variables en índices/elementos del DOM, no en claves de idioma usadas como `data-*`.
 - Limpiar listeners, animaciones, timelines, `ScrollTrigger`, RAF, observadores o WebGL cuando el recurso pueda reinicializarse.
-- Registrar import e inicialización en la entrada de la vista. Para el
-  showroom, añadir el init al módulo dinámico
+- Registrar import e inicialización en la entrada de la vista. Al promover
+  el recurso a CORE, añadir el init del showroom al módulo dinámico
   `src/js/showroom/<categoria>.js` y sus estilos a
   `src/scss/showroom/<categoria>.scss`; no volver a convertir
   `templates.js`/`templates.scss` en bundles monolíticos.
-- Un recurso local en pruebas puede usar
-  `src/js/showroom/local/<categoria>.js` e importar allí su SCSS. CORE
-  descubrirá ese hook sin que el proyecto personalice el entrypoint
-  gestionado.
+- En LAB, usar `src/js/showroom/local/<categoria>.js` para el ejemplo
+  local e importar allí su SCSS. CORE descubrirá ese hook sin que el
+  proyecto personalice el entrypoint gestionado.
 
 ## Jerarquía de encabezados
+
+Revisar el HTML final de cada idioma. En la página pública debe haber un
+solo H1 en el header principal antes de main. Cada sección temática del main
+presenta un H2. Los artículos autónomos de la sección tienen H3 y sus
+subdivisiones con título usan H4, H5 y H6 según la profundidad real. No
+saltar niveles por estética, duplicar títulos ni titular cajas de layout.
+Comprobar el resultado con y sin datos y al inyectar un nivel diferente.
 
 La vista consumidora decide el nivel semántico. Si se inyecta `{header-primary}` con un nivel distinto, recalcular los descendientes de forma relativa y limitar el resultado a `h6`.
 
@@ -350,4 +482,5 @@ Antes de entregar:
     del commit o release. No editar ese historial desde el consumidor ni
     confundirlo con `.liquidstack/core/managed-files.json`.
 
-Cuando el recurso quede estable y reutilizable, usar la skill `liquidstack-resource-migration` para promoverlo a CORE.
+Al entregar, indicar qué se reutilizó, qué queda local y, si hubo promoción,
+en qué consumidores se verificó la versión gestionada y qué queda pendiente.

@@ -15,6 +15,7 @@ function controller_sectionCommerceInquiry01(
 
     $pad = sprintf('%02d', max(0, $i));
     $levels = resolve_header_levels($params, '{header-primary}', 2);
+    $itemLevel = min(6, $levels['child'] + 1);
     $heading = liquidstack_commerce_text(
         $params['header_text'] ?? null,
         320
@@ -73,11 +74,11 @@ function controller_sectionCommerceInquiry01(
         $itemHeadingId = "sectionCommerceInquiry01-{$pad}-{$id}-heading";
         $items .= '<li data-commerce-interest-row data-item-id="'
             . liquidstack_commerce_escape($id) . '"><div><h'
-            . $levels['child'] . ' id="'
+            . $itemLevel . ' id="'
             . liquidstack_commerce_escape($itemHeadingId) . '"><a href="'
             . liquidstack_commerce_escape($path) . '">'
             . liquidstack_commerce_escape($title) . '</a></h'
-            . $levels['child'] . '><p>'
+            . $itemLevel . '><p>'
             . liquidstack_commerce_escape($reference)
             . '</p></div><form action="'
             . liquidstack_commerce_escape($removePath)

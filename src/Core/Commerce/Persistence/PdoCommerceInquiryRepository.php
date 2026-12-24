@@ -104,9 +104,10 @@ final class PdoCommerceInquiryRepository extends AbstractPdoCommerceRepository i
                 throw new CommerceConflictException(CommerceConflictException::BASKET_UNAVAILABLE);
             }
             $basketId = $this->positiveInt($basket['id'] ?? null);
-            $locale = is_string($basket['locale'] ?? null)
+            $basketLocale = is_string($basket['locale'] ?? null)
                 ? CommerceInput::locale($basket['locale'])
                 : throw new CommercePersistenceException();
+            $locale = $contact->preferredLocale() ?? $basketLocale;
             $items = $this->all(
                 'SELECT p.id AS product_id, p.public_id, p.sku, i.quantity '
                     . 'FROM ' . $this->basketItems . ' i JOIN ' . $this->products

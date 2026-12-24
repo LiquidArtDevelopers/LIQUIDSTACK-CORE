@@ -392,6 +392,20 @@ try {
             . '_sectionCommerceSlider01.scss'
             => 'src/scss/resources/_sectionCommerceSlider01.scss',
     ];
+    foreach ([
+        'App/controllers/sectionCommerceStock01.php',
+        'App/app/commerce/CommerceStockCard.php',
+        'App/templates/_sectionCommerceStock01.html',
+        'App/templates/_sectionCommerceStock01Button.html',
+        'App/templates/_sectionCommerceStock01Card.html',
+        'App/templates/_sectionCommerceStock01Empty.html',
+        'App/templates/_sectionCommerceStock01Form.html',
+        'App/templates/_sectionCommerceStock01Image.html',
+        'src/js/resources/_sectionCommerceStock01.js',
+        'src/scss/resources/_sectionCommerceStock01.scss',
+    ] as $target) {
+        $commerceResourceFiles['modules/commerce/resources/project/' . $target] = $target;
+    }
     $coreOnlyComposer = json_decode(
         (string) file_get_contents($composerPath),
         true,

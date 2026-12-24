@@ -5065,5 +5065,56 @@
     },
     "moduleH1Type04_86_p01_text": {
         "text": "Explore sample activities. Switch between periods, filter results and open event details to check dates, times and locations."
+    },
+    "sectionCommerceStock01_00_stock": {
+        "text": "sectionCommerceStock01 · Vehicles in the Matrix"
+    },
+    "sectionCommerceStock01_00_all": {
+        "text": "View all"
+    },
+    "sectionCommerceStock01_00_demo": {
+        "text": "Example"
+    },
+    "sectionCommerceStock01_00_empty": {
+        "text": "Ask the crew"
+    },
+    "sectionCommerceStock01_00_add": {
+        "text": "Add to my list"
+    },
+    "sectionCommerceStock01_00_remove": {
+        "text": "Remove from my list"
+    },
+    "sectionCommerceStock01_00_a_title": {
+        "text": "Neo’s ship"
+    },
+    "sectionCommerceStock01_00_a_price": {
+        "text": "On request"
+    },
+    "sectionCommerceStock01_00_a_image": {
+        "src": "/assets/img/dummy/responsive/dummy01-900.avif",
+        "alt": "Neo’s ship",
+        "title": "Neo’s ship"
+    },
+    "sectionCommerceStock01_00_b_title": {
+        "text": "Trinity’s ship"
+    },
+    "sectionCommerceStock01_00_b_price": {
+        "text": "On request"
+    },
+    "sectionCommerceStock01_00_b_image": {
+        "src": "/assets/img/dummy/responsive/dummy02-899.avif",
+        "alt": "Trinity’s ship",
+        "title": "Trinity’s ship"
+    },
+    "sectionCommerceStock01_00_c_title": {
+        "text": "Morpheus’s ship"
+    },
+    "sectionCommerceStock01_00_c_price": {
+        "text": "On request"
+    },
+    "sectionCommerceStock01_00_c_image": {
+        "src": "/assets/img/dummy/responsive/dummy03-900.avif",
+        "alt": "Morpheus’s ship",
+        "title": "Morpheus’s ship"
     }
 }

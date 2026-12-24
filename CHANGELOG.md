@@ -4,6 +4,26 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.39.0] - 2026-12-24
+
+### Añadido
+
+- Commerce incorpora `sectionCommerceStock01` para presentar de uno a tres productos, mostrar el estado vacío y añadir o retirar artículos de la lista de interés. La sección admite los modelos de producto existentes y el modelo opcional `CommerceStockCard`. El ejemplo del showroom usa datos editables y no envía formularios.
+- Las guías de desarrollo y migración detallan la composición de vistas, los efectos compartidos, la separación del soporte PHP y las pruebas de compatibilidad en BASE y en proyectos personalizados.
+
+### Corregido
+
+- Los catálogos y fichas públicos conservan la selección de la cesta del servidor aunque la URL contenga parámetros de simulación del showroom.
+- Al cambiar de idioma antes del envío, Commerce usa el idioma del formulario en la consulta y sus notificaciones. Se conserva el comportamiento de los consumidores anteriores y la idempotencia de los reintentos.
+- La lista de interés distingue el título de la lista de los títulos de sus productos. El nivel de cada producto se calcula a partir del de la sección.
+- Blog prepara los textos de navegación en el soporte del artículo y mantiene las traducciones del proyecto y los selectores de la vista.
+- Al guardar un parcial PHP, Vite actualiza los catálogos de las vistas que lo incluyen. Los parciales sin vista asociada no generan errores ni catálogos nuevos. Se mantienen los alias del showroom y el uso manual del actualizador.
+
+### Actualización
+
+- Actualizar `liquidstack/core` conservando los selectores instalados. La nueva sección está disponible para consumidores con `liquidstack/commerce` y requiere su propia llamada al controlador y su `@use` en la vista. El comportamiento de demostración se limita al showroom. No se necesitan migraciones de datos ni nuevas dependencias de frontend.
+- Revisar el plan de sincronización si existen copias locales de LAB. Conservar los adaptadores del proyecto y retirar los registros locales sustituidos solo tras verificar que se carga la versión gestionada.
+
 ## [1.38.1] - 2026-12-24
 
 ### Corregido

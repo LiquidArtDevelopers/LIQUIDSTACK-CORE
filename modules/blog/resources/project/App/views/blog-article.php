@@ -3,42 +3,6 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../app/_moduleBlogPublicArticle.php';
-
-$articleShellText = match (strtolower(explode('-', $lang, 2)[0])) {
-    'es' => [
-        'related' => 'Noticias relacionadas',
-        'index' => 'Ver todas las noticias',
-    ],
-    'eu' => [
-        'related' => 'Lotutako albisteak',
-        'index' => 'Albiste guztiak ikusi',
-    ],
-    default => [
-        'related' => 'Related news',
-        'index' => 'View all news',
-    ],
-};
-$articleShellCatalogText = static function (
-    string $key,
-    string $fallback
-): string {
-    $entry = $GLOBALS[$key] ?? null;
-    $value = is_object($entry)
-        ? ($entry->text ?? null)
-        : (is_array($entry) ? ($entry['text'] ?? null) : null);
-
-    return is_string($value) && trim($value) !== ''
-        ? trim($value)
-        : $fallback;
-};
-$relatedHeading = $articleShellCatalogText(
-    'blog_article_related_heading',
-    $articleShellText['related']
-);
-$newsIndexLabel = $articleShellCatalogText(
-    'blog_article_all_news_label',
-    $articleShellText['index']
-);
 ?>
 <!DOCTYPE html>
 <html lang="<?= $escape($lang) ?>"<?php if ($blogArticle->analyticsEnabled()): ?>
@@ -70,11 +34,13 @@ $newsIndexLabel = $articleShellCatalogText(
                 <?= $articleMain ?>
 
                 <?php
+                // sectionBlogRelated01 and moduleButtonType04 share the article navigation.
+                $articleNavigationLabels = $blogArticleShell->navigationLabels($lang, $GLOBALS);
                 echo controller('sectionBlogRelated01', 0, [
                     'items_data' => $relatedArticles,
                     'items' => count($relatedArticles),
                     'header_level' => 2,
-                    'header_text' => $relatedHeading,
+                    'header_text' => $articleNavigationLabels['related'],
                     'header_lang' => 'blog_article_related_heading',
                 ]);
                 ?>
@@ -85,9 +51,9 @@ $newsIndexLabel = $articleShellCatalogText(
                         '{classVar}' => 'artBlogArticle01-backAction artBlogArticle01-newsIndexAction',
                         '{cta-link-dl}' => 'blog_article_all_news_label',
                         '{cta-link-href}' => $escape($indexPath),
-                        '{cta-link-title}' => $escape($newsIndexLabel),
+                        '{cta-link-title}' => $escape($articleNavigationLabels['index']),
                         '{cta-link-span-dl}' => 'blog_article_all_news_label',
-                        '{cta-link-span-text}' => $escape($newsIndexLabel),
+                        '{cta-link-span-text}' => $escape($articleNavigationLabels['index']),
                         '{cta-link-attributes}' => ' rel="up"',
                     ]);
                     ?>

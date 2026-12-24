@@ -626,6 +626,22 @@ final class ModuleDefinition
                 return;
             }
 
+            // Only the optional Commerce stock resource owns these companions.
+            if (
+                $id === 'commerce'
+                && in_array('sectionCommerceStock01', $resources, true)
+                && in_array($target, [
+                    'App/app/commerce/CommerceStockCard.php',
+                    'App/templates/_sectionCommerceStock01Button.html',
+                    'App/templates/_sectionCommerceStock01Card.html',
+                    'App/templates/_sectionCommerceStock01Empty.html',
+                    'App/templates/_sectionCommerceStock01Form.html',
+                    'App/templates/_sectionCommerceStock01Image.html',
+                ], true)
+            ) {
+                return;
+            }
+
             $moduleClassId = implode('', array_map(
                 static fn (string $part): string => ucfirst($part),
                 explode('-', $id)

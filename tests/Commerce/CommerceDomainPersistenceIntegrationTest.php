@@ -12,19 +12,30 @@ use App\Core\Commerce\CommerceBasketService;
 use App\Core\Commerce\CommerceCatalogService;
 use App\Core\Commerce\CommerceConflictException;
 use App\Core\Commerce\CommerceInquiryService;
+use App\Core\Commerce\Configuration\CommerceConfig;
+use App\Core\Commerce\Http\CommerceBasketCookie;
+use App\Core\Commerce\Http\CommerceInquiryEnvironment;
+use App\Core\Commerce\Http\CommerceInquiryHttpController;
+use App\Core\Commerce\Http\CommerceInquiryHttpRuntime;
 use App\Core\Commerce\InquiryContact;
 use App\Core\Commerce\Money;
+use App\Core\Commerce\Outbox\CommerceInquiryMailMessageFactory;
+use App\Core\Commerce\Outbox\CommerceInquiryOutboxRepository;
 use App\Core\Commerce\Persistence\CommerceTableNames;
 use App\Core\Commerce\Persistence\PdoCommerceBasketRepository;
 use App\Core\Commerce\Persistence\PdoCommerceCatalogRepository;
 use App\Core\Commerce\Persistence\PdoCommerceInquiryRepository;
 use App\Core\Commerce\ProductLocalizationDraft;
 use App\Core\Commerce\TagLocalizationDraft;
+use App\Core\Http\Request;
 use App\Core\Modules\Commerce\CommerceMigrationProvider;
 use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\WebAdmin\Mail\WebAdminMailConfiguration;
+use App\Core\WebAdmin\Security\OpaqueSecret;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class CommerceDomainPersistenceIntegrationTest extends TestCase
@@ -321,6 +332,127 @@ final class CommerceDomainPersistenceIntegrationTest extends TestCase
         self::assertSame(2, (int) $this->pdo->query(
             'SELECT COUNT(*) FROM ls_commerce_inquiry_outbox'
         )->fetchColumn());
+    }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function inquiryLanguages(): iterable
+    {
+        yield 'Basque basket, Spanish inquiry' => ['eu', 'es', true];
+        yield 'Spanish basket, Basque inquiry' => ['es', 'eu', true];
+        yield 'Basque inquiry with untranslated product' => ['es', 'eu', false];
+    }
+
+    #[DataProvider('inquiryLanguages')]
+    public function testSubmissionLanguageDeterminesSnapshotsAndBothMessages(
+        string $basketLocale,
+        string $locale,
+        bool $translated
+    ): void {
+        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        $config = CommerceConfig::defaults(['es', 'eu']);
+        $product = $this->catalog->createProduct(
+            ProductLocalizationDraft::source('es', 'Producto', 'producto'),
+            'SKU-01',
+            null,
+            $now
+        );
+        if ($translated) {
+            $product = $this->catalog->saveProductLocalization(
+                $product->publicId(),
+                ProductLocalizationDraft::translated('eu', 'Produktua', 'produktua'),
+                $product->lockVersion(),
+                $now
+            );
+        }
+        $id = $product->publicId();
+        $category = $this->catalog->createCategory(
+            CategoryLocalizationDraft::source('es', 'Catálogo', 'catalogo'),
+            null,
+            $now
+        );
+        $this->catalog->assignCategories($id, [$category], $category, $now);
+        $this->catalog->activateProduct($id, $product->lockVersion() + 1, $config->publicPaths(), $now);
+        $basket = $this->baskets->create($basketLocale, $now);
+        $this->baskets->put($basket->token(), $id, 1, $now);
+        $cookie = new CommerceBasketCookie('test_basket', true, $config->basketTtlSeconds());
+        $controller = new CommerceInquiryHttpController(new CommerceInquiryHttpRuntime(
+            $config,
+            $this->baskets,
+            $this->inquiries,
+            $cookie,
+            CommerceInquiryEnvironment::fromEnvironment([
+                CommerceInquiryEnvironment::RECIPIENT_ENV => 'ventas@example.test',
+            ]),
+            'https://example.test'
+        ));
+        $submit = static fn (string $language) => $controller->submit(Request::fromInput(
+            ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/_liquidstack/commerce/inquiry/submit'],
+            form: [
+                'operation_id' => '88888888-8888-4888-8888-888888888888',
+                'name' => 'Ane',
+                'email' => 'ane@example.test',
+                'locale' => $language,
+                'privacy_accepted' => '1',
+            ],
+            cookies: [$cookie->name() => $basket->token()],
+            headers: ['Origin' => 'https://example.test']
+        ));
+        self::assertSame(422, $submit('fr')->status());
+        $response = $submit($locale);
+        self::assertSame(303, $response->status());
+        self::assertSame(
+            [$config->inquiryPath($locale) . '#solicitud-enviada'],
+            $response->headerValues('Location')
+        );
+        // A retry after switching languages must replay the original durable result.
+        self::assertSame(303, $submit($basketLocale)->status());
+        $legacy = $this->inquiries->submit(
+            '88888888-8888-4888-8888-888888888888',
+            $basket->token(),
+            new InquiryContact('Ane', 'ane@example.test'),
+            'v1',
+            $now
+        );
+        self::assertTrue($legacy->replayed());
+        self::assertSame(1, $this->catalog->inquiryCount($id));
+        self::assertSame([$locale], $this->pdo->query(
+            'SELECT locale FROM ls_commerce_inquiries'
+        )->fetchAll(PDO::FETCH_COLUMN));
+        $snapshot = $this->catalog->product($id, $locale);
+        self::assertNotNull($snapshot);
+        $line = [
+            'requested_locale' => $locale,
+            'resolved_locale' => $translated ? $locale : 'es',
+            'title' => $snapshot->title(),
+            'public_path' => $snapshot->publicPath(),
+        ];
+        self::assertSame([$line], $this->pdo->query(
+            'SELECT requested_locale, resolved_locale, title, public_path FROM ls_commerce_inquiry_lines'
+        )->fetchAll(PDO::FETCH_ASSOC));
+        $outbox = new CommerceInquiryOutboxRepository(
+            $this->pdo,
+            CommerceTableNames::fromPdo($this->pdo, 'ls_commerce_')
+        );
+        $factory = new CommerceInquiryMailMessageFactory(new WebAdminMailConfiguration(
+            'https://example.test', 'smtp.example.test', 587, WebAdminMailConfiguration::ENCRYPTION_STARTTLS,
+            OpaqueSecret::fromString('mailer@example.test'), OpaqueSecret::fromString('test'),
+            'mailer@example.test', 'Commerce'
+        ));
+        $audiences = [];
+        $after = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        for ($i = 0; $i < 2; $i++) {
+            $lease = $outbox->claimNext($after)->lease();
+            $audiences[] = $lease->audience();
+            $payload = json_decode($lease->payloadJson(), true, 32, JSON_THROW_ON_ERROR);
+            self::assertSame($locale, $payload['locale']);
+            self::assertSame($line, array_intersect_key($payload['items'][0], $line));
+            $message = $factory->create($lease);
+            self::assertStringContainsString('<html lang="' . $locale . '">', $message->htmlBody());
+            self::assertStringContainsString($snapshot->title(), $message->textBody());
+            self::assertStringContainsString('https://example.test' . $snapshot->publicPath(), $message->textBody());
+        }
+        self::assertEqualsCanonicalizing(['admin', 'requester'], $audiences);
+        self::assertTrue($outbox->claimNext($after)->isNone());
     }
 
     private function utc(string $value): DateTimeImmutable

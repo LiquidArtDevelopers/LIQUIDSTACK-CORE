@@ -5049,5 +5049,56 @@
     },
     "moduleH1Type04_86_p01_text": {
         "text": "Probatu egutegia fikziozko jarduerekin. Aldatu epea, iragazi emaitzak eta ireki fitxak ordutegiak eta kokapena ikusteko."
+    },
+    "sectionCommerceStock01_00_stock": {
+        "text": "sectionCommerceStock01 · Matrixeko ibilgailuak"
+    },
+    "sectionCommerceStock01_00_all": {
+        "text": "Ikusi guztiak"
+    },
+    "sectionCommerceStock01_00_demo": {
+        "text": "Adibidea"
+    },
+    "sectionCommerceStock01_00_empty": {
+        "text": "Galdetu tripulazioari"
+    },
+    "sectionCommerceStock01_00_add": {
+        "text": "Gehitu zerrendara"
+    },
+    "sectionCommerceStock01_00_remove": {
+        "text": "Kendu zerrendatik"
+    },
+    "sectionCommerceStock01_00_a_title": {
+        "text": "Neoren ontzia"
+    },
+    "sectionCommerceStock01_00_a_price": {
+        "text": "Galdetu"
+    },
+    "sectionCommerceStock01_00_a_image": {
+        "src": "/assets/img/dummy/responsive/dummy01-900.avif",
+        "alt": "Neoren ontzia",
+        "title": "Neoren ontzia"
+    },
+    "sectionCommerceStock01_00_b_title": {
+        "text": "Trinityren ontzia"
+    },
+    "sectionCommerceStock01_00_b_price": {
+        "text": "Galdetu"
+    },
+    "sectionCommerceStock01_00_b_image": {
+        "src": "/assets/img/dummy/responsive/dummy02-899.avif",
+        "alt": "Trinityren ontzia",
+        "title": "Trinityren ontzia"
+    },
+    "sectionCommerceStock01_00_c_title": {
+        "text": "Morfeoren ontzia"
+    },
+    "sectionCommerceStock01_00_c_price": {
+        "text": "Galdetu"
+    },
+    "sectionCommerceStock01_00_c_image": {
+        "src": "/assets/img/dummy/responsive/dummy03-900.avif",
+        "alt": "Morfeoren ontzia",
+        "title": "Morfeoren ontzia"
     }
 }

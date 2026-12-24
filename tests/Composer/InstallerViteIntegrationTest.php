@@ -117,6 +117,14 @@ const {
 
 const calls = [];
 const logs = [];
+const nested = [];
+const partialPlugin = createUpdateLanguagesPlugin({}, {
+  runUpdate: (...args) => nested.push(args),
+});
+partialPlugin.handleHotUpdate({file: String.raw`C:\stack\App\views\partials\contact.php`});
+partialPlugin.handleHotUpdate({file: "/stack/App/app/contact.php"});
+partialPlugin.handleHotUpdate({file: "/stack/App/views/showroom/local/contact.php"});
+partialPlugin.handleHotUpdate({file: "/stack/App/includes/contact.php"});
 const plugin = createUpdateLanguagesPlugin(
   { LANG_SKIP_UPDATE: "false" },
   {
@@ -147,6 +155,7 @@ const skippedPlugin = createUpdateLanguagesPlugin(
 skippedPlugin.handleHotUpdate({ file: "/stack/App/views/contact.php" });
 
 process.stdout.write(JSON.stringify({
+  nested,
   calls,
   logs,
   name: plugin.name,
@@ -185,6 +194,11 @@ JS;
         );
 
         self::assertSame('update-languages', $result['name']);
+        self::assertSame([
+            ['contact.php', 'partials/contact.php'],
+            ['_showroom.php'],
+            ['global'],
+        ], $result['nested']);
         self::assertSame(
             ['_showroom.php', '_showroom.php', 'quienes-somos.php', 'global'],
             $result['calls']

@@ -5049,5 +5049,56 @@
     },
     "moduleH1Type04_86_p01_text": {
         "text": "Prueba el calendario con actividades ficticias. Cambia de periodo, filtra los resultados y abre las fichas para ver los horarios y la ubicación."
+    },
+    "sectionCommerceStock01_00_stock": {
+        "text": "sectionCommerceStock01 · Vehículos de Matrix"
+    },
+    "sectionCommerceStock01_00_all": {
+        "text": "Ver todos"
+    },
+    "sectionCommerceStock01_00_demo": {
+        "text": "Ejemplo"
+    },
+    "sectionCommerceStock01_00_empty": {
+        "text": "Consulta con la tripulación"
+    },
+    "sectionCommerceStock01_00_add": {
+        "text": "Añadir a mi lista"
+    },
+    "sectionCommerceStock01_00_remove": {
+        "text": "Quitar de mi lista"
+    },
+    "sectionCommerceStock01_00_a_title": {
+        "text": "Nave de Neo"
+    },
+    "sectionCommerceStock01_00_a_price": {
+        "text": "Consultar"
+    },
+    "sectionCommerceStock01_00_a_image": {
+        "src": "/assets/img/dummy/responsive/dummy01-900.avif",
+        "alt": "Nave de Neo",
+        "title": "Nave de Neo"
+    },
+    "sectionCommerceStock01_00_b_title": {
+        "text": "Nave de Trinity"
+    },
+    "sectionCommerceStock01_00_b_price": {
+        "text": "Consultar"
+    },
+    "sectionCommerceStock01_00_b_image": {
+        "src": "/assets/img/dummy/responsive/dummy02-899.avif",
+        "alt": "Nave de Trinity",
+        "title": "Nave de Trinity"
+    },
+    "sectionCommerceStock01_00_c_title": {
+        "text": "Nave de Morfeo"
+    },
+    "sectionCommerceStock01_00_c_price": {
+        "text": "Consultar"
+    },
+    "sectionCommerceStock01_00_c_image": {
+        "src": "/assets/img/dummy/responsive/dummy03-900.avif",
+        "alt": "Nave de Morfeo",
+        "title": "Nave de Morfeo"
     }
 }
