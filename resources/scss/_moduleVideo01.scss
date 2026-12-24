@@ -10,6 +10,14 @@
     box-shadow: c.$sombraMin;
 
     &.moduleVideo01--background {
+        // Keep inline editing clear of the playback control, including narrow videos.
+        .moduleVideo01-editorHandle {
+            inset-block: auto .75rem;
+            inset-inline: .75rem auto;
+            max-inline-size: calc(100% - 1.5rem);
+            white-space: normal;
+        }
+
         .moduleVideo01-video {
             object-fit: cover;
             pointer-events: none;
