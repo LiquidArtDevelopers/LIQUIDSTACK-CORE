@@ -1742,7 +1742,8 @@
         "resources/scss/_moduleVideo01.scss": [
             "sha256:47072dbc37e6b5058a4f3376c089bb4feac7d25c90fc3443b9efb1292c2ec40a",
             "sha256:69463581844489a390fb4f4eb2e54841b0475c1927e99423d15360bc505e5efc",
-            "sha256:799206999f080460039c41ee1b21e8bd87e9ffa73939a5965a822106d25f76cf"
+            "sha256:799206999f080460039c41ee1b21e8bd87e9ffa73939a5965a822106d25f76cf",
+            "sha256:926d249231da96f3f8b051cd2e17bb84100239daf95baf53fe3e0d181f8ad940"
         ],
         "resources/scss/_navMegamenu01.scss": [
             "sha256:1c1ed5bbda649d9ed05fc84e9c4ca31f6aa60f07b02780d945715feb93deab0f",

@@ -4,6 +4,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.38.1] - 2026-12-24
+
+### Corregido
+
+- En el editor de vídeos de fondo, los controles de reproducción y edición disponen de filas propias que crecen con el texto. Se evita que se solapen al ampliar la fuente o al usar columnas estrechas. La presentación pública sin controles de edición mantiene sus dimensiones.
+
 ## [1.38.0] - 2026-12-24
 
 ### Añadido

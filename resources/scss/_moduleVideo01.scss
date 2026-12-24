@@ -39,6 +39,48 @@
             &[hidden] { display: none; }
             &:focus-visible { outline: 3px solid c.$color00; outline-offset: -4px; }
         }
+
+        // In the editor, let the two rows grow with the text. The 16:9
+        // spacer keeps the normal dimensions when both controls fit.
+        &:where(:has(> .moduleVideo01-editorHandle)) {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: 1fr auto;
+            aspect-ratio: auto;
+
+            &::before {
+                content: '';
+                grid-area: 1 / 1 / 3 / 2;
+                width: 100%;
+                aspect-ratio: 16 / 9;
+                pointer-events: none;
+            }
+
+            .moduleVideo01-video {
+                position: absolute;
+                inset: 0;
+            }
+
+            .moduleVideo01-toggle,
+            .moduleVideo01-editorHandle {
+                position: relative;
+                inset: auto;
+                overflow-wrap: anywhere;
+            }
+
+            .moduleVideo01-toggle {
+                grid-area: 1 / 1;
+                place-self: start end;
+                margin: 1rem 1rem 0;
+                max-inline-size: calc(100% - 2rem);
+            }
+
+            .moduleVideo01-editorHandle {
+                grid-area: 2 / 1;
+                place-self: end start;
+                margin: .75rem;
+            }
+        }
     }
 
     .moduleVideo01-youtubeSlot,
