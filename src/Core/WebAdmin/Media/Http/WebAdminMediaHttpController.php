@@ -176,6 +176,12 @@ final class WebAdminMediaHttpController
                 'webadmin.media.source_contract_rejected',
                 'webadmin.media.processing_failed' =>
                     [422, 'image_rejected', 'La imagen no se pudo procesar.'],
+                'webadmin.media.imagick_avif_unavailable' => [
+                    503,
+                    'media_codec_unavailable',
+                    'El servidor no puede procesar imágenes. Pide a soporte que compruebe '
+                        . 'Fileinfo e Imagick en PHP y la lectura y escritura de AVIF.',
+                ],
                 default => [503, 'media_unavailable', 'La biblioteca no está disponible temporalmente.'],
             };
 
@@ -479,6 +485,7 @@ final class WebAdminMediaHttpController
                     : 'Upload already processed',
                 422 => 'The image could not be processed',
                 429 => 'Too many requests',
+                503 => $code === 'media_codec_unavailable' ? $message : 'Service unavailable',
                 507 => 'Insufficient storage',
                 default => 'Service unavailable',
             });

@@ -370,7 +370,9 @@ final class ManagedFileSynchronizer
     public function guardResourcePeers(string $packageRoot): void
     {
         $groups = array_fill_keys(array_filter(array_column($this->queue, 'group')), true);
-        foreach (['App/controllers/*.php', 'App/templates/*.html', 'App/app/updateLanguage.php'] as $pattern) {
+        // Include grouped PHP services (e.g. form submission and inline editing).
+        // The registry below limits these read-only checks to queued asset groups.
+        foreach (['App/controllers/*.php', 'App/templates/*.html', 'App/app/*.php'] as $pattern) {
             $root = $packageRoot . '/stubs/';
             foreach (glob($root . $pattern, GLOB_NOSORT) ?: [] as $source) {
                 $relative = str_replace('\\', '/', substr($source, strlen($root)));
@@ -836,7 +838,18 @@ final class ManagedFileSynchronizer
 
     private function normalizeBindingPath(string $path): string
     {
-        return $this->resolvePhysicalPath($path);
+        $resolved = $this->resolvePhysicalPath($path);
+        if (PHP_OS_FAMILY !== 'Windows' || !str_starts_with($resolved, '//')) {
+            return $resolved;
+        }
+
+        // realpath() can uppercase the UNC device. Match its identity without
+        // changing physical writes or case-sensitive names beneath the share.
+        return preg_replace_callback(
+            '#\A//[^/]+/[^/]+#',
+            static fn (array $match): string => strtolower($match[0]),
+            $resolved
+        ) ?? $resolved;
     }
 
     private function collisionPathKey(string $path): string

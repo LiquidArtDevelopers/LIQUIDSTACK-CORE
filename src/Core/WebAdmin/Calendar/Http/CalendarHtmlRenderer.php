@@ -148,7 +148,11 @@ final class CalendarHtmlRenderer
     {
         $language = ['es'=>'Castellano','eu'=>'Euskera','en'=>'English'][$locale] ?? strtoupper($locale);
         $description = (string)($copy['description'] ?? '');
-        $format = $copy['description_format'] ?? ($description !== strip_tags($description) ? 'html' : 'plain');
+        $format = $copy['description_format'] ?? (
+            $description === strip_tags($description)
+            || CalendarRequestPolicy::encodePlainText(self::plainDescription($description)) === $description
+                ? 'plain' : 'html'
+        );
         $htmlFormat = $format === 'html';
         $html = '<details class="calendarAdmin-locale" data-calendar-locale-panel="'.$this->e($locale).'"'.($primary || $this->hasErrors('localizations.'.$locale)?' open':'').'>'
             . '<summary><span><strong>'.$this->e($language).'</strong><small>'.(!empty($copy['title'])?'Contenido preparado':'Sin contenido todavía').'</small></span><span class="calendarAdmin-localeCode">'.$this->e(strtoupper($locale)).'</span></summary>'
@@ -178,23 +182,34 @@ final class CalendarHtmlRenderer
 
     private function exceptions(string $base, string $csrf, array $event, array $input, array $errors): string
     {
-        $html = '<section class="calendarAdmin-exception"><h2>Excepciones de la serie</h2><p>Cancela o mueve una sola ocurrencia; la serie conserva el resto de fechas.</p>';
+        $html = '<section class="calendarAdmin-exception"><h2>Excepciones de la serie</h2><p>Cancela o mueve una sola fecha sin modificar el resto de la serie.</p>';
         $matched = false;
         foreach ($event['exceptions'] ?? [] as $position=>$exception) {
-            $values = $exception;
-            $this->fieldErrors=[];
-            if (($input['occurrence_key']??null)===$exception['occurrence_key']) { $values=array_replace($exception,$input); $matched=true; }
-            if (($input['occurrence_key']??null)===$exception['occurrence_key']) $this->fieldErrors=$errors;
-            $html .= '<details><summary>'.$this->e($exception['occurrence_key']).' — '.$this->e($exception['action']).'</summary>'.$this->exceptionForm($base,$csrf,$event,$values,'exception-'.$position.'-',true).'</details>';
+            $editing = ($input['occurrence_key'] ?? null) === $exception['occurrence_key'];
+            $values = $editing ? array_replace($exception, $input) : $exception;
+            $matched = $matched || $editing;
+            $this->fieldErrors = $editing ? $errors : [];
+            $allDay = !empty($event['all_day']);
+            $change = match ($exception['action']) {
+                'move' => 'Traslado al '.$this->dateLabel($exception['starts_local'], $allDay),
+                'restore' => 'Fecha original restaurada',
+                default => 'Cancelación',
+            };
+            $html .= '<details'.($editing?' open':'').'><summary><span>'
+                .$this->e($this->dateLabel($exception['occurrence_key'], $allDay))
+                .' <strong>'.$this->e($change).'</strong></span><span>Editar excepción</span></summary>'
+                .$this->exceptionForm($base, $csrf, $event, $values, 'exception-'.$position.'-', true).'</details>';
         }
         $this->fieldErrors=$matched?[]:$errors;
         return $html.'<h3>Nueva excepción</h3>'.$this->exceptionForm($base,$csrf,$event,$matched?[]:$input,'new-exception-',false).'</section>';
     }
     private function exceptionForm(string $base,string $csrf,array $event,array $input,string $prefix,bool $existing): string
     {
-        return '<form method="post" action="'.$this->e($base.'/calendar/exceptions/save').'">'.$this->hidden('csrf',$csrf).$this->hidden('event_public_id',$event['public_id']).$this->hidden('lock_version',$input['lock_version']??0)
+        return '<form method="post"'.(!empty($event['all_day'])?' data-calendar-all-day':'').' action="'.$this->e($base.'/calendar/exceptions/save').'">'.$this->hidden('csrf',$csrf).$this->hidden('event_public_id',$event['public_id']).$this->hidden('lock_version',$input['lock_version']??0)
             .$this->field('occurrence_key','Inicio original de la ocurrencia (hora local)',$input['occurrence_key']??'','datetime-local',' required'.($existing?' readonly':''),$prefix)
-            .'<label>Acción<select name="action"><option value="cancel">Cancelar esta ocurrencia</option><option value="move"'.(($input['action']??'')==='move'?' selected':'').'>Mover esta ocurrencia</option><option value="restore"'.(($input['action']??'')==='restore'?' selected':'').'>Restaurar la fecha original</option></select></label>'
+            .'<label>Acción<select name="action"><option value="cancel">Cancelar esta ocurrencia</option><option value="move"'.(($input['action']??'')==='move'?' selected':'').'>Mover esta ocurrencia</option>'
+            .($existing ? '<option value="restore"'.(($input['action']??'')==='restore'?' selected':'').'>Restaurar la fecha original</option>' : '')
+            .'</select></label>'
             .$this->field('starts_local','Nuevo inicio si se mueve',$input['starts_local']??'','datetime-local','',$prefix).$this->endControl($input,'Nuevo final si se mueve',$prefix).'<button type="submit">Guardar excepción</button></form>';
     }
     private function endControl(array $input,string $label='Final (hora local)',string $prefix=''): string
@@ -268,6 +283,7 @@ final class CalendarHtmlRenderer
     private function statusLabel(string $status): string { return ['draft'=>'Borrador','published'=>'Publicado','cancelled'=>'Cancelado','archived'=>'Archivado'][$status] ?? 'Borrador'; }
     public static function plainDescription(string $html): string
     {
+        $html = str_replace(["</p><p>", "<br>\n"], ["\n\n", "\n"], $html);
         $breaks = preg_replace('~<(?:br\s*/?|/(?:p|div|h[2-6]|blockquote|li))>~i',"\n",$html);
         return trim(html_entity_decode(strip_tags((string)$breaks),ENT_QUOTES|ENT_HTML5,'UTF-8'));
     }

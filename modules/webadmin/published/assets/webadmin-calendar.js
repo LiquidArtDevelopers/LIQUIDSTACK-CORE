@@ -148,6 +148,130 @@
         select.addEventListener('change', sync, {signal: runtime.signal});
     }
 
+    // Calendar stores half-open ranges in the event's local civil time.
+    // The editor asks for the last day INCLUDED, even across a DST change.
+    function civilDay(date, offset) {
+        if (!/^\d{4}-\d\d-\d\d$/.test(date)) return '';
+        var day = new Date(date + 'T00:00:00Z');
+        if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== date) return '';
+        day.setUTCDate(day.getUTCDate() + offset);
+        return day.toISOString().slice(0, 10);
+    }
+
+    function scheduleControls(mode) {
+        var form = mode.closest('form');
+        var start = form.elements.namedItem('starts_local');
+        var end = form.elements.namedItem('ends_local');
+        var all = form.elements.namedItem('all_day');
+        var action = form.elements.namedItem('action');
+        var original = form.elements.namedItem('occurrence_key');
+        if (!start || !end) return;
+        var unknown = mode.querySelector('option[value="unknown"]');
+        var duration = document.createElement('p');
+        var modeBox = mode.closest('.calendarAdmin-field');
+        var endBox = end.closest('.calendarAdmin-field');
+        var startBox = start.closest('.calendarAdmin-field');
+        var clockHelp = form.querySelector('.calendarAdmin-schedule > .calendarAdmin-help');
+        var help = form.querySelector('.calendarAdmin-schedule .calendarAdmin-editorGrid + p');
+        var previousMode = mode.value;
+        var before = null;
+        var previousStart = '';
+        var dateOnly = false;
+        var dateSupported = typeof window.FormDataEvent === 'function';
+        var signal = runtime.signal;
+        var schedule = form.querySelector('.calendarAdmin-schedule');
+        duration.className = 'calendarAdmin-help';
+        duration.hidden = true;
+        duration.textContent = 'Para un solo día basta con elegir la fecha de inicio. Si dura varios días, indica el último día incluido.';
+        if (help && help.after) help.after(duration);
+        else if (schedule) schedule.append(duration);
+        function changeType(input, type, value, caption) {
+            var label = input.labels && input.labels[0];
+            if (label && caption) {
+                if (!label.dataset.calendarOriginal) label.dataset.calendarOriginal = label.textContent;
+                label.textContent = type === 'date' ? caption : label.dataset.calendarOriginal;
+            }
+            input.type = type;
+            input.value = value;
+        }
+        function showDays(active) {
+            if (dateOnly === active) return;
+            dateOnly = active;
+            if (active) {
+                before = {start:start.value, end:end.value, mode:mode.value};
+                var first = start.value.slice(0, 10);
+                var last = end.value.slice(0, 10);
+                if (end.value && end.value.slice(11) === '00:00' && last > first) last = civilDay(last, -1);
+                changeType(start, 'date', first, 'Primer día');
+                changeType(end, 'date', before.mode === 'unknown' || !last || last < first ? first : last, 'Último día incluido');
+                if (original) changeType(original, 'date', original.value.slice(0, 10), 'Fecha original');
+            } else {
+                var oldStart = before.start.slice(0, 10);
+                var oldEnd = before.end.slice(0, 10);
+                var exclusive = before.end.slice(11) === '00:00' && oldEnd > oldStart;
+                var startText = start.value ? start.value + (before.start.slice(10) || 'T00:00') : '';
+                var endText = end.value ? (exclusive ? civilDay(end.value, 1) : end.value) + (before.end.slice(10) || 'T00:00') : '';
+                if (startText === before.start && !before.end && end.value === oldStart) endText = '';
+                changeType(start, 'datetime-local', startText, 'Primer día');
+                changeType(end, 'datetime-local', endText, 'Último día incluido');
+                if (original) changeType(original, 'datetime-local', original.value ? original.value + 'T00:00' : '', 'Fecha original');
+                mode.value = previousMode;
+            }
+        }
+        function validateTimes() {
+            if (dateOnly && document.activeElement === start && (!end.value || end.value === previousStart)) end.value = start.value;
+            previousStart = start.value;
+            var earlier = !end.disabled && start.value && end.value && end.value < start.value;
+            end.setCustomValidity(earlier ? 'El final no puede ser anterior al inicio.' : '');
+        }
+        function update() {
+            var moving = !action || action.value === 'move';
+            var fullDay = all ? Boolean(all.checked) : form.hasAttribute('data-calendar-all-day');
+            if (fullDay && !dateOnly) previousMode = mode.value;
+            showDays(fullDay && dateSupported);
+            if (unknown) unknown.disabled = fullDay;
+            if (fullDay) mode.value = 'known';
+            mode.disabled = !moving;
+            start.required = moving;
+            start.disabled = !moving;
+            end.disabled = !moving || mode.value === 'unknown';
+            end.required = !end.disabled;
+            if (modeBox) modeBox.hidden = !moving || fullDay;
+            if (startBox) startBox.hidden = !moving;
+            if (endBox) endBox.hidden = end.disabled;
+            if (clockHelp) clockHelp.hidden = dateOnly;
+            if (help) help.hidden = dateOnly;
+            duration.hidden = !dateOnly || !moving;
+            validateTimes();
+        }
+        form.addEventListener('formdata', function (event) {
+            if (!dateOnly) return;
+            var data = event.formData;
+            if (original && original.value) data.set('occurrence_key', original.value + 'T00:00');
+            if (start.disabled) return;
+            if (start.value) data.set('starts_local', start.value + 'T00:00');
+            if (end.value) data.set('ends_local', civilDay(end.value, 1) + 'T00:00');
+        }, {signal:signal});
+        [mode, all, action].forEach(function (field) {
+            if (field) field.addEventListener('change', update, {signal:signal});
+        });
+        start.addEventListener('input', validateTimes, {signal:signal});
+        end.addEventListener('input', validateTimes, {signal:signal});
+        signal.addEventListener('abort', function () {
+            if (dateOnly) {
+                var first = start.value, last = end.value;
+                showDays(false);
+                start.value = first ? first + 'T00:00' : '';
+                end.value = last ? civilDay(last, 1) + 'T00:00' : '';
+                mode.value = 'known';
+            }
+            end.setCustomValidity('');
+            duration.remove();
+            [startBox, endBox, modeBox, help, clockHelp].forEach(function (node) { if (node) node.hidden = false; });
+        }, {once:true});
+        update();
+    }
+
     function initialize(root) {
         root.querySelectorAll('[aria-invalid="true"]').forEach(revealField);
         root.addEventListener('invalid', function (event) { revealField(event.target); }, {capture: true, signal: runtime.signal});
@@ -156,24 +280,32 @@
         root.addEventListener('submit', function (event) {
             if (event.target instanceof HTMLFormElement && event.target.method.toLowerCase() === 'post') clearSavedNotice(root);
         }, {capture: true, signal: runtime.signal});
-        root.querySelectorAll('select[data-calendar-end-mode]').forEach(function (mode) {
-            var form = mode.closest('form');
-            var ending = form && form.elements.namedItem('ends_local');
-            var allDay = form && form.elements.namedItem('all_day');
-            var action = form && form.elements.namedItem('action');
-            function updateEnding() {
-                var unknown = mode.querySelector('option[value="unknown"]');
-                if (unknown && allDay) unknown.disabled = allDay.checked;
-                if (allDay && allDay.checked && mode.value === 'unknown') mode.value = 'known';
-                var moving = !action || action.value === 'move';
-                mode.disabled = !moving;
-                if (ending) { ending.disabled = !moving || mode.value === 'unknown'; ending.required = moving && mode.value === 'known'; }
+        root.querySelectorAll('select[data-calendar-end-mode]').forEach(scheduleControls);
+        var newDate = root.querySelector('.calendarAdmin-exception > form [name="occurrence_key"]');
+        if (newDate) {
+            var exceptionForm = newDate.closest('form');
+            var duplicate = document.createElement('p');
+            duplicate.setAttribute('role', 'status');
+            duplicate.hidden = true;
+            duplicate.textContent = 'Ya existe una excepción para esa fecha. Puedes editarla en la lista anterior.';
+            newDate.closest('.calendarAdmin-field').append(duplicate);
+            function existingRow() {
+                if (!newDate.value) return null;
+                return Array.from(root.querySelectorAll('.calendarAdmin-exception details [name="occurrence_key"]'))
+                    .find(function (date) { return date.value === newDate.value; });
             }
-            mode.addEventListener('change', updateEnding, {signal: runtime.signal});
-            if (allDay) allDay.addEventListener('change', updateEnding, {signal: runtime.signal});
-            if (action) action.addEventListener('change', updateEnding, {signal: runtime.signal});
-            updateEnding();
-        });
+            newDate.addEventListener('input', function () { duplicate.hidden = !existingRow(); }, {signal: runtime.signal});
+            exceptionForm.addEventListener('submit', function (event) {
+                var match = existingRow();
+                if (!match) return;
+                event.preventDefault();
+                var row = match.closest('details');
+                row.open = true;
+                row.querySelector('summary').focus();
+                duplicate.hidden = false;
+            }, {signal: runtime.signal});
+            runtime.signal.addEventListener('abort', function () { duplicate.remove(); }, {once: true});
+        }
         var eventForm = root.querySelector('form[data-calendar-event-form]');
         if (eventForm) {
             initializeCategoryChoices(eventForm);
@@ -192,14 +324,64 @@
                 });
             }
             var frequency = eventForm.elements.namedItem('recurrence[frequency]');
+            var until = eventForm.elements.namedItem('recurrence[until]');
+            var count = eventForm.elements.namedItem('recurrence[count]');
+            var interval = eventForm.elements.namedItem('recurrence[interval]');
+            var starts = eventForm.elements.namedItem('starts_local');
             function recurrenceVisibility() {
-                var options = root.querySelector('[data-calendar-recurrence-options]');
-                var weekdays = root.querySelector('[data-calendar-weekdays]');
-                if (options && frequency) options.hidden = frequency.value === 'none';
-                if (weekdays && frequency) weekdays.hidden = frequency.value !== 'weekly';
+                if (!frequency) return;
+                var active = frequency.value !== 'none';
+                var weekly = frequency.value === 'weekly';
+                var options = eventForm.querySelector('[data-calendar-recurrence-options]');
+                var weekdays = eventForm.querySelector('[data-calendar-weekdays]');
+                if (options) {
+                    options.hidden = !active;
+                    options.querySelectorAll('input').forEach(function (field) {
+                        field.disabled = !active || (field.type === 'checkbox' && !weekly);
+                    });
+                }
+                if (weekdays) weekdays.hidden = !weekly;
+                if (until && count) {
+                    until.setCustomValidity(!active ? '' : until.value && count.value
+                        ? 'Elige una fecha límite o un número de repeticiones. Deja el otro campo vacío.'
+                        : until.value && starts && until.value < starts.value.slice(0, 10)
+                            ? 'La fecha límite no puede ser anterior al inicio.' : '');
+                }
+                var unit = {daily:'días',weekly:'semanas',monthly:'meses',yearly:'años'}[frequency.value];
+                if (unit && interval && interval.labels.length) interval.labels[0].textContent = 'Intervalo en ' + unit;
+                var summary = eventForm.querySelector('.calendarAdmin-recurrencePanel summary small');
+                announce(summary, active ? 'Frecuencia ' + frequency.selectedOptions[0].textContent.toLowerCase()
+                    : 'Evento puntual. Abre esta opción si se repite.');
             }
-            if (frequency) frequency.addEventListener('change', recurrenceVisibility, {signal: runtime.signal});
+            if (frequency) frequency.addEventListener('change', recurrenceVisibility, {signal:runtime.signal});
+            [until, count, starts].forEach(function (field) {
+                if (field) field.addEventListener('input', recurrenceVisibility, {signal: runtime.signal});
+            });
             recurrenceVisibility();
+
+            var panels = Array.from(eventForm.querySelectorAll('[data-calendar-locale-panel]'));
+            function contentSummary() {
+                var hasTitle = panels.some(function (panel) {
+                    return panel.querySelector('input[name$="[title]"]').value.trim() !== '';
+                });
+                panels.forEach(function (panel, index) {
+                    var title = panel.querySelector('input[name$="[title]"]');
+                    var hasCopy = panel.querySelector('textarea').value.trim() ||
+                        panel.querySelector('input[name$="[slug]"]').value.trim();
+                    var empty = !title.value.trim();
+                    title.setCustomValidity(empty && (hasCopy || (!hasTitle && index === 0))
+                        ? 'Escribe un título para este idioma o deja la traducción en blanco. Hace falta un título en al menos un idioma.' : '');
+                    announce(panel.querySelector('summary small'), !empty ? title.value.trim()
+                        : hasCopy ? 'Falta el título' : 'Sin contenido todavía');
+                });
+            }
+            panels.forEach(function (panel) { panel.addEventListener('input', contentSummary, {signal:runtime.signal}); });
+            contentSummary();
+            var clearCover = eventForm.querySelector('[data-calendar-media-clear]');
+            var cover = eventForm.elements.namedItem('featured_media_id');
+            function updateCoverAction() { if (clearCover && cover) clearCover.hidden = !cover.value; }
+            if (cover) cover.addEventListener('change', updateCoverAction, {signal:runtime.signal});
+            updateCoverAction();
 
             var timezone = eventForm.elements.namedItem('timezone');
             if (timezone && timezone.value === '') {
@@ -242,8 +424,11 @@
                 }
                 status.setAttribute('role', 'status');
                 announce(status, 'Guardando evento…');
+                announce(eventForm.querySelector('[data-calendar-dirty-status]'), 'Guardando evento…');
                 eventForm.querySelectorAll('[aria-invalid="true"]').forEach(function (input) { input.removeAttribute('aria-invalid'); });
                 var data = new FormData(eventForm);
+                var editor = eventForm.querySelector(':scope > fieldset');
+                if (editor) editor.inert = true;
                 if (event.submitter && event.submitter.name) data.append(event.submitter.name, event.submitter.value);
                 var buttons = Array.from(eventForm.querySelectorAll('button[type="submit"], input[type="submit"]'));
                 var wasDisabled = buttons.map(function (button) { return button.disabled; });
@@ -257,6 +442,7 @@
                         headers: {'Accept': 'application/json', 'X-LiquidStack-Calendar': 'async'},
                         body: new URLSearchParams(data), signal: controller.signal
                     });
+                    if (editor) editor.inert = false;
                     if (response.status === 401 || response.status === 403 || response.redirected) {
                         status.setAttribute('role', 'alert');
                         announce(status, 'Revisa tu sesión y permisos. Conservamos los datos en esta pestaña; no se ha confirmado el guardado.');
@@ -268,7 +454,9 @@
                         status.setAttribute('role', 'alert');
                         announce(status, typeof payload.message === 'string' ? payload.message : 'No se pudo guardar. Conservamos los datos; revisa los campos.');
                         markFieldErrors(eventForm, payload.field_errors, status);
-                        status.focus(); return;
+                        var invalid = eventForm.querySelector('[aria-invalid="true"]:not([hidden]):not([type=hidden])');
+                        (invalid || status).focus();
+                        return;
                     }
                     var redirect = sameOriginUrl(payload.redirect_url);
                     var expected = endpoint.pathname.replace(/\/events\/save$/, '/events/edit');
@@ -284,7 +472,9 @@
                 } finally {
                     window.clearTimeout(timeout);
                     requests.delete(controller);
+                    if (editor) editor.inert = false;
                     submitting = false;
+                    if (!allowNavigation) announce(eventForm.querySelector('[data-calendar-dirty-status]'), 'Cambios sin guardar');
                     eventForm.removeAttribute('aria-busy');
                     buttons.forEach(function (button, index) { button.disabled = wasDisabled[index]; });
                 }

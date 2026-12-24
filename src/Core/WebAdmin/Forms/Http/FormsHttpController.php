@@ -48,7 +48,7 @@ final class FormsHttpController
     public function preview(Request $request): Response
     {
         $c=$this->context($request,true,true);if($c instanceof Response)return $c;
-        try{$data=$this->runtime->service->validate($this->key($request),$this->decode($request->form('definition')));$today=(string)$request->form('today');$clock=DateTimeImmutable::createFromFormat('!Y-m-d',$today,new DateTimeZone($data['timezone']));if($clock===false||$clock->format('Y-m-d')!==$today)throw new FormsException('forms.validation',['today'=>'invalid']);$values=$this->decode($request->form('values'));$definition=FormDefinition::fromArray($data);$locale=(string)($request->form('locale')??$this->runtime->locales[0]);$validation=FormValidator::validate($definition,$values,$locale,$clock);return $this->responses->json(200,['ok'=>true,'state'=>$validation['evaluation'],'input_errors'=>$validation['errors'],'definition'=>$definition->project($clock)]);}catch(FormsException $e){return $this->failure($e);}catch(Throwable){return $this->responses->json(422,['ok'=>false,'message'=>'La definición o los datos de simulación no son válidos.']);}
+        try{$data=$this->runtime->service->validate($this->key($request),$this->decode($request->form('definition')));$today=(string)$request->form('today');$clock=DateTimeImmutable::createFromFormat('!Y-m-d',$today,new DateTimeZone($data['timezone']));if($clock===false||$clock->format('Y-m-d')!==$today)throw new FormsException('forms.validation',['today'=>'invalid']);$values=$this->decode($request->form('values'));$definition=$this->runtime->service->effective(FormDefinition::fromArray($data));$locale=(string)($request->form('locale')??$this->runtime->locales[0]);$validation=FormValidator::validate($definition,$values,$locale,$clock);return $this->responses->json(200,['ok'=>true,'state'=>$validation['evaluation'],'input_errors'=>$validation['errors'],'definition'=>$definition->project($clock)]);}catch(FormsException $e){return $this->failure($e);}catch(Throwable){return $this->responses->json(422,['ok'=>false,'message'=>'La definición o los datos de simulación no son válidos.']);}
     }
     public function export(Request $request): Response
     {
@@ -60,21 +60,21 @@ final class FormsHttpController
         $c=$this->context($request,true);if($c instanceof Response)return $c;
         if(!$this->can($c,'publish'))return $this->responses->json(403,['ok'=>false,'message'=>'Necesitas permiso de publicación.']);
         if($request->method()==='HEAD')return $this->responses->html(200,'');
-        try{$r=$this->record($this->key($request))??throw new FormsException('forms.not_found');$d=$r['published']??$r['draft'];$locale=(string)$request->query('locale');if(!in_array($locale,$d['locales'],true))throw new FormsException('forms.validation');$editable=!$r['dirty']&&($r['owner']==='admin'||$this->runtime->allowFileWrites&&in_array($request->clientIp(),['127.0.0.1','::1'],true));return $this->responses->json(200,['ok'=>true,'csrf'=>$c['csrf'],'owner'=>$r['owner'],'editable'=>$editable,'revision'=>$d['revision'],'hash'=>FormDefinition::fromArray($d)->hash(),'published'=>$r['published']!==null,'pending_draft'=>$r['dirty']]);}catch(FormsException $e){return $this->failure($e);}catch(Throwable){return $this->unavailable();}
+        try{$r=$this->record($this->key($request))??throw new FormsException('forms.not_found');$d=$r['published']??$r['draft'];$locale=(string)$request->query('locale');if(!in_array($locale,$d['locales'],true))throw new FormsException('forms.validation');$editable=!$r['dirty']&&($r['owner']==='admin'||$this->runtime->allowFileWrites&&in_array($request->clientIp(),['127.0.0.1','::1'],true));return $this->responses->json(200,['ok'=>true,'csrf'=>$c['csrf'],'owner'=>$r['owner'],'editable'=>$editable,'revision'=>$d['revision'],'hash'=>$this->runtime->service->effective(FormDefinition::fromArray($d))->hash(),'published'=>$r['published']!==null,'pending_draft'=>$r['dirty']]);}catch(FormsException $e){return $this->failure($e);}catch(Throwable){return $this->unavailable();}
     }
     public function inline(Request $request): Response
     {
         return $this->mutation($request,function(array $c)use($request):array{
             $key=$this->key($request);$r=$this->record($key)??throw new FormsException('forms.not_found');$locale=(string)$request->form('locale');$path=(string)$request->form('path');$value=(string)$request->form('value');
-            if($r['owner']==='admin'){$revision=$request->form('expected_revision');if(!is_string($revision)||preg_match('/\A[1-9][0-9]{0,8}\z/',$revision)!==1)throw new FormsException('forms.validation');$saved=$this->runtime->service->inline($key,$locale,$path,$value,(int)$revision,$c['session'],$c['csrf']);return ['ok'=>true,'owner'=>'admin','revision'=>$saved['published_revision'],'hash'=>FormDefinition::fromArray($saved['published'])->hash(),'value'=>$value];}
+            if($r['owner']==='admin'){$revision=$request->form('expected_revision');if(!is_string($revision)||preg_match('/\A[1-9][0-9]{0,8}\z/',$revision)!==1)throw new FormsException('forms.validation');$saved=$this->runtime->service->inline($key,$locale,$path,$value,(int)$revision,$c['session'],$c['csrf']);return ['ok'=>true,'owner'=>'admin','revision'=>$saved['published_revision'],'hash'=>$this->runtime->service->effective(FormDefinition::fromArray($saved['published']))->hash(),'value'=>$value];}
             if(!$this->runtime->allowFileWrites||!in_array($request->clientIp(),['127.0.0.1','::1'],true))throw new FormsException('forms.unauthorized');
-            $hash=(string)$request->form('expected_hash');if(preg_match('/\A[0-9a-f]{64}\z/',$hash)!==1)throw new FormsException('forms.validation');$d=$this->runtime->service->fileInline(fn():FormDefinition=>$this->runtime->files->saveCopy($key,$locale,$path,$value,$hash),$c['session'],$c['csrf']);return ['ok'=>true,'owner'=>'code','revision'=>$d->revision(),'hash'=>$d->hash(),'value'=>$value];
+            $hash=(string)$request->form('expected_hash');if(preg_match('/\A[0-9a-f]{64}\z/',$hash)!==1)throw new FormsException('forms.validation');$d=$this->runtime->service->fileInline(fn():FormDefinition=>$this->runtime->service->inlineSource($this->runtime->files)->saveCopy($key,$locale,$path,$value,$hash),$c['session'],$c['csrf']);return ['ok'=>true,'owner'=>'code','revision'=>$d->revision(),'hash'=>$d->hash(),'value'=>$value];
         });
     }
     private function mutation(Request $request,callable $operation,bool $redirect=false): Response
     {
         $c=$this->context($request,true,true);if($c instanceof Response)return $c;
-        try{$data=$operation($c);return $redirect&&$request->header('X-LiquidStack-Forms')!=='async'?$this->responses->redirect($data['edit_url']):$this->responses->json(200,$data);}catch(FormsException $e){return $this->failure($e);}catch(\App\Core\Forms\FormDefinitionException $e){return $this->failure(new FormsException(str_contains($e->issueCode(),'conflict')?'forms.conflict':'forms.validation'));}catch(Throwable){return $this->unavailable();}
+        try{$data=$operation($c);return $redirect&&$request->header('X-LiquidStack-Forms')!=='async'?$this->responses->redirect($data['edit_url']):$this->responses->json(200,$data);}catch(FormsException $e){return $this->failure($e);}catch(\App\Core\Forms\FormDefinitionException $e){return $this->failure(new FormsException($e->issueCode()==='forms.rates_conflict'?'forms.rates_conflict':(str_contains($e->issueCode(),'conflict')?'forms.conflict':'forms.validation')));}catch(Throwable){return $this->unavailable();}
     }
     private function context(Request $request,bool $manage=false,bool $mutation=false): array|Response
     {
@@ -98,6 +98,12 @@ final class FormsHttpController
     private function unavailable(): Response { return $this->responses->json(503,['ok'=>false,'message'=>'El gestor de formularios no está disponible temporalmente.']); }
     private function failure(FormsException $error): Response
     {
+        if ($error->errorCode() === 'forms.rates_conflict') {
+            return $this->responses->json(409, [
+                'ok' => false,
+                'message' => 'Hay importes vinculados a Tarifas. Conserva los importes originales o revisa la tarifa antes de publicar.',
+            ]);
+        }
         [$status,$message]=match($error->errorCode()){'forms.validation'=>[422,'Revisa la definición y los campos indicados. Tus cambios se conservan.'],'forms.conflict'=>[409,'La versión ha cambiado. Conserva tus cambios y recarga antes de guardar.'],'forms.pending_draft'=>[409,'Hay un borrador pendiente. Publícalo o revísalo en Administración antes de editar en línea.'],'forms.adopt_required'=>[409,'Adopta explícitamente este formulario de archivo antes de gestionar su estructura desde Administración.'],'forms.unauthorized'=>[403,'No tienes permiso para guardar estos cambios.'],'forms.not_found'=>[404,'El formulario ya no está disponible.'],default=>[503,'No se han confirmado los cambios. Inténtalo de nuevo.']};return $this->responses->json($status,['ok'=>false,'message'=>$message,'field_errors'=>$error->fieldErrors()]);
     }
 }

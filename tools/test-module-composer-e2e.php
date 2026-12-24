@@ -284,6 +284,8 @@ try {
         'webadmin.js',
         'webadmin-media-picker.css',
         'webadmin-media-picker.js',
+        'webadmin-rates.css',
+        'webadmin-rates.js',
     ] as $asset) {
         if (!is_file(
             $temporaryRoot . '/public/assets/modules/webadmin/' . $asset
@@ -523,6 +525,10 @@ try {
             => 'public/assets/modules/webadmin/webadmin-media-picker.css',
         'modules/webadmin/published/assets/webadmin-media-picker.js'
             => 'public/assets/modules/webadmin/webadmin-media-picker.js',
+        'modules/webadmin/published/assets/webadmin-rates.css'
+            => 'public/assets/modules/webadmin/webadmin-rates.css',
+        'modules/webadmin/published/assets/webadmin-rates.js'
+            => 'public/assets/modules/webadmin/webadmin-rates.js',
         'modules/blog/published/assets/blog-admin.css'
             => 'public/assets/modules/blog/blog-admin.css',
         'modules/blog/published/assets/blog-editor.js'

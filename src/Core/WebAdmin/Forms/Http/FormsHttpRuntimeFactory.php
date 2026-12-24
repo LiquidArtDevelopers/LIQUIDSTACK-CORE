@@ -19,6 +19,8 @@ use App\Core\WebAdmin\Forms\FormsService;
 use App\Core\WebAdmin\Forms\PdoFormsRepository;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\Rates\PublishedRates;
+use App\Core\WebAdmin\Rates\RateStore;
 use App\Core\WebAdmin\Security\ExceptionTraceGuard;
 use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\SecurityKey;
@@ -45,7 +47,8 @@ final class FormsHttpRuntimeFactory implements FormsHttpRuntimeFactoryInterface
             $tables=WebAdminTableNames::fromPdo($pdo,$config->tablePrefix());$clock=new SystemClock();$hasher=PasswordHasher::productive();$uuids=new RandomUuidV4Generator();
             $authn=new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($pdo,$tables),$config,$key,$clock,$uuids,$hasher);$authz=new WebAdminAuthorizationService($pdo,$tables,$clock,passwordHasher:$hasher);$repo=new PdoFormsRepository($pdo,$tables);
             $locales=$context->languages()?:['es'];$actions=self::actionIds($context->projectRoot());
-            $service=new FormsService($repo,new WebAdminMutationActorGate($pdo,$tables,$config,$key,$clock,passwordHasher:$hasher),$actions,$locales,$clock);
+            $rates = RateStore::enabled($context->projectRoot()) ? PublishedRates::forProject($context->projectRoot()) : null;
+            $service=new FormsService($repo,new WebAdminMutationActorGate($pdo,$tables,$config,$key,$clock,passwordHasher:$hasher),$actions,$locales,$clock,$rates);
             return new FormsHttpRuntime($config,$authn,$authz,$repo,$service,WebAdminNavigationCatalogFactory::fromRegistry($registry),$locales,$actions,new FileFormDefinitionProvider($context->projectRoot()),in_array($env['DEV_MODE']??null,['1',1,true],true));
         }catch(Throwable){throw new RuntimeException('webadmin.forms.runtime_unavailable');}
     }

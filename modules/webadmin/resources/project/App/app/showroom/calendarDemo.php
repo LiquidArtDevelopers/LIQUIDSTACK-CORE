@@ -35,6 +35,9 @@ function showroom_calendar_demo(string $locale, string $basePath, array $query, 
     ];
     $today = new DateTimeImmutable('today', new DateTimeZone($config->timezone()));
     $events = [];
+    // Only the translatable catalogue owns this demo. There are no Admin event IDs.
+    $bindings = [];
+    $prefix = 'sectionCalendarEvent01_86_';
     foreach (['a', 'b', 'c', 'd', 'e', 'f'] as $offset => $slug) {
         $day = $today->modify("+{$offset} days");
         $start = $offset === 0 ? $day : $day->setTime(10, 0);
@@ -44,6 +47,15 @@ function showroom_calendar_demo(string $locale, string $basePath, array $query, 
             2 => $start,
             default => $start->modify('+90 minutes'),
         };
+        $bindings[$slug] = [
+            'owner' => 'catalog',
+            'keys' => [
+                'title' => $prefix . $slug . '_title',
+                'description' => $prefix . $slug . '_body',
+                'venue_id' => $prefix . ($offset % 2 === 0 ? 'hall' : 'park'),
+                'organizer_id' => $prefix . 'organizer',
+            ],
+        ];
         $events[$slug] = [
             'status' => 'published',
             'slug' => $slug,
@@ -119,8 +131,17 @@ function showroom_calendar_demo(string $locale, string $basePath, array $query, 
     }
     $context = array_intersect_key($data, array_flip(['view', 'date', 'category']));
     $url = static fn(array $params): string => $index . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+    $bindCategories = static function (array $categories) use ($prefix): array {
+        foreach ($categories as $i => $category) {
+            $categories[$i]['name_copy'] = ['key' => $prefix . $category['slug']];
+        }
+        return $categories;
+    };
+    $data['categories'] = $bindCategories($data['categories']);
     $cards = [];
     foreach ($page->upcoming as $event) {
+        $event['inline'] = $bindings[$event['slug']];
+        $event['categories'] = $bindCategories($event['categories']);
         $event['url'] = $url($context + ['event' => $event['slug']]) . '#sectionCalendarEvent01-86';
         foreach ($event['categories'] as $position => $category) {
             $event['categories'][$position]['url'] = $url(['category' => $category['slug']] + $context) . $anchor;
@@ -130,6 +151,8 @@ function showroom_calendar_demo(string $locale, string $basePath, array $query, 
     foreach ($data['periods'] as &$period) {
         foreach ($period['days'] as &$day) {
             foreach ($day['events'] as &$event) {
+                $event['inline'] = $bindings[$event['slug']];
+                $event['categories'] = $bindCategories($event['categories']);
                 $event['url'] = $cards[$event['slug']]['url'];
             }
             unset($event);

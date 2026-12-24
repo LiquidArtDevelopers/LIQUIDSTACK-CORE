@@ -3,15 +3,19 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\Forms;
 
 use App\Core\Forms\FormDefinition;
+use App\Core\Forms\FormDefinitionException;
+use App\Core\Forms\EditableFormDefinitionProviderInterface;
 use App\Core\Forms\FormCopyPatch;
 use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
+use App\Core\WebAdmin\Rates\PublishedRates;
+use App\Core\WebAdmin\Rates\PricedForms;
 use App\Core\WebAdmin\Support\ClockInterface;
 use App\Core\WebAdmin\Support\SystemClock;
 use Throwable;
 
 final class FormsService
 {
-    public function __construct(private readonly PdoFormsRepository $repository, private readonly WebAdminMutationActorGate $gate, private readonly array $actions, private readonly array $locales, private readonly ClockInterface $clock=new SystemClock()) {}
+    public function __construct(private readonly PdoFormsRepository $repository, private readonly WebAdminMutationActorGate $gate, private readonly array $actions, private readonly array $locales, private readonly ClockInterface $clock=new SystemClock(), private readonly ?PublishedRates $rates = null) {}
     public function save(string $key,int $expected,array $definition,#[\SensitiveParameter]string $sid,#[\SensitiveParameter]string $csrf): array
     {
         return $this->repository->transaction(function()use($key,$expected,$definition,$sid,$csrf):array{
@@ -26,6 +30,13 @@ final class FormsService
             $old=$this->repository->record($key,true)??throw new FormsException('forms.not_found');
             if($old['lock_version']!==$expected)throw new FormsException('forms.conflict');
             if(!$old['dirty'])return $old;
+            if ($this->rates !== null) {
+                try {
+                    $this->rates->form(FormDefinition::fromArray($old['draft']));
+                } catch (Throwable) {
+                    throw new FormsException('forms.rates_conflict');
+                }
+            }
             return $this->repository->put($key,$expected,$this->validate($key,$old['draft']),true,$actor,$this->clock->now());
         });
     }
@@ -45,6 +56,13 @@ final class FormsService
             $old=$this->repository->record($key,true)??throw new FormsException('forms.not_found');
             if($old['published']===null||$old['published_revision']!==$revision)throw new FormsException('forms.conflict');
             if($old['dirty'])throw new FormsException('forms.pending_draft');
+            if ($this->rates !== null) {
+                try {
+                    $value = $this->rates->formCopy(FormDefinition::fromArray($old['published']), $locale, $path, $value);
+                } catch (Throwable) {
+                    throw new FormsException('forms.rates_conflict');
+                }
+            }
             $definition=self::patchCopy($old['published'],$locale,$path,$value);
             return $this->repository->put($key,$old['lock_version'],$this->validate($key,$definition),true,$actor,$this->clock->now());
         });
@@ -52,9 +70,45 @@ final class FormsService
     /** The code-owner writer is injected by the runtime, never selected by a request path. */
     public function fileInline(callable $writer,#[\SensitiveParameter]string $sid,#[\SensitiveParameter]string $csrf): FormDefinition
     {
-        return $this->repository->transaction(function()use($writer,$sid,$csrf):FormDefinition{
-            if($this->gate->authorizeAll($sid,$csrf,['webadmin.forms.view','webadmin.forms.manage','webadmin.forms.publish'])===null)throw new FormsException('forms.unauthorized');
-            return $writer();
+        return $this->withAuthorizedPublication(static function () use ($writer): FormDefinition {
+            try {
+                return $writer();
+            } catch (FormDefinitionException $error) {
+                throw new FormsException(match (true) {
+                    $error->issueCode() === 'forms.rates_conflict' => 'forms.rates_conflict',
+                    str_contains($error->issueCode(), 'conflict') => 'forms.conflict',
+                    default => 'forms.validation',
+                });
+            }
+        }, $sid, $csrf);
+    }
+
+    /** The public preview and inline hashes must match the amounts a visitor sees. */
+    public function effective(FormDefinition $source): FormDefinition
+    {
+        try {
+            return $this->rates?->form($source) ?? $source;
+        } catch (Throwable) {
+            throw new FormsException('forms.rates_conflict');
+        }
+    }
+
+    public function inlineSource(EditableFormDefinitionProviderInterface $source): EditableFormDefinitionProviderInterface
+    {
+        return $this->rates === null ? $source : new PricedForms($source, $this->rates);
+    }
+
+    /** Revalidate the native actor and every publishing capability under the session lock. */
+    public function withAuthorizedPublication(callable $writer, #[\SensitiveParameter] string $sid, #[\SensitiveParameter] string $csrf): mixed
+    {
+        return $this->repository->transaction(function () use ($writer, $sid, $csrf): mixed {
+            $actor = $this->gate->authorizeAll($sid, $csrf, [
+                'webadmin.forms.view', 'webadmin.forms.manage', 'webadmin.forms.publish',
+            ]);
+            if ($actor === null) {
+                throw new FormsException('forms.unauthorized');
+            }
+            return $writer($actor);
         });
     }
     public function validate(string $key,array $definition): array

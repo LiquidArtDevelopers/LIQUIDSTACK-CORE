@@ -13,5 +13,27 @@ function controller_sectionCalendarEvent01(int $i=0,array $params=[]):string
     $map='';$mapUrl=liquidstack_calendar_url($event['map_url']??null);if($mapUrl!==''&&str_starts_with($mapUrl,'https://'))$map='<p><a href="'.$e($mapUrl).'">'.$e($event['venue_label']??$labels['venue']??'').'</a></p>';
     $back=liquidstack_calendar_url($params['index_url']??null);if($back!=='')$map.='<p class="calendarBack"><a href="'.$e($back).'">'.$e($labels['back']??'').'</a></p>';
     $id='sectionCalendarEvent01-'.sprintf('%02d',max(0,$i));
-    return render('App/templates/_sectionCalendarEvent01.html',['{id}'=>$id,'{inline}'=>liquidstack_calendar_inline_root($event['inline']??null),'{description-inline}'=>liquidstack_calendar_inline_field($event['inline']??null,'description'),'{series-notice}'=>!empty($event['series_notice'])?'<p>'.$e($event['series_notice']).'</p>':'','{heading}'=>'<h'.$level.' id="'.$id.'-heading"'.liquidstack_calendar_inline_field($event['inline']??null,'properties').'>'.$e($labels['details']??'').'</h'.$level.'>','{cancelled}'=>!empty($event['cancelled_label'])?'<p class="calendarCancelled">'.$e($event['cancelled_label']).'</p>':'','{categories}'=>liquidstack_calendar_badges($event['categories']??[],true),'{description}'=>$description,'{details}'=>$rows,'{map}'=>$map]);
+    $inline = $event['inline'] ?? null;
+    $details = (string) ($labels['details'] ?? '');
+    $heading = $e($details);
+    $title = $event['title'] ?? '';
+    // A catalogue heading may include a non-editable resource prefix.
+    if (($inline['owner'] ?? '') === 'catalog' && is_string($title)
+        && $title !== '' && str_ends_with($details, $title)) {
+        $heading = $e(substr($details, 0, -strlen($title)))
+            . '<span' . liquidstack_calendar_inline_field($inline, 'title') . '>' . $e($title) . '</span>';
+    }
+    return render('App/templates/_sectionCalendarEvent01.html', [
+        '{id}' => $id,
+        '{inline}' => liquidstack_calendar_inline_root($inline),
+        '{description-inline}' => liquidstack_calendar_inline_field($inline, 'description'),
+        '{series-notice}' => !empty($event['series_notice']) ? '<p>' . $e($event['series_notice']) . '</p>' : '',
+        '{heading}' => '<h' . $level . ' id="' . $id . '-heading"' . liquidstack_calendar_inline_field($inline, 'properties')
+            . '>' . $heading . '</h' . $level . '>',
+        '{cancelled}' => !empty($event['cancelled_label']) ? '<p class="calendarCancelled">' . $e($event['cancelled_label']) . '</p>' : '',
+        '{categories}' => liquidstack_calendar_badges($event['categories'] ?? [], true),
+        '{description}' => $description,
+        '{details}' => $rows,
+        '{map}' => $map,
+    ]);
 }

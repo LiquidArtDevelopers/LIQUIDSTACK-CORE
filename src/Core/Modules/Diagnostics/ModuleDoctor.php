@@ -90,7 +90,7 @@ final class ModuleDoctor
                     )
             );
 
-            $registry = ModuleRegistry::fromSelection($selection);
+            $registry = ModuleRegistry::fromSelection($selection, $projectRoot);
             $migrationProvidersValid = true;
             $allProvidersValid = true;
 
@@ -405,7 +405,7 @@ final class ModuleDoctor
         }
 
         try {
-            $registry = ModuleRegistry::fromSelection($selection);
+            $registry = ModuleRegistry::fromSelection($selection, $projectRoot);
             $providerCounts['migrations'] = count(
                 $registry->providers('migrations')
             );

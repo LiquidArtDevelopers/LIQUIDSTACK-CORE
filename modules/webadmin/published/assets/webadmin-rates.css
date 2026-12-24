@@ -1,0 +1,69 @@
+/* WebAdmin owns the layout and colour palette. Keep all styles scoped to the feature. */
+.rateAdmin { max-width: 76rem; margin-inline: auto; overflow-wrap: anywhere; }
+.rateAdmin [hidden], .rateAdmin :is(p, [data-rates-message]):empty { display: none; }
+.rateAdmin :is(h1,h2,p,ul) { margin: 0; }
+.rateAdmin h1 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.24; letter-spacing: -.03em; margin-block: .25rem .4rem; }
+.rateAdmin h2 { font-size: 1.15rem; line-height: 1.35; margin-block: 1.55rem .85rem; }
+.rateAdmin :is(p,summary) { line-height: 1.55; }
+.rateAdmin :is(a,button,input,summary):focus-visible { outline: solid 3px var(--ls-webadmin-focus); outline-offset: 3px; }
+.rateAdmin-header, .rateAdmin form > .rateAdmin-actions, .rateAdmin-confirm { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.rateAdmin-header { justify-content: space-between; margin-block: .9rem 1rem; }
+.rateAdmin-header p, .rateAdmin-help, .rateAdmin-row p, .rateAdmin-grid span { color: #53647b; font-size: .9rem; }
+.rateAdmin .rateAdmin-kicker { font-weight: 720; font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ls-webadmin-accent); }
+.rateAdmin-header label { display: grid; gap: .3rem; min-width: 0; font-size: .91rem; font-weight: 650; }
+.rateAdmin input { font: inherit; font-weight: 500; width: 100%; min-width: 0; max-width: 100%; min-height: 2.85rem; border: 1px solid #8797af; color: var(--ls-webadmin-text); background: white; border-radius: .6rem; padding: .65rem .8rem; }
+.rateAdmin input::placeholder { opacity: 1; color: #52627b; }
+.rateAdmin input[aria-invalid="true"] { border-color: var(--ls-webadmin-danger); }
+.rateAdmin-grid, .rateAdmin-rows { list-style: none; padding: 0; display: grid; gap: .7rem; }
+.rateAdmin-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.rateAdmin-grid a, .rateAdmin-row, .rateAdmin-actions, .rateAdmin-history { background: white; border: 1px solid var(--ls-webadmin-border); border-radius: .85rem; padding: 1rem; box-shadow: var(--ls-webadmin-card-shadow); }
+.rateAdmin-grid a { display: flex; flex-direction: column; justify-content: space-between; gap: .8rem; line-height: 1.35; height: 100%; color: var(--ls-webadmin-text); text-decoration: none; }
+.rateAdmin-grid a:hover { border-color: var(--ls-webadmin-accent); color: var(--ls-webadmin-accent-hover); }
+.rateAdmin-grid span::after { content: '→'; float: right; color: var(--ls-webadmin-accent); font-weight: 700; }
+.rateAdmin a.rateAdmin-back, .rateAdmin button.rateAdmin-link { color: var(--ls-webadmin-accent-hover); font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.rateAdmin .rateAdmin-rows { gap: .5rem; margin-top: 1rem; }
+.rateAdmin-row { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem minmax(7rem, auto); align-items: center; gap: .75rem; }
+.rateAdmin-row.is-changed { background: #f0f6ff; border-color: var(--ls-webadmin-accent); }
+.rateAdmin-row label { display: block; font-size: .99rem; font-weight: 700; line-height: 1.4; }
+.rateAdmin-money { position: relative; }
+.rateAdmin-money input { font-size: 1rem; font-variant-numeric: tabular-nums; padding-right: 2rem; text-align: right; scroll-margin-block: 8rem; }
+.rateAdmin-money span { position: absolute; right: .8rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: #485c79; }
+.rateAdmin-options { display: grid; justify-items: start; }
+.rateAdmin button { border: 0; font: inherit; min-height: 2.75rem; font-weight: 650; padding: .55rem .9rem; border-radius: .55rem; cursor: pointer; }
+.rateAdmin button.rateAdmin-link { background: transparent; padding-inline: .25rem; font-size: .94rem; }
+.rateAdmin button.rateAdmin-primary { background: var(--ls-webadmin-accent); color: #fff; }
+.rateAdmin button:enabled:hover { background: var(--ls-webadmin-accent-hover); color: #fff; }
+.rateAdmin button:disabled { opacity: .63; cursor: default; }
+.rateAdmin-actions { position: sticky; bottom: .45rem; z-index: 1; margin-block: 1rem; box-shadow: 0 2px 18px #18223518; }
+.rateAdmin .rateAdmin-actions [data-rate-count] { padding: 0; color: var(--ls-webadmin-text); margin-right: auto; font-size: .93rem; font-weight: 600; }
+.rateAdmin .rateAdmin-warning { color: #952c17; font-weight: 600; }
+.rateAdmin .rateAdmin-notice, .rateAdmin [data-rates-message] { padding: .9rem; border-radius: .65rem; margin-block: .75rem; color: #853b0d; background: #fff5df; }
+.rateAdmin [data-rates-message] { background: #e0f6eb; color: #075332; }
+.rateAdmin dialog { width: min(90vw, 36rem); max-height: 84dvh; padding: 1.2rem; color: inherit; border: 0; border-radius: 1rem; box-shadow: var(--ls-webadmin-shadow); }
+.rateAdmin dialog::backdrop { background: #14213c99; }
+.rateAdmin dialog h2 { margin-top: 0; }
+.rateAdmin dialog ul { list-style: none; padding: 0; margin-block: .8rem; }
+.rateAdmin dialog li { padding-block: .65rem; border-top: 1px solid var(--ls-webadmin-border); }
+.rateAdmin dialog li strong { display: block; }
+.rateAdmin-confirm { justify-content: flex-end; margin-top: 1rem; }
+.rateAdmin-history summary { cursor: pointer; font-weight: 650; padding-block: .55rem; }
+.rateAdmin-history details { margin-left: .5rem; font-size: .93rem; }
+.rateAdmin-history li { line-height: 1.55; }
+@media (max-width: 58rem) {
+    .rateAdmin-row { grid-template-columns: minmax(0, 1fr) auto; gap: .45rem .8rem; }
+    .rateAdmin-row > div:first-child { grid-column: 1 / -1; }
+    .rateAdmin-control { max-width: 10rem; min-width: 0; }
+    .rateAdmin-options { max-width: 8rem; }
+    .rateAdmin form > .rateAdmin-actions { gap: .35rem .7rem; padding: .6rem; }
+}
+@media (max-height: 36rem) {
+    .rateAdmin-actions { position: static; }
+}
+@media (max-width: 32rem) {
+    .rateAdmin-header label { width: 100%; }
+    .rateAdmin-actions span { width: 100%; }
+    .rateAdmin-actions { position: static; }
+    .rateAdmin-row { grid-template-columns: minmax(0, 1fr); }
+    .rateAdmin-options { display: flex; flex-wrap: wrap; max-width: none; gap: .75rem; }
+    .rateAdmin-control { max-width: none; }
+}

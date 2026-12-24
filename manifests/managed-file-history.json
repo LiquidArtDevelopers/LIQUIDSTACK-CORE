@@ -521,10 +521,12 @@
             "sha256:ecce48b5016f410d6774787080f2a587e93006ec1458a7a5a21fdecae7e1fea6"
         ],
         "modules/webadmin/published/assets/webadmin-calendar.css": [
+            "sha256:5a3edc524c14be8ab4e7685a6d9e28850e1ed9e633c65dd935f882b17abd0b68",
             "sha256:f8276ec4e009ae1fb3235375563c1b6668b11f73f4b4473e0696a3ee942b7bc4"
         ],
         "modules/webadmin/published/assets/webadmin-calendar.js": [
-            "sha256:2e536e40567d8a2118d8f5f08128e2e8bb3c623dc1655247f30762ef7f90bdbb"
+            "sha256:2e536e40567d8a2118d8f5f08128e2e8bb3c623dc1655247f30762ef7f90bdbb",
+            "sha256:8bbfc2630d41a3a16dff31b2ae1ca4f0da22876a96d4f81d6d68adf2051911f2"
         ],
         "modules/webadmin/published/assets/webadmin-dashboard.css": [
             "sha256:adc7bce9c14040ef967ec6cf4bcef57c4480513386b4aaa51ec9a6df0087f518"
@@ -536,6 +538,12 @@
         "modules/webadmin/published/assets/webadmin-media-picker.js": [
             "sha256:b8676fdc18e5ea52b0a8110bd18298721c193ddc3c26f43ab8e93e9f2799b59f",
             "sha256:d8961a8b81ebc7deb7687b40ddf389e98596eb09b1666bbf9ca5b997b4cc0568"
+        ],
+        "modules/webadmin/published/assets/webadmin-rates.css": [
+            "sha256:c87857dee02f5159a991eb4f4f4d59d2f51645b63b9b229a0e05100e17b37d23"
+        ],
+        "modules/webadmin/published/assets/webadmin-rates.js": [
+            "sha256:3ebce1863bc03eb92cd3855b98116ec2f41575d93dd2faa93fb57ccd0168ffb3"
         ],
         "modules/webadmin/published/assets/webadmin.css": [
             "sha256:1c6938f47c4236d7867ac1a164dc3fd127eed9592320b48fb2f401bf696c4656",
@@ -570,9 +578,11 @@
             "sha256:aff520244090b2c87104945144f5c312ef940019e0777a88255d347ea85d18b2"
         ],
         "modules/webadmin/resources/project/App/app/showroom/calendarDemo.php": [
+            "sha256:6a7f5fcd1188a90054502cb8582ca85cb07a8340c22d7b760ff8d6279db9fb18",
             "sha256:73d3082f052d291a900ffe5cd96167a625386d262219faa18e9332c86b1f1412"
         ],
         "modules/webadmin/resources/project/App/controllers/_calendarResources.php": [
+            "sha256:21a8d0955b65d13728451a2a92ff15c15816959f8134b66c7dc60dde4f1f3614",
             "sha256:855d0346dda789fda487428f94d574962387aa40503c7e870922a7baf480aafb",
             "sha256:f09991b2826c4fdb4a71543b255e116f111b60361f6bb3b2a8b97be380d14229"
         ],
@@ -587,11 +597,13 @@
         ],
         "modules/webadmin/resources/project/App/controllers/sectionCalendar01.php": [
             "sha256:263d3ec7c0cb293714b7ee71cbe297249ad23f10a2582b8105d35eeef8a889a2",
+            "sha256:7c5a683778730d40896d1668b26607ea8e151020745afe7ccfdab4ca7b1b2559",
             "sha256:a1e97e4d03e3fabbbe53b270d0f57b18fb367cd75ed2894a83b122577d206ca7"
         ],
         "modules/webadmin/resources/project/App/controllers/sectionCalendarEvent01.php": [
             "sha256:408d01a1186bdaa82c81362e1cb334f7202a0f712a110a609af64ac1ab77a4a5",
-            "sha256:eb7799e63d602b5af5f39b2530f9fe7f6fe41d4061cf1966967d942328adb54a"
+            "sha256:eb7799e63d602b5af5f39b2530f9fe7f6fe41d4061cf1966967d942328adb54a",
+            "sha256:fd7d935b7bda9639e2406e37feb273fc7938651ae5a6976d3416fff8228bca84"
         ],
         "modules/webadmin/resources/project/App/controllers/sectionCalendarSlider01.php": [
             "sha256:7cda28aa08c5d3acf8d872c4e1b47c52e5a8e3d729e8eeaa7c3890768408f1db"
@@ -1110,6 +1122,7 @@
         ],
         "resources/js/_inlineEditor.js": [
             "sha256:11967478cb1ca258ab035cc7fa758e1fb0227811cbf4c5f29e9f91e78d3fa5be",
+            "sha256:16e6e4d5ee1331be72449c2d0f7d90914bd5929863d1e362d5177278309a0254",
             "sha256:3282ede73706d83f408f79e69ff68f54a9e5c9f4b3df435b17f5230833731dab",
             "sha256:35ac78e47e60b58e6562187cf99565701fec74de92f9f81d122d24e50ff702d5",
             "sha256:6146336267239f730a9648837b0edf84444f15db017730ab514f7131e46b12a0",
@@ -1941,6 +1954,7 @@
         ],
         "stubs/App/app/updateLanguage.php": [
             "sha256:2e751bbc5dbeef195b4c98fd0d50049bcbe940323f0e4060a8c17f0087df59e5",
+            "sha256:42ad7a6bdb48c235845f6c0cf6f077edafde770359cf05214167bdccc6301585",
             "sha256:495051768629785667bb347274cec8467a3fec136b61504885ea43b54be0dfd8",
             "sha256:684b230275602c9ec5839c6257e734baad16ec498dd4371f5857a8d1bd1498ff",
             "sha256:9c10c12686e6cc57ae18fb093dca8514285ed8533ac75545143fc00923ffc611"
@@ -2531,7 +2545,6 @@
         ],
         "stubs/App/templates/_artForm01LegacyDetails.html": [
             "sha256:1a73db1d904085a1d0706a5b295237c6cddeac4dbc3613714d97647c8930ef33",
-            "sha256:64f68cdb7be4e6ecda2e53a409803516ba1dbe9dc4b413cd767175f69d797b50",
             "sha256:e9e93847a0066797a2d77ee18afa8fbc88107164248853529cff7c24cf9357b4"
         ],
         "stubs/App/templates/_artForm01LegacyForm.html": [

@@ -15,6 +15,12 @@ function liquidstack_calendar_inline_root(mixed $value): string
 }
 function liquidstack_calendar_inline_field(mixed $inline,string $field): string
 {
+    // Opt in explicitly. A malformed native event must never fall back to editable JSON.
+    if (is_array($inline) && ($inline['owner'] ?? '') === 'catalog' && !isset($inline['provider'])
+        && in_array($field, ['title', 'description', 'venue_id', 'organizer_id'], true)
+        && is_array($inline['keys'] ?? null)) {
+        return liquidstack_calendar_copy_binding(['key' => $inline['keys'][$field] ?? null]);
+    }
     if(!in_array($field,\App\Core\WebAdmin\Calendar\CalendarInlineCopyInput::FIELDS,true)||liquidstack_calendar_inline_root($inline)==='')return '';
     return ' data-inline-provider="calendar" data-calendar-copy-field="'.$field.'" data-lang="calendar_native_'.$field.'" data-lang-format="ssr"';
 }
@@ -36,8 +42,17 @@ function liquidstack_calendar_category_class(mixed $color): string
 }
 function liquidstack_calendar_badges(mixed $categories,bool $links=false): string
 {
-    if(!is_array($categories))return '';$html='';
-    foreach(array_slice($categories,0,20) as $category){if(!is_array($category)||!is_string($category['name']??null)||trim($category['name'])==='')continue;$url=$links?liquidstack_calendar_url($category['url']??null):'';$tag=$url===''?'span':'a';$html.='<'.$tag.' class="calendarCategory '.liquidstack_calendar_category_class($category['color']??null).'"'.($url!==''?' href="'.liquidstack_calendar_escape($url).'"':'').'>'.liquidstack_calendar_escape($category['name']).'</'.$tag.'>';}
+    if (!is_array($categories)) return '';
+    $html = '';
+    foreach (array_slice($categories, 0, 20) as $category) {
+        if (!is_array($category) || !is_string($category['name'] ?? null) || trim($category['name']) === '') continue;
+        $url = $links ? liquidstack_calendar_url($category['url'] ?? null) : '';
+        $tag = $url === '' ? 'span' : 'a';
+        $html .= '<' . $tag . ' class="calendarCategory ' . liquidstack_calendar_category_class($category['color'] ?? null) . '"'
+            . ($url !== '' ? ' href="' . liquidstack_calendar_escape($url) . '"' : '')
+            . liquidstack_calendar_copy_binding($category['name_copy'] ?? null)
+            . '>' . liquidstack_calendar_escape($category['name']) . '</' . $tag . '>';
+    }
     return $html;
 }
 function liquidstack_calendar_media(mixed $media,mixed $inline=null): string

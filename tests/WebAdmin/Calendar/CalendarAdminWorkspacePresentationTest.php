@@ -71,6 +71,31 @@ final class CalendarAdminWorkspacePresentationTest extends TestCase
         self::assertSame('Texto sencillo', $xpath->query('//textarea[@name="localizations[eu][description]"]')->item(0)->textContent);
     }
 
+    public function testSimpleDescriptionKeepsItsParagraphsAfterReopening(): void
+    {
+        $text = "A & B\nMás información\n\nÚltimo párrafo <3";
+        $stored = "<p>A &amp; B<br>\nMás información</p><p>Último párrafo &lt;3</p>";
+        $xpath = $this->event(['localizations'=>['es'=>['title'=>'Prueba','slug'=>'prueba','description'=>$stored]]]);
+        self::assertSame($text, $xpath->query('//textarea[@name="localizations[es][description]"]')->item(0)->textContent);
+        self::assertSame(1, $xpath->query('//select[@name="localizations[es][description_format]"]/option[@value="plain"][@selected]')->length);
+    }
+
+    public function testExceptionSummariesIdentifyTheDestinationAndAllowRestoreOnlyOnExistingEntries(): void
+    {
+        $xpath = $this->event(['lock_version'=>2, 'exceptions'=>[
+            ['occurrence_key'=>'2030-01-27T18:00', 'action'=>'move','starts_local'=>'2030-01-30T16:30','lock_version'=>1],
+            ['occurrence_key'=>'2030-01-28T18:00', 'action'=>'restore','lock_version'=>2],
+            ['occurrence_key'=>'2030-01-29T18:00', 'action'=>'cancel','lock_version'=>1],
+        ]]);
+        $rows = $xpath->query('//section[contains(@class,"calendarAdmin-exception")]/details/summary');
+        self::assertSame(3, $rows->length);
+        self::assertStringContainsString('30/01/2030 · 16:30', $rows->item(0)->textContent);
+        self::assertStringContainsString('restaurada', $rows->item(1)->textContent);
+        self::assertStringContainsString('Cancelación', $rows->item(2)->textContent);
+        self::assertSame(3, $xpath->query('//details//option[@value="restore"]')->length);
+        self::assertSame(0, $xpath->query('//section[contains(@class,"calendarAdmin-exception")]/form//option[@value="restore"]')->length);
+    }
+
     public function testPublishedEventWithoutPublicationPermissionRetainsItsReadOnlyGate(): void
     {
         $xpath = $this->event(['lock_version'=>4, 'status'=>'published', 'first_published_at'=>'2030-01-01T00:00:00Z',

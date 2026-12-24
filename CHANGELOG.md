@@ -4,6 +4,23 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.38.0] - 2026-12-24
+
+### Añadido
+
+- WebAdmin admite [grupos de tarifas](src/Core/WebAdmin/Rates/README.md) definidos por el proyecto. Incluye búsqueda, revisión de cambios y totales, protección ante ediciones simultáneas, historial y restitución del valor original. Se activa al declarar `App/config/webadmin-rates.php`.
+- Prueba reproducible del editor de Calendar en Chromium con cinco anchos, respuestas fallidas, validación y doble envío.
+
+### Corregido
+
+- Calendar permite elegir el último día incluido sin escribir horas, recupera los horarios al cambiar de modalidad y descarta controles de repetición inactivos. Identifica el destino de los traslados y las fechas restauradas. Las descripciones sencillas vuelven a abrirse en texto cuando se pueden convertir sin pérdida.
+- Los recursos de Calendar exponen al editor sus textos de demostración. La edición de contenido conserva los importes vinculados y orienta al gestor hacia Tarifas cuando corresponde. El apartado activo de WebAdmin y los avisos de procesamiento de imágenes dan más contexto.
+- El sincronizador respeta los recursos personalizados que comparten dependencias y reconoce el mismo recurso compartido de Windows aunque varíe la capitalización del servidor.
+
+### Actualización
+
+Actualizar `liquidstack/core` con Composer, sincronizar los archivos gestionados y recompilar el frontend. Esta versión no añade tablas ni exige Blog o Commerce. Los proyectos que activen tarifas deben integrar la lectura del catálogo en `/languages` como en BASE 1.6.0, y conservar `storage/webadmin/rates/` privado, persistente y respaldado en cada despliegue. Los precios publicados no viajan dentro del paquete.
+
 ## [1.37.0] - 2026-12-23
 
 ### Añadido

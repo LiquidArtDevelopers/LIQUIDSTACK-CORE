@@ -463,6 +463,18 @@ const ensureStyles = () => {
   document.head.appendChild(style);
 };
 
+const languageSaveMessage = async (response, fallback) => {
+  const body = (await response.text()).trim();
+  try {
+    const message = JSON.parse(body)?.message;
+    return typeof message === "string" && message.trim() ? message.trim() : fallback;
+  } catch {
+    // Older projects may return a plain-text validation message.
+    const type = response.headers.get("content-type")?.split(";")[0].trim();
+    return type === "text/plain" && body ? body : fallback;
+  }
+};
+
 const fetchJson = async (route, lang) => {
   if (!route || !lang) {
     return null;
@@ -2113,8 +2125,7 @@ export default function initInlineEditor({ providersOnly = false } = {}) {
     });
 
     if (!response.ok) {
-      const message = await response.text();
-      throw new Error(message || "No se pudo guardar la traducción");
+      throw new Error(await languageSaveMessage(response, "No se pudo guardar la traducción"));
     }
 
     const result = await response.json();
@@ -2151,8 +2162,7 @@ export default function initInlineEditor({ providersOnly = false } = {}) {
     });
 
     if (!response.ok) {
-      const message = await response.text();
-      throw new Error(message || "No se pudieron guardar los cambios");
+      throw new Error(await languageSaveMessage(response, "No se pudieron guardar los cambios"));
     }
 
     const result = await response.json();

@@ -61,6 +61,14 @@ final class FormsPublicHttpController
         } catch (\JsonException) {
             return $this->json(422, ['ok' => false, 'message' => 'Solicitud de edición no válida.']);
         } catch (FormDefinitionException $error) {
+            if ($error->issueCode() === 'forms.rates_conflict') {
+                return $this->json(409, [
+                    'ok' => false,
+                    'message' => ($data['locale'] ?? 'es') === 'eu'
+                        ? 'Zenbatekoa Tarifak atalean kudeatzen da. Testua editatzean, mantendu argitaratutako prezioa.'
+                        : 'El importe se gestiona desde Tarifas. Conserva el precio publicado al editar el texto.',
+                ]);
+            }
             $conflict = str_contains($error->issueCode(), 'conflict') || str_contains($error->issueCode(), 'expired');
             return $this->json($conflict ? 409 : 422, ['ok' => false, 'message' => $conflict
                 ? 'La versión o la sesión ha cambiado. Recarga y revisa antes de guardar.' : 'Revisa el texto y conserva sus marcadores de año.']);

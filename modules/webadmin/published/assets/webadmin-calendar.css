@@ -272,3 +272,19 @@
     .calendarAdmin .calendarAdmin-saveBar strong { font-size: .85rem; }
     .calendarAdmin .calendarAdmin-saveBar p { display: block; }
 }
+
+.calendarAdmin .calendarAdmin-exception > details > summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem 1rem;
+    cursor: pointer;
+    padding: .8rem 1rem;
+    background: var(--ls-webadmin-surface-subtle, #f8fafc);
+    border-radius: .65rem;
+}
+.calendarAdmin .calendarAdmin-exception > details > summary strong { display: block; }
+.calendarAdmin .calendarAdmin-exception > details > summary span:last-child { font-size: .85rem; text-decoration: underline; }
+.calendarAdmin .calendarAdmin-exception > details[open] > summary { margin-bottom: 1rem; }
+.calendarAdmin .calendarAdmin-locale > summary small { overflow-wrap: anywhere; }

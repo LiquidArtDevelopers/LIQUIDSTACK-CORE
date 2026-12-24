@@ -16,6 +16,8 @@ use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 use App\Core\WebAdmin\Forms\PdoFormsRepository;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
+use App\Core\WebAdmin\Rates\PricedForms;
+use App\Core\WebAdmin\Rates\RateStore;
 use RuntimeException;
 
 /** A file-only project does not load Admin, open SQL or require another module. */
@@ -63,7 +65,8 @@ final class FormsPublicBootstrap
         // Fail closed on SQL/schema failure. An adopted managed definition must
         // never revert silently to an obsolete copy on disk.
         if (!(new WebAdminFormsSchemaGate())->isReady($pdo, $registry, $scopes)) throw new RuntimeException('forms.schema_unavailable');
-        return new OwnedFormDefinitionProvider($files, new PdoFormsRepository($pdo, WebAdminTableNames::fromPdo($pdo, $config->tablePrefix())));
+        $source = new OwnedFormDefinitionProvider($files, new PdoFormsRepository($pdo, WebAdminTableNames::fromPdo($pdo, $config->tablePrefix())));
+        return RateStore::enabled($this->projectRoot) ? new PricedForms($source, $this->projectRoot) : $source;
     }
 
     private function configuration(string $name): array

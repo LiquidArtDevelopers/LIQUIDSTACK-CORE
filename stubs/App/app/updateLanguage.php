@@ -281,12 +281,26 @@ try {
     $respond(400, ['status' => 'error', 'message' => 'Invalid value for a typed language attribute.']);
 }
 
+$sourceUpdates = $updates;
+if (class_exists(\App\Core\WebAdmin\Rates\PublishedRates::class)) {
+    try {
+        $sourceUpdates = \App\Core\WebAdmin\Rates\PublishedRates::forProject(dirname(__DIR__, 2))
+            ->catalogUpdates($targetScope, $lang, $decodedJson, $updates);
+    } catch (Throwable) {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+        $respond(409, [
+            'status' => 'error',
+            'message' => 'La tarifa está gestionada desde Administración. Conserva los importes al editar el texto.',
+        ]);
+    }
+}
 $results = [];
-foreach ($updates as $updateKey => $normalizedValue) {
+foreach ($sourceUpdates as $updateKey => $normalizedValue) {
     $decodedJson[$updateKey] = $normalizedValue;
     $results[] = [
         'key'  => $updateKey,
-        'data' => $normalizedValue,
+        'data' => $updates[$updateKey],
     ];
 }
 

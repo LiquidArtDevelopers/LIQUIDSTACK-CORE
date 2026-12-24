@@ -44,6 +44,12 @@ final class WebAdminShellContextFactory
             }
         }
 
+        // Modules can supply either a registered URL path or a navigation suffix.
+        // Strip a complete admin prefix only, keeping similarly named routes intact.
+        if (str_starts_with($activePath, $this->basePath . '/')) {
+            $activePath = substr($activePath, strlen($this->basePath));
+        }
+
         return new WebAdminShellContext(
             basePath: $this->basePath,
             logoutCsrf: $csrfToken,

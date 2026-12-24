@@ -12,6 +12,24 @@ const fragment = (start, end) => {
     return source.slice(from, to);
 };
 
+test('language saves show a readable conflict and keep invalid server responses out of the editor', async () => {
+    const read = vm.runInNewContext(
+        fragment('const languageSaveMessage =', 'const fetchJson =') + '\nlanguageSaveMessage'
+    );
+    const message = 'La tarifa está gestionada desde Administración.';
+    const failed = (body, type = 'application/json; charset=utf-8') => ({
+        text: async () => body, headers: { get: () => type }
+    });
+    const fallback = 'No se pudo guardar';
+    assert.equal(await read(failed(JSON.stringify({ status: 'error', message })), fallback), message);
+    assert.equal(await read(failed('  Texto anterior  ', 'text/plain'), fallback), 'Texto anterior');
+    assert.equal(await read(failed('{"message":{}}'), fallback), fallback);
+    assert.equal(await read(failed('{"message":"   "}'), fallback), fallback);
+    assert.equal(await read(failed('<html>Error</html>', 'text/html'), fallback), fallback);
+    assert.equal(await read(failed('{"message":'), fallback), fallback);
+    assert.equal(source.match(/throw new Error\(await languageSaveMessage\(response,/g)?.length, 2);
+});
+
 // Exercise the real event handlers without exporting private code to the site.
 function editor(onSubmit) {
     const nodes = [];

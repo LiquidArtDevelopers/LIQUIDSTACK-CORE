@@ -219,6 +219,12 @@ final class EditorialShowroomContractTest extends TestCase
                     self::assertStringContainsString('class="' . $name, $html, $name);
                 }
                 self::assertStringContainsString($catalog->sectionCalendarEvent01_86_a_title->text, $html);
+                foreach (['a_title', 'a_body', 'workshop', 'walk', 'organizer', 'hall', 'park'] as $field) {
+                    self::assertStringContainsString('data-lang="sectionCalendarEvent01_86_' . $field . '"', $html);
+                }
+                self::assertStringNotContainsString('data-calendar-inline=', $html);
+                self::assertStringNotContainsString('data-inline-provider="calendar"', $html);
+                self::assertStringNotContainsString('data-lang="sectionCalendarEvent01_86_schedule"', $html);
             }
         } finally {
             $files->remove($project);

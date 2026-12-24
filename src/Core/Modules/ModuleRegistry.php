@@ -10,13 +10,14 @@ use RuntimeException;
 final class ModuleRegistry
 {
     private function __construct(
-        private readonly ModuleSelection $selection
+        private readonly ModuleSelection $selection,
+        private readonly ?string $projectRoot = null
     ) {
     }
 
-    public static function fromSelection(ModuleSelection $selection): self
+    public static function fromSelection(ModuleSelection $selection, ?string $projectRoot = null): self
     {
-        return new self($selection);
+        return new self($selection, $projectRoot);
     }
 
     public static function forProject(
@@ -29,7 +30,7 @@ final class ModuleRegistry
         return new self(ModuleSelection::fromComposerJson(
             $catalog,
             rtrim($projectRoot, '/\\') . '/composer.json'
-        ));
+        ), $projectRoot);
     }
 
     public function selection(): ModuleSelection
@@ -74,6 +75,10 @@ final class ModuleRegistry
                     ));
                 }
 
+                if (is_subclass_of($className, ModuleProjectProviderInterface::class)
+                    && ($this->projectRoot === null || !$className::availableIn($this->projectRoot))) {
+                    continue;
+                }
                 $providers[] = [
                     'module' => $definition->id(),
                     'class' => $className,

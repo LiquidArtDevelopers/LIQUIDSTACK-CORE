@@ -11,6 +11,7 @@ use App\Core\Routing\ModuleRouteDispatcher;
 use App\Core\Routing\ShowroomCategoryRoute;
 use App\Core\Routing\UrlResolver;
 use App\Core\Support\Paths;
+use App\Core\WebAdmin\Rates\PublishedRates;
 use RuntimeException;
 
 class Application
@@ -527,7 +528,7 @@ class Application
         $decoded = json_decode($contents);
 
         return is_object($decoded)
-            ? get_object_vars($decoded)
+            ? get_object_vars(PublishedRates::catalog($this->projectRoot, $catalog, $lang, $decoded))
             : [];
     }
 

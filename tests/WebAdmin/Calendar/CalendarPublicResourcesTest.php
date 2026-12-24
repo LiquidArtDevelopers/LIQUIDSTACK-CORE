@@ -107,6 +107,54 @@ final class CalendarPublicResourcesTest extends TestCase
         self::assertSame(1,$xpath->query('//p[@data-calendar-copy-field="venue_id"]')->length);
         self::assertStringNotContainsString('data-lang="calendar_native_featured_media_id"',$html);
     }
+    public function testCategoryOptionCopyCanBeOpenedFromItsLabelOnlyInDevelopment(): void
+    {
+        $data = $this->page()->data;
+        $data['collection'] = [
+            'key' => 'sports',
+            'endpoint' => '/calendar/collection/sports/',
+            'show_category_filter' => true,
+            'copy' => ['all' => ['key' => 'sectionCalendar01_80_all']],
+        ];
+        $had = array_key_exists('DEV_MODE', $_ENV);
+        $before = $_ENV['DEV_MODE'] ?? null;
+        try {
+            foreach ([false, true] as $dev) {
+                $_ENV['DEV_MODE'] = $dev ? '1' : '0';
+                $html = controller('sectionCalendar01', 80, ['calendar' => $data]);
+                $xpath = $this->xpath($html);
+                self::assertSame($dev ? 1 : 0, $xpath->query(
+                    '//form[@data-inline-group][label][select/option[@data-lang="sectionCalendar01_80_all"]]'
+                )->length);
+                self::assertSame(1, $xpath->query('//option[@data-lang]')->length);
+            }
+            $data['collection']['show_category_filter'] = false;
+            self::assertSame(0, $this->xpath(controller('sectionCalendar01', 80, ['calendar' => $data]))
+                ->query('//form[@data-inline-group]')->length);
+        } finally {
+            if ($had) $_ENV['DEV_MODE'] = $before;
+            else unset($_ENV['DEV_MODE']);
+        }
+    }
+
+    public function testCalendarCatalogueCannotEditDerivedFieldsOrFallbackFromAdmin(): void
+    {
+        require_once $this->project . '/App/controllers/_calendarResources.php';
+        $copy = ['owner' => 'catalog', 'keys' => [
+            'title' => 'sectionCalendarEvent01_86_a_title',
+            'description' => 'invalid key',
+            'schedule' => 'do_not_bind',
+            'url' => 'do_not_bind',
+            'featured_media_id' => 'do_not_bind',
+        ]];
+        self::assertStringContainsString('data-lang="sectionCalendarEvent01_86_a_title"', liquidstack_calendar_inline_field($copy, 'title'));
+        foreach (['description', 'schedule', 'url', 'featured_media_id'] as $field) {
+            self::assertSame('', liquidstack_calendar_inline_field($copy, $field));
+        }
+        self::assertSame('', liquidstack_calendar_inline_field($copy + ['provider' => 'calendar'], 'title'));
+        self::assertSame('', liquidstack_calendar_inline_field(['owner' => 'admin'] + $copy, 'title'));
+    }
+
     public function testCollectionHeadingCanReachAnEmptyEditorialIntroductionOnlyInDeveloperMode():void
     {
         $data=$this->page()->data;$data['intro']='';

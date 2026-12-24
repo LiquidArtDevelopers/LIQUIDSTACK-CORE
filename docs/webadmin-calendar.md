@@ -26,6 +26,12 @@ original, incluidos enlaces y listas.
 
 ## Trabajo editorial
 
+Con JavaScript, «Todo el día» pide dos fechas civiles. El último día se incluye en el evento. Al enviarlo, el navegador calcula la medianoche siguiente como límite exclusivo y respeta los cambios de hora. Sin JavaScript se introducen ambas medianoches. Para un evento puntual se admite que el inicio y el fin coincidan. «No se conoce el final» omite la hora de cierre en eventos con hora.
+
+Para cambiar una única cita de una serie, indicar la fecha original y elegir cancelar o mover. Para deshacerlo, abrir «Editar excepción» en la fila existente y seleccionar «Restaurar la fecha original». El resumen identifica la fecha de destino o la restauración. Si hay cambios en otra pestaña, revisar la última versión antes de volver a guardar.
+
+La prueba opcional `node tests/WebAdmin/Calendar/browser/editor.cjs` usa PHP con el autoload del paquete, `playwright-core` accesible desde Node y Chromium. Se pueden indicar las rutas en `PHP_BINARY` y `CHROME_BIN`. Genera el editor en memoria y simula las respuestas de guardado sin escribir en la base de datos.
+
 Crear o recuperar categorías, organizadores y lugares desde sus selectores.
 Los diálogos permiten añadirlos sin abandonar el borrador. La foto se elige
 en Media: su miniatura usa una variante realmente disponible, sin suponer un

@@ -170,7 +170,7 @@ final class WebAdminShellRenderer
     {
         $icon = match (true) {
             $suffix === '' => 'dashboard',
-            str_contains($suffix, '/categories'), str_contains($suffix, '/tags') => 'tag',
+            str_contains($suffix, '/categories'), str_contains($suffix, '/tags'), $suffix === '/rates' => 'tag',
             str_contains($suffix, '/venues') => 'pin',
             str_contains($suffix, '/organizers') => 'people',
             str_starts_with($suffix, '/calendar') => 'calendar',

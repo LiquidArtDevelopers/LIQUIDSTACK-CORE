@@ -369,6 +369,27 @@ final class MediaServiceTest extends TestCase
         self::assertSame($get->status(), $head->status());
     }
 
+    public function testUploadExplainsMissingCodecOnlyForAuthorizedMediaRequests(): void
+    {
+        $this->processorIssue = 'webadmin.media.imagick_avif_unavailable';
+        $async = $this->controller()->upload($this->authenticatedUploadRequest(true));
+        self::assertSame(503, $async->status());
+        $payload = json_decode($async->body(), true, 16, JSON_THROW_ON_ERROR);
+        self::assertFalse($payload['ok']);
+        self::assertSame('media_codec_unavailable', $payload['error']);
+        foreach (['Fileinfo', 'Imagick', 'AVIF'] as $required) {
+            self::assertStringContainsString($required, $payload['message']);
+        }
+
+        $plain = $this->controller()->upload($this->authenticatedUploadRequest());
+        self::assertSame(503, $plain->status());
+        self::assertSame($payload['message'], $plain->body());
+
+        $this->processorIssue = 'webadmin.media.codec_operational_failure';
+        $other = $this->controller()->upload($this->authenticatedUploadRequest());
+        self::assertSame('Service unavailable', $other->body());
+    }
+
     public function testUploadMapsOnlyImageContractFailuresTo422(): void
     {
         $this->processorIssue = 'webadmin.media.source_type_rejected';

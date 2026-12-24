@@ -356,7 +356,6 @@ final class ManagedFileSynchronizerTest extends TestCase
             ManagedFileSynchronizer::class,
             'filesystemDeviceIdentity'
         );
-        $method->setAccessible(true);
         $sync = $this->synchronizer();
 
         self::assertSame(
@@ -378,12 +377,18 @@ final class ManagedFileSynchronizerTest extends TestCase
             ManagedFileSynchronizer::class,
             'normalizeBindingPath'
         );
-        $normalizer->setAccessible(true);
         self::assertSame(
             '//server/share/folder/file.php',
             $normalizer->invoke(
                 $sync,
                 '\\\\server\\share\\folder\\file.php'
+            )
+        );
+        self::assertSame(
+            '//server/share/Folder/File.PHP',
+            $normalizer->invoke(
+                $sync,
+                '\\\\SERVER\\SHARE\\Folder\\File.PHP'
             )
         );
     }
@@ -1336,6 +1341,66 @@ final class ManagedFileSynchronizerTest extends TestCase
             file_get_contents($target)
         );
         self::assertSame(1, $second->stats()['updated']);
+    }
+
+    public function testAssetOnlySyncGuardsEveryFormBackendPeerWithoutWritingIt(): void
+    {
+        $styles = 'resources/scss/_moduleForm01.scss';
+        $script = 'resources/js/_moduleForm01.js';
+        $assets = [
+            $styles => 'src/scss/resources/_moduleForm01.scss',
+            $script => 'src/js/resources/_moduleForm01.js',
+        ];
+        $peers = [];
+        foreach (['_moduleFormPublic.php', 'formPublicSubmit.php', 'formPublicInline.php'] as $name) {
+            $peers['stubs/App/app/' . $name] = 'App/app/' . $name;
+        }
+
+        $sync = function (bool $full) use ($assets, $peers): void {
+            $job = $this->synchronizer();
+            foreach (($full ? $assets + $peers : $assets) as $source => $target) {
+                $job->queueFile($this->packageRoot . '/' . $source, $this->projectRoot . '/' . $target, $source, $target);
+            }
+            if (!$full) {
+                $job->guardResourcePeers($this->packageRoot);
+                self::assertCount(2, $job->preview()['entries']);
+            }
+            $job->apply();
+        };
+
+        foreach ($assets + $peers as $source => $target) {
+            $this->writeFile($this->packageRoot . '/' . $source, 'v1 ' . $source);
+        }
+        $sync(true);
+        foreach ($assets + $peers as $source => $target) {
+            $this->writeFile($this->packageRoot . '/' . $source, 'v2 ' . $source);
+        }
+
+        foreach ($peers as $peer => $relative) {
+            $path = $this->projectRoot . '/' . $relative;
+            $this->writeFile($path, 'project override');
+            foreach ([false, false, true] as $full) {
+                $sync($full);
+                self::assertSame('project override', file_get_contents($path));
+                foreach ($assets as $source => $target) {
+                    self::assertSame('v1 ' . $source, file_get_contents($this->projectRoot . '/' . $target), $peer);
+                }
+            }
+            $this->writeFile($path, 'v1 ' . $peer);
+        }
+
+        // Without overrides, asset-only sync updates both assets and leaves PHP alone.
+        $sync(false);
+        foreach ($assets as $source => $target) {
+            self::assertSame('v2 ' . $source, file_get_contents($this->projectRoot . '/' . $target));
+        }
+        foreach ($peers as $source => $target) {
+            self::assertSame('v1 ' . $source, file_get_contents($this->projectRoot . '/' . $target));
+        }
+        $sync(true);
+        foreach ($peers as $source => $target) {
+            self::assertSame('v2 ' . $source, file_get_contents($this->projectRoot . '/' . $target));
+        }
     }
 
     public function testLocalChangeBlocksTheWholeResourceGroup(): void

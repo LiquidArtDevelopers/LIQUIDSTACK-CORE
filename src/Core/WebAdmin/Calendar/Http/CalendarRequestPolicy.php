@@ -93,8 +93,7 @@ final class CalendarRequestPolicy
                 $format=$copy['description_format']??null; unset($copy['description_format']);
                 if (count(array_filter($copy, static fn ($value): bool => !is_string($value) || trim($value) !== '')) === 0) { unset($localizations[$locale]); continue; }
                 if ($format==='plain') {
-                    $text=str_replace(["\r\n","\r"],"\n",(string)($copy['description']??''));
-                    $copy['description']=$text===''?'':'<p>'.implode('</p><p>',array_map(static fn(string $paragraph):string=>nl2br(htmlspecialchars($paragraph,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'),false),preg_split('/\n{2,}/',$text))).'</p>';
+                    $copy['description']=self::encodePlainText((string)($copy['description']??''));
                 }
                 $localizations[$locale]=$copy;
             }
@@ -114,6 +113,17 @@ final class CalendarRequestPolicy
         foreach (['latitude','longitude'] as $key) if (isset($input[$key]) && is_string($input[$key]) && is_numeric($input[$key])) $input[$key] = (float) $input[$key];
         return $input;
     }
+    public static function encodePlainText(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        if ($text === '') return '';
+        $paragraphs = array_map(static fn(string $paragraph): string =>
+            nl2br(htmlspecialchars($paragraph, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false),
+            preg_split('/\n{2,}/', $text)
+        );
+        return '<p>'.implode('</p><p>', $paragraphs).'</p>';
+    }
+
     private function integer(mixed $value): mixed { return is_string($value) && preg_match('/\A[0-9]{1,9}\z/', $value) === 1 ? (int) $value : $value; }
     private function keys(array $data, array $allowed): bool { foreach (array_keys($data) as $key) if (!is_string($key) || !in_array($key, $allowed, true)) return false; return true; }
     private function bounded(mixed $value, int $depth): bool
