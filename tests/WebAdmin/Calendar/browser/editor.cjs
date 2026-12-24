@@ -30,6 +30,12 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', [path.join(__dirname,
  const data=()=>f.evaluate(form=>Object.fromEntries(new FormData(form)));
  const fit=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
  await fit();
+ const state = f.locator('[data-calendar-dirty-status]');
+ const initial = await state.textContent();
+ await full.check();
+ assert.equal(await state.textContent(), 'Cambios sin guardar');
+ await full.uncheck();
+ assert.equal(await state.textContent(), initial);
  await mode.selectOption('unknown');assert(await end.isHidden());await full.check();assert(await mode.isHidden());assert.equal(await start.getAttribute('type'),'date');assert.equal(await end.inputValue(),'2030-02-05');assert.equal((await data()).ends_local,'2030-02-06T00:00');
  await full.uncheck();assert.equal(await mode.inputValue(),'unknown');assert.equal(await start.inputValue(),'2030-02-05T17:30');await mode.selectOption('known');assert.equal(await end.inputValue(),'2030-02-05T19:30');
  await end.fill('2030-02-05T17:30');assert(await end.evaluate(e=>e.validity.valid));

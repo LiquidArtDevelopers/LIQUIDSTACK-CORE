@@ -62,7 +62,11 @@ final class CalendarPublicResourcesTest extends TestCase
     }
     public function testGridKeepsMultipleEventsNamedCategoriesAccessibleOverflowAndProgressiveGetControls():void
     {
-        $page=$this->page();$grid=controller('moduleCalendarGrid01',0,['calendar'=>$page->data]);$html=controller('sectionCalendar01',0,['calendar'=>$page->data,'{grid}'=>$grid]);$xp=$this->xpath($html);
+        $page=$this->page();$grid=controller('moduleCalendarGrid01',0,['calendar'=>$page->data]);
+        self::assertStringContainsString('moduleCalendarGrid01-hint', $grid);
+        $yearData = array_replace($page->data, ['view'=>'year']);
+        self::assertStringNotContainsString('moduleCalendarGrid01-hint', controller('moduleCalendarGrid01', 0, ['calendar'=>$yearData]));
+        $html=controller('sectionCalendar01',0,['calendar'=>$page->data,'{grid}'=>$grid]);$xp=$this->xpath($html);
         self::assertSame(1,$xp->query('//section//h2')->length);self::assertSame(7,$xp->query('//th[@scope="col"]')->length);self::assertSame(1,$xp->query('//div[@role="region"][@tabindex="0"][@aria-labelledby]')->length);
         self::assertGreaterThanOrEqual(2,$xp->query('//td[time[@datetime="2026-11-11"]]//a[contains(@class,"moduleCalendarGrid01-event")]')->length);self::assertStringContainsString('Deporte',$html);self::assertStringNotContainsString('style=',$html);self::assertStringNotContainsString('{grid}',$html);
         self::assertSame(1,$xp->query('//form[@method="get"][@data-calendar-form]')->length);self::assertSame(6,$xp->query('//a[@data-calendar-nav]')->length);self::assertSame(1,$xp->query('//select[@name="category"]')->length);

@@ -81,7 +81,9 @@ function controller_moduleCalendarGrid01(int $i = 0, array $params = []): string
 
     return render('App/templates/_moduleCalendarGrid01.html', [
         '{view}' => $view,
-        '{tables}' => $tables,
+        '{tables}' => (!$year && $tables !== '' && !empty($data['labels']['grid_scroll'])
+            ? '<p class="moduleCalendarGrid01-hint"><span aria-hidden="true">↔</span> '
+                . $e($data['labels']['grid_scroll']) . '</p>' : '') . $tables,
         '{empty}' => $count === 0 ? '<p class="moduleCalendarGrid01-empty"'
             . liquidstack_calendar_copy_binding($data['collection']['copy']['empty'] ?? null)
             . '>' . $e($data['labels']['empty'] ?? '') . '</p>' : '',

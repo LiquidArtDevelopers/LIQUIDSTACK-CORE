@@ -395,9 +395,19 @@
                     }
                 } catch (_) { /* The server keeps its explicit UTC fallback. */ }
             }
+            var dirtyLabel = eventForm.querySelector('[data-calendar-dirty-status]');
+            var cleanLabel = dirtyLabel ? dirtyLabel.textContent : '';
+            function eventValues() {
+                // Compare the values that would actually be submitted, including
+                // repeated categories and the canonical end date of all-day events.
+                return JSON.stringify(Array.from(new FormData(eventForm).entries()).filter(function (pair) {
+                    return pair[0] !== 'csrf';
+                }));
+            }
+            var initialValues = window.FormData ? eventValues() : null;
             function markDirty() {
-                dirty = true;
-                announce(eventForm.querySelector('[data-calendar-dirty-status]'), 'Cambios sin guardar');
+                dirty = initialValues === null || eventValues() !== initialValues;
+                announce(dirtyLabel, dirty ? 'Cambios sin guardar' : cleanLabel);
             }
             eventForm.addEventListener('input', markDirty, {signal: runtime.signal});
             eventForm.addEventListener('change', markDirty, {signal: runtime.signal});
@@ -474,7 +484,7 @@
                     requests.delete(controller);
                     if (editor) editor.inert = false;
                     submitting = false;
-                    if (!allowNavigation) announce(eventForm.querySelector('[data-calendar-dirty-status]'), 'Cambios sin guardar');
+                    if (!allowNavigation) markDirty();
                     eventForm.removeAttribute('aria-busy');
                     buttons.forEach(function (button, index) { button.disabled = wasDisabled[index]; });
                 }

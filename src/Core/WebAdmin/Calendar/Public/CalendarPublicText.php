@@ -21,6 +21,11 @@ final class CalendarPublicText
         $labels['organizer_website']=match(explode('-',$locale)[0]){'es'=>'Web de la organización','eu'=>'Antolatzailearen webgunea',default=>'Organizer website'};
         $labels['event_table']=match(explode('-',$locale)[0]){'es'=>'Tabla de datos del evento','eu'=>'Ekitaldiaren datuen taula',default=>'Event data table'};
         $labels['end_unknown']=match(explode('-',$locale)[0]){'es'=>'Sin hora de finalización indicada','eu'=>'Amaiera-ordurik zehaztu gabe',default=>'End time not specified'};
+        $labels['grid_scroll'] = match (explode('-', $locale)[0]) {
+            'es' => 'Desliza la tabla o usa las flechas para ver todos los días.',
+            'eu' => 'Irristatu taula edo erabili geziak egun guztiak ikusteko.',
+            default => 'Swipe or use the arrow keys to see all days.',
+        };
         return $labels;
     }
     public static function escape(mixed $text): string { return htmlspecialchars(is_scalar($text) ? (string) $text : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
