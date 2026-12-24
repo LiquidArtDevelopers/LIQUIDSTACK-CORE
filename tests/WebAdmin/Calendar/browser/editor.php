@@ -22,8 +22,10 @@ $shell=new WebAdminShellContext('/admin','fixture-token','/calendar',true,[new W
 $renderer=new CalendarHtmlRenderer();
 $css=file_get_contents($root.'/modules/webadmin/published/assets/webadmin.css')."\n".file_get_contents($root.'/modules/webadmin/published/assets/webadmin-calendar.css');
 $js=file_get_contents($root.'/modules/webadmin/published/assets/webadmin.js')."\n".file_get_contents($root.'/modules/webadmin/published/assets/webadmin-calendar.js');
-$html=$renderer->event('/admin','fixture-token',$event,$dirs,['es','eu'],'UTC',true,true,false,false,$shell);
-    $html=preg_replace('~<link\b[^>]*>|<script\b[^>]*>.*?</script>~s','',$html);
-    $html=str_replace('</head>','<style>'.$css.'</style></head>',$html);
-    $html=str_replace('</body>','<script>'.$js.'</script></body>',$html);
+$html=($argv[1]??'')==='index'
+    ? $renderer->index('/admin','fixture-token',[],$dirs,'events','',1,false,true,$shell)
+    : $renderer->event('/admin','fixture-token',$event,$dirs,['es','eu'],'UTC',true,true,false,false,$shell);
+$html=preg_replace('~<link\b[^>]*>|<script\b[^>]*>.*?</script>~s','',$html);
+$html=str_replace('</head>','<style>'.$css.'</style></head>',$html);
+$html=str_replace('</body>','<script>'.$js.'</script></body>',$html);
 echo $html;

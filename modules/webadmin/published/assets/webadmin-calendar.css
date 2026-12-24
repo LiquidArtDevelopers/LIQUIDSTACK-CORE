@@ -150,9 +150,48 @@
 .calendarAdmin .calendarAdmin-sectionHeading p { margin: 0; }
 .calendarAdmin .calendarAdmin-help { font-size: .84rem; line-height: 1.6; color: var(--ls-webadmin-muted, #68758b); }
 .calendarAdmin .calendarAdmin-count { flex-shrink: 0; padding: .35rem .65rem; border-radius: .5rem; font-size: .75rem; color: var(--ls-webadmin-muted, #68758b); background: var(--ls-webadmin-surface-subtle, #f8fafc); }
-.calendarAdmin .calendarAdmin-search { align-items: end; justify-content: start; gap: .75rem; margin-bottom: 1.5rem; }
-.calendarAdmin .calendarAdmin-search > label { display: grid; gap: .4rem; width: min(100%, 24rem); font-size: .8rem; }
-.calendarAdmin .calendarAdmin-search > .webadminAction--primary { margin-left: auto; }
+.calendarAdmin .calendarAdmin-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .75rem;
+    margin-bottom: 1.5rem;
+}
+.calendarAdmin .calendarAdmin-search > label {
+    display: grid;
+    gap: .4rem;
+    flex: 1 1 12rem;
+    min-width: 0;
+    max-width: 24rem;
+    font-size: .8rem;
+}
+.calendarAdmin .calendarAdmin-search > .webadminAction--primary { margin-inline-start: auto; }
+@media (max-width: 36rem) {
+    .calendarAdmin .calendarAdmin-tabs {
+        display: grid;
+        width: 100%;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .calendarAdmin .calendarAdmin-tabs a {
+        display: grid;
+        place-items: center;
+        padding-inline: .25rem;
+        min-height: 2.75rem;
+        overflow-wrap: anywhere;
+    }
+    .calendarAdmin .calendarAdmin-search {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: .6rem;
+    }
+    .calendarAdmin .calendarAdmin-search > label { max-width: none; }
+    .calendarAdmin .calendarAdmin-search > .webadminAction--primary {
+        grid-column: 1 / -1;
+        width: 100%;
+        margin: 0;
+        justify-content: center;
+    }
+}
 .calendarAdmin .calendarAdmin-list { border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); }
 .calendarAdmin .calendarAdmin-list table { min-width: 38rem; }
 .calendarAdmin .calendarAdmin-list--empty table { min-width: 0; }

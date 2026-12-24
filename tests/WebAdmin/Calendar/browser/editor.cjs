@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright-core');
+const index = execFileSync(process.env.PHP_BINARY || 'php', [path.join(__dirname, 'editor.php'), 'index'], {encoding:'utf8'});
 const html = execFileSync(process.env.PHP_BINARY || 'php', [path.join(__dirname, 'editor.php')], {encoding:'utf8'});
 (async()=>{
  const b=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true}), results=[];
@@ -11,6 +12,7 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', [path.join(__dirname,
  const errors=[],posts=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async r=>{
   const q=r.request();
+  if(q.url()==='https://calendar.test/index')return r.fulfill({body:index,contentType:'text/html'});
   if(q.url()==='https://calendar.test/editor')return r.fulfill({body:html,contentType:'text/html'});
   if(q.method()==='POST'&&q.url().endsWith('/calendar/events/save')){
    const data=Object.fromEntries(new URLSearchParams(q.postData()));posts.push(data);
@@ -23,6 +25,18 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', [path.join(__dirname,
   }
   return r.abort();
  });
+ await page.goto('https://calendar.test/index');
+ const positions = await page.locator('.calendarAdmin-search :is(input, button, a)').evaluateAll(els =>
+    els.map(el => ({x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth})));
+ assert.equal(positions.length, 3);
+ const [search, find, add] = positions;
+ assert(Math.abs(search.y - find.y) <= 5, 'Search action should align with its input');
+ if (width <= 576) {
+    assert.equal(search.x, add.x);
+    assert.equal(find.x + find.w, add.x + add.w);
+    assert(add.y > find.y);
+ }
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
  await page.goto('https://calendar.test/editor');
  const f=page.locator('form[data-calendar-event-form]'),input=name=>f.locator('[name="'+name+'"]');
  const full=input('all_day'),start=input('starts_local'),end=input('ends_local'),mode=input('end_mode');

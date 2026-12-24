@@ -13,6 +13,7 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ### Corregido
 
+- El buscador del listado de eventos mantiene el botón de búsqueda junto al campo. En móvil se agrupan las cuatro pestañas en dos filas y la acción para crear un evento ocupa una fila propia.
 - La cuadrícula del calendario indica cuándo hay más días fuera del área visible en mes y semana. La barra del editor reconoce los cambios deshechos.
 - El historial del instalador se genera con los mismos saltos de línea en Windows y Linux, también al verificar una copia limpia de Git.
 - Calendar permite elegir el último día incluido sin escribir horas, recupera los horarios al cambiar de modalidad y descarta controles de repetición inactivos. Identifica el destino de los traslados y las fechas restauradas. Las descripciones sencillas vuelven a abrirse en texto cuando se pueden convertir sin pérdida.
