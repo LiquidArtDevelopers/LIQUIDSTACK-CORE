@@ -370,6 +370,9 @@ composer liquidstack:migrate --dry-run
    Composer, convertirlo en daemon ni registrar destinatarios, tokens o
    diagnósticos SMTP. Seguir
    `docs/mejoras-pendientes/webadmin-mail-scheduler-produccion.md`.
+   Para cerrar producción, aplicar además el gate de correo de
+   `liquidstack-deployment`: comprobar PHP CLI, ejecución automática y una
+   entrega controlada. El onboarding inicial no cubre futuras invitaciones.
 6. Asumir entrega al menos una vez: una caída después de que SMTP acepte el
    mensaje y antes del ACK puede causar un duplicado. No alterar manualmente
    locks, hashes ni estados para simular exactly-once.

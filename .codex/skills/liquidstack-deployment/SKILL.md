@@ -62,16 +62,52 @@ description: "Configuración, revisión y validación de CI/CD y despliegues de 
 - Mantener también DB y Media privadas y persistentes: este fichero no
   sustituye su promoción ni autoriza copiar `.env` o storage dentro de `www`.
 
+## Correo de invitaciones WebAdmin
+
+- Invitar o reenviar desde `/admin/users` solo encola trabajo; no implica un
+  envío SMTP. Antes de cerrar una producción con invitaciones habilitadas,
+  verificar un scheduler externo activo que ejecute por proyecto
+  `liquidstack:webadmin:mail:dispatch` en lotes de `--limit=1..100`. Composer
+  no instala cron y el build no procesa la cola.
+- Comprobar el PHP efectivo de la tarea, no solo `/admin`: el `.php.ini` del
+  document root no garantiza `zend.exception_ignore_args=On` en consola.
+  Cuando proceda, invocar el binario CLI verificado con
+  `-d zend.exception_ignore_args=1`, sin cambiar ni relajar el guard del runtime.
+- Usar rutas y directorio de trabajo explícitos, exclusión de solapes, estado
+  privado persistente y alertas de fallo. Registrar únicamente códigos de
+  salida y contadores seguros, nunca credenciales, destinatarios o tokens.
+  Seguir el runbook de CORE
+  `docs/mejoras-pendientes/webadmin-mail-scheduler-produccion.md`.
+- Con autorización, probar una invitación a un buzón controlado y comprobar
+  cola, aceptación SMTP y recepción por separado. `pending` con cero intentos
+  apunta a una cola sin procesar, no a un rechazo del proveedor; `sent` prueba
+  aceptación SMTP, no llegada al buzón. Verificar al menos una ejecución real
+  del scheduler. No reenviar ni editar estados o fechas para simular éxito.
+- La recuperación de contraseña es síncrona y no utiliza este outbox: no
+  convertirla en una tarea ni enviar invitaciones ajenas desde ese POST.
+
 ## Sitemap estático
 
 - `App/tools/build-sitemap.php` construye `public/sitemap.xml` desde
   `App/config/routes/get.php` y actualiza las declaraciones `Sitemap:` de
   `public/robots.txt`. Debe ejecutarse antes de cada despliegue, aunque el
   commit parezca modificar solo copy.
-- Cambiar copy no añade una URL. Una ruta nueva entra cuando está declarada en
-  `get.php`, tiene `content` y no queda excluida por `sitemap => false` o por
-  las reglas técnicas del generador. Las variantes localizadas deben compartir
-  el mismo identificador `content` para construir sus `hreflang`.
+- Comprobar las rutas públicas concretas de `get.php` y las exclusiones
+  `sitemap => false`. CORE agrupa las variantes por `translation_key` y,
+  cuando falta, por `content`. Compartir la clave solo entre traducciones
+  reales. Contrastar las URL de los XML con las canónicas, las alternancias
+  recíprocas del HTML y el cambio de idioma seguido de recarga directa.
+- Verificar por separado la portada (`ES_SIMPLIFICADO`), los interiores
+  (`LANG_DEFAULT_PREFIX`) y la barra final (`URL_TRAILING_SLASH`). Conservar
+  la grafía de las rutas existentes durante una migración.
+- `App/config/sitemaps.php` permite un índice de compilación con `index_path`
+  y mapas propios mediante `additional_paths`. Cuando un controlador ya
+  sirve el índice, mantener esa ruta libre de archivos físicos. Verificar
+  el resultado después de cualquier `postbuild` del consumidor.
+- Consultar por GET y HEAD el índice y cada hijo anunciado. Comprobar host,
+  estado 200, XML y ausencia de URL privadas o duplicadas. Calendar puede
+  exponer `sitemap_path` si la agenda es pública. Su gestión pertenece a
+  WebAdmin incluso en instalaciones sin Blog ni Commerce.
 - No afirmar que una edición de copy cambia `<lastmod>`: comprobar primero si
   la versión instalada del generador lo emite. El contrato actual de CORE no
   incluye `lastmod` en el sitemap estático.
@@ -117,6 +153,9 @@ Antes de darlo por terminado:
    y que una petición condicional puede devolver `304`.
 6. No aplicar migraciones automáticamente solo por configurar CI/CD. Preparar
    plan y dry-run y mantener cualquier `apply` bajo autorización explícita.
+7. Con invitaciones WebAdmin habilitadas, cerrar también el circuito de correo
+   anterior. Un login operativo, un `doctor` correcto o un envío manual no
+   demuestran que las invitaciones futuras se procesen automáticamente.
 
 ## Entrega
 

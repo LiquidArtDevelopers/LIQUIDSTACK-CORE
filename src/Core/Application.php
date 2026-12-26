@@ -558,15 +558,14 @@ class Application
         $resources = '404';
 
         if (!$this->isDevMode()) {
-            $cssFiles = glob(Paths::publicPath() . "/assets/css/{$resources}*.css");
-            $jsFiles  = glob(Paths::publicPath() . "/assets/js/{$resources}*.js");
+            $assets = $this->resolveProductionAssets($resources);
 
-            if ($cssFiles) {
-                $css              = ($_ENV['RAIZ'] ?? '') . '/assets/css/' . basename($cssFiles[0]);
+            if ($assets['css'] !== []) {
+                $css = $assets['css'][0];
                 $GLOBALS['css'] = $css;
             }
-            if ($jsFiles) {
-                $js              = ($_ENV['RAIZ'] ?? '') . '/assets/js/' . basename($jsFiles[0]);
+            if ($assets['js'] !== null) {
+                $js = $assets['js'];
                 $GLOBALS['js'] = $js;
             }
         }

@@ -4,6 +4,31 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.41.1] - 2026-12-26
+
+### Corregido
+
+- La página 404 selecciona sus archivos JS y CSS desde el manifiesto activo
+  de Vite, también cuando el alojamiento conserva versiones anteriores.
+  Si falta la entrada, se aplica la resolución compatible de las demás vistas.
+
+### Documentación
+
+- Las guías de desarrollo, migración y entrega coordinan los cambios de
+  laboratorios paralelos, la edición en línea, las variantes SCSS y el
+  traspaso de ejemplos locales al showroom compartido. Se documentan los
+  índices propios, los mapas de Calendar y la comprobación de idiomas.
+- El cierre de despliegue con invitaciones WebAdmin exige comprobar el
+  scheduler de outbox, el PHP CLI protegido y una entrega controlada. El
+  runbook distingue encolado, aceptación SMTP y recepción, e incluye una
+  pauta Unix con exclusión de solapes sin provisionar cron desde Composer.
+
+### Actualización
+
+- Actualizar `liquidstack/core` con Composer. Conservar las extensiones del
+  consumidor y revisar los grupos protegidos. Comprobar la página 404 con
+  el manifiesto del artefacto. No se requieren cambios de esquema.
+
 ## [1.41.0] - 2026-12-26
 
 ### Añadido

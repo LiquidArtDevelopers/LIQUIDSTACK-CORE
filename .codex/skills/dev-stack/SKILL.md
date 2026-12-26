@@ -52,9 +52,11 @@ de empezar a maquetar. Repite esta lectura al cambiar de versión de CORE.
 2. **Recurso existente con modificador SCSS.** Si solo cambia la presentación,
    mantener el HTML, el controlador y el comportamiento del recurso. Aplicar
    el modificador en la hoja de la vista si es exclusivo de ella. Si la misma
-   adaptación se repite en varias vistas, centralizarla bajo la raíz del
-   recurso en `src/scss/_global.scss` o en un parcial cargado allí mediante
-   `@use`. Mantener la clase de variante si el cambio no es universal.
+   adaptación se repite en varias vistas, extraer un parcial acotado a la
+   raíz del recurso e importarlo con `@use` desde las vistas afectadas.
+   Para variantes comunes a casi todo el sitio, cargar ese parcial una sola
+   vez desde `src/scss/_global.scss`. Conservar la clase de variante y
+   comprobar una vista que deba seguir usando el estilo original.
 3. **Recurso nuevo en LAB.** Solo si falta una capacidad estructural o funcional,
    explicar qué recurso se evaluó y qué no cubre. Seguir el contrato de
    LiquidStack desde el primer cambio para poder promoverlo después a CORE.
@@ -111,6 +113,24 @@ de empezar a maquetar. Repite esta lectura al cambiar de versión de CORE.
    CORE y retirar solo las piezas de LAB ya sustituidas. Repetir las pruebas
    del paso 3 sin duplicar ejemplos, imports ni inicializaciones y comprobar
    que se conservan el contenido, el diseño y la funcionalidad del proyecto.
+
+### Cuando varios proyectos comparten CORE
+
+Antes de crear una variante, comprobar qué versión usa el proyecto en
+`composer.lock`, cuál tiene instalada y qué incluye la última etiqueta. El
+proyecto donde nació una mejora puede seguir usando una versión anterior.
+Identificar el propietario de cada pieza antes de actualizar.
+
+| Pieza | Dónde mantenerla |
+| --- | --- |
+| Componente, ciclo JS, editor, proveedor común y demostración neutra | CORE y sus pruebas de instalación |
+| Arranque de un proyecto nuevo, configuración de ejemplo y composición de referencia | BASE |
+| Marca, modificadores, rutas públicas, adaptadores, permisos y datos reales | Consumidor |
+
+Si una mejora alcanza a varios proyectos, seguir «Laboratorios en paralelo»
+de `liquidstack-resource-migration`. Probar tanto la primera instalación como
+una actualización que ya tenga variantes locales. Conservar las extensiones
+del proyecto en los puntos de carga de Vite y en el servidor.
 
 ## Backend modular y compatibilidad
 
@@ -369,6 +389,10 @@ Aplicar también el contrato obligatorio de la skill
   agrupación a menús, formularios ni listas estructurales o compuestas.
 - Hacer idempotente cualquier listener del editor que se reinstale mediante
   HMR, retirando el handler anterior antes de registrar el nuevo.
+- En fondos de vídeo, comprobar póster, variantes, MP4, WebM y textos de
+  reproducción. Tras guardar y recargar, validar el valor mostrado y la
+  persistencia en su fuente. Ejercitar las acciones con anchura reducida
+  y texto ampliado, también después de cambiar de idioma.
 
 ### Formularios con backend
 
@@ -377,6 +401,10 @@ Aplicar también el contrato obligatorio de la skill
   estados de carga, éxito y reinicio.
 - Mantener IDs únicos por instancia, asociaciones `label`/`for`,
   `aria-describedby`, errores locales y envío asíncrono acotado a la raíz.
+- Si existen condiciones, recalcularlas en el servidor antes de aceptar
+  datos. Verificar los campos aplicables, el consentimiento y la protección
+  de envío. Conservar la introducción válida tras un error. Probar el POST
+  sin JavaScript cuando el contrato lo permita, con transporte de prueba.
 - Si se promueve a CORE, incluir en el mismo lote el runtime, una semilla
   backend genérica, traducciones de correo y pruebas de instalación. El
   instalador debe preservar endpoints, transporte, credenciales, destinatarios

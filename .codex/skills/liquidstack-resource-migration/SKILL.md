@@ -48,6 +48,49 @@ Antes de asumir que un recurso es canónico:
 
 Si un recurso existe en un consumidor o en BASE pero no en CORE, tratarlo como local/en pruebas hasta que se promocione expresamente.
 
+## Laboratorios en paralelo
+
+1. Identificar la revisión de partida de cada laboratorio y comparar la
+   copia instalada, el trabajo propio y el último estado publicado. Conservar
+   los cambios que ya llegaron por otro equipo, incluso si cambiaron de sitio.
+   Un conflicto de texto puede corresponder a una contribución ya incluida.
+2. Separar las copias de trabajo. Revisar `git status --short --branch`,
+   `git worktree list`, `git fetch --tags origin` y la distancia a
+   `origin/main`. Si otra tarea trabaja en esos archivos, integrar en una
+   copia independiente desde la rama publicada. No limpiar ni guardar en
+   stash cambios ajenos para dejar libre el repositorio.
+3. Integrar por responsabilidad. Revisar juntos catálogos, entradas de
+   showroom, inicializadores y limpieza JS. En las guías preservar el
+   propósito de cada aportación, sus excepciones, comandos y comprobaciones.
+   Regenerar el historial gestionado y los archivos de bloqueo a partir del
+   resultado integrado cuando corresponda. Nunca sustituirlos por una copia
+   antigua de un laboratorio.
+4. Antes de publicar, actualizar las referencias otra vez. Si avanzó la rama
+   o apareció la etiqueta elegida, integrar la nueva punta, volver a elegir
+   versión y repetir las pruebas afectadas. Publicar con `composer release`
+   desde una rama principal limpia. No forzar el envío ni mover etiquetas.
+5. Si BASE depende de ese cambio, confirmar primero que Composer resuelve
+   el commit etiquetado de CORE. Actualizar BASE y probar un proyecto nuevo.
+   Repetir después en cada consumidor autorizado, incluido el laboratorio
+   de origen. Registrar la versión final y los cambios propios preservados.
+   La publicación de paquetes y el despliegue de clientes son operaciones
+   independientes.
+
+### Cuando el showroom conserva un grupo personalizado
+
+- Revisar `preserve_group` en el plan. Localizar la diferencia real por
+  fichero antes de actuar sobre el grupo. Comparar con el origen instalado
+  anterior y con la nueva distribución. Una sola entrada personalizada
+  puede mantener protegida una categoría completa.
+- Integrar el comportamiento propio en las extensiones del proyecto. Adoptar
+  solo los originales cuya equivalencia se haya comprobado. Repetir la
+  sincronización y verificar en pantalla la versión administrada por CORE.
+- Una vez disponible el ejemplo canónico, retirar solo las demos redundantes
+  de `App/views/showroom/_local.php` y sus imports e inicializadores locales.
+  Conservar las demás muestras, datos y adaptadores. Probar una sola
+  instancia por ejemplo, desmontaje y reinicio, edición en línea y ambos
+  alias de la categoría. Una segunda sincronización debe ser estable.
+
 ## Promoción de consumidor a CORE
 
 Promover solo cuando el recurso funcione y sea reutilizable sin copy ni supuestos de un cliente.

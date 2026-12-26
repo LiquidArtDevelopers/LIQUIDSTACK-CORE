@@ -282,6 +282,49 @@ final class ApplicationLanguageCatalogTest extends TestCase
         );
     }
 
+    public function testNotFoundUsesActiveManifestWithOldBuildsOnBothSides(): void
+    {
+        $_ENV['DEV_MODE'] = '0';
+        $_ENV['RAIZ'] = 'https://example.test/site/';
+        foreach (['aaa', 'current', 'zzz'] as $build) {
+            $this->writeAsset("assets/js/404-{$build}.js");
+            $this->writeAsset("assets/css/404-{$build}.css");
+        }
+        $this->writeManifest([
+            'src/js/404.js' => [
+                'file' => 'assets/js/404-current.js',
+                'css' => ['assets/css/404-current.css'],
+            ],
+        ]);
+
+        self::assertSame([
+            'https://example.test/site/assets/css/404-current.css',
+            'https://example.test/site/assets/js/404-current.js',
+        ], $this->renderNotFoundAssets());
+    }
+
+    public function testNotFoundWithoutManifestEntryUsesOnlyUnambiguousAssets(): void
+    {
+        $_ENV['DEV_MODE'] = '0';
+        $_ENV['RAIZ'] = 'https://example.test';
+        $this->writeManifest(['src/js/other.js' => ['file' => 'assets/js/other.js']]);
+        $this->writeAsset('assets/css/404-only.css');
+        $this->writeAsset('assets/js/404-first.js');
+        $this->writeAsset('assets/js/404-second.js');
+
+        self::assertSame([
+            'https://example.test/assets/css/404-only.css',
+            null,
+        ], $this->renderNotFoundAssets());
+    }
+
+    public function testNotFoundDevelopmentDoesNotLoadProductionAssets(): void
+    {
+        $this->writeAsset('assets/css/404-only.css');
+        $this->writeAsset('assets/js/404-only.js');
+        self::assertSame([null, null], $this->renderNotFoundAssets());
+    }
+
     public function testLegacyAssetFallbackRefusesAmbiguousCandidates(): void
     {
         $_ENV['DEV_MODE'] = '0';
@@ -306,6 +349,33 @@ final class ApplicationLanguageCatalogTest extends TestCase
                 JSON_THROW_ON_ERROR
             )
         );
+    }
+
+    /** @return array{?string, ?string} */
+    private function renderNotFoundAssets(): array
+    {
+        self::assertTrue(mkdir($this->fixtureRoot . '/App/config/languages/404'));
+        self::assertTrue(mkdir($this->fixtureRoot . '/App/views'));
+        $this->writeJson('global', []);
+        $this->writeJson('404', []);
+        file_put_contents(
+            $this->fixtureRoot . '/App/views/404.php',
+            '<?php echo json_encode([$css ?? null, $js ?? null]);'
+        );
+        unset($GLOBALS['css'], $GLOBALS['js']);
+        $status = http_response_code();
+        ob_start();
+        try {
+            $method = new ReflectionMethod(Application::class, 'renderNotFound');
+            $method->invoke(new Application($this->fixtureRoot), 'es', '/missing');
+            self::assertSame(404, http_response_code());
+            $urls = json_decode(ob_get_contents(), true, 512, JSON_THROW_ON_ERROR);
+            self::assertSame($urls, [$GLOBALS['css'] ?? null, $GLOBALS['js'] ?? null]);
+            return $urls;
+        } finally {
+            ob_end_clean();
+            http_response_code($status ?: 200);
+        }
     }
 
     /**

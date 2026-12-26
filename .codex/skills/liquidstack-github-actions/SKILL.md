@@ -158,6 +158,16 @@ solo alcanza código y el rollback ha sido ensayado.
 
 ## Verificar la publicación real
 
+- Identificar por separado la etiqueta del paquete, el commit resuelto en
+  `composer.lock` y la revisión del consumidor que produce el artefacto.
+  Un cambio de CORE llega con la actualización del consumidor. Antes de
+  publicar en su rama, comprobar si ese envío dispara un despliegue.
+- Validar los mapas y las rutas de ambos idiomas tras el último paso de
+  construcción del proyecto, también si un `postbuild` recompone robots.
+  Conservar los XML propios, el índice dinámico si existe y la política
+  de indexación de cada host. Consultar `liquidstack-deployment` para el
+  contrato de publicación de mapas y las invitaciones de WebAdmin.
+
 - En una primera publicación por releases, probar el artefacto con el PHP
   efectivo del hosting en una raíz aislada antes de conectar el dominio.
   Comprobar el document root real, la resolución de enlaces, la configuración

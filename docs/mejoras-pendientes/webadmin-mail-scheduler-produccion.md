@@ -1,6 +1,8 @@
 # Scheduler de correo de WebAdmin en producción
 
-> Estado: pendiente de implantación por proyecto y entorno de producción.
+> Estado: implantación y verificación necesarias por proyecto y entorno de
+> producción. La pauta Unix siguiente no constituye un instalador portable ni
+> cierra por sí sola los criterios de validación de este documento.
 > CORE dispone del dispatcher one-shot y del outbox de invitaciones, pero no
 > instala ni configura hoy ningún cron, tarea programada o daemon.
 
@@ -60,6 +62,66 @@ La implantación deberá:
 La frecuencia concreta pertenecerá al runbook del hosting. Un intervalo corto
 puede reducir la espera de una invitación, pero no autoriza a ejecutar un bucle
 permanente ni a ignorar límites del proveedor SMTP.
+
+## Pauta Unix: cron y exclusión de solapes
+
+Preparar y autorizar esta integración fuera de Composer. Descubrir primero el
+usuario, los ejecutables y las rutas reales; las rutas siguientes son ejemplos,
+no defaults de CORE. Mantener el wrapper, lock y estado en un directorio privado
+persistente, fuera del document root y del árbol sustituido por el deploy.
+Usar permisos restrictivos y no cargar `.env` como código shell: el comando
+oficial lee la configuración project-owned.
+
+El wrapper de cada proyecto debe fijar su directorio y ejecutar un único lote:
+
+```console
+cd /srv/site/current
+/opt/php/bin/php -d zend.exception_ignore_args=1 /srv/private/tools/composer.phar liquidstack:webadmin:mail:dispatch --limit=20 --format=json --no-interaction
+```
+
+El PHP de consola puede usar otro `php.ini` que la web. Verificar en ese mismo
+binario el driver PDO y la protección de trazas; `public/.php.ini` no asegura
+esta última para cron. `-d` activa la directiva para ese proceso sin relajar el
+guard ni reescribir la configuración global del proveedor.
+
+Antes de programarlo, el wrapper debe validar la respuesta JSON y conservar
+solo código de salida, fecha y contadores permitidos del dispatcher. No anexar
+stdout/stderr arbitrarios de Composer ni respuestas SMTP al registro. Añadir
+un estado o alerta verificable ante fallos, y rotar o acotar el registro.
+
+Una definición cron posible, tras verificar que `/usr/bin/flock` está disponible:
+
+```cron
+* * * * * /usr/bin/flock -n /srv/private/site-ops/mail.lock /srv/private/site-ops/mail-dispatch.sh
+```
+
+El wrapper no contiene secretos ni destinatarios. El lock y la exclusión deben
+cubrir toda la ejecución, incluso el seguimiento de estado. Un solape puede
+saltarse esa ejecución, pero los errores reales deben quedar observables. No
+instalar esta línea sin revisar el crontab previo y guardar una copia privada;
+preservar las tareas ajenas al proyecto.
+
+Para pausar, desactivar únicamente la entrada identificada de este proyecto;
+para reanudar, restaurarla sin duplicarla. Para retirarla, quitar esa entrada
+tras confirmar que no queda una ejecución viva y conservar el estado/backup
+según la política del operador. Ninguna de estas acciones modifica filas de DB.
+
+## Comprobación de cierre por producción
+
+- `pending` con `attempts=0` y sin `sent_at` significa que no se ha intentado
+  entregar. Comprobar scheduler y runtime antes de atribuirlo al proveedor.
+- `mail_ready` valida configuración, no autenticación o entrega SMTP. Probar
+  únicamente un destinatario controlado y autorizado, sin alterar estados,
+  intentos o backoff de la cola a mano.
+- Contrastar la invitación encolada, el resultado del dispatcher y su `sent_at`,
+  y la recepción real —incluido spam— cuando haya acceso al buzón. `sent` no
+  garantiza por sí solo la recepción final ni equivale a cuenta activada.
+- Verificar al menos una ejecución realizada por cron, no solo por consola,
+  y observar el heartbeat/estado seguro incluso con un lote vacío. Una prueba
+  manual satisfactoria no deja automatizadas las invitaciones siguientes.
+- Documentar el mecanismo de alerta y quién lo atiende. No provocar una caída
+  SMTP ni un fallo terminal en la cola real para probarlo; usar un entorno o
+  arnés controlado para esos casos.
 
 ## Fuera de alcance
 
