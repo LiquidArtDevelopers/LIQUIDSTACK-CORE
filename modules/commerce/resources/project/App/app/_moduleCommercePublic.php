@@ -306,6 +306,10 @@ if ($commerceSurface === 'item' && $commerceItem !== null) {
                 ?? $commerceProduct->summary()
                 ?: $commerceProduct->description())
             : ($commerceProduct->summary() ?: $commerceProduct->description());
+    // Admin permits publishing a localized title without optional descriptive copy.
+    if ($commerceMetaDescription === '') {
+        $commerceMetaDescription = $commerceProduct->title();
+    }
 }
 if ($commerceMetaTitle === '' || $commerceMetaDescription === '') {
     throw new RuntimeException('The Commerce metadata is unavailable.');

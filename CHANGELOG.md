@@ -4,6 +4,24 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.41.2] - 2026-12-26
+
+### Corregido
+
+- Commerce sirve la ficha de un producto publicado aunque sus tres textos
+  descriptivos opcionales estén vacíos. Conserva la descripción SEO, el
+  resumen o la descripción del producto por orden de preferencia. En ausencia
+  de esos tres campos, emplea el título localizado como metadescripción.
+- La regresión crea una categoría y un producto en memoria, activa la ficha y
+  comprueba las cuatro variantes de metadatos con el soporte público real.
+
+### Actualización
+
+- Actualizar `liquidstack/core` mediante Composer. Los consumidores de
+  Commerce reciben `App/app/_moduleCommercePublic.php`. Revisar el plan si
+  está personalizado. Se conservan las rutas y los textos editoriales.
+  No se requieren migraciones.
+
 ## [1.41.1] - 2026-12-26
 
 ### Corregido

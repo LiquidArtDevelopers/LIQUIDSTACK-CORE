@@ -399,6 +399,7 @@
         "modules/commerce/resources/project/App/app/_moduleCommercePublic.php": [
             "sha256:23748569c65a5675a404f5fa955e8193a9dfa7c172d0dd0b239879d7ba874972",
             "sha256:53f004f25786dc04b402642bfd3fcbf0e68d8cb21dd8c6d6749e0b4b48bd5512",
+            "sha256:a0d262445f2b5444a1565a3dbe2a0e73359971cf6e96ed4c129ad6da7e776b9c",
             "sha256:e0714b245ff6051e5ea57440b3f2b55a9ad8def13cb684fbaaa8595038421501"
         ],
         "modules/commerce/resources/project/App/app/commerce/CommercePresentationAdapter.php": [
