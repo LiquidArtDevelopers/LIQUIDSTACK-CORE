@@ -297,6 +297,7 @@
             "sha256:9fb2e4ca9d3cbf21ebb67732b09ce9ac02d34a40fa2b85b5d0e8a148335f4e97"
         ],
         "stubs/App/tools/build-sitemap.php": [
+            "sha256:1a2c1c6eb278ba0fcfd917a5bc3425e5b5f3f90d5563f2b68abcac52de229270",
             "sha256:5512b173661d5cdfe94aa1d8a2bba6218c2f74530feecada6621723d81302b96"
         ],
         "stubs/App/tools/update-languages.php": [

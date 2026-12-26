@@ -162,8 +162,8 @@ solo alcanza código y el rollback ha sido ensayado.
   `composer.lock` y la revisión del consumidor que produce el artefacto.
   Un cambio de CORE llega con la actualización del consumidor. Antes de
   publicar en su rama, comprobar si ese envío dispara un despliegue.
-- Validar los mapas y las rutas de ambos idiomas tras el último paso de
-  construcción del proyecto, también si un `postbuild` recompone robots.
+- Validar los mapas y las rutas de todos los idiomas habilitados tras el
+  último paso de construcción, también si un `postbuild` recompone robots.
   Conservar los XML propios, el índice dinámico si existe y la política
   de indexación de cada host. Consultar `liquidstack-deployment` para el
   contrato de publicación de mapas y las invitaciones de WebAdmin.

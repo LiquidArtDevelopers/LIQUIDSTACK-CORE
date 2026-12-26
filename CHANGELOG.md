@@ -11,6 +11,8 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 - La página 404 selecciona sus archivos JS y CSS desde el manifiesto activo
   de Vite, también cuando el alojamiento conserva versiones anteriores.
   Si falta la entrada, se aplica la resolución compatible de las demás vistas.
+- Se conserva la huella de `build-sitemap.php` con saltos de línea de
+  Windows publicada en 1.41.0 al regenerar el historial desde un checkout LF.
 
 ### Documentación
 
