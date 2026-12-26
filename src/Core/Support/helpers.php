@@ -705,6 +705,7 @@ function generarSitemapMultilingue(array $rutas, string $outputDir): void
         return;
     }
 
+    $policy = new PublicUrlPolicy($_ENV);
     $mapaContenido = [];
     foreach ($rutas as $lang => $tablaUrls) {
         foreach ($tablaUrls as $url => $meta) {
@@ -725,12 +726,17 @@ function generarSitemapMultilingue(array $rutas, string $outputDir): void
                 $mapaContenido[$contentKey] = [];
             }
 
+            // The SSR router and alternate links look up literal project keys.
+            if ($policy->isExplicit() && $policy->publicPath($url, $defaultLang) !== $url) {
+                throw new RuntimeException('sitemap.route_policy_mismatch: ' . $lang . ' ' . $url
+                    . ' (App/config/routes/get.php)');
+            }
             $mapaContenido[$contentKey][$lang] = $url;
         }
     }
 
     if (empty($mapaContenido)) {
-        return;
+        throw new RuntimeException('sitemap.no_publishable_routes');
     }
 
     $xml   = [];
@@ -753,15 +759,16 @@ function generarSitemapMultilingue(array $rutas, string $outputDir): void
             continue;
         }
 
-        $ordenContenido[] = $contentKey;
+        $ordenContenido[$contentKey] = $contentKey;
     }
 
     foreach (array_keys($mapaContenido) as $contentKey) {
-        if (!in_array($contentKey, $ordenContenido, true)) {
-            $ordenContenido[] = $contentKey;
+        if (!isset($ordenContenido[$contentKey])) {
+            $ordenContenido[$contentKey] = $contentKey;
         }
     }
 
+    $seenUrls = [];
     foreach ($ordenContenido as $contentKey) {
         if (!isset($mapaContenido[$contentKey])) {
             continue;
@@ -785,6 +792,10 @@ function generarSitemapMultilingue(array $rutas, string $outputDir): void
 
         foreach ($pathsPorIdioma as $lang => $path) {
             $canonicalHref = $alternates[$lang];
+            if (isset($seenUrls[$canonicalHref])) {
+                throw new RuntimeException('sitemap.duplicate_canonical');
+            }
+            $seenUrls[$canonicalHref] = true;
 
             $priority = ($path === '/' || $path === "/{$lang}")
                 ? '1.0'
@@ -808,15 +819,15 @@ function generarSitemapMultilingue(array $rutas, string $outputDir): void
 
     $xml[] = '</urlset>';
 
-    file_put_contents($outputDir . '/sitemap.xml', implode(PHP_EOL, $xml));
-
-    // Eliminamos sitemaps legacy si siguen presentes
-    foreach (['sitemap-es.xml', 'sitemap-eu.xml', 'sitemap-fr.xml', 'sitemap_index.xml'] as $legacy) {
-        $rutaLegacy = $outputDir . '/' . $legacy;
-        if (is_file($rutaLegacy)) {
-            @unlink($rutaLegacy);
-        }
+    $document = implode(PHP_EOL, $xml);
+    if (count($seenUrls) > 50000 || strlen($document) > 52428800) {
+        throw new RuntimeException('sitemap.limit_exceeded');
     }
+    $target = $outputDir . '/sitemap.xml';
+    if (is_link($target) || file_put_contents($target, $document, LOCK_EX) !== strlen($document)) {
+        throw new RuntimeException('sitemap.write_failed');
+    }
+    // Existing indexes and language maps may be independently owned by the project.
 }
 
 function shouldExcludeFromSitemap(string $url, array $meta): bool

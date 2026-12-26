@@ -22,6 +22,20 @@ final class CalendarPublicBootstrap
     public static function current(ModuleRuntimeContext $context,?CalendarPublicConfig $config=null):self
     {
         $config??=(new CalendarPublicConfigLoader())->load($context->projectRoot(),$context->languages(),$context->environment());
+        [$pdo, $tables] = self::storage($context, $config);
+        $reader=new CalendarPublicPdoReader(new PdoCalendarRepository($pdo,$tables),$config->contentFallbackLocale());$media=new CalendarPublicMediaDelivery($pdo,$tables,static fn()=>PrivateMediaStorage::forProject($context->projectRoot(),$context->environment()),$config);
+        return new self($config,new CalendarPublicPageBuilder($reader,$config,imageResolver:$media->image(...),inlineContext:CalendarPublicInlineContext::forProject($context)),$media,$context,CalendarPublicCollectionRegistry::forProject($context->projectRoot()));
+    }
+    /** Same schema, connection and visibility as the HTML endpoints. No media or view bootstrap. */
+    public static function reader(ModuleRuntimeContext $context, CalendarPublicConfig $config): CalendarPublicPdoReader
+    {
+        [$pdo, $tables] = self::storage($context, $config);
+        return new CalendarPublicPdoReader(new PdoCalendarRepository($pdo, $tables), $config->contentFallbackLocale());
+    }
+
+    /** @return array{0:\PDO,1:WebAdminTableNames} */
+    private static function storage(ModuleRuntimeContext $context, CalendarPublicConfig $config): array
+    {
         if(!$config->enabled()||!$context->environmentIsUsable())throw new RuntimeException('calendar.public.unavailable');
         $registry=ModuleRegistry::forProject($context->projectRoot(),dirname(__DIR__,5));if(!$registry->isEnabled('webadmin'))throw new RuntimeException('calendar.public.unavailable');
         $admin=(new WebAdminConfigLoader())->load($context->projectRoot(),$context->environment());
@@ -29,9 +43,9 @@ final class CalendarPublicBootstrap
         if($databaseConnection!==$admin->databaseConnection())throw new RuntimeException('calendar.public.database_connection_mismatch');
         $pdo=(new ConfiguredPdoConnectionFactoryResolver())->resolve($databaseConnection,$context->environment())->connect();$scopes=(new ConfiguredMigrationScopeFactory())->create($registry,$context->projectRoot());
         if(!(new WebAdminCalendarSchemaGate())->isReady($pdo,$registry,$scopes))throw new RuntimeException('calendar.public.schema_not_ready');
-        $tables=WebAdminTableNames::fromPdo($pdo,$admin->tablePrefix());$reader=new CalendarPublicPdoReader(new PdoCalendarRepository($pdo,$tables),$config->contentFallbackLocale());$media=new CalendarPublicMediaDelivery($pdo,$tables,static fn()=>PrivateMediaStorage::forProject($context->projectRoot(),$context->environment()),$config);
-        return new self($config,new CalendarPublicPageBuilder($reader,$config,imageResolver:$media->image(...),inlineContext:CalendarPublicInlineContext::forProject($context)),$media,$context,CalendarPublicCollectionRegistry::forProject($context->projectRoot()));
+        return [$pdo, WebAdminTableNames::fromPdo($pdo, $admin->tablePrefix())];
     }
+
     public function builder():CalendarPublicPageBuilder{return $this->builder;}
     public function collection(string $key,string $locale,array $query=[]):CalendarPublicPage
     {

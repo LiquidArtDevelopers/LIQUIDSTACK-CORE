@@ -65,6 +65,43 @@ final class PdoCalendarRepository implements MediaUsageProviderInterface
         CalendarEventInput::kind($kind);
         return $this->read(function()use($kind):array{$rows=$this->rows('SELECT * FROM '.$this->table($kind).' ORDER BY name,public_id LIMIT 2001');if(count($rows)>2000)throw new CalendarException('calendar.query_limit');return array_map(fn(array $row):array=>$this->directoryRow($row),$rows);});
     }
+    /**
+     * Keyset pagination, one editorial locale at a time. Avoid the UI limit and
+     * fetching descriptions, media, organizers or every recurring occurrence.
+     */
+    public function sitemapEvents(string $locale): iterable
+    {
+        if (!preg_match('/\A[a-z]{2}(?:-[a-z0-9]{2,8})?\z/D', $locale)) {
+            throw new CalendarException('calendar.validation');
+        }
+        $after = '';
+        do {
+            $rows = $this->read(fn (): array => $this->rows(
+                'SELECT e.public_id,e.status,l.title,l.slug FROM ' . $this->table('events') . ' e JOIN '
+                . $this->table('event_localizations') . ' l ON l.event_public_id=e.public_id'
+                . " WHERE e.status IN ('published','cancelled') AND l.locale=:locale AND e.public_id>:cursor"
+                . ' ORDER BY e.public_id LIMIT 500', ['locale' => $locale, 'cursor' => $after]
+            ));
+            if (!$rows) return;
+            [$in, $binds] = $this->in(array_column($rows, 'public_id'));
+            $categories = [];
+            foreach ($this->read(fn (): array => $this->rows(
+                'SELECT event_public_id,category_public_id FROM ' . $this->table('event_categories')
+                . ' WHERE event_public_id IN (' . $in . ')', $binds
+            )) as $link) {
+                $categories[$link['event_public_id']][] = $link['category_public_id'];
+            }
+            foreach ($rows as $row) {
+                $after = $row['public_id'];
+                yield [
+                    'public_id' => $after, 'status' => $row['status'], 'locale' => $locale,
+                    'localizations' => [$locale => ['title' => $row['title'], 'slug' => $row['slug']]],
+                    'category_ids' => $categories[$after] ?? [],
+                ];
+            }
+        } while (count($rows) === 500);
+    }
+
     public function publishedEvents(string $locale,?string $category=null): array
     {
         return $this->read(fn():array=>$this->localizeMany($this->publicRows($locale,$category),$locale));

@@ -20,9 +20,14 @@ final class CalendarPublicConfig
         private readonly array $securitySources = [],
         private readonly ?string $contentFallbackLocale = null,
         private readonly array $pageMetadata = [],
+        private readonly ?string $sitemapPath = null,
     ) {
         try { new DateTimeZone($defaultTimezone); } catch (\Throwable) { throw new InvalidArgumentException('calendar.public.timezone_invalid'); }
         self::path($mediaPrefix);
+        if ($sitemapPath !== null && (!preg_match('~\A/[a-z0-9][a-z0-9_-]*\.xml\z~D', $sitemapPath)
+            || in_array($sitemapPath, ['/sitemap.xml', '/sitemap_index.xml'], true))) {
+            throw new InvalidArgumentException('calendar.public.sitemap_invalid');
+        }
         foreach ($publicPaths as $locale => $paths) {
             if (!is_string($locale) || !preg_match('/\A[a-z]{2}(?:-[a-z0-9]{2,8})?\z/', $locale) || !is_array($paths) || array_diff(array_keys($paths), ['index', 'event', 'category', 'collection'])) throw new InvalidArgumentException('calendar.public.paths_invalid');
             foreach (['index', 'event'] as $key) if (!is_string($paths[$key] ?? null)) throw new InvalidArgumentException('calendar.public.paths_invalid');
@@ -61,6 +66,7 @@ final class CalendarPublicConfig
             $prefixes[$prefix] = true;
         }
     }
+    public function sitemapPath(): ?string { return $this->enabled() ? $this->sitemapPath : null; }
     public function enabled(): bool { return $this->publicEnabled; }
     public function timezone(): string { return $this->defaultTimezone; }
     public function locales(): array { return array_keys($this->publicPaths); }
@@ -83,6 +89,7 @@ final class CalendarPublicConfig
     {
         if (!$this->enabled()) return [];
         $prefixes = [$this->mediaPrefix()];
+        if ($this->sitemapPath !== null) $prefixes[] = $this->sitemapPath;
         foreach ($this->publicPaths as $locale => $paths) foreach ($paths as $kind => $path) {
             $path = $kind === 'index' ? $this->indexPath($locale) : $this->localizedPath($locale,'example',$kind);
             if($kind!=='index')$path=substr($path,0,strrpos($path,'example'));

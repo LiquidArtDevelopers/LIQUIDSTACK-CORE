@@ -4,8 +4,12 @@
 declare(strict_types=1);
 
 use App\Core\Support\Paths;
+use App\Core\Seo\SitemapIndex;
+use App\Core\Commerce\Configuration\CommerceConfigLoader;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicConfigLoader;
 use App\Core\Blog\Configuration\BlogConfigLoader;
 use App\Core\Modules\ModuleRegistry;
+use App\Core\Modules\ModuleRuntimeContext;
 use Dotenv\Dotenv;
 
 require_once __DIR__ . '/../../vendor/autoload.php';
@@ -22,40 +26,69 @@ if (empty($arrayRutasGet) || !isset($arrayRutasGet[$_ENV['LANG_DEFAULT'] ?? 'es'
     exit(1);
 }
 
-$publicPath = Paths::publicPath() . '/';
-generarSitemapMultilingue($arrayRutasGet, $publicPath);
-
-$productionHost = getProductionHost();
-if ($productionHost === '') {
-    fwrite(STDERR, "Error: Define el host de producción en las variables de entorno (por ejemplo RAIZ).\n");
-    exit(1);
+// Validate the full plan before touching the previous build. Never publish localhost.
+$publicPath = Paths::publicPath();
+$productionHost = SitemapIndex::origin(getProductionHost());
+$_ENV['RAIZ'] = $productionHost;
+$root = Paths::projectRoot();
+$languages = (new ModuleRuntimeContext($root, $_ENV))->languages() ?: array_keys($arrayRutasGet);
+$registry = ModuleRegistry::forProject($root);
+$configFile = $root . '/App/config/sitemaps.php';
+if (is_link($configFile)) throw new RuntimeException('sitemap.config_invalid');
+$settings = is_file($configFile) ? require $configFile : [];
+if (!is_array($settings) || array_diff(array_keys($settings), ['index_path', 'additional_paths'])
+    || (array_key_exists('index_path', $settings) && !is_string($settings['index_path']))
+    || (array_key_exists('additional_paths', $settings) && !is_array($settings['additional_paths']))
+    || !array_is_list($settings['additional_paths'] ?? [])) {
+    throw new RuntimeException('sitemap.config_invalid');
+}
+$indexPath = $settings['index_path'] ?? null;
+$children = ['/sitemap.xml'];
+if ($registry->isEnabled('blog')) {
+    $children[] = (new BlogConfigLoader())->load($root, $languages, $_ENV)->sitemapPath();
+}
+if ($registry->isEnabled('webadmin')) {
+    $calendar = (new CalendarPublicConfigLoader())->load($root, $languages, $_ENV);
+    if ($calendar->sitemapPath() !== null) $children[] = $calendar->sitemapPath();
+}
+if ($indexPath !== null && $registry->isEnabled('commerce')) {
+    $commerce = (new CommerceConfigLoader())->load($root, $languages, $_ENV);
+    if ($commerce->publicEnabled()) $children[] = $commerce->sitemapPath();
+}
+foreach (array_slice($children, 1) as $endpoint) {
+    if (is_file($publicPath . $endpoint) || is_link($publicPath . $endpoint)) {
+        throw new RuntimeException('sitemap.module_file_collision: ' . $endpoint);
+    }
+}
+foreach ($settings['additional_paths'] ?? [] as $extra) {
+    if (!is_string($extra) || !str_ends_with($extra, '.xml')) throw new RuntimeException('sitemap.invalid_extra');
+    $children[] = $extra;
+}
+SitemapIndex::validateChildren($children);
+foreach ($children as $path) {
+    foreach ($arrayRutasGet as $routes) {
+        if (isset($routes[$path]) && !in_array($path, $settings['additional_paths'] ?? [], true)) {
+            throw new RuntimeException('sitemap.route_collision');
+        }
+    }
+}
+if ($indexPath !== null) {
+    foreach ($arrayRutasGet as $routes) {
+        if (isset($routes[$indexPath])) throw new RuntimeException('sitemap.index_route_collision');
+    }
+    $xml = SitemapIndex::render($productionHost, $indexPath, $children);
+    SitemapIndex::assertWritableIndex($publicPath . $indexPath);
 }
 
-$sitemapUrl = $productionHost . '/sitemap.xml';
-$robotsPath = Paths::publicPath() . '/robots.txt';
-ensureRobotsTxtHasSitemap($robotsPath, $sitemapUrl);
-
-try {
-    $moduleRegistry = ModuleRegistry::forProject(Paths::projectRoot());
-    if ($moduleRegistry->isEnabled('blog')) {
-        $blogConfig = (new BlogConfigLoader())->load(
-            Paths::projectRoot(),
-            array_values(array_filter(
-                array_keys($arrayRutasGet),
-                static fn (mixed $language): bool => is_string($language)
-            ))
-        );
-        ensureRobotsTxtHasSitemap(
-            $robotsPath,
-            $productionHost . $blogConfig->sitemapPath()
-        );
+generarSitemapMultilingue($arrayRutasGet, $publicPath);
+if ($indexPath !== null) {
+    if (!is_file($publicPath . '/sitemap.xml') || file_put_contents($publicPath . $indexPath, $xml, LOCK_EX) !== strlen($xml)) {
+        throw new RuntimeException('sitemap.index_write_failed');
     }
-} catch (Throwable) {
-    fwrite(
-        STDERR,
-        "Error: No se pudo validar la declaración del sitemap de Blog. Ejecuta composer liquidstack:doctor.\n"
-    );
-    exit(1);
+    array_unshift($children, $indexPath);
+}
+foreach ($children as $child) {
+    ensureRobotsTxtHasSitemap($publicPath . '/robots.txt', $productionHost . $child);
 }
 
 echo "Sitemap generado y robots.txt actualizado.\n";
@@ -132,7 +165,9 @@ function ensureRobotsTxtHasSitemap(string $robotsPath, string $sitemapUrl): void
     }
 
     $robotsContent = rtrim(implode(PHP_EOL, $normalizedLines)) . PHP_EOL;
-    file_put_contents($robotsPath, $robotsContent);
+    if (is_link($robotsPath) || file_put_contents($robotsPath, $robotsContent, LOCK_EX) !== strlen($robotsContent)) {
+        throw new RuntimeException('sitemap.robots_write_failed');
+    }
 }
 
 function normalizeLineEndings(string $content): string

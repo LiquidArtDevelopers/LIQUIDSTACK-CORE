@@ -2897,8 +2897,10 @@
             "sha256:9fb2e4ca9d3cbf21ebb67732b09ce9ac02d34a40fa2b85b5d0e8a148335f4e97"
         ],
         "stubs/App/tools/build-sitemap.php": [
+            "sha256:1a2c1c6eb278ba0fcfd917a5bc3425e5b5f3f90d5563f2b68abcac52de229270",
             "sha256:5512b173661d5cdfe94aa1d8a2bba6218c2f74530feecada6621723d81302b96",
             "sha256:56090c1c5059b6a798b19779a8a8a3f72aadc6c933a9fcf5e8e7440bf4ab8291",
+            "sha256:596fe63a11d4ab8aeef5c1bc099b3849b61b827a41190230748d998f9a8fc239",
             "sha256:d77859245f8f9c166e9afe3cf0d7354a3cb47922d1bd22748f4d275cc338cd35",
             "sha256:d7e0780d8dd941992cb95fa781cfdb2fd1c77b3e51a3fca15d573bfda60c2d40",
             "sha256:e1e119dfcb99e7e16ad023f7b70a5898f4c39c412eae037ce0adff3f74b69a85"

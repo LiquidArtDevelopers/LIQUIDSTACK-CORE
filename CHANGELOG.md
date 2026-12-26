@@ -4,6 +4,22 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.41.0] - 2026-12-26
+
+### Añadido
+
+- Índice de sitemaps configurable para proyectos nuevos y para migraciones con un índice propio. Los proyectos existentes conservan sus rutas, archivos de idiomas y controladores. El generador reconoce los mapas de Blog, Commerce público y Calendar.
+- Calendar de WebAdmin ofrece un XML opcional, con páginas de agenda, series publicadas y categorías con actividad. La consulta recorre lotes de 500, sin duplicar recurrencias ni generar traducciones inexistentes. Funciona sin Blog o Commerce.
+
+### Corregido
+
+- Se comprueba el origen de producción antes de tocar los artefactos. El mapa estático verifica que la grafía de las rutas coincida con la del router, conserva el índice propio y evita repetir URL.
+- Calendar respeta `LANG_DEFAULT` al elegir qué idioma omitir, también cuando el catálogo empieza por otro idioma.
+
+### Actualización
+
+- [Guía de adopción y pruebas](docs/sitemaps-1.41.md). Revisar las rutas literales si el build indica `sitemap.route_policy_mismatch`. Mantener los modificadores de cliente y comprobar el plan de Composer antes de aplicar cambios. No se requieren migraciones SQL.
+
 ## [1.40.0] - 2026-12-24
 
 ### Añadido

@@ -93,6 +93,27 @@ final class PublicUrlHelpersTest extends TestCase
         self::assertStringContainsString('<loc>https://example.test/eu/tenisa/</loc>', $xml);
     }
 
+    public function testStaticSitemapRespectsBothInteriorPrefixPolicies(): void
+    {
+        foreach (['0' => '/deporte/', '1' => '/es/deporte/'] as $prefix => $expected) {
+            $routes = ['es' => [$expected => ['content' => 'sport']], 'eu' => ['/eu/kirola/' => ['content' => 'sport']]];
+            $_ENV['LANG_DEFAULT_PREFIX'] = (string) $prefix;
+            $_ENV['ES_SIMPLIFICADO'] = '1';
+            generarSitemapMultilingue($routes, $this->fixtureRoot);
+            $document = file_get_contents($this->fixtureRoot . '/sitemap.xml');
+            self::assertStringContainsString('<loc>https://example.test' . $expected . '</loc>', $document);
+            self::assertSame(2, substr_count($document, 'hreflang="es" href="https://example.test' . $expected . '"'));
+            self::assertStringContainsString('<loc>https://example.test/eu/kirola/</loc>', $document);
+        }
+    }
+
+    public function testMismatchedProjectKeysCannotInventPublicRoutes(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('sitemap.route_policy_mismatch');
+        generarSitemapMultilingue(['es' => ['/es/deporte' => ['content' => 'sport']]], $this->fixtureRoot);
+    }
+
     public function testSitemapNeverPublishesRouterPatternsOrTheirHreflang(): void
     {
         $routes = $this->routes;
