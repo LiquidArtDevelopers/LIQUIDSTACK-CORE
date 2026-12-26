@@ -51,6 +51,8 @@ echo controller('art29', 0);
 <?php
 // Horizontal navigation with optional account and language actions.
 echo controller('navInline01', 80, ['items' => 5]);
+// navSide01 · panel lateral con acciones opcionales en {top} y {footer}.
+echo controller('navSide01', 80, ['items' => 5, 'active' => 0]);
 echo controller('footerClub01', 10, [
     'items' => 2, 'nav_groups' => 2, 'nav_items' => 2, 'contact_items' => 1,
     '{contact-form}' => controller('moduleEditorialBody01', 0),

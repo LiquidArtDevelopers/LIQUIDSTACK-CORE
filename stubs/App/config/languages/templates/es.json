@@ -5242,5 +5242,67 @@
         "text": "Contacto",
         "href": "#main",
         "title": "Contacto"
+    },
+    "navSide01_00_open": {
+        "text": "Menú"
+    },
+    "navSide01_00_close": {
+        "text": "Cerrar"
+    },
+    "navSide01_00_a_link": {
+        "text": "Inicio",
+        "href": "#main",
+        "title": "Inicio"
+    },
+    "navSide01_00_b_link": {
+        "text": "Servicios",
+        "href": "#main",
+        "title": "Servicios"
+    },
+    "navSide01_00_c_link": {
+        "text": "Proyectos",
+        "href": "#main",
+        "title": "Proyectos"
+    },
+    "navSide01_00_d_link": {
+        "text": "Noticias",
+        "href": "#main",
+        "title": "Noticias"
+    },
+    "navSide01_00_e_link": {
+        "text": "Contacto",
+        "href": "#main",
+        "title": "Contacto"
+    },
+    "navSide01_80_open": {
+        "text": "navSide01 · Menú"
+    },
+    "navSide01_80_close": {
+        "text": "Cerrar"
+    },
+    "navSide01_80_a_link": {
+        "text": "Inicio",
+        "href": "#main",
+        "title": "Inicio"
+    },
+    "navSide01_80_b_link": {
+        "text": "Servicios",
+        "href": "#main",
+        "title": "Servicios"
+    },
+    "navSide01_80_c_link": {
+        "text": "Proyectos",
+        "href": "#main",
+        "title": "Proyectos"
+    },
+    "navSide01_80_d_link": {
+        "text": "Noticias",
+        "href": "#main",
+        "title": "Noticias"
+    },
+    "navSide01_80_e_link": {
+        "text": "Contacto",
+        "href": "#main",
+        "title": "Contacto"
     }
 }

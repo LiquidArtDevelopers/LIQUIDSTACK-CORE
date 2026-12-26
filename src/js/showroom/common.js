@@ -1,16 +1,20 @@
 import '../../scss/showroom/common.scss';
 import gsap from 'gsap';
 import initNavInline01 from '../resources/_navInline01.js';
+import initNavSide01 from '../resources/_navSide01.js';
 import ScrollTrigger from 'gsap/ScrollTrigger';
 import gsapParallax from '../resources/_gsapParallaxScroll.js';
 
 let resizeHandler = null;
 let resizeDelay = null;
 let disposeNavigation;
+let disposeSide;
 
 export default function initShowroomCommon() {
   disposeNavigation?.();
   disposeNavigation = initNavInline01();
+  disposeSide?.();
+  disposeSide = initNavSide01();
   const swapBackgrounds = () => {
     const width = window.innerWidth;
     document.querySelectorAll('.bg[data-bg-mobile]').forEach((element) => {
@@ -58,6 +62,7 @@ export default function initShowroomCommon() {
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     disposeNavigation?.();
+    disposeSide?.();
     resizeDelay?.kill();
     if (resizeHandler) {
       window.removeEventListener('resize', resizeHandler);

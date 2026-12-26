@@ -4,6 +4,23 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-12-26
+
+### Añadido
+
+- [navSide01](docs/nav-side.md) presenta los enlaces en un panel lateral
+  accesible desde teclado y táctil. Incluye dos espacios opcionales, edición
+  en línea, movimiento reducido y restauración del scroll.
+- La categoría common incorpora la muestra en castellano, euskera e inglés.
+  Los dos menús anteriores conservan su comportamiento.
+
+### Actualización
+
+- Actualizar `liquidstack/core` con Composer y recompilar. Los proyectos que
+  hayan ensayado el menú en LAB deben comparar sus cuatro ficheros, conservar
+  sus personalizaciones y retirar solo la muestra local y su inicializador
+  equivalentes cuando esté activa la versión gestionada.
+
 ## [1.41.2] - 2026-12-26
 
 ### Corregido

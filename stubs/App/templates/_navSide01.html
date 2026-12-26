@@ -1,0 +1,17 @@
+<div class="navSide01 {modifier}">
+    <button type="button" data-side-open aria-controls="{panel-id}" popovertarget="{panel-id}">
+        <span id="{panel-id}-label" data-lang="{open-key}" data-lang-format="text">{open}</span>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 5.5h18M3 12h18M3 18.5h12"/></svg>
+    </button>
+    <dialog data-side-panel id="{panel-id}" popover="auto" aria-labelledby="{panel-id}-label">
+        <div data-side-head>
+            <div>{top}</div>
+            <button type="button" data-side-close popovertarget="{panel-id}" popovertargetaction="hide">
+                <span data-lang="{close-key}" data-lang-format="text">{close}</span>
+                <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>
+            </button>
+        </div>
+        <nav aria-labelledby="{panel-id}-label"><ul role="list">{links}</ul></nav>
+        <div data-side-footer>{footer}</div>
+    </dialog>
+</div>

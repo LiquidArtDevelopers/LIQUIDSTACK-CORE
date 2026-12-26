@@ -5242,5 +5242,67 @@
         "text": "Kontaktua",
         "href": "#main",
         "title": "Kontaktua"
+    },
+    "navSide01_00_open": {
+        "text": "Menua"
+    },
+    "navSide01_00_close": {
+        "text": "Itxi"
+    },
+    "navSide01_00_a_link": {
+        "text": "Hasiera",
+        "href": "#main",
+        "title": "Hasiera"
+    },
+    "navSide01_00_b_link": {
+        "text": "Zerbitzuak",
+        "href": "#main",
+        "title": "Zerbitzuak"
+    },
+    "navSide01_00_c_link": {
+        "text": "Proiektuak",
+        "href": "#main",
+        "title": "Proiektuak"
+    },
+    "navSide01_00_d_link": {
+        "text": "Berriak",
+        "href": "#main",
+        "title": "Berriak"
+    },
+    "navSide01_00_e_link": {
+        "text": "Kontaktua",
+        "href": "#main",
+        "title": "Kontaktua"
+    },
+    "navSide01_80_open": {
+        "text": "navSide01 · Menua"
+    },
+    "navSide01_80_close": {
+        "text": "Itxi"
+    },
+    "navSide01_80_a_link": {
+        "text": "Hasiera",
+        "href": "#main",
+        "title": "Hasiera"
+    },
+    "navSide01_80_b_link": {
+        "text": "Zerbitzuak",
+        "href": "#main",
+        "title": "Zerbitzuak"
+    },
+    "navSide01_80_c_link": {
+        "text": "Proiektuak",
+        "href": "#main",
+        "title": "Proiektuak"
+    },
+    "navSide01_80_d_link": {
+        "text": "Berriak",
+        "href": "#main",
+        "title": "Berriak"
+    },
+    "navSide01_80_e_link": {
+        "text": "Kontaktua",
+        "href": "#main",
+        "title": "Kontaktua"
     }
 }

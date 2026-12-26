@@ -1,0 +1,121 @@
+@use '../config' as c;
+
+.navSide01 {
+    display: inline-flex;
+    max-inline-size: 100%;
+    font-family: var(--side-font, #{c.$fuente02}), sans-serif;
+    :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+
+    [data-side-open], [data-side-close] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .75em;
+        padding: .72em 1.15em;
+        min-block-size: 2.85rem;
+        border: 0;
+        border-radius: 999px;
+        background: var(--side-trigger-bg, #{c.$color02});
+        color: var(--side-trigger-color, #{c.$color00});
+        cursor: pointer;
+        font: inherit;
+        font-weight: 650;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+        > span { font: inherit; color: inherit; letter-spacing: inherit; }
+        > svg { flex: none; }
+        &:focus-visible { outline-color: var(--side-trigger-bg, #{c.$color02}); }
+    }
+    [data-side-close] {
+        color: inherit;
+        background: transparent;
+        padding-inline: .5em;
+        &:focus-visible { outline-color: currentColor; }
+    }
+
+    > [data-side-panel] {
+        position: fixed;
+        inset: 0 0 0 auto;
+        inline-size: min(100%, var(--side-width, 36rem));
+        block-size: 100vh;
+        block-size: 100dvh;
+        max-inline-size: none;
+        max-block-size: none;
+        margin: 0;
+        border: 0;
+        padding: clamp(1.25rem, 5vw, 3.25rem);
+        padding-block: max(1.25rem, env(safe-area-inset-top)) max(2rem, env(safe-area-inset-bottom));
+        background: var(--side-bg, #{c.$color03});
+        color: var(--side-color, #{c.$color00});
+        font: inherit;
+        text-align: start;
+        overscroll-behavior: contain;
+        overflow: auto;
+        scroll-behavior: auto;
+        flex-direction: column;
+        gap: clamp(1.5rem, 5vh, 4rem);
+        &[open], &:is(:popover-open) { display: flex; }
+        &::backdrop {
+            background: var(--side-backdrop, #{c.$color01bis3});
+            backdrop-filter: blur(5px);
+        }
+        > * { flex: none; }
+
+        > [data-side-head] {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            > div { min-inline-size: 0; }
+        }
+        > [data-side-footer]:empty { display: none; }
+        > nav {
+            margin-block: auto;
+            > ul {
+                display: grid;
+                gap: .15rem;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+                > li { margin: 0; padding: 0; }
+                > li > a {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    gap: .6em;
+                    min-block-size: 2.8rem;
+                    padding-block: .2em;
+                    color: inherit;
+                    text-decoration: none;
+                    overflow-wrap: anywhere;
+                    font: inherit;
+                    font-size: clamp(1.65rem, min(8vw, 5vh), 3rem);
+                    font-weight: 650;
+                    line-height: 1.12;
+                    &::after {
+                        content: '';
+                        flex: none;
+                        width: .75em;
+                        height: .75em;
+                        background: currentColor;
+                        clip-path: polygon(0 44%, 74% 44%, 42% 12%, 51% 3%, 98% 50%, 51% 97%, 42% 88%, 74% 56%, 0 56%);
+                        opacity: 0;
+                        transform: translateX(-.6em);
+                    }
+                    &:is(:focus-visible, :hover, [aria-current]) {
+                        color: var(--side-accent, currentColor);
+                        &::after { opacity: 1; transform: translateX(0); }
+                    }
+                    &[aria-current] { text-decoration: underline; text-underline-offset: .15em; }
+                }
+            }
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        > [data-side-panel] > nav > ul > li > a::after, [data-side-close] > svg {
+            transition: opacity .2s, transform .3s;
+        }
+        [data-side-close]:hover > svg { transform: rotate(90deg); }
+    }
+}

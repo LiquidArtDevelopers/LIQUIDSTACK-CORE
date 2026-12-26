@@ -1238,6 +1238,9 @@
         "resources/js/_navMegamenuContext.mjs": [
             "sha256:2f5e7dfef56b6f558943889c09a399485ccf4fce2362da88b6aeede1b7631a9c"
         ],
+        "resources/js/_navSide01.js": [
+            "sha256:1f0ba297a2425f80c58e2187369625703751c9869a547bca995f8db6fb8647e1"
+        ],
         "resources/js/_sectTabs01.js": [
             "sha256:282c5b11d662cab5713ad34bb063ab627109bcf768570366705b3d3b91805e16",
             "sha256:85a6d4afb6dc1271fb9d61f1656aac0dc14be500a5eca9dffa3944f18110ed17"
@@ -1812,6 +1815,9 @@
             "sha256:e95b2cb9b254d8ddd95195374588c1cb64b9625c60cf64f8943f58ee14bbc92b",
             "sha256:ea40d346381fc74f8ae2d8283fd9e219921e223a02919207c0cd0c638b36076c"
         ],
+        "resources/scss/_navSide01.scss": [
+            "sha256:c2cdc7f5f376d55ce138501305d4ec1bf3e0ae9ebbd1b61539ef689f34fa0454"
+        ],
         "resources/scss/_rippleCursor.scss": [
             "sha256:2b7311c1f82f5d7d292c9ed993d7b40e09343075b90aa2ea2f7c49a839e18e13",
             "sha256:651b12448cb1d7a746f6ae5be406674fbed4c0e41a6eee03603e8d0a62ad283c",
@@ -1904,6 +1910,7 @@
             "sha256:3580160254597b0292883d91eaead25312f38ec64dd4696c91b6da41f8c542c0"
         ],
         "src/js/showroom/common.js": [
+            "sha256:81f9df1e3271217c0db6557490a21619959befbe1869326a2060ff4894a2cb3d",
             "sha256:bb74d11e46d2174b32beffb05acb3df35fe2a5061f6c7fb50d7b2f974f987826",
             "sha256:f7488cce221e5b55b4f6f9d3e1d1a2e178b14931003fbe259ac254676f023b8f"
         ],
@@ -1956,6 +1963,7 @@
             "sha256:ed58e41ee5a35cd3863943e01fd1a694b45616e1920d2c028841325e6cdeb078"
         ],
         "src/scss/showroom/common.scss": [
+            "sha256:3fd04523d3b3c13693e9dbfe2012241465eb15bdb8a3071de234c76853f49b67",
             "sha256:4548732f348aed717c9bb071db502a7f4286db4b0f7333d4490ec8789c2996f1",
             "sha256:b18a4b3cb5e6b64e1bd35e31ce7e38e1fd4a156868fcfb5742f2a4dcd522d44d",
             "sha256:e4f8441d673431f8e7b4aa1aa6bc3c955a29c4b2ed34d99511d1d88a946da0c9",
@@ -2438,6 +2446,9 @@
             "sha256:b15314dd6e8418e87651efd10c12daef1e4132c5e75b0ed011c07244a7561845",
             "sha256:fde025651f83038e34b47400510d50fe80b0a8c20490ca8355e38ba15b8f8545"
         ],
+        "stubs/App/controllers/navSide01.php": [
+            "sha256:3d107e2335fea9067970e4c3a6914acaa717fd72297c04b60e459b9dc21363a6"
+        ],
         "stubs/App/controllers/sect01.php": [
             "sha256:78a9c05eccfee288bf47e164273ce6176c6efc45902298444a19d4333aee490d",
             "sha256:b18c1bce4892a517509998d46f279d99d01c6309e7eaf87ebe8accb16e610a0e"
@@ -2846,6 +2857,9 @@
             "sha256:885b5a519b8c5b98d55e177b38a1990af92955e1803e7c9452ba094e87a9ee16",
             "sha256:c5d76fb3be648a31a38b44b5c92ef51a3876ffdfb481d7800677205a9b81e769"
         ],
+        "stubs/App/templates/_navSide01.html": [
+            "sha256:a264bbffa04692a762a1e112233295aaf4339740506fc3ae6ad628efb1828d99"
+        ],
         "stubs/App/templates/_sect01.html": [
             "sha256:3dc78ccccf01fe17c2acf6a687a1ee7c9f5f75a8c719449287b3c7e03d318af0"
         ],
@@ -2969,6 +2983,7 @@
         ],
         "stubs/App/views/showroom/_common.php": [
             "sha256:0276e695cdaf477532479ca7b959128ff5e1776dc093d7ef8ef152fee08daae0",
+            "sha256:09a800c3efdd19e540c2f54b8cf2c0fb58d9733755589243ed28093c8cce3faa",
             "sha256:1f6cadf919c6391139393b17f793147704376f4bcff6b0b7a7106cbe530eb29a",
             "sha256:51fd88531ac5bd064a36b531ef3fb3e8b900ab773c819ac44c2c85c77d4cea29",
             "sha256:68f5b4ddaf251957efbd49864b9d91265345f41a5d5fdd0fd32a669d8fb26d03",

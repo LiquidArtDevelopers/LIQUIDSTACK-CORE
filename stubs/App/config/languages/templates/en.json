@@ -5258,5 +5258,67 @@
         "text": "Contact",
         "href": "#main",
         "title": "Contact"
+    },
+    "navSide01_00_open": {
+        "text": "Menu"
+    },
+    "navSide01_00_close": {
+        "text": "Close"
+    },
+    "navSide01_00_a_link": {
+        "text": "Home",
+        "href": "#main",
+        "title": "Home"
+    },
+    "navSide01_00_b_link": {
+        "text": "Services",
+        "href": "#main",
+        "title": "Services"
+    },
+    "navSide01_00_c_link": {
+        "text": "Projects",
+        "href": "#main",
+        "title": "Projects"
+    },
+    "navSide01_00_d_link": {
+        "text": "News",
+        "href": "#main",
+        "title": "News"
+    },
+    "navSide01_00_e_link": {
+        "text": "Contact",
+        "href": "#main",
+        "title": "Contact"
+    },
+    "navSide01_80_open": {
+        "text": "navSide01 · Menu"
+    },
+    "navSide01_80_close": {
+        "text": "Close"
+    },
+    "navSide01_80_a_link": {
+        "text": "Home",
+        "href": "#main",
+        "title": "Home"
+    },
+    "navSide01_80_b_link": {
+        "text": "Services",
+        "href": "#main",
+        "title": "Services"
+    },
+    "navSide01_80_c_link": {
+        "text": "Projects",
+        "href": "#main",
+        "title": "Projects"
+    },
+    "navSide01_80_d_link": {
+        "text": "News",
+        "href": "#main",
+        "title": "News"
+    },
+    "navSide01_80_e_link": {
+        "text": "Contact",
+        "href": "#main",
+        "title": "Contact"
     }
 }
