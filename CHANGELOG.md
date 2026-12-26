@@ -4,6 +4,20 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.42.1] - 2026-12-26
+
+### Corregido
+
+- `aniBackground01` conserva el contexto WebGL al cambiar el tamaño de la
+  ventana o repetir la inicialización de los relojes. El desmontaje definitivo
+  libera el contexto y retira el lienzo para permitir un arranque posterior.
+
+### Actualización
+
+- Actualizar `liquidstack/core` con Composer y recompilar los recursos. Si el
+  proyecto conserva una variante propia de `_aniBackground01.js`, integrar el
+  cambio de limpieza antes de reutilizar el lienzo.
+
 ## [1.42.0] - 2026-12-26
 
 ### Añadido

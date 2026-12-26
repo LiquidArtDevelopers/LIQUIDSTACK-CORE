@@ -108,7 +108,7 @@ export default function initAniBackground01(config = {}) {
 
 function mountAniBackground01(root, config = ANI_BACKGROUND01_DEFAULTS) {
   if (typeof root._aniBackgroundCleanup === 'function') {
-    root._aniBackgroundCleanup();
+    root._aniBackgroundCleanup({ reuseCanvas: true });
   }
 
   const canvas = ensureBackgroundCanvas(root);
@@ -471,7 +471,7 @@ function mountAniBackground01(root, config = ANI_BACKGROUND01_DEFAULTS) {
 
   const pointerHandlers = setupPointerRainRepel();
 
-  root._aniBackgroundCleanup = () => {
+  root._aniBackgroundCleanup = ({ reuseCanvas = false } = {}) => {
     window.cancelAnimationFrame(frameId);
     window.clearTimeout(resizeTimer);
     window.removeEventListener('resize', handleResize);
@@ -515,7 +515,12 @@ function mountAniBackground01(root, config = ANI_BACKGROUND01_DEFAULTS) {
       dofState.depthMaterialCache = new WeakMap();
     }
     renderer.dispose();
-    renderer.forceContextLoss();
+    // Resizing and repeated initialization reuse the same WebGL canvas. A
+    // forced loss is asynchronous and would invalidate the next renderer.
+    if (!reuseCanvas) {
+      renderer.forceContextLoss();
+      canvas.remove();
+    }
 
     while (scene.children.length > 0) {
       scene.remove(scene.children[0]);
