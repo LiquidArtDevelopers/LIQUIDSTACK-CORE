@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
-use App\Core\Accounts\Domain\{AccountRole,RoleConflict,InvalidRole,RolesUnavailable};
+use App\Core\Accounts\AccountsService;
+use App\Core\Accounts\Domain\{AccountRole,AdmissionConflict,InvalidAdminAlias,MailDeliveryFailed,RateLimitExceeded,RoleConflict,InvalidRole};
 use App\Core\Accounts\Http\AccountsHttpResponseFactory;
 use App\Core\Http\{Request,Response};
 use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
@@ -16,6 +17,9 @@ final class AccountsAdminController
         if (!$this->policy->accepts($operation, $request)) return $this->responses->plain(400, 'Bad request');
         $actor = $this->runtime->access->resolve($request);
         if ($actor instanceof Response) return $request->method() === 'HEAD' ? $actor->withoutBody() : $actor;
+        if ($operation === 'invite' && !$this->runtime->invitationLocales()) return $this->responses->plain(404, 'Not found');
+        if ($operation === 'alias' && !$this->runtime->tracksActivation()) return $this->responses->plain(404, 'Not found');
+        if ($operation === 'invite' && !$this->runtime->tracksActivation() && $request->form('admin_alias') !== null) return $this->responses->plain(400, 'Bad request');
         if ($request->method() === 'HEAD') {
             try {
                 $missing = $operation === 'user' && $this->runtime->roles->account((string)$request->query('id')) === null
@@ -31,6 +35,19 @@ final class AccountsAdminController
         $guard = fn() => $this->runtime->access->authorizeMutation($actor, $capabilities);
         try {
             switch ($operation) {
+                case 'invite':
+                    $email = AccountsService::canonicalEmail($input['email'] ?? '');
+                    if ($email === null || !in_array($input['locale'] ?? null, $this->runtime->invitationLocales(), true)) {
+                        return $this->failure($operation, $request, $actor, 422, 'Revisa la dirección de correo y el idioma de la invitación.', $input);
+                    }
+                    $service = ($this->runtime->invitationService)();
+                    $id = $service->invite($email, $input['locale'], $this->runtime->catalog->invitationPermissions(), $guard, $input['admin_alias'] ?? '');
+                    $redirect = $this->userPath($id) . '&invited=1';
+                    break;
+                case 'alias':
+                    $this->runtime->roles->setAdminAlias($input['id'], $input['admin_alias'], (int)$input['version'], $guard);
+                    $redirect = $this->userPath($input['id']) . '&alias_saved=1';
+                    break;
                 case 'assign':
                     $this->runtime->roles->assignRoles((string)$input['id'], $input['roles'] ?? [], (int)$input['version'], $guard);
                     $redirect = $this->userPath((string)$input['id'], true); break;
@@ -61,6 +78,10 @@ final class AccountsAdminController
                     : $this->html(403, $this->renderer->failure($this->runtime, $actor, 403, $message));
             }
             [$status, $message] = match (true) {
+                $error instanceof AdmissionConflict => [409, 'Esa cuenta ya está activa o suspendida. Solo se puede reenviar una invitación pendiente.'],
+                $error instanceof InvalidAdminAlias => [422, 'Revisa el alias interno. Admite hasta 120 caracteres en una línea, sin etiquetas HTML.'],
+                $error instanceof RateLimitExceeded => [429, 'Se han enviado demasiadas invitaciones a esta dirección. Vuelve a intentarlo más tarde.'],
+                $error instanceof MailDeliveryFailed => [503, 'El envío ha fallado. La cuenta sigue pendiente y el enlace no es válido. Puedes reenviar la invitación.'],
                 $error instanceof RoleConflict => [409, 'El registro ha cambiado o está en uso. Conserva tus cambios y carga la versión guardada antes de continuar.'],
                 $error instanceof InvalidRole => [422, 'Revisa el código, el nombre y los accesos seleccionados. Sólo se permiten los accesos declarados para esta web.'],
                 default => [503, 'No se ha podido completar la operación. No se han confirmado los cambios.'],
@@ -76,7 +97,15 @@ final class AccountsAdminController
                 $page = $this->runtime->roles->listAccounts($search, $status, (int)$request->query('page', '1'), 30);
                 return $this->html(200, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), $page->page(), $page->perPage(), $search, $status));
             }
-            if ($operation === 'user') return $this->userResponse(200, $actor, (string)$request->query('id'), [], $request->query('saved') === '1' ? 'Cambios guardados. Las sesiones de la cuenta se han actualizado.' : '', $request->query('saved') === '1');
+            if ($operation === 'user') {
+                $message = match (true) {
+                    $request->query('invited') === '1' && $this->runtime->invitationLocales() !== [] => 'Invitación enviada. El enlace anterior, si lo había, ya no es válido.',
+                    $request->query('alias_saved') === '1' && $this->runtime->tracksActivation() => 'Alias interno guardado.',
+                    $request->query('saved') === '1' => 'Cambios guardados. Las sesiones de la cuenta se han actualizado.',
+                    default => '',
+                };
+                return $this->userResponse(200, $actor, (string)$request->query('id'), [], $message, $message !== '');
+            }
             $editing = $request->query('role') === null ? null : $this->runtime->roles->role((string)$request->query('role'));
             if ($request->query('role') !== null && $editing === null) return $this->html(404, $this->renderer->failure($this->runtime, $actor, 404, 'El rol ya no está disponible.'));
             $message = $request->query('saved') === '1' ? 'Rol guardado.' : ($request->query('deleted') === '1' ? 'Rol eliminado.' : '');
@@ -87,8 +116,13 @@ final class AccountsAdminController
     {
         $roleOperation = in_array($operation, ['saveRole', 'deleteRole'], true);
         $reload = $roleOperation ? $this->runtime->basePath() . '/roles?' . http_build_query(['role' => (string)($input['code'] ?? '')]) : $this->userPath((string)($input['id'] ?? ''));
+        if ($operation === 'invite') $reload = $this->runtime->basePath();
         if ($this->policy->wantsJson($request)) return (new AccountsHttpResponseFactory())->json($status, ['ok' => false, 'message' => $message, 'csrf_token' => $actor->csrfToken(), 'reload_url' => $status === 409 ? $reload : null]);
         try {
+            if ($operation === 'invite') {
+                $page = $this->runtime->roles->listAccounts('', '', 1, 30);
+                return $this->html($status, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), 1, 30, '', '', $input, $message));
+            }
             if (!$roleOperation) return $this->userResponse($status, $actor, (string)($input['id'] ?? ''), $input, $message, false, $status === 409);
             $editing = (int)($input['revision'] ?? 0) > 0 ? $this->runtime->roles->role((string)($input['code'] ?? '')) : null;
             return $this->html($status, $this->renderer->roles($this->runtime, $actor, $this->roles(), $editing === null ? null : $this->role($editing), $input, $message, false, $status === 409));
@@ -106,7 +140,7 @@ final class AccountsAdminController
     private function html(int $status, string $body): Response
     {
         return $this->responses->html($status, $body, [
-            'Content-Security-Policy' => "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            'Content-Security-Policy' => "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
             'Referrer-Policy' => 'same-origin',
         ]);
     }

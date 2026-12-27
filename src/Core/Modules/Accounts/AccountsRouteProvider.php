@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace App\Core\Modules\Accounts;
 use App\Core\Accounts\Configuration\{AccountsConfig,AccountsConfigLoader};
+use App\Core\Accounts\Http\AccountsLogoutForm;
 use App\Core\Accounts\Http\{AccountsHttpController,AccountsHttpResponseFactory,AccountsHttpRuntimeFactory,AccountsHttpRuntimeFactoryInterface,AccountsRequestPolicy};
 use App\Core\Environment\ProjectRuntimeProfile;
 use App\Core\Http\{PrivateRouteTransportPolicy,Request,Response};
@@ -22,8 +23,9 @@ final class AccountsRouteProvider implements ModuleRouteProviderInterface
         $this->context = $context;
         $prefix = $this->config?->backendPath() ?? AccountsConfig::DEFAULT_BASE_PATH;
         $routes->claimPrefix('accounts', $prefix, [$this, 'notFound'], [$this, 'methodNotAllowed']);
-        foreach (['login', 'recover', 'reset', 'logout'] as $operation) $routes->add('accounts', 'POST', $prefix . '/' . $operation, fn(Request $request): Response => $this->handle($operation, $request));
+        foreach (['login', 'recover', 'reset', 'change-password', 'logout'] as $operation) $routes->add('accounts', 'POST', $prefix . '/' . $operation, fn(Request $request): Response => $this->handle($operation, $request));
         foreach (['GET', 'HEAD'] as $method) {
+            $routes->add('accounts', $method, $prefix . '/logout-form', fn(Request $request): Response => $this->handle('logout-form', $request));
             $routes->add('accounts', $method, $prefix . '/context', fn(Request $request): Response => $this->handle('context', $request));
             $routes->add('accounts', $method, $prefix . '/file', fn(Request $request): Response => $this->handle('file', $request));
             foreach (['accounts.js', 'accounts.css', 'standalone.js', 'auth02.js'] as $asset) $routes->add('accounts', $method, $prefix . '/assets/' . $asset, fn(Request $request): Response => $this->asset($asset, $request));
@@ -39,6 +41,9 @@ final class AccountsRouteProvider implements ModuleRouteProviderInterface
     private function handleOperation(string $operation, Request $request): Response
     {
         $responses = new AccountsHttpResponseFactory();
+        if ($operation === 'logout-form') {
+            return (new AccountsLogoutForm($this->runtimeFactory, $this->requestPolicy))->respond($this->context, $this->config, $request);
+        }
         if ($this->context === null || $this->config === null || ($operation === 'context' && !$this->context->environmentIsUsable())) return $responses->plain(503, 'Accounts unavailable');
         // Reject hostile shape/authority/origin before constructing PDO or a project provider.
         try { $profile = ProjectRuntimeProfile::fromEnvironment($this->context->environment()); }

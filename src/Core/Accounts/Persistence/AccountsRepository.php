@@ -3,12 +3,17 @@ declare(strict_types=1);
 namespace App\Core\Accounts\Persistence;
 
 use App\Core\Accounts\Domain\Admission;
+use App\Core\Accounts\Domain\AcceptanceRequired;
 use App\Core\Accounts\Domain\AdmissionConflict;
 use App\Core\Accounts\Domain\AccountsStorageException;
 use App\Core\Accounts\Domain\InvalidActionToken;
 use App\Core\Accounts\Domain\InvalidCredentials;
+use App\Core\Accounts\Domain\RateLimitExceeded;
+use App\Core\Accounts\Domain\InvalidCsrf;
+use App\Core\Accounts\Support\Clock;
 use App\Core\Accounts\Domain\RolesUnavailable;
 use App\Core\Accounts\RoleSchemaInspector;
+use App\Core\Accounts\Support\AccountsTransaction;
 use PDO;
 use PDOException;
 use Throwable;
@@ -17,16 +22,24 @@ use Throwable;
 final class AccountsRepository
 {
     private AccountsTableNames $tables;
+    private AccountsActivation $activation;
     private bool $rolesReady = false;
     public function __construct(private readonly PDO $pdo, string $prefix = 'ls_accounts_')
     {
         $this->tables = new AccountsTableNames($pdo, $prefix);
+        $this->activation = new AccountsActivation($pdo, $this->tables);
         if ($pdo->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION
             || ($this->tables->driver() === 'mysql' && $pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES))
             || ($this->tables->driver() === 'sqlite' && (int)$pdo->query('PRAGMA foreign_keys')->fetchColumn() !== 1)) {
             throw new AccountsStorageException();
         }
     }
+    /** Opt-in startup gate, reused only by this repository for this request. */
+    public function requireActivationSchema(): void
+    {
+        $this->activation->requireSchema();
+    }
+
     /** Require 0002 at startup and reuse only its schema verdict in this request. */
     public static function withRoles(PDO $pdo, string $prefix = 'ls_accounts_'): self
     {
@@ -172,11 +185,11 @@ final class AccountsRepository
      * explicit subject link, checked again under the account lock. A linked
      * pending identity may activate after that proof; no permission is added.
      */
-    public function establishAuthenticatedSession(string $accountId,int $expectedAuthVersion,string $preauthHash,array $session,int $now,?string $expectedHash=null,?string $rehash=null,?array $externalBinding=null):void
+    public function establishAuthenticatedSession(string $accountId,int $expectedAuthVersion,string $preauthHash,array $session,int $now,?string $expectedHash=null,?string $rehash=null,?array $externalBinding=null,bool $trackActivation=false):void
     {
-        $this->transaction(function()use($accountId,$expectedAuthVersion,$expectedHash,$preauthHash,$rehash,$session,$now,$externalBinding){
+        $this->transaction(function()use($accountId,$expectedAuthVersion,$expectedHash,$preauthHash,$rehash,$session,$now,$externalBinding,$trackActivation){
             $account=$this->query('SELECT * FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(),[$accountId])->fetch(PDO::FETCH_ASSOC);
-            if(!$account||$account['status']==='suspended'||(int)$account['auth_version']!==$expectedAuthVersion
+            if(!$account||$account['status']==='suspended'||($trackActivation && $account['status'] !== 'active')||(int)$account['auth_version']!==$expectedAuthVersion
                 ||$session['account_id']!==$accountId||(int)$session['auth_version']!==$expectedAuthVersion){throw new InvalidCredentials();}
             if($externalBinding!==null){
                 if($expectedHash!==null||$rehash!==null||!is_string($externalBinding['provider']??null)||!is_string($externalBinding['subject']??null)){throw new InvalidCredentials();}
@@ -188,11 +201,13 @@ final class AccountsRepository
             }
             $changed=$this->query('UPDATE '.$this->t('sessions').' SET revoked_at=? WHERE token_hash=? AND account_id IS NULL AND revoked_at IS NULL AND idle_expires_at>? AND absolute_expires_at>?',[$now,$preauthHash,$now,$now])->rowCount();
             if($changed!==1){throw new InvalidCredentials();}
-            if($rehash!==null&&$this->query('UPDATE '.$this->t('credentials').' SET password_hash=?,legacy_bcrypt=0,password_set_at=? WHERE account_id=?',[$rehash,$now,$accountId])->rowCount()!==1){throw new InvalidCredentials();}
+            // An automatic cost upgrade is not a user password change.
+            if($rehash!==null&&$this->query('UPDATE '.$this->t('credentials').' SET password_hash=?,legacy_bcrypt=0 WHERE account_id=?',[$rehash,$accountId])->rowCount()!==1){throw new InvalidCredentials();}
             if($externalBinding!==null&&$account['status']==='pending'){
                 $this->query("UPDATE ".$this->t('accounts')." SET status='active',updated_at=? WHERE id=?",[$now,$accountId]);
             }
             $this->insertSession($session);
+            if ($trackActivation) $this->activation->recordLogin($accountId, $now);
         });
     }
     public function issueReset(string $accountId,string $hash,int $now,int $expires): bool
@@ -200,10 +215,30 @@ final class AccountsRepository
         return $this->transaction(function()use($accountId,$hash,$now,$expires){
             $account=$this->query('SELECT * FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(),[$accountId])->fetch(PDO::FETCH_ASSOC);
             if(!$account||$account['status']==='suspended'){return false;}
-            $this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE account_id=? AND consumed_at IS NULL',[$now,$accountId]);
-            $this->query('INSERT INTO '.$this->t('action_tokens').' (token_hash,account_id,auth_version,created_at,expires_at,consumed_at) VALUES (?,?,?,?,?,NULL)',[$hash,$accountId,$account['auth_version'],$now,$expires]);
+            $this->replaceAction($account, $hash, $now, $expires);
             return true;
         });
+    }
+    /** Inviting an existing pending account never adds or replaces its grants. */
+    public function issueInvitation(string $newId, string $email, array $permissions, string $bucket, string $hash, int $now, int $expires, callable $guard, string $alias = '', bool $trackActivation = false): array
+    {
+        $transaction = new AccountsTransaction($this->pdo, $this->tables->prefix());
+        return $transaction->run(function () use ($newId, $email, $permissions, $bucket, $hash, $now, $expires, $alias, $trackActivation) {
+            if ($trackActivation) $this->activation->requireSchema();
+            if (!$this->reserveAttemptRow($bucket, 5, 3600, $now)) throw new RateLimitExceeded();
+            $account = $this->provisionRow($newId, $email, '', null, $permissions, $now, null, false);
+            if ($account['status'] !== 'pending') throw new AdmissionConflict();
+            if ($account['id'] === $newId && $alias !== '') $this->activation->setAlias($newId, $alias);
+            $this->replaceAction($account, $hash, $now, $expires);
+            return $account;
+        }, $guard);
+    }
+
+    /** The caller holds the account lock until both statements have committed. */
+    private function replaceAction(array $account, string $hash, int $now, int $expires): void
+    {
+        $this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE account_id=? AND consumed_at IS NULL',[$now,$account['id']]);
+        $this->query('INSERT INTO '.$this->t('action_tokens').' (token_hash,account_id,auth_version,created_at,expires_at,consumed_at) VALUES (?,?,?,?,?,NULL)',[$hash,$account['id'],$account['auth_version'],$now,$expires]);
     }
     public function action(string $hash): ?array
     {
@@ -214,21 +249,63 @@ final class AccountsRepository
         try{$this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL',[$now,$hash]);}
         catch(PDOException){throw new AccountsStorageException();}
     }
-    public function completeReset(string $hash,string $passwordHash,int $now):void
+    /** Recheck the proof and the originating session under the account lock after hashing. */
+    public function changePassword(
+        string $accountId,
+        int $version,
+        #[\SensitiveParameter] string $expectedHash,
+        #[\SensitiveParameter] string $sessionHash,
+        #[\SensitiveParameter] string $csrfHash,
+        #[\SensitiveParameter] string $passwordHash,
+        Clock $clock
+    ): void {
+        $this->transaction(function () use ($accountId, $version, $expectedHash, $sessionHash, $csrfHash, $passwordHash, $clock) {
+            $account = $this->query('SELECT status,auth_version FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(), [$accountId])->fetch(PDO::FETCH_ASSOC);
+            if (!$account || $account['status'] !== 'active' || (int)$account['auth_version'] !== $version) {
+                throw new InvalidCsrf();
+            }
+            $hash = $this->query('SELECT password_hash FROM '.$this->t('credentials').' WHERE account_id=?'.$this->lock(), [$accountId])->fetchColumn();
+            if (!is_string($hash) || !hash_equals($expectedHash, $hash)) {
+                throw new InvalidCredentials();
+            }
+            $session = $this->query('SELECT * FROM '.$this->t('sessions').' WHERE token_hash=?'.$this->lock(), [$sessionHash])->fetch(PDO::FETCH_ASSOC);
+            $now = $clock->now()->getTimestamp();
+            if (!$session || $session['account_id'] !== $accountId || $session['revoked_at'] !== null
+                || (int)$session['auth_version'] !== $version || !hash_equals($session['csrf_hash'], $csrfHash)
+                || (int)$session['idle_expires_at'] <= $now || (int)$session['absolute_expires_at'] <= $now) {
+                throw new InvalidCsrf();
+            }
+            $this->replacePassword($accountId, $passwordHash, $now);
+        });
+    }
+
+    public function completeReset(string $hash,string $passwordHash,int $now,?string $requiredVersion=null,?string $acceptedVersion=null):void
     {
-        $this->transaction(function()use($hash,$passwordHash,$now){
+        $this->transaction(function()use($hash,$passwordHash,$now,$requiredVersion,$acceptedVersion){
             // Account first, then tokens/sessions: the same lock order as login.
             $candidate=$this->query('SELECT account_id FROM '.$this->t('action_tokens').' WHERE token_hash=?',[$hash])->fetchColumn();
             if(!is_string($candidate)){throw new InvalidActionToken();}
             $account=$this->query('SELECT * FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(),[$candidate])->fetch(PDO::FETCH_ASSOC);
             $token=$this->query('SELECT * FROM '.$this->t('action_tokens').' WHERE token_hash=?'.$this->lock(),[$hash])->fetch(PDO::FETCH_ASSOC);
             if(!$account||!$token||$account['status']==='suspended'||$token['consumed_at']!==null||(int)$token['expires_at']<=$now||(int)$token['auth_version']!==(int)$account['auth_version']){throw new InvalidActionToken();}
+            if ($account['status'] === 'pending' && $requiredVersion !== null) {
+                if ($acceptedVersion !== $requiredVersion) throw new AcceptanceRequired();
+                $this->activation->recordAcceptance($candidate, $now, $requiredVersion);
+            }
             if($this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL AND expires_at>?',[$now,$hash,$now])->rowCount()!==1){throw new InvalidActionToken();}
-            if($this->query('UPDATE '.$this->t('credentials').' SET password_hash=?,legacy_bcrypt=0,password_set_at=? WHERE account_id=?',[$passwordHash,$now,$candidate])->rowCount()!==1){throw new InvalidActionToken();}
-            $this->query("UPDATE ".$this->t('accounts')." SET status='active',auth_version=auth_version+1,updated_at=? WHERE id=?",[$now,$candidate]);
-            $this->query('UPDATE '.$this->t('sessions').' SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL',[$now,$candidate]);
-            $this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE account_id=? AND consumed_at IS NULL',[$now,$candidate]);
+            $this->replacePassword($candidate, $passwordHash, $now);
         });
+    }
+
+    /** Called only in the same transaction that locked and authorized this account. */
+    private function replacePassword(string $id, #[\SensitiveParameter] string $passwordHash, int $now): void
+    {
+        if ($this->query('UPDATE '.$this->t('credentials').' SET password_hash=?,legacy_bcrypt=0,password_set_at=? WHERE account_id=?', [$passwordHash, $now, $id])->rowCount() !== 1) {
+            throw new InvalidActionToken();
+        }
+        $this->query("UPDATE ".$this->t('accounts')." SET status='active',auth_version=auth_version+1,updated_at=? WHERE id=?", [$now, $id]);
+        $this->query('UPDATE '.$this->t('sessions').' SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL', [$now, $id]);
+        $this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE account_id=? AND consumed_at IS NULL', [$now, $id]);
     }
     /** Atomic fixed-window attempt reservation; stores only keyed bucket digests. */
     /** A link is reusable only for the exact reviewed source row. */
@@ -283,17 +360,19 @@ final class AccountsRepository
     }
     public function reserveAttempt(string $bucket,int $limit,int $window,int $now):bool
     {
-        return $this->transaction(function()use($bucket,$limit,$window,$now){
-            $start=intdiv($now,$window)*$window;
-            $sql=$this->tables->driver()==='mysql'
-                ?'INSERT INTO '.$this->t('rate_limits').' (bucket_hash,window_start,attempts) VALUES (?,?,0) ON DUPLICATE KEY UPDATE bucket_hash=bucket_hash'
-                :'INSERT INTO '.$this->t('rate_limits').' (bucket_hash,window_start,attempts) VALUES (?,?,0) ON CONFLICT(bucket_hash) DO NOTHING';
-            $this->query($sql,[$bucket,$start]);
-            $row=$this->query('SELECT window_start,attempts FROM '.$this->t('rate_limits').' WHERE bucket_hash=?'.$this->lock(),[$bucket])->fetch(PDO::FETCH_ASSOC);
-            $attempts=(int)$row['window_start']===$start?(int)$row['attempts']:0;
-            if($attempts>=$limit){return false;}
-            $this->query('UPDATE '.$this->t('rate_limits').' SET window_start=?,attempts=? WHERE bucket_hash=?',[$start,$attempts+1,$bucket]);
-            return true;
-        });
+        return $this->transaction(fn() => $this->reserveAttemptRow($bucket, $limit, $window, $now));
+    }
+    private function reserveAttemptRow(string $bucket, int $limit, int $window, int $now): bool
+    {
+        $start=intdiv($now,$window)*$window;
+        $sql=$this->tables->driver()==='mysql'
+            ?'INSERT INTO '.$this->t('rate_limits').' (bucket_hash,window_start,attempts) VALUES (?,?,0) ON DUPLICATE KEY UPDATE bucket_hash=bucket_hash'
+            :'INSERT INTO '.$this->t('rate_limits').' (bucket_hash,window_start,attempts) VALUES (?,?,0) ON CONFLICT(bucket_hash) DO NOTHING';
+        $this->query($sql,[$bucket,$start]);
+        $row=$this->query('SELECT window_start,attempts FROM '.$this->t('rate_limits').' WHERE bucket_hash=?'.$this->lock(),[$bucket])->fetch(PDO::FETCH_ASSOC);
+        $attempts=(int)$row['window_start']===$start?(int)$row['attempts']:0;
+        if($attempts>=$limit){return false;}
+        $this->query('UPDATE '.$this->t('rate_limits').' SET window_start=?,attempts=? WHERE bucket_hash=?',[$start,$attempts+1,$bucket]);
+        return true;
     }
 }

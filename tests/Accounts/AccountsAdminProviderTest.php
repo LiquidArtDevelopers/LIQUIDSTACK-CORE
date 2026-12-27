@@ -53,6 +53,8 @@ final class AccountsAdminProviderTest extends TestCase
         $portalOnly = $routes->dispatch($this->request('GET', '/admin/accounts', cookies: ['LS_ACCOUNTS_SID' => str_repeat('x', 43)])); self::assertSame(303, $portalOnly->status());
         $payload = ['csrf' => str_repeat('a', 43), 'code' => 'socio', 'revision' => '0', 'label' => 'Socio', 'permissions' => ['portal']];
         foreach ([
+            $this->request('POST', '/admin/accounts/users/invite', ['email' => 'family@example.invalid', 'locale' => 'eu'], headers: ['origin' => 'null']),
+            $this->request('POST', '/admin/accounts/users/invite', ['email' => 'family@example.invalid', 'locale' => 'es', 'permissions' => ['portal']]),
             $this->request('POST', '/admin/accounts/roles/save', $payload, headers: ['origin' => 'https://attacker.example.invalid']),
             $this->request('POST', '/admin/accounts/roles/save', $payload, headers: ['origin' => 'null']),
             $this->request('POST', '/admin/accounts/roles/save', $payload, headers: ['host' => 'wrong.example.invalid']),
@@ -86,5 +88,20 @@ final class AccountsAdminProviderTest extends TestCase
         ob_start();
         try { (new AccountsAccessCatalogLoader())->load($this->root); self::fail('Output was accepted.'); } catch (\RuntimeException $error) { self::assertSame('accounts.access_catalog_unavailable', $error->getMessage()); }
         finally { self::assertSame('', ob_get_clean()); }
+    }
+    public function testManualInvitationsOnlyAllowDeclaredDirectPermissionsAndRequireOptIn(): void
+    {
+        $file = $this->root . '/App/config/accounts-access.php';
+        $loader = new AccountsAccessCatalogLoader();
+        self::assertSame([], $loader->load($this->root)->invitationPermissions());
+        $config = ['permissions' => ['portal' => ['label' => 'Zona privada']]];
+        file_put_contents($file, '<?php return ' . var_export($config + ['invitations' => ['permissions' => ['portal']]], true) . ';');
+        self::assertSame(['portal'], $loader->load($this->root)->invitationPermissions());
+        foreach ([null, [], ['roles' => ['portal']], ['permissions' => []], ['permissions' => ['unknown']],
+                  ['permissions' => ['webadmin.access']], ['permissions' => ['portal', 'portal']]] as $invalid) {
+            file_put_contents($file, '<?php return ' . var_export($config + ['invitations' => $invalid], true) . ';');
+            try { $loader->load($this->root); self::fail('Invalid opt-in accepted.'); }
+            catch (\RuntimeException $error) { self::assertSame('accounts.access_catalog_unavailable', $error->getMessage()); }
+        }
     }
 }

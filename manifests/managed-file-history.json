@@ -582,6 +582,9 @@
         "modules/webadmin/published/assets/webadmin-rates.js": [
             "sha256:3ebce1863bc03eb92cd3855b98116ec2f41575d93dd2faa93fb57ccd0168ffb3"
         ],
+        "modules/webadmin/published/assets/webadmin-school-documents.css": [
+            "sha256:4cc035e8e652b96ceaae0549899076da26d55ad40b1526ea1612710559f0d77a"
+        ],
         "modules/webadmin/published/assets/webadmin.css": [
             "sha256:1c6938f47c4236d7867ac1a164dc3fd127eed9592320b48fb2f401bf696c4656",
             "sha256:3e014255c2b3eeec4889be0ab7c47fa6def1218bb26734d7fead5c94a15dbd48",

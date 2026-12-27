@@ -18,6 +18,7 @@ final class AccountsMigrationProvider implements MigrationProviderInterface
             preconditionVerifier:new AccountsInitialNamespacePrecondition()
         );
         yield from AccountsRolesMigrationProvider::migrations();
+        yield from AccountsActivationMigrationProvider::migrations();
     }
     private static function mysql(): array
     {

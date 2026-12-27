@@ -118,6 +118,32 @@ php -r "echo in_array('argon2id', password_algos(), true) ? 'Argon2id=available'
 
 No ejecutar `require`, `remove`, migraciones, commit, push o release si el usuario solo ha pedido una auditoría.
 
+## CSP de las páginas públicas
+
+Blog y Calendar preparan la cabecera CSP y el nonce de cada respuesta. Para
+scripts del head, reutilizar ese valor en las etiquetas externas e inline. La
+política con `strict-dynamic` exige autorizar el script inicial aunque se haya
+declarado el origen en `script`. Las conexiones, imágenes y marcos se evalúan
+por separado. Evitar comodines, nonces fijos y permisos generales de ejecución.
+
+Si los dos módulos usan el mismo head y los mismos servicios, centralizar sus
+orígenes HTTPS exactos en `App/config/public-security-sources.php` del proyecto.
+El fichero devuelve solo el mapa de familias de orígenes que se necesiten
+(`script`, `style`, `image`, `connect` y `frame`). Referenciarlo con
+`'security_sources' => require __DIR__ . '/../public-security-sources.php',`
+en `App/config/modules/blog-public.php` y `App/config/modules/calendar.php` de
+los módulos activos. Conservar los permisos específicos de cada módulo y
+respetar una `security_policy` propia de Blog, incompatible con esa clave.
+Los proveedores, identificadores y preferencias pertenecen al consumidor.
+No trasladar orígenes públicos a WebAdmin, cuentas ni documentos privados.
+
+En `liquidstack:doctor` revisar `script_issues` en
+`module_diagnostics.blog.public_shell.metadata_head` y, si Calendar usa el
+head compartido, en `module_diagnostics.webadmin.calendar_public_head`.
+Las incidencias distinguen un nonce ausente de un atributo usado antes de
+su asignación. Indican línea y tipo del script. La comprobación estática se
+completa en navegador, sin publicar los nonces, rutas privadas ni claves.
+
 ## Configurar WebAdmin
 
 Usar opcionalmente `App/config/modules/webadmin.php`, propiedad del proyecto:

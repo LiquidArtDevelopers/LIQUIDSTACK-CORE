@@ -3,12 +3,18 @@ declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
 use App\Core\Accounts\Configuration\AccountsConfig;
 use InvalidArgumentException;
-/** Private, project-declared explanations of permissions; never an executable route or a role grant. */
+/** Project-declared access descriptions and optional direct grants for a new invitation. */
 final class AccountsAccessCatalog
 {
     /** @param array<string,array{label:string,description?:string,paths?:array<string,string|list<string>>}> $permissions */
-    public function __construct(private readonly array $permissions = [])
+    public function __construct(private readonly array $permissions = [], private readonly array $invitationPermissions = [])
     {
+        if (!array_is_list($invitationPermissions)) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+        $seen = [];
+        foreach ($invitationPermissions as $code) {
+            if (!is_string($code) || !isset($permissions[$code]) || isset($seen[$code])) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+            $seen[$code] = true;
+        }
         if (count($permissions) > 100) throw new InvalidArgumentException('accounts.access_catalog_invalid');
         foreach ($permissions as $code => $entry) {
             if (!is_string($code) || preg_match('/\A[a-z][a-z0-9._-]{0,63}\z/', $code) !== 1 || str_starts_with($code, 'webadmin.') || !is_array($entry) || array_diff(array_keys($entry), ['label', 'description', 'paths']) !== []) throw new InvalidArgumentException('accounts.access_catalog_invalid');
@@ -28,6 +34,8 @@ final class AccountsAccessCatalog
     }
     /** @return list<string> */
     public function codes(): array { return array_keys($this->permissions); }
+    /** @return list<string> An empty list disables manual invitations. */
+    public function invitationPermissions(): array { return $this->invitationPermissions; }
     /** @return array<string,array{label:string,description?:string,paths?:array<string,string|list<string>>}> */
     public function entries(): array { return $this->permissions; }
 }

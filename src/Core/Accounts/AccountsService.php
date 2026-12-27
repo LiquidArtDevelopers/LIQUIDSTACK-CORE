@@ -7,6 +7,7 @@ use App\Core\Accounts\Persistence\AccountsRepository;
 use App\Core\Accounts\Security\CredentialVerifier;
 use App\Core\Accounts\Security\LocalPasswordAuthenticationProvider;
 use App\Core\Accounts\Domain\{AuthenticationProof,AuthenticationProvider,PasswordProof};
+use App\Core\Accounts\Domain\AdminAlias;
 use App\Core\Accounts\Support\{Clock,SystemClock};
 use DateTimeImmutable;
 use Throwable;
@@ -37,6 +38,13 @@ final class AccountsService
     private function date(int $time):DateTimeImmutable{return (new DateTimeImmutable('@'.$time))->setTimezone(new \DateTimeZone('UTC'));}
     private function digest(string $type,#[\SensitiveParameter]string $value):string{return $this->policy->digest($type,$value);}
     private function token():string{return rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');}
+    private function newAccountId(): string
+    {
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 15) | 64);
+        $bytes[8] = chr((ord($bytes[8]) & 63) | 128);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
     private function tokenShape(?string $token):bool{return is_string($token)&&preg_match('/\A[A-Za-z0-9_-]{43}\z/',$token)===1;}
     private function csrf(#[\SensitiveParameter]string $token):string{return $this->digest('csrf',$token);}
     public static function canonicalEmail(string $email):?string
@@ -119,12 +127,18 @@ final class AccountsService
             $this->rate('login-subject',$identity->provider()."\0".$identity->stableSubject(),10,900);
         }
         if(!$account||$account['status']==='suspended'
+            || ($account['status'] === 'pending' && $this->tracksActivation())
             ||($identity->observedAuthVersion()!==null&&$identity->observedAuthVersion()!==(int)$account['auth_version'])
             ||($identity->observedEmail()!==null&&self::canonicalEmail($identity->observedEmail())!==$account['email_canonical'])){throw new InvalidCredentials();}
         $token=$this->token();$now=$this->now();$row=$this->sessionData($token,$account,$now);
-        $this->repository->establishAuthenticatedSession($account['id'],(int)$account['auth_version'],$this->digest('sid',$preauthToken),$row,$now,$identity->expectedLocalHash(),$identity->upgradedLocalHash(),$binding);
+        $this->repository->establishAuthenticatedSession($account['id'],(int)$account['auth_version'],$this->digest('sid',$preauthToken),$row,$now,$identity->expectedLocalHash(),$identity->upgradedLocalHash(),$binding,$this->tracksActivation());
         return new AccountsSession($token,$this->csrf($token),$this->date($row['absolute_expires_at']),$this->principal($account));
     }
+    private function tracksActivation(): bool
+    {
+        return $this->policy->invitationOnly || $this->policy->acceptanceVersion !== null;
+    }
+
     public function requestPasswordReset(#[\SensitiveParameter]string $preauthToken,#[\SensitiveParameter]string $csrf,string $email,string $clientKey,string $locale='es'):void
     {
         $this->requireCsrf($preauthToken,$csrf,false);
@@ -136,35 +150,111 @@ final class AccountsService
         // Existing credentials (including pending activation) are durable.
         // No provider call can upgrade a future customer to portal membership.
         if($account===null){
+            if ($this->policy->invitationOnly) return;
             $grant=$this->admission->admit($canonical);
             if($grant===null){return;}
-            $bytes=random_bytes(16);$bytes[6]=chr((ord($bytes[6])&15)|64);$bytes[8]=chr((ord($bytes[8])&63)|128);
-            $hex=bin2hex($bytes);$id=substr($hex,0,8).'-'.substr($hex,8,4).'-'.substr($hex,12,4).'-'.substr($hex,16,4).'-'.substr($hex,20);
-            $account=$this->repository->provision($id,$canonical,$grant->displayName(),null,$grant->permissions(),$this->now(),$grant);
+            if ($this->tracksActivation()) $this->repository->requireActivationSchema();
+            $account=$this->repository->provision($this->newAccountId(),$canonical,$grant->displayName(),null,$grant->permissions(),$this->now(),$grant);
         }
         if($account['status']==='suspended'){return;}
+        if ($account['status'] === 'pending' && $this->tracksActivation()) $this->repository->requireActivationSchema();
         if(preg_match('/\A[a-z]{2}(?:-[a-zA-Z]{2})?\z/',$locale)!==1){$locale='es';}
         $token=$this->token();$now=$this->now();$expires=$now+$this->policy->actionTtlSeconds;$hash=$this->digest('action',$token);
         if(!$this->repository->issueReset($account['id'],$hash,$now,$expires)){return;}
-        try{$this->mail->deliver(new ResetMessage($canonical,$account['display_name'],$token,$this->date($expires),$locale));}
+        $this->deliverAction($account, $token, $hash, $expires, $locale, false);
+    }
+
+    /** Trusted operator port. The project's access catalogue supplies the initial permissions. */
+    public function invite(string $email, string $locale, array $permissions, callable $guard, string $alias = ''): string
+    {
+        $canonical = self::canonicalEmail($email);
+        if ($canonical === null || $permissions === [] || !array_is_list($permissions)
+            || preg_match('/\A[a-z]{2}(?:-[a-z]{2})?\z/', $locale) !== 1) {
+            throw new \InvalidArgumentException('accounts.invalid_invitation');
+        }
+        $token = $this->token();
+        $hash = $this->digest('action', $token);
+        $now = $this->now();
+        $expires = $now + $this->policy->actionTtlSeconds;
+        $account = $this->repository->issueInvitation($this->newAccountId(), $canonical, $permissions,
+            $this->digest('rate:invite-email', $canonical), $hash, $now, $expires, $guard,
+            AdminAlias::normalize($alias), $this->tracksActivation());
+        $this->deliverAction($account, $token, $hash, $expires, $locale, true);
+        return $account['id'];
+    }
+
+    /** Delivery always happens after commit. A failed send revokes only its own capability. */
+    private function deliverAction(array $account, #[\SensitiveParameter] string $token, string $hash, int $expires, string $locale, bool $invitation): void
+    {
+        try{$this->mail->deliver(new ResetMessage($account['email_canonical'],$account['display_name'],$token,$this->date($expires),$locale,$invitation));}
         catch(Throwable){$this->repository->revokeAction($hash,$this->now());throw new MailDeliveryFailed();}
     }
     public function resetTokenIsValid(#[\SensitiveParameter]string $token):bool
     {
-        if(!$this->tokenShape($token)){return false;}
+        return $this->validResetAction($token) !== null;
+    }
+    /** Display hint only. completeReset rechecks the locked account, token and version. */
+    public function requiredAcceptanceVersion(#[\SensitiveParameter] string $token): ?string
+    {
+        if ($this->policy->acceptanceVersion === null) return null;
+        return ($this->validResetAction($token)['status'] ?? null) === 'pending' ? $this->policy->acceptanceVersion : null;
+    }
+    private function validResetAction(#[\SensitiveParameter] string $token): ?array
+    {
+        if(!$this->tokenShape($token)){return null;}
         $action=$this->repository->action($this->digest('action',$token));
         return $action!==null&&$action['status']!=='suspended'&&$action['consumed_at']===null
-            &&(int)$action['expires_at']>$this->now()&&(int)$action['auth_version']===(int)$action['current_auth_version'];
+            &&(int)$action['expires_at']>$this->now()&&(int)$action['auth_version']===(int)$action['current_auth_version'] ? $action : null;
     }
-    public function completePasswordReset(#[\SensitiveParameter]string $preauthToken,#[\SensitiveParameter]string $csrf,#[\SensitiveParameter]string $token,#[\SensitiveParameter]string $password,#[\SensitiveParameter]string $repeatPassword,string $clientKey):void
+    public function completePasswordReset(
+        #[\SensitiveParameter] string $preauthToken,
+        #[\SensitiveParameter] string $csrf,
+        #[\SensitiveParameter] string $token,
+        #[\SensitiveParameter] string $password,
+        #[\SensitiveParameter] string $repeatPassword,
+        string $clientKey,
+        bool $accepted = false,
+        ?string $acceptedVersion = null
+    ): void
     {
         $this->requireCsrf($preauthToken,$csrf,false);
         $this->rate('reset-complete',$this->client($clientKey),20,900);
         if(!$this->tokenShape($token)){throw new InvalidActionToken();}
         if(!hash_equals($password,$repeatPassword)){throw new InvalidPassword();}
         $hash=$this->credentials->hash($password);
-        $this->repository->completeReset($this->digest('action',$token),$hash,$this->now());
+        $this->repository->completeReset($this->digest('action',$token), $hash, $this->now(),
+            $this->policy->acceptanceVersion, $accepted ? $acceptedVersion : null);
     }
+    /** Authenticated rotation is local-only. It never provisions an identity or sends recovery mail. */
+    public function changePassword(
+        #[\SensitiveParameter] string $sessionToken,
+        #[\SensitiveParameter] string $csrf,
+        #[\SensitiveParameter] string $currentPassword,
+        #[\SensitiveParameter] string $password,
+        #[\SensitiveParameter] string $repeatPassword,
+        string $clientKey
+    ): void {
+        $principal = $this->requireCsrf($sessionToken, $csrf, true)->principal();
+        if ($principal === null || !$this->authentication instanceof LocalPasswordAuthenticationProvider) {
+            throw new InvalidCredentials();
+        }
+        $this->rate('change-peer', $this->client($clientKey), 20, 900);
+        $this->rate('change-account', $principal->id(), 5, 900);
+        $identity = $this->authentication->authenticate(new PasswordProof($principal->email(), $currentPassword));
+        if ($identity === null || $identity->stableSubject() !== $principal->id()
+            || $identity->observedAuthVersion() === null || $identity->expectedLocalHash() === null) {
+            throw new InvalidCredentials();
+        }
+        if (!hash_equals($password, $repeatPassword) || hash_equals($currentPassword, $password)) {
+            throw new InvalidPassword();
+        }
+        $this->repository->changePassword(
+            $principal->id(), $identity->observedAuthVersion(), $identity->expectedLocalHash(),
+            $this->digest('sid', $sessionToken), $this->digest('csrf-store', $csrf),
+            $this->credentials->hash($password), $this->clock
+        );
+    }
+
     public function logout(#[\SensitiveParameter]string $sessionToken,#[\SensitiveParameter]string $csrf):void
     {
         $this->requireCsrf($sessionToken,$csrf,true);

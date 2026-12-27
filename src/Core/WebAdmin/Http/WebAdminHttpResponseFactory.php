@@ -38,7 +38,7 @@ final class WebAdminHttpResponseFactory
         array $headers = []
     ): Response {
         return new Response($status, $body, $headers + $this->headers(
-            "default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
         ) + [
             'Content-Type' => 'text/html; charset=utf-8',
             'Content-Language' => 'es',

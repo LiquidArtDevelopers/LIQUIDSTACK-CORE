@@ -91,7 +91,7 @@ final class WebAdminHttpControllerTest extends TestCase
         self::assertStringContainsString('<h1', $form->body());
         self::assertStringContainsString('autocomplete="username"', $form->body());
         self::assertSame(
-            "default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
             $form->headers()['Content-Security-Policy']
         );
         [$preAuthToken, $preAuthCookie] = $this->cookieFrom(

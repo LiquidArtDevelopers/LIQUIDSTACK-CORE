@@ -554,6 +554,29 @@ PHP
         );
     }
 
+    public function testProjectHeadReportsOrderedScriptFailuresWithoutLeakingTheSource(): void
+    {
+        $this->writeProjectArticleShell();
+        $path = $this->root . '/App/includes/_globalHead.php';
+        $original = (string) file_get_contents($path);
+        $early = '<script<?= $nonceAttribute ?> async src="https://sensitive.invalid/x.js"></script>';
+        $head = $early . "\n<script>private_function()</script>\n" . $original;
+        $this->filesystem->dumpFile($path, $head);
+        $data = $this->inspectProjectShell();
+        self::assertFalse($data['public_shell']['ready']);
+        self::assertContains('public_shell.metadata_head_incompatible', array_column($data['public_shell']['issues'], 'code'));
+        self::assertSame([
+            ['code'=>'public_head.nonce_before_assignment', 'line'=>1, 'type'=>'external'],
+            ['code'=>'public_head.script_nonce_missing', 'line'=>2, 'type'=>'inline'],
+        ], $data['public_shell']['metadata_head']['script_issues']);
+        self::assertStringNotContainsString('sensitive.invalid', json_encode($data, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString('private_function', json_encode($data, JSON_THROW_ON_ERROR));
+        self::assertSame($head, file_get_contents($path));
+
+        $this->filesystem->dumpFile($path, $original . "\n" . $early);
+        self::assertTrue($this->inspectProjectShell()['public_shell']['ready']);
+    }
+
     public function testCanonicalViewMustActuallyComposeTheGlobalShell(): void
     {
         $this->writeProjectArticleShell();

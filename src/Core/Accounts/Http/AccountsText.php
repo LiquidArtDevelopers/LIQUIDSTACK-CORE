@@ -6,6 +6,18 @@ final class AccountsText
     public static function text(string $locale, string $name): string
     {
         $copy = [
+            'activate' => ['Activar cuenta', 'Aktibatu kontua'],
+            'introActivate' => ['Elige una contraseña y revisa las condiciones para activar tu cuenta.', 'Aukeratu pasahitza eta irakurri baldintzak kontua aktibatzeko.'],
+            'acceptanceRequired' => ['Para activar tu cuenta, lee las condiciones de uso y la información de privacidad y marca la casilla.', 'Kontua aktibatzeko, irakurri erabilera-baldintzak eta pribatutasunari buruzko informazioa, eta markatu laukia.'],
+            'acceptanceChanged' => ['Actualiza la página para revisar las condiciones vigentes antes de activar tu cuenta.', 'Eguneratu orria eta berrikusi indarrean dauden baldintzak kontua aktibatu aurretik.'],
+            'changePassword' => ['Cambiar contraseña', 'Aldatu pasahitza'],
+            'introChangePassword' => ['Al guardar la contraseña nueva se cerrarán todas tus sesiones. Vuelve a entrar con ella.', 'Pasahitz berria gordetzean, saio guztiak itxiko dira. Hasi berriro saioa pasahitz berriarekin.'],
+            'currentPassword' => ['Contraseña actual', 'Oraingo pasahitza'],
+            'newPassword' => ['Contraseña nueva', 'Pasahitz berria'],
+            'repeatNew' => ['Repite la contraseña nueva', 'Errepikatu pasahitz berria'],
+            'invalidCurrent' => ['Comprueba tu contraseña actual y vuelve a intentarlo.', 'Egiaztatu oraingo pasahitza eta saiatu berriro.'],
+            'invalidNew' => ['Elige una contraseña distinta de la actual, revisa los requisitos y escríbela igual en los dos campos.', 'Aukeratu oraingoaz bestelako pasahitza, egiaztatu baldintzak eta idatzi berdin bi eremuetan.'],
+            'privateHome' => ['Volver al área privada', 'Itzuli gune pribatura'],
             'login' => ['Acceso a tu área privada', 'Zure gune pribaturako sarbidea'], 'recover' => ['Activar o recuperar acceso', 'Sarbidea aktibatu edo berreskuratu'], 'reset' => ['Establecer contraseña', 'Pasahitza ezarri'],
             'deniedTitle' => ['Esta zona requiere autorización', 'Gune honek baimena behar du'], 'deniedIntro' => ['Tu cuenta está activa, pero no tiene permiso para acceder a esta zona. Puedes cerrar sesión o continuar en la web pública.', 'Zure kontua aktibo dago, baina ez du gune honetara sartzeko baimenik. Saioa amaitu edo webgune publikora itzul zaitezke.'], 'publicHome' => ['Volver a la web', 'Itzuli webgunera'], 'logout' => ['Cerrar sesión', 'Amaitu saioa'], 'retryLogin' => ['Volver a intentar el acceso', 'Saiatu berriro sartzen'],
             'introLogin' => ['Introduce el correo y la contraseña de tu cuenta.', 'Sartu zure kontuaren helbide elektronikoa eta pasahitza.'], 'introRecover' => ['Indica tu correo. Si podemos tramitar tu acceso, recibirás las instrucciones por email.', 'Adierazi zure helbide elektronikoa. Sarbidea izapidetu ahal badugu, argibideak jasoko dituzu.'], 'introReset' => ['Crea una contraseña para acceder a tu área privada.', 'Sortu pasahitz bat zure gune pribatura sartzeko.'],

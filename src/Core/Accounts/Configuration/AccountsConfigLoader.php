@@ -35,7 +35,7 @@ final class AccountsConfigLoader
             throw new AccountsConfigException('config.project_file_load_failed', AccountsConfig::PROJECT_CONFIG_PATH);
         }
         if ($output !== '') throw new AccountsConfigException('config.project_file_emitted_output', AccountsConfig::PROJECT_CONFIG_PATH);
-        $raw = $this->object($raw, 'config', ['path', 'database', 'session', 'actions', 'public_paths']);
+        $raw = $this->object($raw, 'config', ['path', 'database', 'session', 'actions', 'public_paths', 'registration_mode', 'acceptance_version', 'acceptance']);
         $db = $this->object($raw['database'] ?? [], 'database', ['connection', 'table_prefix']);
         $session = $this->object($raw['session'] ?? [], 'session', ['cookie_name', 'idle_ttl_seconds', 'absolute_ttl_seconds']);
         $actions = $this->object($raw['actions'] ?? [], 'actions', ['ttl_seconds', 'preauth_ttl_seconds']);
@@ -50,6 +50,9 @@ final class AccountsConfigLoader
                 actionTtlSeconds: $actions['ttl_seconds'] ?? AccountsConfig::DEFAULT_ACTION_TTL_SECONDS,
                 preAuthenticationTtlSeconds: $actions['preauth_ttl_seconds'] ?? AccountsConfig::DEFAULT_PREAUTH_TTL_SECONDS,
                 publicPaths: $raw['public_paths'] ?? [],
+                registrationMode: $raw['registration_mode'] ?? null,
+                acceptanceVersion: $raw['acceptance_version'] ?? null,
+                acceptance: $raw['acceptance'] ?? [],
             );
         } catch (\TypeError) {
             throw new AccountsConfigException('config.invalid_type');

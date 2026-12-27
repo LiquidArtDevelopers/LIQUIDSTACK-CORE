@@ -10,6 +10,9 @@
 .moduleFormAuth02-field { display: grid; gap: .45rem; }
 .moduleFormAuth02-field label { font-weight: 600; }
 .moduleFormAuth02-field input { width: 100%; min-width: 0; font: inherit; padding: .8rem; border: 1px solid #75808c; border-radius: .35rem; }
+.moduleFormAuth02-acceptance { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: .75rem; }
+.moduleFormAuth02-acceptance input { width: 1.2rem; height: 1.2rem; padding: 0; margin: .15rem 0 0; cursor: pointer; }
+.moduleFormAuth02-acceptance label { font-weight: 400; line-height: 1.5; cursor: pointer; }
 .moduleFormAuth02-passwordControl { position: relative; }
 .moduleFormAuth02-passwordControl input { padding-right: 3.7rem; }
 .moduleFormAuth02-toggle { position: absolute; inset: .2rem .2rem .2rem auto; width: 3rem; border: 0; border-radius: .25rem; background: #e9eef4; cursor: pointer; }

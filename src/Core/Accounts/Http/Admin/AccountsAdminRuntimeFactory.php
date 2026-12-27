@@ -3,6 +3,8 @@ declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
 use App\Core\Accounts\AccountsRoleService;
 use App\Core\Accounts\Configuration\AccountsConfigLoader;
+use App\Core\Accounts\Http\{AccountsProjectLoader,AccountsProviderContext};
+use App\Core\Accounts\Persistence\AccountsRepository;
 use App\Core\Accounts\Persistence\AccountsRoleRepository;
 use App\Core\Database\{ConfiguredPdoConnectionFactoryResolver,PdoConnectionFactoryInterface};
 use App\Core\Modules\{ConfiguredModuleDatabaseConnectionResolver,ModuleRegistry,ModuleRuntimeContext};
@@ -47,12 +49,23 @@ final class AccountsAdminRuntimeFactory implements AccountsAdminRuntimeFactoryIn
             // once. Construct it before authentication and reuse that checked
             // instance instead of repeating its metadata audit in this factory.
             $roles = new AccountsRoleRepository($pdo, $accounts->tablePrefix());
+            if ($accounts->tracksActivation()) $roles->requireActivationSchema();
             $tables = WebAdminTableNames::fromPdo($pdo, $config->tablePrefix()); $clock = new SystemClock(); $hasher = PasswordHasher::productive();
             $authentication = new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($pdo, $tables), $config, $key, $clock, new RandomUuidV4Generator(), $hasher);
             $authorization = new WebAdminAuthorizationService($pdo, $tables, $clock, passwordHasher: $hasher);
             $mutationGate = new WebAdminMutationActorGate($pdo, $tables, $config, $key, $clock, passwordHasher: $hasher);
             $navigation = WebAdminNavigationCatalogFactory::fromRegistry($registry);
-            return new AccountsAdminRuntime($config, $accounts, new AccountsRoleService($roles, $catalog->codes()), new WebAdminAccountsAccess($config, $authentication, $authorization, $mutationGate, $navigation), $catalog);
+            // Only a validated invitation POST needs the project's mail adapter.
+            // Reuse the operator's PDO so the authorization gate and grant commit together.
+            $invitations = null;
+            if ($catalog->invitationPermissions() !== []) {
+                $project = new AccountsProviderContext($context->projectRoot(), $environment, $accounts);
+                $invitations = static function () use ($project, $pdo) {
+                    $loader = new AccountsProjectLoader();
+                    return $loader->service($project, new AccountsRepository($pdo, $project->config()->tablePrefix()), $loader->policy($project));
+                };
+            }
+            return new AccountsAdminRuntime($config, $accounts, new AccountsRoleService($roles, $catalog->codes()), new WebAdminAccountsAccess($config, $authentication, $authorization, $mutationGate, $navigation), $catalog, $invitations);
         } catch (Throwable) { throw new RuntimeException('accounts.admin.runtime_unavailable'); }
     }
 }

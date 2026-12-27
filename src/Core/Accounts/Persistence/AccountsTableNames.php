@@ -9,6 +9,7 @@ final class AccountsTableNames
     public const MAX_PREFIX_LENGTH = 45;
     public const TABLES = ['accounts','credentials','external_links','permissions','action_tokens','sessions','rate_limits'];
     public const OPTIONAL_TABLES = ['roles','role_permissions','account_roles','profiles'];
+    public const ACTIVATION_TABLES = ['activation'];
     private string $driver;
     public function __construct(PDO $pdo, private readonly string $prefix = 'ls_accounts_')
     {
@@ -22,7 +23,7 @@ final class AccountsTableNames
     public function prefix(): string { return $this->prefix; }
     public function table(string $suffix): string
     {
-        if (!in_array($suffix, array_merge(self::TABLES,self::OPTIONAL_TABLES), true)) { throw new InvalidArgumentException('Unknown Accounts table.'); }
+        if (!in_array($suffix, array_merge(self::TABLES,self::OPTIONAL_TABLES,self::ACTIVATION_TABLES), true)) { throw new InvalidArgumentException('Unknown Accounts table.'); }
         return $this->driver === 'mysql' ? '`'.$this->prefix.$suffix.'`' : '"'.$this->prefix.$suffix.'"';
     }
 }

@@ -30,6 +30,43 @@ final class AccountsConfigurationTest extends TestCase
         self::assertSame('/', $config->cookiePath());
         self::assertNotSame($config->cookieName(), $config->preAuthenticationCookieName());
         self::assertNotSame($config->cookieName(), $config->actionCookieName());
+        self::assertNull($config->registrationMode());
+        self::assertNull($config->acceptanceVersion());
+        self::assertNull($config->acceptance('es'));
+    }
+
+    public function testActivationConfigurationRequiresLocalLinksVersionAndAllLocales(): void
+    {
+        $paths = array_combine(AccountsConfig::PUBLIC_PATH_NAMES, array_map(static fn ($name) => '/account/' . $name . '/', AccountsConfig::PUBLIC_PATH_NAMES));
+        $copy = ['prefix' => 'Acepto las', 'terms_label' => 'condiciones', 'terms_url' => '/uso/#familias',
+            'between' => 'y he leído la', 'privacy_label' => 'información de privacidad', 'privacy_url' => '/privacidad/', 'suffix' => '.'];
+        $data = ['public_paths' => ['es' => $paths], 'registration_mode' => 'invitation', 'acceptance_version' => '2026.1', 'acceptance' => ['es' => $copy]];
+        $load = function (array $input): AccountsConfig {
+            $this->config('<?php return ' . var_export($input, true) . ';');
+            return (new AccountsConfigLoader())->load($this->root . '/project');
+        };
+        $config = $load($data);
+        self::assertSame('invitation', $config->registrationMode());
+        self::assertSame('2026.1', $config->acceptanceVersion());
+        self::assertSame($copy, $config->acceptance('es'));
+        self::assertNull($config->acceptance('eu'));
+        foreach ([
+            ['registration_mode' => 'open'], ['acceptance_version' => 'v 1'], ['acceptance_version' => ''], ['acceptance' => []],
+            ['acceptance' => ['eu' => $copy]], ['acceptance' => ['es' => $copy, 'eu' => $copy]],
+            ['acceptance' => ['es' => ['prefix' => '<a>'] + $copy]],
+            ['acceptance' => ['es' => ['terms_label' => ''] + $copy]],
+            ['acceptance' => ['es' => ['privacy_url' => '//outside.test/'] + $copy]],
+            ['acceptance' => ['es' => ['privacy_url' => '/page/?redirect=elsewhere'] + $copy]],
+            ['acceptance' => ['es' => ['privacy_url' => '/page/#bad/fragment'] + $copy]],
+            ['acceptance' => ['es' => ['privacy_url' => 'javascript:alert()'] + $copy]],
+        ] as $invalid) {
+            try {
+                $load($invalid + $data);
+                self::fail('Unexpected activation configuration accepted.');
+            } catch (AccountsConfigException $error) {
+                self::assertStringStartsWith('config.invalid_', $error->issueCode());
+            }
+        }
     }
 
     public function testUnknownKeysNullsTypesOutputAndCookieCollisionsFailWithoutEchoingSecrets(): void

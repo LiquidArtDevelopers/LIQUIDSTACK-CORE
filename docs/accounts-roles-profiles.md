@@ -56,6 +56,44 @@ identidad verificada no obtiene acceso por omisión. Si se declaran roles,
 la incorporación copia la asignación dentro de la transacción de alta;
 un esquema ausente o un rol desconocido hace fallar toda el alta.
 
+## Invitaciones manuales
+
+Para activar las invitaciones, instala Accounts y WebAdmin con las
+migraciones de ambos módulos al día. En `App/config/accounts-access.php`
+declara qué permisos directos reciben las cuentas nuevas. El ejemplo
+habilita únicamente el acceso al portal.
+
+```php
+return [
+    'permissions' => ['portal' => ['label' => 'Acceso al portal']],
+    'invitations' => ['permissions' => ['portal']],
+];
+```
+
+Si omites `invitations`, el formulario y el envío quedan deshabilitados.
+La lista debe ser no vacía, sin duplicados y con permisos del catálogo.
+Los idiomas disponibles son los de `public_paths` en la configuración de
+Accounts. El formulario solo envía al servidor el correo, el idioma y el CSRF.
+
+En **Usuarios web**, el operador con `webadmin.users.capabilities.manage`
+puede enviar un enlace para elegir contraseña. El servidor revalida al
+operador dentro de la misma transacción que crea la cuenta pendiente y
+emite el enlace. El correo se envía al confirmar la transacción.
+
+- El método `MailDelivery::deliver(ResetMessage $message)` se mantiene.
+  Para adaptar el texto del correo, consulta `$message->isInvitation()`
+  y `$message->locale()`. Usa la ruta `reset` de ese idioma con el parámetro
+  `token` y la caducidad indicada por `expiresAt()`.
+- El reenvío desde la ficha de una cuenta pendiente conserva sus accesos
+  y anula el enlace anterior. Accounts admite cinco envíos por dirección y
+  hora. Si falla el transporte, anula el enlace y la cuenta sigue pendiente.
+- Las cuentas activas o suspendidas rechazan nuevas invitaciones. Para
+  cancelar una invitación pendiente, suspende la cuenta. Esta operación
+  requiere también `webadmin.users.suspend`, cierra sesiones y anula enlaces.
+- La admisión pública sigue dependiendo de `AdmissionProvider`. Si el
+  portal es solo por invitación, devuelve `null` en `admit()` para que una
+  solicitud de recuperación de un correo desconocido no cree una cuenta.
+
 ## Perfiles
 
 AccountsProfileStore recibe AccountsProfileRepository y un Clock opcional.

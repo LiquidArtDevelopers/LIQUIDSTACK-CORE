@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace App\Core\Accounts;
 use App\Core\Accounts\Domain\{AccountRole,AccountRoleState,AccountsPage,InvalidRole};
+use App\Core\Accounts\Domain\AdminAlias;
 use App\Core\Accounts\Persistence\AccountsRoleRepository;
 use App\Core\Accounts\Support\{Clock,SystemClock};
 
@@ -35,6 +36,11 @@ final class AccountsRoleService
         return $this->repository->listAccounts(trim($search),$status,$page,$perPage);
     }
     public function account(string $id):?array{return $this->repository->account($id);}
+    public function setAdminAlias(string $id, string $alias, int $expectedAuthVersion, ?callable $guard = null): void
+    {
+        $this->version($expectedAuthVersion);
+        $this->repository->setAdminAlias($id, AdminAlias::normalize($alias), $expectedAuthVersion, $guard);
+    }
     public function accountRoles(string $id):AccountRoleState{return $this->repository->accountRoles($id);}
     public function roles():array{return $this->repository->roles();}
     public function role(string $code):?AccountRole{$this->code($code);return $this->repository->role($code);}

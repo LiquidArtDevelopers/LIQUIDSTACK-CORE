@@ -18,6 +18,18 @@ final class MySqlSchemaMetadata
     /** @return array<string,array{columns:array,primary:array,unique:array,indexes:array,foreign:array,checks:array}> */
     public static function read(PDO $pdo, AccountsTableNames $names, bool $includeRoles): array
     {
+        return self::readTables($pdo, $names, $includeRoles
+            ? array_merge(AccountsTableNames::TABLES, AccountsTableNames::OPTIONAL_TABLES)
+            : AccountsTableNames::TABLES);
+    }
+
+    public static function readActivation(PDO $pdo, AccountsTableNames $names): array
+    {
+        return self::readTables($pdo, $names, AccountsTableNames::ACTIVATION_TABLES);
+    }
+
+    private static function readTables(PDO $pdo, AccountsTableNames $names, array $tables): array
+    {
         $session = $pdo->query(
             'SELECT VERSION() AS server_version, @@SESSION.foreign_key_checks AS fk_checks, @@SESSION.unique_checks AS uq_checks'
         )->fetch(PDO::FETCH_ASSOC);
@@ -31,9 +43,6 @@ final class MySqlSchemaMetadata
             throw new RuntimeException('accounts.database_not_ready');
         }
 
-        $tables = $includeRoles
-            ? array_merge(AccountsTableNames::TABLES, AccountsTableNames::OPTIONAL_TABLES)
-            : AccountsTableNames::TABLES;
         $result = [];
         foreach ($tables as $suffix) {
             $result[$names->prefix() . $suffix] = [

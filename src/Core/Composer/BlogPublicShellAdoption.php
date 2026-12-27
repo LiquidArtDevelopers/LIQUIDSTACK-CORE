@@ -7,6 +7,7 @@ namespace App\Core\Composer;
 use App\Core\Blog\PublicShell\BlogPublicShellDefaultSecurityPolicy;
 use App\Core\Blog\PublicShell\BlogPublicShellSecurityConfig;
 use App\Core\Environment\ProjectEnvironmentLoader;
+use App\Core\Modules\Diagnostics\PublicHeadScriptInspector;
 use JsonException;
 use ParseError;
 use Throwable;
@@ -576,7 +577,7 @@ final class BlogPublicShellAdoption
 
     private function assertGlobalHeadContract(string $root): void
     {
-        $relativePath = 'App/includes/_globalHead.php';
+        $relativePath = PublicHeadScriptInspector::HEAD;
         $contents = $this->readProjectFile($root, $relativePath);
         $tokens = $this->phpTokens(
             $contents,
@@ -592,7 +593,8 @@ final class BlogPublicShellAdoption
                 );
             }
         }
-        if (!$this->hasCspNonceScriptContract($tokens)) {
+        $scripts = (new PublicHeadScriptInspector())->inspect($contents);
+        if (!$scripts['ready'] || !$this->hasCspNonceScriptContract($tokens)) {
             $this->contractFailure(
                 'blog.public_shell_adoption.global_head_contract_invalid',
                 $relativePath

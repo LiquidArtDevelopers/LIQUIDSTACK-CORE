@@ -10,12 +10,18 @@ use PDOException;
 final class AccountsRoleRepository
 {
     private AccountsTableNames $tables;
+    private AccountsActivation $activation;
     private AccountsTransaction $transactions;
     public function __construct(private readonly PDO $pdo,string $prefix='ls_accounts_')
     {
         new AccountsRepository($pdo,$prefix);
         if(!(new RoleSchemaInspector())->isReady($pdo,$prefix)){throw new RolesUnavailable();}
         $this->tables=new AccountsTableNames($pdo,$prefix);$this->transactions=new AccountsTransaction($pdo,$prefix);
+        $this->activation = new AccountsActivation($pdo, $this->tables);
+    }
+    public function requireActivationSchema(): void
+    {
+        $this->activation->requireSchema();
     }
     private function t(string $name):string{return $this->tables->table($name);}
     private function lock():string{return $this->tables->driver()==='mysql'?' FOR UPDATE':'';}
@@ -33,26 +39,64 @@ final class AccountsRoleRepository
         return new AccountRoleState($id,(int)$row['auth_version'],$this->codes($id),$this->direct($id),$this->effective($id));
     }
     public function accountRoles(string $id):AccountRoleState{return $this->read(fn()=>$this->state($id));}
+    /** Project only management fields. Credentials and action tokens never enter the result. */
+    private function accountProjection(bool $withActivation): array
+    {
+        $fields = 'a.id,a.email_canonical,a.display_name,a.status,a.auth_version,a.created_at,c.password_set_at';
+        $tables = $this->t('accounts').' a LEFT JOIN '.$this->t('credentials').' c ON c.account_id=a.id';
+        if ($withActivation) {
+            $fields .= ',m.admin_alias,m.accepted_at,m.accepted_version,m.last_login_at';
+            $tables .= ' LEFT JOIN '.$this->t('activation').' m ON m.account_id=a.id';
+        }
+        return [$fields, $tables];
+    }
+
+    public function setAdminAlias(string $id, string $alias, int $version, ?callable $guard = null): void
+    {
+        $this->transactions->run(function () use ($id, $alias, $version) {
+            $current = $this->q('SELECT auth_version FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(), [$id])->fetchColumn();
+            if ($current === false || (int) $current !== $version) throw new RoleConflict();
+            $this->activation->setAlias($id, $alias);
+        }, $guard);
+    }
+
     public function account(string $id):?array
     {
         return $this->read(function()use($id){
-            $row=$this->q('SELECT id,email_canonical,display_name,status,auth_version FROM '.$this->t('accounts').' WHERE id=?',[$id])->fetch(PDO::FETCH_ASSOC);
+            [$fields, $tables] = $this->accountProjection($this->activation->available());
+            $row=$this->q("SELECT $fields FROM $tables WHERE a.id=?",[$id])->fetch(PDO::FETCH_ASSOC);
             return $row?$this->accountRow($row):null;
         });
     }
     private function accountRow(array $row):array
     {
-        return ['id'=>$row['id'],'email'=>$row['email_canonical'],'display_name'=>$row['display_name'],'status'=>$row['status'],'auth_version'=>(int)$row['auth_version'],'roles'=>$this->codes($row['id'])];
+        return [
+            'id' => $row['id'], 'email' => $row['email_canonical'], 'display_name' => $row['display_name'],
+            'status' => $row['status'], 'auth_version' => (int) $row['auth_version'], 'roles' => $this->codes($row['id']),
+            'admin_alias' => $row['admin_alias'] ?? '', 'created_at' => (int) $row['created_at'],
+            'accepted_at' => isset($row['accepted_at']) ? (int) $row['accepted_at'] : null,
+            'accepted_version' => $row['accepted_version'] ?? null,
+            'password_set_at' => isset($row['password_set_at']) ? (int) $row['password_set_at'] : null,
+            'last_login_at' => isset($row['last_login_at']) ? (int) $row['last_login_at'] : null,
+        ];
     }
     public function listAccounts(string $search,string $status,int $page,int $perPage):AccountsPage
     {
         return $this->read(function()use($search,$status,$page,$perPage){
             $where=[];$values=[];
-            if($search!==''){$where[]="(LOWER(email_canonical) LIKE ? ESCAPE '!' OR LOWER(display_name) LIKE ? ESCAPE '!')";$needle='%'.str_replace(['!','%','_'],['!!','!%','!_'],strtolower($search)).'%';$values[]=$needle;$values[]=$needle;}
-            if($status!==''){$where[]='status=?';$values[]=$status;}
+            $withActivation = $this->activation->available();
+            [$fields, $tables] = $this->accountProjection($withActivation);
+            if ($search !== '') {
+                $needle = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], strtolower($search)).'%';
+                $parts = ["LOWER(a.email_canonical) LIKE ? ESCAPE '!'", "LOWER(a.display_name) LIKE ? ESCAPE '!'"];
+                if ($withActivation) $parts[] = "LOWER(m.admin_alias) LIKE ? ESCAPE '!'";
+                $where[] = '('.implode(' OR ', $parts).')';
+                $values = array_fill(0, count($parts), $needle);
+            }
+            if($status!==''){$where[]='a.status=?';$values[]=$status;}
             $clause=$where===[]?'':' WHERE '.implode(' AND ',$where);
-            $total=(int)$this->q('SELECT COUNT(*) FROM '.$this->t('accounts').$clause,$values)->fetchColumn();
-            $sql='SELECT id,email_canonical,display_name,status,auth_version FROM '.$this->t('accounts').$clause.' ORDER BY email_canonical,id LIMIT '.(int)$perPage.' OFFSET '.(int)(($page-1)*$perPage);
+            $total=(int)$this->q("SELECT COUNT(*) FROM $tables".$clause,$values)->fetchColumn();
+            $sql="SELECT $fields FROM $tables".$clause.' ORDER BY a.email_canonical,a.id LIMIT '.(int)$perPage.' OFFSET '.(int)(($page-1)*$perPage);
             $items=array_map(fn(array $row):array=>$this->accountRow($row),$this->q($sql,$values)->fetchAll(PDO::FETCH_ASSOC));
             return new AccountsPage($items,$total,$page,$perPage);
         });

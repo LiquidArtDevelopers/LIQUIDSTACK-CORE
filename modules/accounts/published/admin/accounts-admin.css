@@ -21,10 +21,21 @@
 .accountsAdmin-account { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; }
 .accountsAdmin-account dt { font-weight: 650; }
 .accountsAdmin-account dd { margin: 0; overflow-wrap: anywhere; }
+.accountsAdmin-mode { width: fit-content; padding: .5rem .85rem; border-inline-start: .25rem solid #356577; background: #e7f2f5; color: #173c49; }
+.accountsAdmin-alias { max-width: 20rem; }
+.accountsAdmin-alias small { color: #415366; line-height: 1.4; }
+.accountsAdmin-activity { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.accountsAdmin-activity li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); column-gap: .5rem; align-items: baseline; line-height: 1.35; }
+.accountsAdmin-activity li > span:first-child { text-align: center; grid-row: span 2; }
+.accountsAdmin-activity .accountsAdmin-complete { border-radius: 50%; background: #d3efdf; color: #105f36; font-weight: 800; font-size: .95rem; }
+.accountsAdmin-activity small { color: #415366; overflow-wrap: anywhere; }
+.accountsAdmin td:has(.accountsAdmin-activity) { min-width: 15rem; }
+.accountsAdmin section > .accountsAdmin-activity { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.accountsAdmin section > .accountsAdmin-activity li { padding: .85rem; border: 1px solid #cad3dd; border-radius: .5rem; background: #fff; align-content: start; }
 .accountsAdmin-feedback { padding: 1rem; margin-block: 1rem; background: #e9f0f7; border-radius: .35rem; }
 .accountsAdmin [data-accounts-admin-feedback] { margin: 0; overflow-wrap: anywhere; }
 .accountsAdmin [data-accounts-admin-feedback]:empty { display: none; }
 .accountsAdmin [role='alert'] { color: #9b2020; }
 .accountsAdmin button:disabled { opacity: .6; cursor: wait; }
 .accountsAdmin :focus-visible { outline: 3px solid #0065a8; outline-offset: 3px; }
-@media (max-width: 48rem) { .accountsAdmin-roleLayout { grid-template-columns: 1fr; } .accountsAdmin-search { align-items: stretch; flex-direction: column; } .accountsAdmin-account { grid-template-columns: 1fr; } .accountsAdmin-form { padding: 1rem; } }
+@media (max-width: 48rem) { .accountsAdmin-roleLayout { grid-template-columns: 1fr; } .accountsAdmin-search { align-items: stretch; flex-direction: column; } .accountsAdmin-alias { max-width: none; } .accountsAdmin-account { grid-template-columns: 1fr; } .accountsAdmin-form { padding: 1rem; } }

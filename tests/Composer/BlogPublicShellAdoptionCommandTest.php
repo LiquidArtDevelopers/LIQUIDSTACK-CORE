@@ -561,6 +561,27 @@ JS
         ));
     }
 
+    public function testGlobalHeadCannotUseTheNonceAttributeBeforeItIsBuilt(): void
+    {
+        $config = "<?php\nreturn [];\n";
+        $project = $this->project('late-script-nonce', $config);
+        $head = '<script<?= $headScriptNonceAttribute ?> async src="https://example.test/tag.js"></script>'
+            . "\n" . $this->validGlobalHead();
+        $path = $project . '/App/includes/_globalHead.php';
+        $this->filesystem->dumpFile($path, $head);
+        $tester = $this->tester($project);
+
+        self::assertSame(Command::FAILURE, $tester->execute([
+            '--apply' => true,
+            '--yes' => true,
+            '--format' => 'json',
+        ]));
+        $payload = json_decode($tester->getDisplay(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('blog.public_shell_adoption.global_head_contract_invalid', $payload['error']['code']);
+        self::assertSame($head, file_get_contents($path));
+        self::assertSame($config, file_get_contents($project . '/App/config/modules/blog.php'));
+    }
+
     public function testCookieLadRequiresEffectiveCspSources(): void
     {
         $config = "<?php\nreturn [];\n";

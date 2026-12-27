@@ -16,6 +16,8 @@
             "App\\Core\\Modules\\WebAdmin\\WebAdminMediaRouteProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarRouteProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarPublicRouteProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminSchoolDocumentsProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminSchoolDocumentsPublicProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminFormsRouteProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminRatesProvider"
         ],
@@ -26,6 +28,7 @@
         "navigation": [
             "App\\Core\\Modules\\WebAdmin\\WebAdminMediaNavigationProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarNavigationProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminSchoolDocumentsProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminFormsNavigationProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminRatesProvider"
         ],

@@ -2,6 +2,9 @@
 declare(strict_types=1);
 namespace Tests\Accounts;
 use App\Core\Accounts\AccountsRoleService;
+use App\Core\Accounts\AccountsService;
+use App\Core\Accounts\Domain\{AccountsPolicy,AdmissionProvider,MailDelivery,ResetMessage};
+use App\Core\Accounts\Security\LocalCredentialVerifier;
 use App\Core\Accounts\Configuration\AccountsConfig;
 use App\Core\Accounts\Http\Admin\{AccountsAccessCatalog,AccountsAccessCatalogLoader,AccountsAdminAccess,AccountsAdminActor,AccountsAdminController,AccountsAdminDenied,AccountsAdminRequestPolicy,AccountsAdminRuntime,AccountsAdminRuntimeFactoryInterface};
 use App\Core\Accounts\Persistence\{AccountsRepository,AccountsRoleRepository};
@@ -93,6 +96,137 @@ final class AccountsAdminHttpTest extends TestCase
         $deleted = $this->post('deleteRole', ['code' => 'socio', 'revision' => '2', 'confirm' => 'delete']); self::assertSame(303, $deleted->status()); self::assertNull($this->roles->role('socio'));
         self::assertSame(3, $this->access->mutations);
     }
+    public function testInvitationFormAndResendRequireOperatorAndRemainRevocableWhilePending(): void
+    {
+        $input = ['email' => 'family@example.invalid', 'locale' => 'eu'];
+        $index = fn() => $this->controller->handle('index', $this->request('GET', '/admin/accounts'))->body();
+        self::assertStringNotContainsString('/users/invite', $index());
+        self::assertSame(404, $this->post('invite', $input)->status());
+        $mail = new class($this->pdo) implements MailDelivery {
+            public array $messages = [];
+            public function __construct(private PDO $pdo) {}
+            public function deliver(ResetMessage $message): void
+            {
+                if ($this->pdo->inTransaction()) throw new \LogicException('Mail inside mutation.');
+                $this->messages[] = $message;
+            }
+        };
+        $admission = $this->createMock(AdmissionProvider::class);
+        $admission->expects(self::never())->method('admit');
+        $service = new AccountsService($this->accounts, new LocalCredentialVerifier(), $admission, $mail, new AccountsPolicy(str_repeat('a', 32)));
+        $paths = [];
+        foreach (['eu', 'es'] as $lang) foreach (AccountsConfig::PUBLIC_PATH_NAMES as $name) $paths[$lang][$name] = "/$lang/portal/$name/";
+        $catalog = new AccountsAccessCatalog($this->runtime->catalog->entries(), ['portal']);
+        $this->controller = new AccountsAdminController(new AccountsAdminRuntime(WebAdminConfig::defaults(),
+            new AccountsConfig(publicPaths: $paths), $this->roles, $this->access, $catalog, static fn() => $service));
+        $form = $index();
+        self::assertStringContainsString('action="/admin/accounts/users/invite"', $form);
+        self::assertStringContainsString('value="eu">Euskara', $form);
+        self::assertStringContainsString('value="es">Castellano', $form);
+        self::assertSame(400, $this->post('invite', $input + ['permissions' => ['documents.read']])->status());
+        self::assertSame(422, $this->post('invite', ['locale' => 'fr'] + $input)->status());
+        $invalid = $this->post('invite', ['email' => '<b>test</b>'] + $input);
+        self::assertSame(422, $invalid->status());
+        self::assertStringContainsString('&lt;b&gt;test&lt;/b&gt;', $invalid->body());
+        self::assertSame(403, $this->controller->handle('invite', $this->request('POST', '/admin/accounts/users/invite', $input + ['csrf' => 'wrong']))->status());
+        $this->access->manage = false;
+        self::assertSame(403, $this->post('invite', $input)->status());
+        $this->access->manage = true;
+        $this->access->mutationAllowed = false;
+        self::assertSame(403, $this->post('invite', $input)->status());
+        self::assertNull($this->accounts->credentialByEmail($input['email']));
+        self::assertCount(0, $mail->messages);
+        $this->access->mutationAllowed = true;
+        $first = $this->post('invite', $input);
+        self::assertSame(303, $first->status());
+        $id = $this->accounts->credentialByEmail($input['email'])['id'];
+        self::assertSame('/admin/accounts/user?id=' . $id . '&invited=1', $first->headers()['Location']);
+        self::assertSame(['portal'], $this->accounts->permissions($id));
+        $detail = fn() => $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $id]))->body();
+        self::assertStringContainsString('Reenviar invitación', $detail());
+        $second = $this->post('invite', ['locale' => 'es'] + $input, true);
+        self::assertSame(200, $second->status());
+        self::assertSame($first->headers()['Location'], json_decode($second->body(), true)['redirect_url']);
+        self::assertSame('es', $mail->messages[1]->locale());
+        self::assertStringNotContainsString($mail->messages[1]->token(), $second->body());
+        self::assertFalse($service->resetTokenIsValid($mail->messages[0]->token()));
+        self::assertTrue($service->resetTokenIsValid($mail->messages[1]->token()));
+        self::assertSame(303, $this->post('suspend', ['id' => $id, 'version' => '1'])->status());
+        self::assertFalse($service->resetTokenIsValid($mail->messages[1]->token()));
+        self::assertStringNotContainsString('Reenviar invitación', $detail());
+        self::assertSame(409, $this->post('invite', $input, true)->status());
+        self::assertSame('suspended', $this->roles->account($id)['status']);
+        self::assertCount(2, $mail->messages);
+    }
+    public function testInvitationModeTracksActivationWithoutExposingAliasesOrReportingLiveSessions(): void
+    {
+        $input = ['email' => 'guest@example.invalid', 'locale' => 'es', 'admin_alias' => 'Grupo A & B'];
+        $index = fn(string $search = '') => $this->controller->handle('index', $this->request('GET', '/admin/accounts', query: ['q' => $search]))->body();
+        self::assertStringNotContainsString('Solo por invitación', $index());
+        self::assertStringNotContainsString('Último acceso', $index());
+        self::assertSame(404, $this->post('alias', ['id' => $this->id, 'version' => '1', 'admin_alias' => 'Alias'])->status());
+        $mail = new class implements MailDelivery {
+            public array $messages = [];
+            public function deliver(ResetMessage $message): void { $this->messages[] = $message; }
+        };
+        $policy = new AccountsPolicy(str_repeat('a', 32), acceptanceVersion: 'v3', invitationOnly: true);
+        $service = new AccountsService($this->accounts, new LocalCredentialVerifier(), $this->createMock(AdmissionProvider::class), $mail, $policy);
+        $paths = [];
+        foreach (AccountsConfig::PUBLIC_PATH_NAMES as $name) $paths['es'][$name] = "/es/portal/$name/";
+        $copy = ['prefix' => 'Acepto las', 'terms_label' => 'condiciones', 'terms_url' => '/uso/', 'between' => 'y he leído la',
+            'privacy_label' => 'información de privacidad', 'privacy_url' => '/privacidad/', 'suffix' => '.'];
+        $config = new AccountsConfig(publicPaths: $paths, registrationMode: 'invitation', acceptanceVersion: 'v3', acceptance: ['es' => $copy]);
+        $catalog = new AccountsAccessCatalog($this->runtime->catalog->entries(), ['portal']);
+        $this->controller = new AccountsAdminController(new AccountsAdminRuntime(WebAdminConfig::defaults(),
+            $config, $this->roles, $this->access, $catalog, static fn() => $service));
+        $form = $index();
+        self::assertStringContainsString('Solo por invitación', $form);
+        self::assertStringContainsString('name="admin_alias" maxlength="120"', $form);
+        self::assertStringContainsString('Evita nombres de menores', $form);
+        self::assertSame(422, $this->post('invite', ['admin_alias' => '<b>test</b>'] + $input)->status());
+        self::assertCount(0, $mail->messages);
+        self::assertSame(303, $this->post('invite', $input)->status());
+        $id = $this->accounts->credentialByEmail($input['email'])['id'];
+        $detail = fn() => $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $id]))->body();
+        self::assertStringContainsString('Grupo A &amp; B', $index('grupo'));
+        self::assertStringContainsString('Pendiente de aceptación', $detail());
+        self::assertStringContainsString('Sin acceso registrado', $detail());
+        self::assertStringContainsString('action="/admin/accounts/users/alias"', $detail());
+        self::assertSame(1, substr_count($detail(), 'name="admin_alias"'));
+        self::assertSame('', $this->accounts->credentialByEmail($input['email'])['display_name']);
+        $alias = ['id' => $id, 'version' => '1', 'admin_alias' => 'Grupo C'];
+        self::assertSame(400, $this->post('alias', ['id' => $id, 'version' => '1'])->status());
+        self::assertSame(400, $this->post('alias', $alias + ['permissions' => ['portal']])->status());
+        self::assertSame(422, $this->post('alias', ['admin_alias' => str_repeat('a', 121)] + $alias)->status());
+        self::assertSame(403, $this->controller->handle('alias', $this->request('POST', '/admin/accounts/users/alias', $alias + ['csrf' => 'wrong']))->status());
+        $this->access->mutationAllowed = false;
+        self::assertSame(403, $this->post('alias', $alias, true)->status());
+        self::assertSame($input['admin_alias'], $this->roles->account($id)['admin_alias']);
+        $this->access->mutationAllowed = true;
+        $result = $this->post('alias', $alias, true);
+        self::assertSame(200, $result->status());
+        self::assertStringContainsString('alias_saved=1', $result->body());
+        self::assertSame('Grupo C', $this->roles->account($id)['admin_alias']);
+        $token = $mail->messages[0]->token();
+        self::assertTrue($service->resetTokenIsValid($token));
+        $pre = $service->beginSession('127.0.0.1');
+        $service->completePasswordReset($pre->token(), $pre->csrfToken(), $token, 'ValidPassword!42', 'ValidPassword!42', '127.0.0.1', true, 'v3');
+        self::assertStringContainsString('Versión v3', $detail());
+        self::assertStringContainsString('Sin acceso registrado', $detail());
+        self::assertSame(409, $this->post('alias', $alias, true)->status());
+        $session = $service->login($pre->token(), $pre->csrfToken(), $input['email'], 'ValidPassword!42', '127.0.0.1');
+        $service->logout($session->token(), $session->csrfToken());
+        $listed = $index('Grupo C');
+        self::assertSame(3, substr_count($listed, 'class="accountsAdmin-complete"'));
+        self::assertSame(3, substr_count($listed, '<time datetime='));
+        self::assertStringContainsString('Último acceso', $listed);
+        self::assertStringNotContainsString('Sin acceso registrado', $listed);
+        self::assertStringContainsString('La sesión puede haberse cerrado', $detail());
+        self::assertStringNotContainsString($token, $detail());
+        self::assertSame(303, $this->post('alias', ['version' => '2', 'admin_alias' => ''] + $alias)->status());
+        self::assertSame('', $this->roles->account($id)['admin_alias']);
+    }
+
     public function testAssignRolesShowsEffectiveAndIndividualPermissionsAndRejectsStaleWrite(): void
     {
         $this->role();
@@ -177,7 +311,7 @@ final class AccountsAdminHttpTest extends TestCase
         foreach ($responses as $response) {
             $headers = $response->headers();
             self::assertStringContainsString('text/html', $headers['Content-Type']);
-            self::assertSame("default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", $headers['Content-Security-Policy']);
+            self::assertSame("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", $headers['Content-Security-Policy']);
             self::assertSame('same-origin', $headers['Referrer-Policy']);
             self::assertStringContainsString('no-store', $headers['Cache-Control']);
             self::assertSame('nosniff', $headers['X-Content-Type-Options']);

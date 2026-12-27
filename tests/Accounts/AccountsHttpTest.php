@@ -3,7 +3,8 @@ declare(strict_types=1);
 namespace Tests\Accounts;
 
 use App\Core\Accounts\AccountsService;
-use App\Core\Accounts\Configuration\AccountsConfig;
+use App\Core\Accounts\Configuration\{AccountsConfig,AccountsConfigLoader};
+use App\Core\Accounts\Http\AccountsProviderContext;
 use App\Core\Accounts\Domain\{AccountPrincipal,AccountsPolicy,AdmissionProvider,Admission,MailDelivery,ResetMessage};
 use App\Core\Accounts\Http\{AccountsAuthHtmlRenderer,AccountsCookieFactory,AccountsDownloadFile,AccountsFileLocator,AccountsFileResponder,AccountsHttpController,AccountsHttpRuntime,AccountsHttpRuntimeFactoryInterface,AccountsPageBootstrap,AccountsPageState,AccountsProjectLoader,AccountsRequestPolicy};
 use App\Core\Accounts\Persistence\AccountsRepository;
@@ -72,6 +73,10 @@ final class AccountsHttpTest extends TestCase
         $this->clock = new AccountsHttpClock(); $this->mail = new AccountsHttpMail();
         $this->admission = new AccountsHttpAdmission();
         $this->service = new AccountsService($this->repository, new LocalCredentialVerifier(), $this->admission, $this->mail, new AccountsPolicy(str_repeat('h', 32)), $this->clock);
+        $this->buildRuntime();
+    }
+    private function buildRuntime(): void
+    {
         $this->runtime = new AccountsHttpRuntime($this->config, $this->service, ProjectRuntimeProfile::fromEnvironment($this->environment), $this->root);
         $runtime = $this->runtime;
         $this->factory = new class($runtime) implements AccountsHttpRuntimeFactoryInterface {
@@ -132,6 +137,32 @@ final class AccountsHttpTest extends TestCase
     {
         return (new AccountsPageBootstrap($this->factory))->prepare(new ModuleRuntimeContext($this->root, $this->environment), $this->request($method, $path, cookies: $cookies, query: $query), $kind);
     }
+    public function testLogoutFromPublicShellUsesSeparateReadOnlyForm(): void
+    {
+        $path = '/_liquidstack/accounts/logout-form';
+        $routes = $this->routes();
+        $headers = ['x-liquidstack-locale' => 'eu', 'sec-fetch-site' => 'same-origin'];
+        $this->assertPrivateContextResponse($routes->dispatch($this->request('GET', $path, headers: $headers)), 401);
+        $this->provision();
+        $session = $this->login();
+        $cookie = [$this->config->cookieName() => $session->token()];
+        $before = $this->databaseSnapshot();
+        foreach ([[], ['x-liquidstack-locale' => 'zz'], ['origin' => 'https://other.invalid'] + $headers,
+            ['sec-fetch-site' => 'cross-site'] + $headers] as $wrong) {
+            $this->assertPrivateContextResponse($routes->dispatch($this->request('GET', $path, cookies: $cookie, headers: $wrong)), 400);
+        }
+        $response = $routes->dispatch($this->request('GET', $path, cookies: $cookie, headers: $headers));
+        $this->assertPrivateContextResponse($response);
+        self::assertStringContainsString('Amaitu saioa', $response->body());
+        self::assertStringContainsString($session->csrfToken(), $response->body());
+        self::assertStringNotContainsString($session->token(), $response->body());
+        self::assertStringNotContainsString('member@example.invalid', $response->body());
+        self::assertSame('', $routes->dispatch($this->request('HEAD', $path, cookies: $cookie, headers: $headers))->body());
+        self::assertSame($before, $this->databaseSnapshot());
+        $this->service->logout($session->token(), $session->csrfToken());
+        $this->assertPrivateContextResponse($routes->dispatch($this->request('GET', $path, cookies: $cookie, headers: $headers)), 401);
+    }
+
     public function testAuthFormUsesCanonicalResourceAndEscapesRetainedEmailWithoutPasswordEcho(): void
     {
         $page = new AccountsPageState($this->config, 'es', 'login', str_repeat('a', 64), '\"><script>alert(1)</script>', 'Mensaje <seguro>', 'error');
@@ -247,6 +278,74 @@ final class AccountsHttpTest extends TestCase
         self::assertFalse($this->service->resetTokenIsValid($token));
         foreach ($response->headerValues('Set-Cookie') as $cookie) self::assertStringContainsString('Max-Age=0', $cookie);
     }
+    public function testInvitationActivationRequiresExplicitCurrentAcceptanceAndNeverRepeatsOnRecovery(): void
+    {
+        $es = ['prefix' => 'Acepto las', 'terms_label' => 'condiciones de uso', 'terms_url' => '/uso/#familias', 'between' => 'y he leído la',
+            'privacy_label' => 'información de privacidad', 'privacy_url' => '/privacidad/#familias', 'suffix' => '.'];
+        $eu = ['prefix' => '', 'terms_label' => 'Erabilera-baldintzak', 'terms_url' => '/eu/erabilera/#familiak', 'between' => 'onartzen ditut eta',
+            'privacy_label' => 'pribatutasunari buruzko informazioa', 'privacy_url' => '/eu/pribatutasuna/#familiak', 'suffix' => ' irakurri dut.'];
+        $settings = ['public_paths' => ['es' => $this->config->publicPaths('es'), 'eu' => $this->config->publicPaths('eu')],
+            'registration_mode' => 'invitation', 'acceptance_version' => 'v2', 'acceptance' => ['es' => $es, 'eu' => $eu]];
+        file_put_contents($this->root . '/' . AccountsConfig::PROJECT_CONFIG_PATH, '<?php return ' . var_export($settings, true) . ';');
+        $this->config = (new AccountsConfigLoader())->load($this->root);
+        $env = [AccountsConfig::SECURITY_KEY_ENV => rtrim(base64_encode(str_repeat('h', 32)), '=')];
+        $policy = (new AccountsProjectLoader())->policy(new AccountsProviderContext($this->root, $env, $this->config));
+        self::assertTrue($policy->invitationOnly);
+        self::assertSame('v2', $policy->acceptanceVersion);
+        $this->service = new AccountsService($this->repository, new LocalCredentialVerifier(), $this->admission, $this->mail, $policy, $this->clock);
+        $this->buildRuntime();
+        $routes = $this->routes();
+        $pre = $this->service->beginSession('127.0.0.1');
+        $this->service->requestPasswordReset($pre->token(), $pre->csrfToken(), 'uninvited@example.invalid', '127.0.0.1');
+        self::assertSame(0, $this->admission->calls);
+        self::assertSame([], $this->mail->messages);
+        $this->service->invite('guest@example.invalid', 'eu', ['portal'], static fn() => null, 'Office only');
+        $token = $this->mail->messages[0]->token();
+        $cookies = [$this->config->preAuthenticationCookieName() => $pre->token(), $this->config->actionCookieName() => $token];
+        foreach (['es' => $es, 'eu' => $eu] as $locale => $copy) {
+            $page = $this->bootstrap('reset', $this->config->publicPath($locale, 'reset'), cookies: $cookies);
+            self::assertInstanceOf(AccountsPageState::class, $page);
+            $html = $page->form();
+            self::assertSame(1, substr_count($html, 'type="checkbox" name="accepted" value="1" autocomplete="off" required'));
+            self::assertStringContainsString('name="acceptance_version" value="v2"', $html);
+            self::assertStringNotContainsString(' checked', $html);
+            self::assertStringNotContainsString('Office only', $html);
+            self::assertStringNotContainsString($token, $html);
+            foreach (['terms', 'privacy'] as $name) {
+                self::assertStringContainsString('href="' . $copy[$name . '_url'] . '" target="_blank" rel="noopener noreferrer">' . $copy[$name . '_label'] . '</a>', $html);
+            }
+        }
+        $path = $this->config->backendPath() . '/reset';
+        $fields = ['locale' => 'eu', 'csrf' => $pre->csrfToken(), 'password' => 'ValidPassword!42', 'password_confirmation' => 'ValidPassword!42', 'acceptance_version' => 'v2'];
+        $post = fn(array $form, bool $json = false) => $routes->dispatch($this->request('POST', $path, $form, $cookies, headers: $json ? ['accept' => 'application/json'] : []));
+        self::assertSame(400, $post(['accepted' => 'yes'] + $fields)->status());
+        self::assertSame(400, $post(['accepted' => ['1']] + $fields)->status());
+        self::assertSame(400, $post(['acceptance_version' => '<tag>'] + $fields)->status());
+        self::assertSame(403, $post(['csrf' => 'wrong', 'accepted' => '1'] + $fields)->status());
+        $missing = $post($fields);
+        self::assertSame(422, $missing->status());
+        self::assertStringContainsString('markatu laukia', $missing->body());
+        self::assertStringContainsString('name="accepted"', $missing->body());
+        self::assertStringNotContainsString($fields['password'], $missing->body());
+        $stale = $post(['accepted' => '1', 'acceptance_version' => 'v1'] + $fields, true);
+        self::assertSame(422, $stale->status());
+        self::assertSame('acceptanceRequired', json_decode($stale->body(), true, flags: JSON_THROW_ON_ERROR)['code']);
+        self::assertStringContainsString('Eguneratu orria', $stale->body());
+        self::assertTrue($this->service->resetTokenIsValid($token));
+        self::assertSame('pending', $this->repository->credentialByEmail('guest@example.invalid')['status']);
+        $accepted = $post(['accepted' => '1'] + $fields, true);
+        self::assertSame(200, $accepted->status());
+        self::assertSame($this->config->publicPath('eu', 'login') . '?status=reset', json_decode($accepted->body(), true)['redirect_url']);
+        self::assertFalse($this->service->resetTokenIsValid($token));
+        $this->service->requestPasswordReset($pre->token(), $pre->csrfToken(), 'guest@example.invalid', '127.0.0.1');
+        $cookies[$this->config->actionCookieName()] = $this->mail->messages[1]->token();
+        $reset = $this->bootstrap('reset', $this->config->publicPath('eu', 'reset'), cookies: $cookies);
+        self::assertInstanceOf(AccountsPageState::class, $reset);
+        self::assertStringNotContainsString('name="accepted"', $reset->form());
+        self::assertStringNotContainsString('name="acceptance_version"', $reset->form());
+        unset($fields['acceptance_version']);
+        self::assertSame(303, $routes->dispatch($this->request('POST', $path, $fields, $cookies))->status());
+    }
     public function testInvalidResetIsNonSubmittableAndDoesNotEchoToken(): void
     {
         $token = str_repeat('x', 43);
@@ -259,6 +358,165 @@ final class AccountsHttpTest extends TestCase
         self::assertStringNotContainsString('<input', $page->form());
         self::assertStringContainsString('href="/area-socio/recuperar-acceso/"', $page->form());
     }
+    private function passwordChangeFields(string $csrf): array
+    {
+        return [
+            'locale' => 'eu', 'csrf' => $csrf, 'current_password' => 'ValidPassword!42',
+            'password' => 'UpdatedPass!73', 'password_confirmation' => 'UpdatedPass!73',
+        ];
+    }
+
+    public function testPasswordChangeUsesAuth02AndRevokesSessionsAndOutstandingLinks(): void
+    {
+        $this->provision();
+        $session = $this->login();
+        $other = $this->login();
+        $cookies = [$this->config->cookieName() => $session->token()];
+        $pre = $this->service->beginSession('127.0.0.1');
+        $this->service->requestPasswordReset($pre->token(), $pre->csrfToken(), 'member@example.invalid', '127.0.0.1');
+        $link = $this->mail->messages[0]->token();
+        self::assertTrue($this->service->resetTokenIsValid($link));
+        $page = $this->bootstrap('private', $this->config->publicPath('eu', 'home'), cookies: $cookies);
+        self::assertInstanceOf(AccountsPageState::class, $page);
+        $html = $page->passwordChangeForm();
+        self::assertSame('', (new AccountsPageState($this->config, 'eu', 'login'))->passwordChangeForm());
+        self::assertStringContainsString('moduleFormAuthPassword02', $html);
+        self::assertStringContainsString('data-accounts-form', $html);
+        self::assertStringContainsString('Oraingo pasahitza', $html);
+        self::assertStringContainsString('autocomplete="current-password"', $html);
+        self::assertSame(2, substr_count($html, 'autocomplete="new-password"'));
+        self::assertSame(3, substr_count($html, 'type="password" maxlength="1024"'));
+        self::assertSame(6, substr_count($html, 'data-auth02-rule='));
+        self::assertStringContainsString('value="' . $session->csrfToken() . '"', $html);
+        self::assertStringContainsString('action="/_liquidstack/accounts/change-password"', $html);
+        self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z0-9-]+\}/', $html);
+        $response = $this->routes()->dispatch($this->request('POST', $page->path('change-password'), $this->passwordChangeFields($page->csrfToken()), $cookies));
+        self::assertSame(303, $response->status());
+        self::assertSame([$this->config->publicPath('eu', 'login') . '?status=reset'], $response->headerValues('Location'));
+        self::assertCount(3, $response->headerValues('Set-Cookie'));
+        foreach ($response->headerValues('Set-Cookie') as $cookie) {
+            self::assertStringStartsWith('LS_ACCOUNTS_', $cookie);
+            self::assertStringContainsString('Max-Age=0', $cookie);
+        }
+        self::assertNull($this->service->sessionReadonly($session->token()));
+        self::assertNull($this->service->sessionReadonly($other->token()));
+        self::assertFalse($this->service->resetTokenIsValid($link));
+        self::assertCount(1, $this->mail->messages);
+        $fresh = $this->service->login($pre->token(), $pre->csrfToken(), 'member@example.invalid', 'UpdatedPass!73', '127.0.0.1');
+        self::assertTrue($fresh->isAuthenticated());
+        $this->expectException(\App\Core\Accounts\Domain\InvalidCredentials::class);
+        $this->login();
+    }
+
+    public function testPasswordChangeChecksSessionAndCurrentPasswordWithoutCreatingPreauth(): void
+    {
+        $this->provision();
+        $session = $this->login();
+        $path = '/_liquidstack/accounts/change-password';
+        $routes = $this->routes();
+        $cookies = [$this->config->cookieName() => $session->token()];
+        $fields = $this->passwordChangeFields($session->csrfToken());
+        $backup = $this->databaseSnapshot();
+        foreach ([['LS_WEBADMIN_SID' => $session->token()], []] as $wrong) {
+            $denied = $routes->dispatch($this->request('POST', $path, $fields, $wrong));
+            self::assertSame(403, $denied->status());
+            self::assertStringNotContainsString('type="password"', $denied->body());
+            self::assertSame([], $denied->headerValues('Set-Cookie'));
+        }
+        $denied = $routes->dispatch($this->request('POST', $path, ['csrf' => str_repeat('z', 64)] + $fields, $cookies));
+        self::assertSame(403, $denied->status());
+        self::assertSame($backup, $this->databaseSnapshot());
+        foreach ([
+            [['current_password' => 'Incorrect!77'], 401, 'invalidCurrent'],
+            [['password' => 'different'], 422, 'invalidPassword'],
+            [['password' => 'short', 'password_confirmation' => 'short'], 422, 'invalidPassword'],
+            [['password' => $fields['current_password'], 'password_confirmation' => $fields['current_password']], 422, 'invalidPassword'],
+        ] as [$changes, $status, $code]) {
+            $response = $routes->dispatch($this->request('POST', $path, $changes + $fields, $cookies, headers: ['accept' => 'application/json']));
+            self::assertSame($status, $response->status());
+            $data = json_decode($response->body(), true, 8, JSON_THROW_ON_ERROR);
+            self::assertSame($code, $data['code']);
+            self::assertNull($data['csrf_token']);
+            self::assertStringNotContainsString($fields['password'], $response->body());
+            self::assertSame([], $response->headerValues('Set-Cookie'));
+        }
+        $html = $routes->dispatch($this->request('POST', $path, ['locale' => 'es', 'current_password' => 'Incorrect!77'] + $fields, $cookies));
+        self::assertSame(401, $html->status());
+        self::assertStringContainsString('Comprueba tu contraseña actual', $html->body());
+        self::assertStringContainsString('name="current_password"', $html->body());
+        self::assertStringNotContainsString('Incorrect!77', $html->body());
+        self::assertStringNotContainsString($fields['password'], $html->body());
+        $blocked = $routes->dispatch($this->request('POST', $path, $fields, $cookies));
+        self::assertSame(429, $blocked->status());
+        self::assertSame(['900'], $blocked->headerValues('Retry-After'));
+        self::assertNotNull($this->service->sessionReadonly($session->token()));
+        $this->clock->timestamp += 901;
+        $ok = $routes->dispatch($this->request('POST', $path, $fields, $cookies, headers: ['accept' => 'application/json']));
+        self::assertSame(200, $ok->status());
+        self::assertSame(['ok' => true, 'redirect_url' => $this->config->publicPath('eu', 'login') . '?status=reset'], json_decode($ok->body(), true));
+    }
+
+    public static function passwordChangeInterleavings(): iterable
+    {
+        yield 'session expired during hashing' => ['expired', \App\Core\Accounts\Domain\InvalidCsrf::class];
+        yield 'logout while hashing' => ['logout', \App\Core\Accounts\Domain\InvalidCsrf::class];
+        yield 'credential rehashed in another request' => ['rehash', \App\Core\Accounts\Domain\InvalidCredentials::class];
+        yield 'session revocation cannot be committed' => ['rollback', \App\Core\Accounts\Domain\AccountsStorageException::class];
+    }
+
+    #[DataProvider('passwordChangeInterleavings')]
+    public function testPasswordChangeRevalidatesInsideTransactionAndRollsBackOnFailure(string $interleaving, string $expected): void
+    {
+        $this->provision();
+        $session = $this->login();
+        $account = $this->repository->credentialByEmail('member@example.invalid');
+        $proof = $this->pdo->query('SELECT * FROM ls_accounts_sessions WHERE account_id IS NOT NULL AND revoked_at IS NULL')->fetch(PDO::FETCH_ASSOC);
+        $verifier = new LocalCredentialVerifier();
+        $replacement = $verifier->hash('UpdatedPass!73');
+        switch ($interleaving) {
+            case 'expired':
+                $this->clock->timestamp = (int)$proof['idle_expires_at'];
+                break;
+            case 'logout':
+                $this->service->logout($session->token(), $session->csrfToken());
+                break;
+            case 'rehash':
+                $this->pdo->prepare('UPDATE ls_accounts_credentials SET password_hash=? WHERE account_id=?')
+                    ->execute([$verifier->hash('ValidPassword!42'), $account['id']]);
+                break;
+            case 'rollback':
+                $this->pdo->exec("CREATE TRIGGER fail_rotation BEFORE UPDATE ON ls_accounts_sessions BEGIN SELECT RAISE(ABORT,'rollback'); END");
+                break;
+        }
+        $before = $this->databaseSnapshot();
+        $this->expectException($expected);
+        try {
+            $this->repository->changePassword(
+                $account['id'], (int)$account['auth_version'], $account['password_hash'],
+                $proof['token_hash'], $proof['csrf_hash'], $replacement, $this->clock
+            );
+        } finally {
+            self::assertSame($before, $this->databaseSnapshot());
+        }
+    }
+
+    public function testPasswordChangeRejectsOtherAccountsFieldsAndCrossOriginBeforeOpeningRuntime(): void
+    {
+        $routes = $this->routes();
+        $path = '/_liquidstack/accounts/change-password';
+        $fields = $this->passwordChangeFields(str_repeat('b', 64));
+        foreach ([
+            $this->request('POST', $path, $fields + ['email' => 'other@example.invalid']),
+            $this->request('POST', $path, $fields, headers: ['origin' => 'https://other.example.invalid']),
+            $this->request('POST', $path, ['current_password' => str_repeat('a', 1025)] + $fields),
+            $this->request('POST', $path, array_diff_key($fields, ['current_password' => true])),
+        ] as $request) {
+            self::assertSame(400, $routes->dispatch($request)->status());
+        }
+        self::assertSame(405, $routes->dispatch($this->request('GET', $path))->status());
+        self::assertSame(0, $this->factory->calls);
+    }
+
     public function testLogoutRevokesSessionAndClearsOnlyAccountsCookies(): void
     {
         $this->provision(); $session = $this->login();
@@ -513,7 +771,7 @@ final class AccountsHttpTest extends TestCase
         $scopes = (new ConfiguredMigrationScopeFactory())->create($registry, $this->root);
         self::assertSame($accountsEnabled, $scopes->get('accounts') !== null);
         $accountMigrations = array_filter(MigrationCatalog::fromRegistry($registry)->entries(), static fn(array $entry): bool => $entry['module'] === 'accounts');
-        self::assertCount($accountsEnabled ? 2 : 0, $accountMigrations);
+        self::assertCount($accountsEnabled ? 3 : 0, $accountMigrations);
         $routes = new ModuleRouteCollection();
         foreach ($registry->routeProviders() as $provider) {
             $instance = $provider['class'] === AccountsRouteProvider::class ? new AccountsRouteProvider($this->factory) : new $provider['class']();
