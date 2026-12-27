@@ -19,8 +19,6 @@ final class ManagedFileRegistry
         'resources/scss/_moduleTerminos.scss',
         'stubs/App/class/_comprobaciones.php',
         'stubs/App/includes/_navMegamenu01.php',
-        'stubs/App/templates/_formContactAdmin.html',
-        'stubs/App/templates/_formContactUser.html',
     ];
 
     /**
@@ -169,6 +167,8 @@ final class ManagedFileRegistry
         if (in_array($sourceId, [
             'stubs/App/app/_phpmailer.php',
             'stubs/App/app/formContact.php',
+            'stubs/App/templates/_formContactAdmin.html',
+            'stubs/App/templates/_formContactUser.html',
         ], true)) {
             return 'runtime:mail';
         }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Mail\TransactionalEmail;
 use PHPMailer\PHPMailer\PHPMailer;
 
 // En las funcionalidades donde no queramos que retorne un error, usar la
@@ -81,6 +82,7 @@ try {
     $mail->Encoding = PHPMailer::ENCODING_QUOTED_PRINTABLE;
     $mail->Subject = $asunto; //var
     $mail->Body = $cuerpo; // var
+    TransactionalEmail::embedLogo($mail);
     if (isset($correoCopia)) {
         $mail->addCC($correoCopia);
         unset($correoCopia);
@@ -93,7 +95,7 @@ try {
             }
         }
     }
-    $mail->AltBody = trim(html_entity_decode(
+    $mail->AltBody = $cuerpoTexto ?? trim(html_entity_decode(
         strip_tags((string) $cuerpo),
         ENT_QUOTES | ENT_HTML5,
         'UTF-8'
@@ -117,4 +119,6 @@ try {
         echo "\n" . formattedDate(date("Y-m-d H:i:s"))
             . ": Error al enviar el correo.\r";
     }
+} finally {
+    unset($cuerpoTexto);
 }

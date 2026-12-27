@@ -74,6 +74,7 @@ SQL);
         self::assertSame(1, $report->sent());
         self::assertSame(1, $report->claimed());
         self::assertCount(1, $transport->messages);
+        self::assertStringContainsString('src="cid:', $transport->messages[0]->htmlBody());
         self::assertStringContainsString(
             'Referencia: 33333333-3333-4333-8333-333333333333',
             $transport->messages[0]->textBody()

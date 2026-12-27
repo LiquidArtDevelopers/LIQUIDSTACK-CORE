@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\Mail;
 
+use App\Core\Mail\AccountEmail;
 use App\Core\WebAdmin\Outbox\WebAdminOutboxMessageFactoryInterface;
 use App\Core\WebAdmin\Security\SecureTokenGenerator;
 use App\Core\WebAdmin\Support\WebAdminLocale;
@@ -55,76 +56,20 @@ final class WebAdminCredentialMailMessageFactory implements
             );
         }
 
-        return match ($kind) {
-            self::KIND_INVITE => $this->invitation(
-                $recipientEmail,
-                $rawToken
-            ),
-            self::KIND_PASSWORD_RESET => $this->passwordReset(
-                $recipientEmail,
-                $rawToken
-            ),
+        $path = match ($kind) {
+            self::KIND_INVITE => '/activate',
+            self::KIND_PASSWORD_RESET => '/password/reset',
             default => throw new WebAdminMailMessageFactoryException(
                 'mail.kind_unsupported'
             ),
         };
-    }
 
-    private function invitation(
-        string $recipientEmail,
-        #[SensitiveParameter] string $rawToken
-    ): WebAdminMailMessage {
-        $url = $this->actionUrl('/activate', $rawToken);
-        $subject = 'Activa tu acceso a la gestión web';
-        $text = "Hola,\n\n"
-            . "Te han invitado a gestionar este sitio web. Crea tu "
-            . "contraseña segura desde este enlace:\n\n{$url}\n\n"
-            . "El enlace es personal, de un solo uso y caduca. Si no "
-            . 'esperabas esta invitación, puedes ignorar el mensaje.';
-        $html = $this->htmlDocument(
-            $subject,
-            'Te han invitado a gestionar este sitio web.',
-            'Crear mi contraseña',
-            $url,
-            'El enlace es personal, de un solo uso y caduca. Si no '
-                . 'esperabas esta invitación, puedes ignorar el mensaje.'
-        );
-
-        return new WebAdminMailMessage(
+        return AccountEmail::webAdmin(
             $recipientEmail,
-            null,
-            $subject,
-            $text,
-            $html
-        );
-    }
-
-    private function passwordReset(
-        string $recipientEmail,
-        #[SensitiveParameter] string $rawToken
-    ): WebAdminMailMessage {
-        $url = $this->actionUrl('/password/reset', $rawToken);
-        $subject = 'Restablece tu contraseña de gestión web';
-        $text = "Hola,\n\n"
-            . "Se ha solicitado restablecer la contraseña de tu acceso a "
-            . "la gestión web. Puedes crear una nueva desde este enlace:\n\n"
-            . "{$url}\n\nEl enlace es personal, de un solo uso y caduca. "
-            . 'Si no hiciste esta solicitud, puedes ignorar el mensaje.';
-        $html = $this->htmlDocument(
-            $subject,
-            'Se ha solicitado restablecer la contraseña de tu acceso a la gestión web.',
-            'Crear una nueva contraseña',
-            $url,
-            'El enlace es personal, de un solo uso y caduca. Si no hiciste '
-                . 'esta solicitud, puedes ignorar el mensaje.'
-        );
-
-        return new WebAdminMailMessage(
-            $recipientEmail,
-            null,
-            $subject,
-            $text,
-            $html
+            $locale,
+            $this->configuration->fromName(),
+            $this->actionUrl($path, $rawToken),
+            $kind === self::KIND_INVITE
         );
     }
 
@@ -137,29 +82,6 @@ final class WebAdminCredentialMailMessageFactory implements
             . $path
             . '?token='
             . rawurlencode($rawToken);
-    }
-
-    private function htmlDocument(
-        string $heading,
-        string $introduction,
-        string $callToAction,
-        #[SensitiveParameter] string $url,
-        string $notice
-    ): string {
-        $escape = static fn (string $value): string => htmlspecialchars(
-            $value,
-            ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5,
-            'UTF-8'
-        );
-
-        return '<!doctype html><html lang="es"><head><meta charset="utf-8">'
-            . '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            . '<title>' . $escape($heading) . '</title></head><body>'
-            . '<main><h1>' . $escape($heading) . '</h1>'
-            . '<p>' . $escape($introduction) . '</p>'
-            . '<p><a href="' . $escape($url) . '">'
-            . $escape($callToAction) . '</a></p>'
-            . '<p>' . $escape($notice) . '</p></main></body></html>';
     }
 
     private function validPublicOrigin(

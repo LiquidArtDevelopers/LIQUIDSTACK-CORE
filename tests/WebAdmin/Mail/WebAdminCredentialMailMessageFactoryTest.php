@@ -63,6 +63,11 @@ final class WebAdminCredentialMailMessageFactoryTest extends TestCase
             $message->htmlBody()
         );
         self::assertStringNotContainsString('<script', $message->htmlBody());
+        self::assertStringContainsString('Liquid Art', $message->htmlBody());
+        self::assertStringContainsString('src="cid:', $message->htmlBody());
+        self::assertSame(1, substr_count($message->htmlBody(), $token));
+        self::assertSame(1, substr_count($message->textBody(), $token));
+        self::assertSame(1, substr_count($message->htmlBody(), '<a '));
     }
 
     /** @return iterable<string, array{string, string, string, string}> */

@@ -1,5 +1,7 @@
 <?php
 
+use App\Core\Mail\ContactEmail;
+
 require_once __DIR__."/../config/config.php";
 require_once __DIR__."/../class/_comprobaciones.php";
 $comprobacion = new clase_comprobaciones;
@@ -21,7 +23,7 @@ if(isset($_POST)){
 
     //COMPROBACIÓN DE LANG
     $langs= require(__DIR__.'/../config/langs.php');
-    if(!in_array($lang, $langs)){
+    if(!is_string($lang) || !in_array($lang, $langs, true)){
         $lang=$_ENV['LANG_DEFAULT'];
     }
     //--
@@ -71,8 +73,8 @@ if(isset($_POST)){
         $campo = "nombre_error";
         devolver_respuesta($mensaje, $fallo, $campo);
     }
-    // CLEAN
-    $nombre = $comprobacion->filtrarValor($nombre);
+    // Los datos se escapan al renderizar HTML. El nombre también se usa en cabeceras.
+    $nombre = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $nombre));
 
 
     // TELÉFONO
@@ -94,8 +96,7 @@ if(isset($_POST)){
         $campo = "telefono_error";
         devolver_respuesta($mensaje, $fallo, $campo); 
     }
-    // CLEAN
-    $telefono = $comprobacion->filtrarValor($telefono);
+    $telefono = trim($telefono);
     
 
     // CORREO
@@ -130,7 +131,7 @@ if(isset($_POST)){
         devolver_respuesta($mensaje, $fallo, $campo);
     }
     // CLEAN
-    $correo = $comprobacion->filtrarValor($correo);
+    $correo = trim($correo);
     $correo = $comprobacion->minusculas($correo);
 
 
@@ -150,111 +151,46 @@ if(isset($_POST)){
         $campo = "mensaje_error";
         devolver_respuesta($mensaje, $fallo, $campo);
     }
-    // CLEAN
-    $consulta = $comprobacion->filtrarValor($consulta);
+    $consulta = trim($consulta);
 
+    $brand = trim((string) ($_ENV['MAIL_FROM_NAME'] ?? ''))
+        ?: trim((string) $_ENV['EMISOR_NAME']);
+    $domain = (string) $_ENV['DOMAIN'];
+    $details = [
+        'nombre' => $nombre,
+        'telefono' => $telefono,
+        'correo' => $correo,
+        'datetime' => date('d/m/Y H:i'),
+        'consulta' => $consulta,
+    ];
 
-    //**** PHPMAILER ****
-    //ADMIN
     $destinatario = $_ENV['MAIL_ADMIN'];
     $nombreDestinatario = $_ENV['EMISOR_NAME'];
     $asunto = $_ENV['EMISOR_NAME']." | ". $consulta_admin->asunto ." ". $nombre;
     $mailAllowOperationalBcc = true;
-    
-    /*--------------------------------------
-    _formContactAdmin
-    --------------------------------------*/
-    $pageVars = [
-
-        // Encabezados del correo
-        '{title}' => $consulta_admin->title,
-        '{saludo}' => $consulta_admin->saludo,
-        '{contexto}' => $consulta_admin->contexto,
-        '{explicacion}' => $consulta_admin->explicacion,
-        '{datosEncabezado}' => $consulta_admin->datosEncabezado,
-        '{headerNombre}' => $consulta_admin->headerNombre,
-        '{headerTelefono}' => $consulta_admin->headerTelefono,
-        '{headerCorreo}' => $consulta_admin->headerCorreo,
-        '{headerDate}' => $consulta_admin->headerDate,
-        '{headerLang}' => $consulta_admin->headerLang,
-        '{headerConsulta}' => $consulta_admin->headerConsulta,
-        '{despedida}' => $consulta_admin->despedida,
-        '{equipo}' => $consulta_admin->equipo,
-
-
-        // Destinatario
-        '{nombreDestinatario}' => $nombreDestinatario,
-
-        // Datos del remitente
-        '{nombre}'   => $nombre,
-        '{telefono}' => $telefono ?? '—',
-        '{correo}'   => $correo   ?? '—',
-
-        // Datos de sistema
-        '{datetime}' => date('d/m/Y H:i'),
-        '{lang}'     => $lang ?? $_ENV['LANG_DEFAULT'],
-
-        // Mensaje
-        '{consulta}' => $consulta  ?? '—',
-
-        // Marca y web
-        '{web}' => $_ENV['DOMAIN'],
-        '{web-url}' => $_ENV['DOMAIN_URL']
-    ];
-    /*  Renderizamos la plantilla y la guardamos
-        en $cuerpo para PHPMailer → $mail->Body */
-    $cuerpo = render(__DIR__.'/../templates/_formContactAdmin.html', $pageVars);
-
+    ['html' => $cuerpo, 'text' => $cuerpoTexto] = ContactEmail::create(
+        __DIR__ . '/../templates/_formContactAdmin.html',
+        $lang,
+        $brand,
+        $domain,
+        $consulta_admin,
+        $nombreDestinatario,
+        $details
+    );
     include __DIR__.'/_phpmailer.php';
 
-    //**** PHPMAILER ****
-    //USER
     $destinatario = $correo;
     $nombreDestinatario = $nombre;
-    $asunto = $_ENV['EMISOR_NAME'] ." | ". $consulta_user->asunto ." ". $nombre;
-    
-    /*--------------------------------------
-    _formContactAdmin
-    --------------------------------------*/
-    $pageVars = [
-
-        // Encabezados del correo
-        '{title}' => $consulta_user->title,
-        '{saludo}' => $consulta_user->saludo,
-        '{contexto}' => $consulta_user->contexto,
-        '{explicacion}' => $consulta_user->explicacion,
-        '{datosEncabezado}' => $consulta_user->datosEncabezado,
-        '{headerNombre}' => $consulta_user->headerNombre,
-        '{headerTelefono}' => $consulta_user->headerTelefono,
-        '{headerCorreo}' => $consulta_user->headerCorreo,
-        '{headerDate}' => $consulta_user->headerDate,
-        '{headerConsulta}' => $consulta_user->headerConsulta,
-        '{despedida}' => $consulta_user->despedida,
-        '{equipo}' => $consulta_user->equipo,
-        
-
-        // Asunto y destinatario
-        '{nombreDestinatario}' => $nombreDestinatario,
-
-        // Datos del remitente
-        '{nombre}'   => $nombre,
-        '{telefono}' => $telefono ?? '—',
-        '{correo}'   => $correo   ?? '—',
-
-        // Datos de sistema
-        '{datetime}' => date('d/m/Y H:i'),
-
-        // Mensaje
-        '{consulta}' => $consulta  ?? '—',
-
-        // Marca y web
-        '{web}' => $_ENV['DOMAIN'],
-        '{web-url}' => $_ENV['DOMAIN_URL']
-    ];
-    /*  Renderizamos la plantilla y la guardamos
-        en $cuerpo para PHPMailer → $mail->Body */
-    $cuerpo = render(__DIR__.'/../templates/_formContactUser.html', $pageVars);
-
+    $asunto = $_ENV['EMISOR_NAME']." | ". $consulta_user->asunto ." ". $nombre;
+    ['html' => $cuerpo, 'text' => $cuerpoTexto] = ContactEmail::create(
+        __DIR__ . '/../templates/_formContactUser.html',
+        $lang,
+        $brand,
+        $domain,
+        $consulta_user,
+        $nombreDestinatario,
+        $details
+    );
     include __DIR__.'/_phpmailer.php';
 
     unset($mailAllowOperationalBcc);

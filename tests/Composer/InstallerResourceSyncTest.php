@@ -280,6 +280,13 @@ final class InstallerResourceSyncTest extends TestCase
             $coreRoot . '/stubs/App/app/_phpmailer.php',
             $this->projectRoot . '/App/app/_phpmailer.php'
         );
+        foreach (['Admin', 'User'] as $variant) {
+            $path = "/App/templates/_formContact{$variant}.html";
+            self::assertFileEquals(
+                $coreRoot . '/stubs' . $path,
+                $this->projectRoot . $path
+            );
+        }
         self::assertFileEquals(
             $coreRoot . '/stubs/App/class/_comprobaciones.php',
             $this->projectRoot . '/App/class/_comprobaciones.php'
@@ -843,6 +850,23 @@ PHP
                 . '/stubs/App/config/languages/_email/eu.json',
             $this->projectRoot . '/App/config/languages/_email/eu.json'
         );
+    }
+
+    public function testLocalContactDocumentPreservesMailRuntimeAsAUnit(): void
+    {
+        $custom = '<html><body>Local form {consulta}</body></html>';
+        $target = $this->projectRoot . '/App/templates/_formContactAdmin.html';
+        $this->writeFile($target, $custom);
+
+        Installer::postUpdate($this->createEvent());
+
+        self::assertSame($custom, file_get_contents($target));
+        self::assertFileDoesNotExist($this->projectRoot . '/App/app/formContact.php');
+        self::assertFileDoesNotExist($this->projectRoot . '/App/app/_phpmailer.php');
+        self::assertFileDoesNotExist(
+            $this->projectRoot . '/App/templates/_formContactUser.html'
+        );
+        self::assertStringContainsString('runtime:mail', $this->io->getOutput());
     }
 
     public function testFooterPairCompletesOnlyWhenExistingMemberIsCanonical(): void

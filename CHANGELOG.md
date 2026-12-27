@@ -4,6 +4,17 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.46.0] - 2026-12-27
+
+### Añadido
+
+- Membrete de Liquid Art Developers y LiquidStack para WebAdmin, Commerce,
+  Accounts y formularios de contacto. Incluye logotipo integrado, botón de
+  acción, versión de texto y traducciones en castellano, euskera e inglés.
+- Los dos PHP de contacto y sus dos fragmentos HTML se actualizan juntos
+  si siguen intactos. Se conservan las personalizaciones locales.
+  [Guía de adopción y pruebas](docs/transactional-email.md).
+
 ## [1.45.0] - 2026-12-27
 
 ### Añadido

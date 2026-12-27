@@ -445,6 +445,20 @@ Aplicar también el contrato obligatorio de la skill
 - Las rutas y secretos pertenecen al proyecto: documentar la entrada POST
   requerida sin copiar ni sobrescribir `routes/post.php` o `.env`.
 
+### Correos automáticos
+
+- Usar `App\Core\Mail\TransactionalEmail` para mensajes del proyecto y
+  `AccountEmail::create()` para el proveedor de Accounts. Mantener el
+  membrete común de Liquid Art Developers y la identificación del proyecto.
+  WebAdmin, Commerce y el formulario canónico ya aplican el diseño.
+- Entregar HTML y texto por el transporte de CORE. Con PHPMailer propio,
+  adjuntar el isotipo con `TransactionalEmail::embedLogo($mailer)` una vez
+  asignado el HTML. Reservar `contentHtml` para fragmentos de confianza
+  con datos escapados. Verificar el MIME sin envío, un solo enlace de
+  credenciales por versión y la ausencia de secretos en registros y capturas.
+- Preservar el grupo de contacto personalizado completo, sus traducciones,
+  remitentes y destinatarios. Consultar `docs/transactional-email.md` en CORE.
+
 ### SCSS
 
 - Cargar configuración con `@use '../config' as c;` o la ruta equivalente.

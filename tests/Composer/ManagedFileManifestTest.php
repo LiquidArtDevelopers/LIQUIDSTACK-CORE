@@ -54,6 +54,28 @@ final class ManagedFileManifestTest extends TestCase
         }
     }
 
+    public function testUnmodifiedFullContactDocumentsRemainUpgradable(): void
+    {
+        $manifest = json_decode(
+            (string) file_get_contents(
+                dirname(__DIR__, 2) . '/manifests/managed-file-history.json'
+            ),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        // Full HTML documents shipped before the shared layout (v1.44.0).
+        foreach ([
+            'Admin' => '2b710c80a8447213a121eb73f156e2488fbb0fdee90532e3484e8410bb9865db',
+            'User' => '57cf15702019758d24471dc91f001cfe12a72cf6dd550035ad6384a592e39d55',
+        ] as $variant => $previous) {
+            self::assertContains(
+                'sha256:' . $previous,
+                $manifest['files']["stubs/App/templates/_formContact{$variant}.html"]
+            );
+        }
+    }
+
     public function testProjectOwnedFilesAreOutsideTheRegistry(): void
     {
         foreach ([

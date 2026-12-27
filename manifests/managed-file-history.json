@@ -2099,10 +2099,12 @@
             "sha256:3a80f3954e60bc4b71960a841ef03236f299134564792fda3b6b1994ac61fbf7"
         ],
         "stubs/App/app/_phpmailer.php": [
+            "sha256:56d89f0f18f03fd6ed7a7620e398f4f53d8696cd124cd400145c450f9ace85a5",
             "sha256:b3491fcc43b9d6cbb08c7f31e9a9bdbf26de3a2285a9df5ea34d68076613956d",
             "sha256:ee358b642ca709a69e50348031276e84e7106384c55ce42a933e81c0f353a7c1"
         ],
         "stubs/App/app/formContact.php": [
+            "sha256:184d8f469dcc72f777c70da2991b161575997c2a843f13ee10c8a56519bb58fd",
             "sha256:62def14f3fc3f169604adefc053bf36acb5c9c15b0f906241ac198baf3480264",
             "sha256:fe2f613fdb908f1fa7a3016359238c8dc2e0c204754efd2deb717d9feb6afafb"
         ],
@@ -2538,7 +2540,6 @@
             "sha256:7f7851523750926c107ad0e79bea5cbc3174cf440254700ea6fb0d82bf3be183"
         ],
         "stubs/App/controllers/navInline01.php": [
-            "sha256:0d5727fb527bc74f9b3cf4e3598291aef4d5482c094bc9e8790e54c0525d172e",
             "sha256:e7b633dfc5f798e0bae051180c82eb9ffff66818fd477293ec5774112962302e"
         ],
         "stubs/App/controllers/navMegamenu01.php": [
@@ -2801,6 +2802,16 @@
         "stubs/App/templates/_footerInfo01.html": [
             "sha256:3270411394e4c295d10875a95949565fd5c2b759067e698b1d947a7b9bcf0862",
             "sha256:382425aa73863a880fa4ec8f5e68a0f63973332b4ab51de6c8b7e38b07660244"
+        ],
+        "stubs/App/templates/_formContactAdmin.html": [
+            "sha256:2b710c80a8447213a121eb73f156e2488fbb0fdee90532e3484e8410bb9865db",
+            "sha256:8121b7eecc9ca33e17a6ec13913a6c05a263060f6ea139b31160009849dc8be1",
+            "sha256:bf000f3d52ed84eabdbb64d969ad8ef10d3515f8a147a5655827d56a6e5275bb"
+        ],
+        "stubs/App/templates/_formContactUser.html": [
+            "sha256:57cf15702019758d24471dc91f001cfe12a72cf6dd550035ad6384a592e39d55",
+            "sha256:6f638f6489fd109aea5ec312260dbde9a55dbfefa8edd5ecbc6cd7148c64f148",
+            "sha256:ecfd84aaad8a63a421030fe6cbf9e10bca1f6e063b09a0356e1e34f466900a40"
         ],
         "stubs/App/templates/_hero00.html": [
             "sha256:5880f694b2d9b97ffdbd69ca00ee0bcd8bb0386f4dc9dd9f6f31e7c907cdca46",
@@ -3104,7 +3115,6 @@
             "sha256:62aa4f4cfb3e852bb31df5640f9194c665ebefca456640745c455ae9ebb59188",
             "sha256:75b285e57880f64abac7e59b3e6d499efbe1cd0d2ca839c69daff99cf121d959",
             "sha256:833aeddb7d9ef2c0b6ffc0ba49a4be908dacb47d4146da3dd2ef2213012cc41c",
-            "sha256:bba5682c7d2fe181991ee08ed996be1a9081dde04457b4e022ea22c21c4cc067",
             "sha256:c08275f5de2a37fb5668c2d1458bf17cd723282bd08fcc98c533db2e766d9cc3",
             "sha256:cddce0b517497066e6f5c21bf4e29133773aa2fb1aba32450db44db6f5711a9d",
             "sha256:d3e24e8bd127a99d03cc6e48db01e5a64c3b8680eb5f9abdbfaa53eaa4e76798",

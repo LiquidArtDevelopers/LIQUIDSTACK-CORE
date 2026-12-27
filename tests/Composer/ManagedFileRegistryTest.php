@@ -44,6 +44,8 @@ final class ManagedFileRegistryTest extends TestCase
         foreach ([
             'stubs/App/app/_phpmailer.php',
             'stubs/App/app/formContact.php',
+            'stubs/App/templates/_formContactAdmin.html',
+            'stubs/App/templates/_formContactUser.html',
         ] as $sourceId) {
             self::assertSame(
                 ManagedFileRegistry::POLICY_MANAGED,

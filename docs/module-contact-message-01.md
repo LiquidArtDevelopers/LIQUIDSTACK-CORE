@@ -92,6 +92,11 @@ reproduce el contenido escrito por el visitante. Devolver `sent` cuando se
 acepten ambas entregas, `unavailable` si ninguna ha salido y `uncertain` si el
 resultado es parcial o desconocido. Probar con un transporte de captura.
 
+Para cada borrador, el adaptador de correo puede preparar el HTML con
+`TransactionalEmail::fromText($locale, $brand, $draft['subject'], $draft['text'])`
+y entregar el texto original como alternativa. El [transporte de CORE](transactional-email.md)
+incrusta el logotipo. El formulario no necesita gestionar HTML ni credenciales.
+
 También se puede instanciar `App\Core\Forms\ContactMessageForm` directamente.
 En ese caso `deliver` recibe los campos validados y el idioma. El gancho
 `validate` recibe los mismos argumentos y devuelve una lista de nombres de
