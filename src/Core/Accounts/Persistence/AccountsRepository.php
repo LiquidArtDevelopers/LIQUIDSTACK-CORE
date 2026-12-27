@@ -7,8 +7,10 @@ use App\Core\Accounts\Domain\AdmissionConflict;
 use App\Core\Accounts\Domain\AccountsStorageException;
 use App\Core\Accounts\Domain\InvalidActionToken;
 use App\Core\Accounts\Domain\InvalidCredentials;
+use App\Core\Accounts\Domain\RateLimitExceeded;
 use App\Core\Accounts\Domain\RolesUnavailable;
 use App\Core\Accounts\RoleSchemaInspector;
+use App\Core\Accounts\Support\AccountsTransaction;
 use PDO;
 use PDOException;
 use Throwable;
@@ -200,10 +202,28 @@ final class AccountsRepository
         return $this->transaction(function()use($accountId,$hash,$now,$expires){
             $account=$this->query('SELECT * FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(),[$accountId])->fetch(PDO::FETCH_ASSOC);
             if(!$account||$account['status']==='suspended'){return false;}
-            $this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE account_id=? AND consumed_at IS NULL',[$now,$accountId]);
-            $this->query('INSERT INTO '.$this->t('action_tokens').' (token_hash,account_id,auth_version,created_at,expires_at,consumed_at) VALUES (?,?,?,?,?,NULL)',[$hash,$accountId,$account['auth_version'],$now,$expires]);
+            $this->replaceAction($account, $hash, $now, $expires);
             return true;
         });
+    }
+    /** Inviting an existing pending account never adds or replaces its grants. */
+    public function issueInvitation(string $newId, string $email, array $permissions, string $bucket, string $hash, int $now, int $expires, callable $guard): array
+    {
+        $transaction = new AccountsTransaction($this->pdo, $this->tables->prefix());
+        return $transaction->run(function () use ($newId, $email, $permissions, $bucket, $hash, $now, $expires) {
+            if (!$this->reserveAttemptRow($bucket, 5, 3600, $now)) throw new RateLimitExceeded();
+            $account = $this->provisionRow($newId, $email, '', null, $permissions, $now, null, false);
+            if ($account['status'] !== 'pending') throw new AdmissionConflict();
+            $this->replaceAction($account, $hash, $now, $expires);
+            return $account;
+        }, $guard);
+    }
+
+    /** The caller holds the account lock until both statements have committed. */
+    private function replaceAction(array $account, string $hash, int $now, int $expires): void
+    {
+        $this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE account_id=? AND consumed_at IS NULL',[$now,$account['id']]);
+        $this->query('INSERT INTO '.$this->t('action_tokens').' (token_hash,account_id,auth_version,created_at,expires_at,consumed_at) VALUES (?,?,?,?,?,NULL)',[$hash,$account['id'],$account['auth_version'],$now,$expires]);
     }
     public function action(string $hash): ?array
     {
@@ -283,17 +303,19 @@ final class AccountsRepository
     }
     public function reserveAttempt(string $bucket,int $limit,int $window,int $now):bool
     {
-        return $this->transaction(function()use($bucket,$limit,$window,$now){
-            $start=intdiv($now,$window)*$window;
-            $sql=$this->tables->driver()==='mysql'
-                ?'INSERT INTO '.$this->t('rate_limits').' (bucket_hash,window_start,attempts) VALUES (?,?,0) ON DUPLICATE KEY UPDATE bucket_hash=bucket_hash'
-                :'INSERT INTO '.$this->t('rate_limits').' (bucket_hash,window_start,attempts) VALUES (?,?,0) ON CONFLICT(bucket_hash) DO NOTHING';
-            $this->query($sql,[$bucket,$start]);
-            $row=$this->query('SELECT window_start,attempts FROM '.$this->t('rate_limits').' WHERE bucket_hash=?'.$this->lock(),[$bucket])->fetch(PDO::FETCH_ASSOC);
-            $attempts=(int)$row['window_start']===$start?(int)$row['attempts']:0;
-            if($attempts>=$limit){return false;}
-            $this->query('UPDATE '.$this->t('rate_limits').' SET window_start=?,attempts=? WHERE bucket_hash=?',[$start,$attempts+1,$bucket]);
-            return true;
-        });
+        return $this->transaction(fn() => $this->reserveAttemptRow($bucket, $limit, $window, $now));
+    }
+    private function reserveAttemptRow(string $bucket, int $limit, int $window, int $now): bool
+    {
+        $start=intdiv($now,$window)*$window;
+        $sql=$this->tables->driver()==='mysql'
+            ?'INSERT INTO '.$this->t('rate_limits').' (bucket_hash,window_start,attempts) VALUES (?,?,0) ON DUPLICATE KEY UPDATE bucket_hash=bucket_hash'
+            :'INSERT INTO '.$this->t('rate_limits').' (bucket_hash,window_start,attempts) VALUES (?,?,0) ON CONFLICT(bucket_hash) DO NOTHING';
+        $this->query($sql,[$bucket,$start]);
+        $row=$this->query('SELECT window_start,attempts FROM '.$this->t('rate_limits').' WHERE bucket_hash=?'.$this->lock(),[$bucket])->fetch(PDO::FETCH_ASSOC);
+        $attempts=(int)$row['window_start']===$start?(int)$row['attempts']:0;
+        if($attempts>=$limit){return false;}
+        $this->query('UPDATE '.$this->t('rate_limits').' SET window_start=?,attempts=? WHERE bucket_hash=?',[$start,$attempts+1,$bucket]);
+        return true;
     }
 }

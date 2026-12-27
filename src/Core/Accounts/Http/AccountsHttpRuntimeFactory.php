@@ -1,9 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts\Http;
-use App\Core\Accounts\AccountsService;
 use App\Core\Accounts\Configuration\AccountsConfig;
-use App\Core\Accounts\Domain\AccountsPolicy;
 use App\Core\Accounts\Persistence\AccountsRepository;
 use App\Core\Database\ConfiguredPdoConnectionFactoryResolver;
 use App\Core\Database\PdoConnectionFactoryInterface;
@@ -35,22 +33,14 @@ final class AccountsHttpRuntimeFactory implements AccountsHttpRuntimeFactoryInte
             // All active namespaces must be disjoint before project providers
             // are instantiated or the configured connection is opened.
             (new ConfiguredMigrationScopeFactory())->create($registry, $context->projectRoot());
-            $encoded = $environment[AccountsConfig::SECURITY_KEY_ENV] ?? null;
-            if (!is_string($encoded) || preg_match('/\A[A-Za-z0-9_-]{43}\z/', $encoded) !== 1) throw new RuntimeException();
-            $key = base64_decode(strtr($encoded, '-_', '+/') . '=', true);
-            if (!is_string($key) || strlen($key) !== 32 || rtrim(strtr(base64_encode($key), '+/', '-_'), '=') !== $encoded) throw new RuntimeException();
             $loader = new AccountsProjectLoader();
+            $project = new AccountsProviderContext($context->projectRoot(), $environment, $config);
+            $policy = $loader->policy($project);
             $factory = ($this->connectionFactoryResolver)($environment, $config->databaseConnection());
             if (!$factory instanceof PdoConnectionFactoryInterface) throw new RuntimeException();
             $pdo = $factory->connect();
             $repository = AccountsRepository::withRoles($pdo, $config->tablePrefix());
-            $providers = $loader->providers($context->projectRoot())->create(new AccountsProviderContext($context->projectRoot(), $environment, $config));
-            $service = new AccountsService(
-                $repository,
-                $providers->credentials, $providers->admission, $providers->mail,
-                new AccountsPolicy($key, $config->idleTtlSeconds(), $config->absoluteTtlSeconds(), $config->preAuthenticationTtlSeconds(), $config->actionTtlSeconds()),
-                authentication: $providers->authentication,
-            );
+            $service = $loader->service($project, $repository, $policy);
             return new AccountsHttpRuntime($config, $service, $profile, $context->projectRoot(), $loader->files($context->projectRoot()));
         } catch (Throwable) {
             throw new RuntimeException('accounts.runtime_unavailable');
