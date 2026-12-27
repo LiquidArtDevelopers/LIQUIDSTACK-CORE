@@ -1,0 +1,130 @@
+@use '../config' as c;
+
+@mixin field {
+    --bubble-primary: #{c.$color02};
+    --bubble-secondary: #{c.$color03};
+    --bubble-surface: #{c.$color01};
+    --bubble-height: clamp(22rem, 42vw, 33rem);
+    width: 100%;
+    min-width: 0;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, c.$color00 16%, transparent);
+    border-radius: clamp(1.25rem, 2.5vw, 2.5rem);
+    color: c.$color00;
+    background:
+        radial-gradient(ellipse at 12% 10%, color-mix(in srgb, var(--bubble-primary) 24%, transparent), transparent 62%),
+        radial-gradient(ellipse at 92% 88%, color-mix(in srgb, var(--bubble-secondary) 30%, transparent), transparent 64%),
+        var(--bubble-surface);
+
+    > p {
+        margin: 0;
+        padding: clamp(1.35rem, 3vw, 2rem) clamp(1.5rem, 4vw, 3rem) 0;
+        color: c.$color00;
+        font: 400 clamp(.9rem, 1.4vw, 1.1rem)/1.5 c.$fuente02, sans-serif;
+        text-align: center;
+        text-wrap: balance;
+    }
+
+    > div {
+        position: relative;
+        min-height: var(--bubble-height);
+
+        > canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        > ul {
+            display: flex;
+            align-content: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            list-style: none;
+            padding: 1rem;
+            margin: 0;
+            min-height: inherit;
+
+            > li {
+                --tint: var(--bubble-primary);
+                margin: 0;
+                padding: 0;
+                max-width: 100%;
+
+                &:nth-child(3n + 2) {
+                    --tint: var(--bubble-secondary);
+                }
+
+                &:nth-child(3n) {
+                    --tint: color-mix(in srgb, var(--bubble-primary), var(--bubble-secondary));
+                }
+
+                > button {
+                    --edge: color-mix(in srgb, var(--tint) 62%, #{c.$color00});
+                    display: block;
+                    width: 100%;
+                    height: 100%;
+                    box-sizing: border-box;
+                    appearance: none;
+                    border: 1px solid var(--edge);
+                    border-radius: 2rem;
+                    padding: .6rem 1rem;
+                    font: 500 clamp(.875rem, 1.35vw, 1.175rem)/1.2 c.$fuente02, sans-serif;
+                    color: c.$color00;
+                    opacity: 1;
+                    text-align: center;
+                    overflow-wrap: anywhere;
+                    text-wrap: balance;
+                    background:
+                        radial-gradient(ellipse 42% 18% at 44% 7%, color-mix(in srgb, c.$color00 26%, transparent), transparent),
+                        radial-gradient(circle at 54% 46%, transparent 36%, color-mix(in srgb, var(--tint) 40%, transparent) 82%),
+                        color-mix(in srgb, var(--tint) 24%, c.$color01);
+                    box-shadow: inset 0 1px .5rem c.$color00bis2, inset 0 -.3rem 1rem color-mix(in srgb, var(--tint) 48%, transparent);
+
+                    &:enabled {
+                        padding: 11%;
+                        border-radius: 50%;
+                        cursor: grab;
+                        touch-action: none;
+                        user-select: none;
+
+                        &:hover, &:focus-visible, &:active {
+                            border-color: c.$color00;
+                            box-shadow: inset 0 0 .85rem var(--edge), 0 0 1rem color-mix(in srgb, var(--tint) 65%, transparent);
+                        }
+
+                        &:focus-visible {
+                            outline: .15rem solid c.$color00;
+                            outline-offset: .15rem;
+                        }
+
+                        &:active {
+                            cursor: grabbing;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    &[data-active] > div > ul {
+        position: absolute;
+        inset: 0;
+        padding: 0;
+
+        > li {
+            position: absolute;
+            inset: 0 auto auto 0;
+            width: var(--diameter);
+            height: var(--diameter);
+
+            &:focus-within, &:active {
+                z-index: 1;
+            }
+        }
+    }
+}

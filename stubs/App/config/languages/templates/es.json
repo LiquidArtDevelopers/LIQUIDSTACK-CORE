@@ -5337,5 +5337,44 @@
     },
     "moduleBubbleCloud01_00_h_text": {
         "text": "Señal"
+    },
+    "sectionEditorial01_97_title": {
+        "text": "moduleBubbleCloud02 · sectionEditorial01"
+    },
+    "sectionEditorial01_97_intro": {
+        "text": ""
+    },
+    "moduleBubbleCloud02_00_hint": {
+        "text": "Acerca dos burbujas con el ratón o las flechas. Sepáralas para estirar y romper el enlace."
+    },
+    "moduleBubbleCloud02_00_a_text": {
+        "text": "Red"
+    },
+    "moduleBubbleCloud02_00_b_text": {
+        "text": "Pulso"
+    },
+    "moduleBubbleCloud02_00_c_text": {
+        "text": "Nodo"
+    },
+    "moduleBubbleCloud02_00_d_text": {
+        "text": "Señal"
+    },
+    "moduleBubbleCloud02_00_e_text": {
+        "text": "Código"
+    },
+    "moduleBubbleCloud02_00_f_text": {
+        "text": "Onda"
+    },
+    "moduleBubbleCloud02_00_g_text": {
+        "text": "Flujo"
+    },
+    "moduleBubbleCloud02_00_h_text": {
+        "text": "Eco"
+    },
+    "moduleBubbleCloud02_00_i_text": {
+        "text": "Luz"
+    },
+    "moduleBubbleCloud02_00_j_text": {
+        "text": "Energía"
     }
 }

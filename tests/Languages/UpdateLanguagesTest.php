@@ -1018,14 +1018,18 @@ PHP
     public function testBubbleCloudHydratesTheRequestedCountAndKeepsEachInstanceSeparate(): void
     {
         $stubs = dirname(__DIR__, 2) . '/stubs/App';
-        $this->filesystem->copy(
-            $stubs . '/controllers/moduleBubbleCloud01.php',
-            $this->fixtureRoot . '/App/controllers/moduleBubbleCloud01.php'
-        );
+        foreach (['_bubbleCloud', 'moduleBubbleCloud01', 'moduleBubbleCloud02'] as $name) {
+            $this->filesystem->copy(
+                "{$stubs}/controllers/{$name}.php",
+                $this->fixtureRoot . "/App/controllers/{$name}.php"
+            );
+        }
         $this->writeFile($this->fixtureRoot . '/App/views/home.php', <<<'PHP'
 <?php
 echo controller('moduleBubbleCloud01', 2, ['items' => 1]);
 echo controller('moduleBubbleCloud01', 7, ['items' => 12]);
+echo controller('moduleBubbleCloud02', 2, ['items' => 10]);
+echo controller('moduleBubbleCloud02', 7, ['items' => 26]);
 PHP);
         foreach (['es', 'eu', 'en'] as $language) {
             $file = "config/languages/templates/{$language}.json";
@@ -1042,6 +1046,16 @@ PHP);
                 self::assertNotEmpty($catalog["moduleBubbleCloud01_07_{$letter}_text"]['text']);
             }
             self::assertArrayNotHasKey('moduleBubbleCloud01_07_m_text', $catalog);
+            self::assertNotEmpty($catalog['moduleBubbleCloud02_02_hint']['text']);
+            self::assertSame(
+                ['es' => 'Red', 'eu' => 'Sarea', 'en' => 'Network'][$language],
+                $catalog['moduleBubbleCloud02_02_a_text']['text']
+            );
+            self::assertNotEmpty($catalog['moduleBubbleCloud02_02_j_text']['text']);
+            self::assertArrayNotHasKey('moduleBubbleCloud02_02_k_text', $catalog);
+            foreach (range('a', 'z') as $letter) {
+                self::assertNotEmpty($catalog["moduleBubbleCloud02_07_{$letter}_text"]['text']);
+            }
         }
     }
 
@@ -1107,6 +1121,9 @@ PHP);
         $partialResourceKeys = [
             'hero03_00_front_text',
             'moduleH2Type01_06_h2_text',
+            'sectionEditorial01_97_title',
+            'moduleBubbleCloud02_00_hint',
+            'moduleBubbleCloud02_00_j_text',
             'artPricingGlass01_00_headerSecondary_a',
             'art01_00_headerPrimary',
             'art34_00_headerPrimary',

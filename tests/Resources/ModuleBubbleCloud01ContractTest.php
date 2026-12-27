@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\Support\Paths;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 use function App\Core\Support\controller;
@@ -26,7 +27,20 @@ final class ModuleBubbleCloud01ContractTest extends TestCase
         Paths::setProjectRoot($this->root);
     }
 
-    public function testTheShowroomOwnsItsHeadingAndAllTermsRemainEditable(): void
+    public static function showroomClouds(): array
+    {
+        return [
+            'free' => ['moduleBubbleCloud01', 96, 8],
+            'magnetic' => ['moduleBubbleCloud02', 97, 10],
+        ];
+    }
+
+    #[DataProvider('showroomClouds')]
+    public function testTheShowroomOwnsItsHeadingAndAllTermsRemainEditable(
+        string $resource,
+        int $sectionIndex,
+        int $count
+    ): void
     {
         foreach (['es', 'eu', 'en'] as $locale) {
             $catalog = json_decode(
@@ -34,28 +48,57 @@ final class ModuleBubbleCloud01ContractTest extends TestCase
                 false, 512, JSON_THROW_ON_ERROR
             );
             foreach ($catalog as $key => $record) {
-                if (!str_starts_with($key, 'moduleBubbleCloud01_00_')
-                    && !str_starts_with($key, 'sectionEditorial01_96_')) continue;
+                if (!str_starts_with($key, "{$resource}_00_")
+                    && !str_starts_with($key, "sectionEditorial01_{$sectionIndex}_")) continue;
                 $this->originals[$key] ??= [array_key_exists($key, $GLOBALS), $GLOBALS[$key] ?? null];
                 $GLOBALS[$key] = $record;
             }
-            self::assertSame('', controller('moduleBubbleCloud01', 0, ['items' => 0]));
-            self::assertSame(1, substr_count(controller('moduleBubbleCloud01', 0, ['items' => 1]), '<button '));
-            $html = controller('moduleBubbleCloud01', 0, ['items' => 8]);
+            self::assertSame('', controller($resource, 0, ['items' => 0]));
+            self::assertSame(1, substr_count(controller($resource, 0, ['items' => 1]), '<button '));
+            $html = controller($resource, 0, ['items' => $count]);
             self::assertStringStartsWith('<div ', $html);
             self::assertStringContainsString('<canvas aria-hidden="true">', $html);
-            self::assertSame(8, substr_count($html, '<li><button type="button" disabled'));
-            self::assertSame(8, substr_count($html, 'aria-describedby="moduleBubbleCloud01-00-hint"'));
+            self::assertSame($count, substr_count($html, '<li><button type="button" disabled'));
+            self::assertSame($count, substr_count($html, 'aria-describedby="' . $resource . '-00-hint"'));
             self::assertDoesNotMatchRegularExpression('/<h[1-6]|<section|\{[a-z0-9-]+\}/i', $html);
             preg_match_all('/data-lang="([^"]+)" data-lang-format="text"/', $html, $bindings);
-            self::assertCount(9, array_unique($bindings[1]));
+            self::assertCount($count + 1, array_unique($bindings[1]));
             foreach ($bindings[1] as $binding) {
                 self::assertNotEmpty($catalog->{$binding}->text);
                 self::assertStringContainsString($catalog->{$binding}->text, $html);
             }
-            $section = controller('sectionEditorial01', 96, ['{content}' => $html]);
+            $section = controller('sectionEditorial01', $sectionIndex, ['{content}' => $html]);
             self::assertSame(1, substr_count($section, '<h2 '));
-            self::assertStringContainsString('moduleBubbleCloud01 · sectionEditorial01', $section);
+            self::assertStringContainsString($resource . ' · sectionEditorial01', $section);
+        }
+    }
+
+    public function testGestureForcesCanBeConfiguredSeparatelyFromDirectInteraction(): void
+    {
+        foreach (['moduleBubbleCloud01', 'moduleBubbleCloud02'] as $name) {
+            $params = ['labels' => ['One', 'Two']];
+            self::assertStringContainsString('data-scroll-push="0.65" data-pointer-push="0.6"', controller($name, 0, $params));
+            $custom = controller($name, 0, $params + ['scroll_push' => -1, 'pointer_push' => 2]);
+            self::assertStringContainsString('data-scroll-push="0" data-pointer-push="1"', $custom);
+            self::assertSame(2, substr_count($custom, '<button '));
+        }
+    }
+
+    public function testMagneticLinksHaveIndependentSettingsAndSafeBounds(): void
+    {
+        $params = ['labels' => ['<b>Node</b>', 'Signal'], 'hint' => 'Drag', '{classVar}' => 'custom-cloud'];
+        $html = controller('moduleBubbleCloud02', 4, $params + [
+            'gravity' => 0.01, 'bounce' => 0.68, 'magnetism' => 0.65, 'reach' => 200,
+        ]);
+        self::assertStringContainsString('class="moduleBubbleCloud02 custom-cloud"', $html);
+        self::assertStringContainsString('data-gravity="0.01" data-bounce="0.68"', $html);
+        self::assertStringContainsString('data-magnetism="0.65" data-reach="200"', $html);
+        self::assertStringContainsString('id="moduleBubbleCloud02-04-hint"', $html);
+        self::assertStringContainsString('&lt;b&gt;Node&lt;/b&gt;', $html);
+        self::assertDoesNotMatchRegularExpression('/data-lang|data-links|moduleBubbleCloud01|<b>/', $html);
+        foreach ([[-1, 21, 0, 80], [2, 900, 1, 400]] as [$strength, $reach, $bounded, $distance]) {
+            $limited = controller('moduleBubbleCloud02', 5, $params + ['magnetism' => $strength, 'reach' => $reach]);
+            self::assertStringContainsString('data-magnetism="' . $bounded . '" data-reach="' . $distance . '"', $limited);
         }
     }
 

@@ -1,0 +1,16 @@
+@use 'bubbleCloud' as cloud;
+
+.moduleBubbleCloud02 {
+    @include cloud.field;
+
+    // The canvas reads the resolved tint here, outside button hover transitions.
+    > div > ul > li { color: var(--tint); }
+
+    > div > ul > li > button:enabled {
+        border-color: color-mix(in srgb, var(--edge) 72%, transparent);
+        background:
+            radial-gradient(ellipse 52% 32% at 38% 8%, color-mix(in srgb, var(--edge) 38%, transparent), transparent),
+            radial-gradient(circle at 50% 49%, transparent 36%, color-mix(in srgb, var(--tint) 48%, transparent) 80%),
+            color-mix(in srgb, var(--tint) 19%, var(--bubble-surface));
+    }
+}

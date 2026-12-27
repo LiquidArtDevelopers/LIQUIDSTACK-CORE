@@ -5337,5 +5337,44 @@
     },
     "moduleBubbleCloud01_00_h_text": {
         "text": "Seinalea"
+    },
+    "sectionEditorial01_97_title": {
+        "text": "moduleBubbleCloud02 · sectionEditorial01"
+    },
+    "sectionEditorial01_97_intro": {
+        "text": ""
+    },
+    "moduleBubbleCloud02_00_hint": {
+        "text": "Elkartu bi burbuila saguarekin edo gezi-teklekin. Urrundu burbuilak lotura luzatu eta hausteko."
+    },
+    "moduleBubbleCloud02_00_a_text": {
+        "text": "Sarea"
+    },
+    "moduleBubbleCloud02_00_b_text": {
+        "text": "Pultsua"
+    },
+    "moduleBubbleCloud02_00_c_text": {
+        "text": "Nodoa"
+    },
+    "moduleBubbleCloud02_00_d_text": {
+        "text": "Seinalea"
+    },
+    "moduleBubbleCloud02_00_e_text": {
+        "text": "Kodea"
+    },
+    "moduleBubbleCloud02_00_f_text": {
+        "text": "Uhina"
+    },
+    "moduleBubbleCloud02_00_g_text": {
+        "text": "Fluxua"
+    },
+    "moduleBubbleCloud02_00_h_text": {
+        "text": "Oihartzuna"
+    },
+    "moduleBubbleCloud02_00_i_text": {
+        "text": "Argia"
+    },
+    "moduleBubbleCloud02_00_j_text": {
+        "text": "Energia"
     }
 }

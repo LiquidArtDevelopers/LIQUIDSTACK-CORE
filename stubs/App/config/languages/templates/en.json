@@ -5353,5 +5353,44 @@
     },
     "moduleBubbleCloud01_00_h_text": {
         "text": "Signal"
+    },
+    "sectionEditorial01_97_title": {
+        "text": "moduleBubbleCloud02 · sectionEditorial01"
+    },
+    "sectionEditorial01_97_intro": {
+        "text": ""
+    },
+    "moduleBubbleCloud02_00_hint": {
+        "text": "Drag two bubbles together or use the arrow keys. Pull them apart to stretch and break the bond."
+    },
+    "moduleBubbleCloud02_00_a_text": {
+        "text": "Network"
+    },
+    "moduleBubbleCloud02_00_b_text": {
+        "text": "Pulse"
+    },
+    "moduleBubbleCloud02_00_c_text": {
+        "text": "Node"
+    },
+    "moduleBubbleCloud02_00_d_text": {
+        "text": "Signal"
+    },
+    "moduleBubbleCloud02_00_e_text": {
+        "text": "Code"
+    },
+    "moduleBubbleCloud02_00_f_text": {
+        "text": "Wave"
+    },
+    "moduleBubbleCloud02_00_g_text": {
+        "text": "Flow"
+    },
+    "moduleBubbleCloud02_00_h_text": {
+        "text": "Echo"
+    },
+    "moduleBubbleCloud02_00_i_text": {
+        "text": "Light"
+    },
+    "moduleBubbleCloud02_00_j_text": {
+        "text": "Energy"
     }
 }

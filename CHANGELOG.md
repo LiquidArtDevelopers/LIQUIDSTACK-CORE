@@ -11,10 +11,19 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
   en el servidor y conservan la edición en línea. El lienzo solo dibuja las
   conexiones. La simulación se detiene al salir de la vista, al ocultar la
   pestaña o al activar la preferencia de movimiento reducido.
-- El ejemplo de `/es/showroom/particles` muestra cómo configurar entre 0 y 26
+- `moduleBubbleCloud02` une las burbujas cercanas con hilos elásticos que
+  se estiran, se afinan y se rompen. Una nueva aproximación vuelve a unirlas.
+  `magnetism` ajusta la fuerza entre 0 y 1 y `reach` la distancia de rotura
+  entre bordes, de 80 a 400 px. Con movimiento reducido el arrastre y las
+  flechas permiten manipular las uniones sin animación automática.
+- Los ejemplos de `/es/showroom/particles` muestran cómo configurar entre 0 y 26
   términos, la atracción al centro, el rebote y las conexiones desde el snippet.
   Los proyectos pueden personalizar `--bubble-primary`, `--bubble-secondary`
   y `--bubble-surface` en la instancia.
+- Las dos variantes reaccionan al paso del ratón y al desplazamiento real del
+  campo, incluido el recorrido de ScrollSmoother. Los parámetros del snippet
+  `scroll_push` y `pointer_push` ajustan cada impulso de 0 a 1. Con valor cero
+  o movimiento reducido se conserva la interacción directa y el teclado.
 
 ### Corregido
 
@@ -30,6 +39,10 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
   usarlo en una vista, importar `moduleBubbleCloud01` en SCSS y ejecutar
   `initModuleBubbleCloud01()` desde `_moduleBubbleCloud01.js`. La función
   devuelve la limpieza para vistas dinámicas. No requiere dependencias nuevas.
+- Para las uniones magnéticas importar el SCSS de `moduleBubbleCloud02` y
+  ejecutar `initModuleBubbleCloud02()` desde `_moduleBubbleCloud02.js`. Las
+  dos variantes comparten las utilidades de la familia `_bubbleCloud`. La
+  primera conserva su parámetro `links` para dibujos sin fuerza física.
 - Los proyectos con rutas de cuenta terminadas en barra pueden conservarlas.
   Para cambiar de formato, alinear las rutas GET, `public_paths`, los permisos
   y los enlaces del proyecto. Redirigir los enlaces anteriores conservando
