@@ -895,6 +895,7 @@ class Installer
             ['path' => 'App/config/languages', 'type' => 'dir'],
             ['path' => 'App/app/url.php', 'type' => 'file'],
             ['path' => 'App/app/formContact.php', 'type' => 'file'],
+            ['path' => 'App/app/_moduleContactMessage01.php', 'type' => 'file'],
             ['path' => 'App/app/_moduleFormPublic.php', 'type' => 'file'],
             ['path' => 'App/app/formPublicSubmit.php', 'type' => 'file'],
             ['path' => 'App/app/formPublicInline.php', 'type' => 'file'],

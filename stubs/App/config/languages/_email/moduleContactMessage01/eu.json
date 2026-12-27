@@ -1,0 +1,9 @@
+{
+    "notification": "Kontaktu-mezu berria",
+    "receipt": "Zure mezua jaso dugu",
+    "confirmation": "Eskerrik asko idazteagatik. Kontaktu-inprimakiaren bidez bidalitako mezua jaso dugu.",
+    "name": "Izena",
+    "email": "Helbide elektronikoa",
+    "phone": "Telefonoa",
+    "message": "Mezua"
+}

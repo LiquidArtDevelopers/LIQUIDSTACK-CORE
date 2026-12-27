@@ -1801,6 +1801,85 @@
         "href": "noticias/noticia-10"
     },
 
+    "artSlider01_01_headerPrimary": {
+        "text": "artSlider01 · Photo gallery"
+    },
+    "artSlider01_01_previous": {
+        "text": "Previous photo"
+    },
+    "artSlider01_01_next": {
+        "text": "Next photo"
+    },
+    "artSlider01_01_pause": {
+        "text": "Pause"
+    },
+    "artSlider01_01_resume": {
+        "text": "Play"
+    },
+    "artSlider01_01_close": {
+        "text": "Close photo"
+    },
+    "artSlider01_01_carda_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "alt": "Sample photograph 1",
+        "title": "Enlarged view 1",
+        "width": 2560,
+        "height": 1600
+    },
+    "artSlider01_01_carda_img_srcset01": "assets/img/dummy/responsive/dummy01-480.avif 480w",
+    "artSlider01_01_carda_img_srcset02": "assets/img/dummy/responsive/dummy01-900.avif 900w",
+    "artSlider01_01_carda_img_srcset03": "assets/img/dummy/responsive/dummy01-1800.avif 1800w",
+    "artSlider01_01_carda_img_srcset04": "assets/img/dummy/responsive/dummy01-2560.avif 2560w",
+    "artSlider01_01_carda_img_srcset05": "",
+    "artSlider01_01_carda_caption": {
+        "text": "Photo 1"
+    },
+    "artSlider01_01_cardb_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "Sample photograph 2",
+        "title": "Enlarged view 2",
+        "width": 2560,
+        "height": 1722
+    },
+    "artSlider01_01_cardb_img_srcset01": "assets/img/dummy/responsive/dummy02-480.avif 480w",
+    "artSlider01_01_cardb_img_srcset02": "assets/img/dummy/responsive/dummy02-899.avif 899w",
+    "artSlider01_01_cardb_img_srcset03": "assets/img/dummy/responsive/dummy02-1800.avif 1800w",
+    "artSlider01_01_cardb_img_srcset04": "assets/img/dummy/responsive/dummy02-2560.avif 2560w",
+    "artSlider01_01_cardb_img_srcset05": "",
+    "artSlider01_01_cardb_caption": {
+        "text": "Photo 2"
+    },
+    "artSlider01_01_cardc_img": {
+        "src": "assets/img/dummy/dummy03.avif",
+        "alt": "Sample photograph 3",
+        "title": "Enlarged view 3",
+        "width": 2560,
+        "height": 1696
+    },
+    "artSlider01_01_cardc_img_srcset01": "assets/img/dummy/responsive/dummy03-480.avif 480w",
+    "artSlider01_01_cardc_img_srcset02": "assets/img/dummy/responsive/dummy03-900.avif 900w",
+    "artSlider01_01_cardc_img_srcset03": "assets/img/dummy/responsive/dummy03-1800.avif 1800w",
+    "artSlider01_01_cardc_img_srcset04": "assets/img/dummy/responsive/dummy03-2560.avif 2560w",
+    "artSlider01_01_cardc_img_srcset05": "",
+    "artSlider01_01_cardc_caption": {
+        "text": "Photo 3"
+    },
+    "artSlider01_01_cardd_img": {
+        "src": "assets/img/dummy/dummy04.avif",
+        "alt": "Sample photograph 4",
+        "title": "Enlarged view 4",
+        "width": 2560,
+        "height": 1440
+    },
+    "artSlider01_01_cardd_img_srcset01": "assets/img/dummy/responsive/dummy04-480.avif 480w",
+    "artSlider01_01_cardd_img_srcset02": "assets/img/dummy/responsive/dummy04-900.avif 900w",
+    "artSlider01_01_cardd_img_srcset03": "assets/img/dummy/responsive/dummy04-1800.avif 1800w",
+    "artSlider01_01_cardd_img_srcset04": "assets/img/dummy/responsive/dummy04-2560.avif 2560w",
+    "artSlider01_01_cardd_img_srcset05": "",
+    "artSlider01_01_cardd_caption": {
+        "text": "Photo 4"
+    },
+
     "artSlider02_00_headerPrimary": {
         "text": "artSlider02"
     },
@@ -5084,6 +5163,14 @@
     "moduleH1Type04_86_p01_text": {
         "text": "Explore sample activities. Switch between periods, filter results and open event details to check dates, times and locations."
     },
+    "sectionCommerceInquiry01_00_policy": {
+        "text": "Privacy policy",
+        "href": "#showroom-commerce-privacy",
+        "title": "Read the privacy policy"
+    },
+    "sectionCommerceInquiry01_00_policy_note": {
+        "text": "Use sample data in this demo. Submitting the form only validates the fields in your browser."
+    },
     "sectionCommerceStock01_00_stock": {
         "text": "sectionCommerceStock01 · Vehicles in the Matrix"
     },
@@ -5339,6 +5426,18 @@
         "href": "#main",
         "title": "Contact"
     },
+    "sectionParticles02_00_headerPrimary": {
+        "text": "sectionParticles02"
+    },
+    "sectionParticles02_00_p": {
+        "text": "Follow the signal through the Matrix. Drag the background to turn the scene or pause the animation to study the stars."
+    },
+    "sectionParticles02_00_pause": {
+        "text": "Pause animation"
+    },
+    "sectionParticles02_00_play": {
+        "text": "Play animation"
+    },
     "sectionEditorial01_96_title": {
         "text": "moduleBubbleCloud01 · sectionEditorial01"
     },
@@ -5410,5 +5509,70 @@
     },
     "moduleBubbleCloud02_00_j_text": {
         "text": "Energy"
+    },
+
+    "moduleContactMessage01_00_form": {
+        "text": "moduleContactMessage01 · Contact us"
+    },
+    "moduleContactMessage01_00_name": {
+        "text": "Name"
+    },
+    "moduleContactMessage01_00_email": {
+        "text": "Email"
+    },
+    "moduleContactMessage01_00_phone": {
+        "text": "Phone (optional)"
+    },
+    "moduleContactMessage01_00_message": {
+        "text": "Message"
+    },
+    "moduleContactMessage01_00_privacy_before": {
+        "text": "I have read and accept the"
+    },
+    "moduleContactMessage01_00_privacy": {
+        "text": "privacy policy",
+        "href": "/en/showroom"
+    },
+    "moduleContactMessage01_00_privacy_after": {
+        "text": "."
+    },
+    "moduleContactMessage01_00_submit": {
+        "text": "Send message"
+    },
+    "moduleContactMessage01_00_sending": {
+        "text": "Sending your message…"
+    },
+    "moduleContactMessage01_00_uncertain": {
+        "text": "Delivery could not be confirmed. Check whether your message arrived before sending it again."
+    },
+    "moduleContactMessage01_00_sent": {
+        "text": "Local preview. No message was sent."
+    },
+    "moduleContactMessage01_00_invalid": {
+        "text": "Check the highlighted fields."
+    },
+    "moduleContactMessage01_00_limited": {
+        "text": "Too many attempts. Please try again later."
+    },
+    "moduleContactMessage01_00_expired": {
+        "text": "This form has expired. Please fill it in again."
+    },
+    "moduleContactMessage01_00_unavailable": {
+        "text": "We could not send your message. Please try again."
+    },
+    "moduleContactMessage01_00_error_name": {
+        "text": "Enter your name."
+    },
+    "moduleContactMessage01_00_error_email": {
+        "text": "Enter a valid email address."
+    },
+    "moduleContactMessage01_00_error_phone": {
+        "text": "Enter a phone number with 7 to 15 digits or leave this field blank."
+    },
+    "moduleContactMessage01_00_error_message": {
+        "text": "Enter a message of up to 2,000 characters."
+    },
+    "moduleContactMessage01_00_error_privacy": {
+        "text": "Read and accept the privacy policy."
     }
 }

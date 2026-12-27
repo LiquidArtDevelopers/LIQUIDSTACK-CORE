@@ -1795,6 +1795,85 @@
         "href": "noticias/noticia-10"
     },
 
+    "artSlider01_01_headerPrimary": {
+        "text": "artSlider01 · Galería de fotos"
+    },
+    "artSlider01_01_previous": {
+        "text": "Foto anterior"
+    },
+    "artSlider01_01_next": {
+        "text": "Foto siguiente"
+    },
+    "artSlider01_01_pause": {
+        "text": "Pausar"
+    },
+    "artSlider01_01_resume": {
+        "text": "Reproducir"
+    },
+    "artSlider01_01_close": {
+        "text": "Cerrar foto"
+    },
+    "artSlider01_01_carda_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "alt": "Fotografía de muestra 1",
+        "title": "Vista ampliada 1",
+        "width": 2560,
+        "height": 1600
+    },
+    "artSlider01_01_carda_img_srcset01": "assets/img/dummy/responsive/dummy01-480.avif 480w",
+    "artSlider01_01_carda_img_srcset02": "assets/img/dummy/responsive/dummy01-900.avif 900w",
+    "artSlider01_01_carda_img_srcset03": "assets/img/dummy/responsive/dummy01-1800.avif 1800w",
+    "artSlider01_01_carda_img_srcset04": "assets/img/dummy/responsive/dummy01-2560.avif 2560w",
+    "artSlider01_01_carda_img_srcset05": "",
+    "artSlider01_01_carda_caption": {
+        "text": "Foto 1"
+    },
+    "artSlider01_01_cardb_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "Fotografía de muestra 2",
+        "title": "Vista ampliada 2",
+        "width": 2560,
+        "height": 1722
+    },
+    "artSlider01_01_cardb_img_srcset01": "assets/img/dummy/responsive/dummy02-480.avif 480w",
+    "artSlider01_01_cardb_img_srcset02": "assets/img/dummy/responsive/dummy02-899.avif 899w",
+    "artSlider01_01_cardb_img_srcset03": "assets/img/dummy/responsive/dummy02-1800.avif 1800w",
+    "artSlider01_01_cardb_img_srcset04": "assets/img/dummy/responsive/dummy02-2560.avif 2560w",
+    "artSlider01_01_cardb_img_srcset05": "",
+    "artSlider01_01_cardb_caption": {
+        "text": "Foto 2"
+    },
+    "artSlider01_01_cardc_img": {
+        "src": "assets/img/dummy/dummy03.avif",
+        "alt": "Fotografía de muestra 3",
+        "title": "Vista ampliada 3",
+        "width": 2560,
+        "height": 1696
+    },
+    "artSlider01_01_cardc_img_srcset01": "assets/img/dummy/responsive/dummy03-480.avif 480w",
+    "artSlider01_01_cardc_img_srcset02": "assets/img/dummy/responsive/dummy03-900.avif 900w",
+    "artSlider01_01_cardc_img_srcset03": "assets/img/dummy/responsive/dummy03-1800.avif 1800w",
+    "artSlider01_01_cardc_img_srcset04": "assets/img/dummy/responsive/dummy03-2560.avif 2560w",
+    "artSlider01_01_cardc_img_srcset05": "",
+    "artSlider01_01_cardc_caption": {
+        "text": "Foto 3"
+    },
+    "artSlider01_01_cardd_img": {
+        "src": "assets/img/dummy/dummy04.avif",
+        "alt": "Fotografía de muestra 4",
+        "title": "Vista ampliada 4",
+        "width": 2560,
+        "height": 1440
+    },
+    "artSlider01_01_cardd_img_srcset01": "assets/img/dummy/responsive/dummy04-480.avif 480w",
+    "artSlider01_01_cardd_img_srcset02": "assets/img/dummy/responsive/dummy04-900.avif 900w",
+    "artSlider01_01_cardd_img_srcset03": "assets/img/dummy/responsive/dummy04-1800.avif 1800w",
+    "artSlider01_01_cardd_img_srcset04": "assets/img/dummy/responsive/dummy04-2560.avif 2560w",
+    "artSlider01_01_cardd_img_srcset05": "",
+    "artSlider01_01_cardd_caption": {
+        "text": "Foto 4"
+    },
+
     "artSlider02_00_headerPrimary": {
         "text": "artSlider02"
     },
@@ -5068,6 +5147,14 @@
     "moduleH1Type04_86_p01_text": {
         "text": "Prueba el calendario con actividades ficticias. Cambia de periodo, filtra los resultados y abre las fichas para ver los horarios y la ubicación."
     },
+    "sectionCommerceInquiry01_00_policy": {
+        "text": "Política de privacidad",
+        "href": "#showroom-commerce-privacy",
+        "title": "Consultar la política de privacidad"
+    },
+    "sectionCommerceInquiry01_00_policy_note": {
+        "text": "Usa datos ficticios en esta demostración. Al enviar el formulario solo se comprueban los campos en tu navegador."
+    },
     "sectionCommerceStock01_00_stock": {
         "text": "sectionCommerceStock01 · Vehículos de Matrix"
     },
@@ -5323,6 +5410,18 @@
         "href": "#main",
         "title": "Contacto"
     },
+    "sectionParticles02_00_headerPrimary": {
+        "text": "sectionParticles02"
+    },
+    "sectionParticles02_00_p": {
+        "text": "Sigue el rastro de la señal en Matrix. Arrastra el fondo para girar la escena o pausa el movimiento para observar las estrellas."
+    },
+    "sectionParticles02_00_pause": {
+        "text": "Pausar animación"
+    },
+    "sectionParticles02_00_play": {
+        "text": "Reproducir animación"
+    },
     "sectionEditorial01_96_title": {
         "text": "moduleBubbleCloud01 · sectionEditorial01"
     },
@@ -5394,5 +5493,70 @@
     },
     "moduleBubbleCloud02_00_j_text": {
         "text": "Energía"
+    },
+
+    "moduleContactMessage01_00_form": {
+        "text": "moduleContactMessage01 · Escríbenos"
+    },
+    "moduleContactMessage01_00_name": {
+        "text": "Nombre"
+    },
+    "moduleContactMessage01_00_email": {
+        "text": "Correo electrónico"
+    },
+    "moduleContactMessage01_00_phone": {
+        "text": "Teléfono (opcional)"
+    },
+    "moduleContactMessage01_00_message": {
+        "text": "Mensaje"
+    },
+    "moduleContactMessage01_00_privacy_before": {
+        "text": "He leído y acepto la"
+    },
+    "moduleContactMessage01_00_privacy": {
+        "text": "política de privacidad",
+        "href": "/es/showroom"
+    },
+    "moduleContactMessage01_00_privacy_after": {
+        "text": "."
+    },
+    "moduleContactMessage01_00_submit": {
+        "text": "Enviar mensaje"
+    },
+    "moduleContactMessage01_00_sent": {
+        "text": "Prueba local. No se ha enviado ningún mensaje."
+    },
+    "moduleContactMessage01_00_invalid": {
+        "text": "Revisa los campos marcados."
+    },
+    "moduleContactMessage01_00_limited": {
+        "text": "Demasiados intentos. Vuelve a intentarlo más tarde."
+    },
+    "moduleContactMessage01_00_expired": {
+        "text": "El formulario ha caducado. Vuelve a rellenarlo, por favor."
+    },
+    "moduleContactMessage01_00_unavailable": {
+        "text": "No se pudo enviar el mensaje. Inténtalo de nuevo."
+    },
+    "moduleContactMessage01_00_error_name": {
+        "text": "Escribe tu nombre."
+    },
+    "moduleContactMessage01_00_error_email": {
+        "text": "Introduce una dirección de correo válida."
+    },
+    "moduleContactMessage01_00_error_phone": {
+        "text": "Introduce un teléfono de 7 a 15 cifras o deja el campo vacío."
+    },
+    "moduleContactMessage01_00_error_message": {
+        "text": "Escribe un mensaje de hasta 2.000 caracteres."
+    },
+    "moduleContactMessage01_00_error_privacy": {
+        "text": "Lee y acepta la política de privacidad."
+    },
+    "moduleContactMessage01_00_sending": {
+        "text": "Enviando el mensaje…"
+    },
+    "moduleContactMessage01_00_uncertain": {
+        "text": "No se ha podido confirmar el envío. Comprueba si se ha recibido antes de repetirlo."
     }
 }

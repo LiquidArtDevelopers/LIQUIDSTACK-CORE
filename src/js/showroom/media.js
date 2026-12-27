@@ -6,14 +6,19 @@ import initModuleVideo01 from '../resources/_moduleVideo01.js';
 import initModuleInstagram01 from '../resources/_moduleInstagram01.js';
 
 let disposeInstagram;
+let disposeSliders;
 
 export default function initShowroomMedia() {
   disposeInstagram?.();
   disposeInstagram = initModuleInstagram01();
   initModuleVideo01();
   initArt19();
-  initArtSlider01();
+  disposeSliders?.();
+  disposeSliders = initArtSlider01();
   initArtSlider02();
 }
 
-if (import.meta.hot) import.meta.hot.dispose(() => disposeInstagram?.());
+if (import.meta.hot) import.meta.hot.dispose(() => {
+  disposeInstagram?.();
+  disposeSliders?.();
+});

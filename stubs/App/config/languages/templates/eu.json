@@ -1795,6 +1795,85 @@
         "href": "noticias/noticia-10"
     },
 
+    "artSlider01_01_headerPrimary": {
+        "text": "artSlider01 · Argazki galeria"
+    },
+    "artSlider01_01_previous": {
+        "text": "Aurreko argazkia"
+    },
+    "artSlider01_01_next": {
+        "text": "Hurrengo argazkia"
+    },
+    "artSlider01_01_pause": {
+        "text": "Pausatu"
+    },
+    "artSlider01_01_resume": {
+        "text": "Erreproduzitu"
+    },
+    "artSlider01_01_close": {
+        "text": "Itxi argazkia"
+    },
+    "artSlider01_01_carda_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "alt": "Adibideko argazkia 1",
+        "title": "Ikuspegi handitua 1",
+        "width": 2560,
+        "height": 1600
+    },
+    "artSlider01_01_carda_img_srcset01": "assets/img/dummy/responsive/dummy01-480.avif 480w",
+    "artSlider01_01_carda_img_srcset02": "assets/img/dummy/responsive/dummy01-900.avif 900w",
+    "artSlider01_01_carda_img_srcset03": "assets/img/dummy/responsive/dummy01-1800.avif 1800w",
+    "artSlider01_01_carda_img_srcset04": "assets/img/dummy/responsive/dummy01-2560.avif 2560w",
+    "artSlider01_01_carda_img_srcset05": "",
+    "artSlider01_01_carda_caption": {
+        "text": "1. argazkia"
+    },
+    "artSlider01_01_cardb_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "alt": "Adibideko argazkia 2",
+        "title": "Ikuspegi handitua 2",
+        "width": 2560,
+        "height": 1722
+    },
+    "artSlider01_01_cardb_img_srcset01": "assets/img/dummy/responsive/dummy02-480.avif 480w",
+    "artSlider01_01_cardb_img_srcset02": "assets/img/dummy/responsive/dummy02-899.avif 899w",
+    "artSlider01_01_cardb_img_srcset03": "assets/img/dummy/responsive/dummy02-1800.avif 1800w",
+    "artSlider01_01_cardb_img_srcset04": "assets/img/dummy/responsive/dummy02-2560.avif 2560w",
+    "artSlider01_01_cardb_img_srcset05": "",
+    "artSlider01_01_cardb_caption": {
+        "text": "2. argazkia"
+    },
+    "artSlider01_01_cardc_img": {
+        "src": "assets/img/dummy/dummy03.avif",
+        "alt": "Adibideko argazkia 3",
+        "title": "Ikuspegi handitua 3",
+        "width": 2560,
+        "height": 1696
+    },
+    "artSlider01_01_cardc_img_srcset01": "assets/img/dummy/responsive/dummy03-480.avif 480w",
+    "artSlider01_01_cardc_img_srcset02": "assets/img/dummy/responsive/dummy03-900.avif 900w",
+    "artSlider01_01_cardc_img_srcset03": "assets/img/dummy/responsive/dummy03-1800.avif 1800w",
+    "artSlider01_01_cardc_img_srcset04": "assets/img/dummy/responsive/dummy03-2560.avif 2560w",
+    "artSlider01_01_cardc_img_srcset05": "",
+    "artSlider01_01_cardc_caption": {
+        "text": "3. argazkia"
+    },
+    "artSlider01_01_cardd_img": {
+        "src": "assets/img/dummy/dummy04.avif",
+        "alt": "Adibideko argazkia 4",
+        "title": "Ikuspegi handitua 4",
+        "width": 2560,
+        "height": 1440
+    },
+    "artSlider01_01_cardd_img_srcset01": "assets/img/dummy/responsive/dummy04-480.avif 480w",
+    "artSlider01_01_cardd_img_srcset02": "assets/img/dummy/responsive/dummy04-900.avif 900w",
+    "artSlider01_01_cardd_img_srcset03": "assets/img/dummy/responsive/dummy04-1800.avif 1800w",
+    "artSlider01_01_cardd_img_srcset04": "assets/img/dummy/responsive/dummy04-2560.avif 2560w",
+    "artSlider01_01_cardd_img_srcset05": "",
+    "artSlider01_01_cardd_caption": {
+        "text": "4. argazkia"
+    },
+
     "artSlider02_00_headerPrimary": {
         "text": "artSlider02"
     },
@@ -5068,6 +5147,14 @@
     "moduleH1Type04_86_p01_text": {
         "text": "Probatu egutegia fikziozko jarduerekin. Aldatu epea, iragazi emaitzak eta ireki fitxak ordutegiak eta kokapena ikusteko."
     },
+    "sectionCommerceInquiry01_00_policy": {
+        "text": "Pribatutasun politika",
+        "href": "#showroom-commerce-privacy",
+        "title": "Irakurri pribatutasun politika"
+    },
+    "sectionCommerceInquiry01_00_policy_note": {
+        "text": "Erabili asmatutako datuak proba honetan. Inprimakia bidaltzean, nabigatzaileak eremuak egiaztatzen ditu soilik."
+    },
     "sectionCommerceStock01_00_stock": {
         "text": "sectionCommerceStock01 · Matrixeko ibilgailuak"
     },
@@ -5323,6 +5410,18 @@
         "href": "#main",
         "title": "Kontaktua"
     },
+    "sectionParticles02_00_headerPrimary": {
+        "text": "sectionParticles02"
+    },
+    "sectionParticles02_00_p": {
+        "text": "Jarraitu seinalearen arrastoari Matrixen. Arrastatu atzealdea eszena biratzeko edo gelditu mugimendua izarrak ikusteko."
+    },
+    "sectionParticles02_00_pause": {
+        "text": "Gelditu animazioa"
+    },
+    "sectionParticles02_00_play": {
+        "text": "Erreproduzitu animazioa"
+    },
     "sectionEditorial01_96_title": {
         "text": "moduleBubbleCloud01 · sectionEditorial01"
     },
@@ -5394,5 +5493,70 @@
     },
     "moduleBubbleCloud02_00_j_text": {
         "text": "Energia"
+    },
+
+    "moduleContactMessage01_00_form": {
+        "text": "moduleContactMessage01 · Idatzi guri"
+    },
+    "moduleContactMessage01_00_name": {
+        "text": "Izena"
+    },
+    "moduleContactMessage01_00_email": {
+        "text": "Posta elektronikoa"
+    },
+    "moduleContactMessage01_00_phone": {
+        "text": "Telefonoa (aukerakoa)"
+    },
+    "moduleContactMessage01_00_message": {
+        "text": "Mezua"
+    },
+    "moduleContactMessage01_00_privacy_before": {
+        "text": ""
+    },
+    "moduleContactMessage01_00_privacy": {
+        "text": "Pribatutasun-politika",
+        "href": "/eu/showroom"
+    },
+    "moduleContactMessage01_00_privacy_after": {
+        "text": " irakurri eta onartzen dut."
+    },
+    "moduleContactMessage01_00_submit": {
+        "text": "Bidali mezua"
+    },
+    "moduleContactMessage01_00_sent": {
+        "text": "Tokiko proba. Ez da mezurik bidali."
+    },
+    "moduleContactMessage01_00_invalid": {
+        "text": "Egiaztatu markatutako eremuak."
+    },
+    "moduleContactMessage01_00_limited": {
+        "text": "Saio gehiegi. Saiatu berriro geroago."
+    },
+    "moduleContactMessage01_00_expired": {
+        "text": "Formularioa iraungi da. Bete berriro, mesedez."
+    },
+    "moduleContactMessage01_00_unavailable": {
+        "text": "Ezin izan dugu mezua bidali. Saiatu berriro."
+    },
+    "moduleContactMessage01_00_error_name": {
+        "text": "Idatzi zure izena."
+    },
+    "moduleContactMessage01_00_error_email": {
+        "text": "Idatzi baliozko helbide elektroniko bat."
+    },
+    "moduleContactMessage01_00_error_phone": {
+        "text": "Idatzi 7 eta 15 zifra arteko telefono-zenbakia edo utzi eremua hutsik."
+    },
+    "moduleContactMessage01_00_error_message": {
+        "text": "Idatzi mezua, gehienez 2.000 karaktere."
+    },
+    "moduleContactMessage01_00_error_privacy": {
+        "text": "Irakurri eta onartu pribatutasun-politika."
+    },
+    "moduleContactMessage01_00_sending": {
+        "text": "Mezua bidaltzen…"
+    },
+    "moduleContactMessage01_00_uncertain": {
+        "text": "Ezin izan da bidalketa baieztatu. Egiaztatu mezua jaso den berriro bidali aurretik."
     }
 }

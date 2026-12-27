@@ -6,6 +6,8 @@ declare(strict_types=1);
  * sectionCommerceInquiry01 copy ranges:
  * Heading: 2-7 words. Intro: 18-42 words. Labels: 1-5 words.
  * Privacy help: 10-28 words. Status messages: 8-24 words.
+ * Optional privacy_link_key names a localized {text, href, title?} object.
+ * Link: 1-7 words. The existing help and consent work without this option.
  */
 function controller_sectionCommerceInquiry01(
     int $i = 0,
@@ -102,6 +104,22 @@ function controller_sectionCommerceInquiry01(
     $headingId = $rootId . '-heading';
     $formId = $rootId . '-form';
     $privacyHelpId = $formId . '-privacy-help';
+    $privacyHelp = liquidstack_commerce_escape($labels['privacy_help'] ?? '');
+    $privacyKey = $params['privacy_link_key'] ?? null;
+    if (is_string($privacyKey) && preg_match('/\A[a-zA-Z][a-zA-Z0-9_]{0,159}\z/', $privacyKey)) {
+        $link = $GLOBALS[$privacyKey] ?? null;
+        $href = liquidstack_commerce_text(liquidstack_commerce_value($link, 'href'), 2048);
+        $text = liquidstack_commerce_text(liquidstack_commerce_value($link, 'text'), 320);
+        $title = liquidstack_commerce_text(liquidstack_commerce_value($link, 'title'), 320);
+        if ($text !== '' && (liquidstack_commerce_path($href) !== ''
+            || preg_match('/\A#[a-zA-Z][a-zA-Z0-9_-]*\z/', $href))) {
+            // Mantener el enlace fuera del label para no alternar el consentimiento.
+            $privacyHelp .= ($privacyHelp === '' ? '' : ' ')
+                . '<a data-lang="' . $privacyKey . '" href="' . liquidstack_commerce_escape($href) . '"'
+                . ($title === '' ? '' : ' title="' . liquidstack_commerce_escape($title) . '"')
+                . '>' . liquidstack_commerce_escape($text) . '</a>';
+        }
+    }
     $operationBytes = random_bytes(16);
     $operationBytes[6] = chr((ord($operationBytes[6]) & 0x0f) | 0x40);
     $operationBytes[8] = chr((ord($operationBytes[8]) & 0x3f) | 0x80);
@@ -147,9 +165,7 @@ function controller_sectionCommerceInquiry01(
             $labels['privacy'] ?? ''
         ),
         '{privacy-help-id}' => $privacyHelpId,
-        '{privacy-help}' => liquidstack_commerce_escape(
-            $labels['privacy_help'] ?? ''
-        ),
+        '{privacy-help}' => $privacyHelp,
         '{submit-label}' => liquidstack_commerce_escape(
             $labels['submit'] ?? ''
         ),

@@ -85,3 +85,12 @@ echo controller('sectionEditorial01', 94, [
     '{content}' => controller('moduleReleaseNotice01', 0, ['preview' => true, 'header_level' => 3]),
 ]);
 ?>
+
+<?php // La vista previa nunca consume tokens ni envía datos. Uso real en docs/module-contact-message-01.md. ?>
+<section>
+    <?= controller('moduleContactMessage01', 0, [
+        'header_level' => 2,
+        'preview' => true,
+        'phone' => true,
+    ]) ?>
+</section>

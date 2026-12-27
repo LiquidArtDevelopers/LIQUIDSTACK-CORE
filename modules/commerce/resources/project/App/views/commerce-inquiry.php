@@ -35,6 +35,7 @@ require __DIR__ . '/../app/_moduleCommercePublic.php';
                     'items' => count($commerceInquiry->items()),
                     'action' => '/_liquidstack/commerce/inquiry/submit',
                     'labels' => $commerceInquiry->labels(),
+                    'privacy_link_key' => $commerceInquiryPrivacyLinkKey ?? null,
                     'locale' => $lang,
                     'return_to' => $commerceInquiry->path(),
                 ]);

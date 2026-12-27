@@ -21,6 +21,8 @@ echo controller('art19', 0, [
 
 // Sliders: items 1-26. Ambos mantienen autoplay de 6 s y transición de 2 s.
 echo controller('artSlider01', 0, ['items' => 10]);
+// Galería con visor. Otra fuente posible es items_data con src, alt, width y height.
+echo controller('artSlider01', 1, ['gallery' => true, 'items' => 4]);
 echo controller('artSlider02', 0, ['items' => 3]);
 
 // artVideo01 + moduleVideo01:

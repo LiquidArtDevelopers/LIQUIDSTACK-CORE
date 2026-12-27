@@ -770,6 +770,10 @@ $commerceShowroomEscape = static fn (string $value): string => htmlspecialchars(
 </section>
 <div id="showroom-commerce-inquiry">
     <?php
+    // privacy_link_key: objeto de idioma {text, href, title}. En una consulta
+    // real reutilizar la clave del enlace de privacidad del proyecto.
+    // El ejemplo no activa initCommerceBasket ni envía datos al servidor.
+    $commerceShowroomPolicy = $GLOBALS['sectionCommerceInquiry01_00_policy_note']->text ?? '';
     echo controller('sectionCommerceInquiry01', 0, [
         'header_level' => 2,
         'header_text' => $commerceCopy['inquiry_heading'],
@@ -782,11 +786,17 @@ $commerceShowroomEscape = static fn (string $value): string => htmlspecialchars(
             . '#showroom-commerce-inquiry',
         'locale' => $commerceShowroomLanguage,
         'labels' => $commerceShowroomInquiryLabels,
+        'privacy_link_key' => $commerceShowroomPolicy !== '' ? 'sectionCommerceInquiry01_00_policy' : null,
     ]);
     ?>
+    <?php if ($commerceShowroomPolicy !== ''): ?>
+        <p id="showroom-commerce-privacy" tabindex="-1" data-lang="sectionCommerceInquiry01_00_policy_note"
+           data-lang-format="text"><?= $commerceShowroomEscape($commerceShowroomPolicy) ?></p>
+    <?php endif; ?>
 </div>
 <?php
 unset(
+    $commerceShowroomPolicy,
     $commerceShowroomLanguage,
     $commerceShowroomBasePath,
     $commerceShowroomCopy,

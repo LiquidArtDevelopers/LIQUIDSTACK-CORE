@@ -1015,6 +1015,43 @@ PHP
         ];
     }
 
+    public function testSectionParticles02HydratesAllControlsWithoutChangingAnEditedTranslation(): void
+    {
+        $stubs = dirname(__DIR__, 2) . '/stubs/App';
+        foreach (['controllers/sectionParticles02.php', 'templates/_sectionParticles02.html'] as $path) {
+            $this->filesystem->copy("{$stubs}/{$path}", $this->fixtureRoot . "/App/{$path}");
+        }
+        $this->writeFile($this->fixtureRoot . '/App/views/home.php', <<<'PHP'
+<?php
+echo controller('sectionParticles02', 2);
+echo controller('sectionParticles02', 7, ['stars_enabled' => false]);
+PHP);
+        $languages = ['es', 'eu', 'en'];
+        $this->writeFile($this->fixtureRoot . '/App/config/langs.php', "<?php return ['es','eu','en'];");
+        foreach ($languages as $language) {
+            $file = "config/languages/templates/{$language}.json";
+            $this->writeJson($this->fixtureRoot . "/App/{$file}", $this->readJson("{$stubs}/{$file}"));
+        }
+        $this->writeJson($this->fixtureRoot . '/App/config/languages/home/eu.json', [
+            'sectionParticles02_02_pause' => ['text' => 'Gelditu'],
+        ]);
+        $this->runUpdater('home');
+        $this->runUpdater('home');
+        foreach ($languages as $language) {
+            $template = $this->readJson("{$stubs}/config/languages/templates/{$language}.json");
+            $home = $this->readJson($this->fixtureRoot . "/App/config/languages/home/{$language}.json");
+            foreach (['02', '07'] as $pad) {
+                foreach (['headerPrimary', 'p', 'pause', 'play'] as $key) {
+                    $edited = $language === 'eu' && $pad === '02' && $key === 'pause';
+                    self::assertSame(
+                        $edited ? 'Gelditu' : $template["sectionParticles02_00_{$key}"]['text'],
+                        $home["sectionParticles02_{$pad}_{$key}"]['text']
+                    );
+                }
+            }
+        }
+    }
+
     public function testBubbleCloudHydratesTheRequestedCountAndKeepsEachInstanceSeparate(): void
     {
         $stubs = dirname(__DIR__, 2) . '/stubs/App';
