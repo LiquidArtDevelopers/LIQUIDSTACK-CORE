@@ -8,8 +8,25 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 - Accounts permite invitar manualmente a un usuario web y reenviarle el
   enlace mientras su cuenta siga pendiente. La función es opcional, usa
-  el restablecimiento de contraseña y conserva el esquema existente.
+  el restablecimiento de contraseña y puede registrar la activación con
+  la migración `0003_accounts_activation`.
   Consulta la [configuración de invitaciones](docs/accounts-roles-profiles.md#invitaciones-manuales).
+- WebAdmin admite un alias interno y el seguimiento de la aceptación de
+  condiciones, contraseña y último acceso. El cierre de sesión desde páginas
+  públicas obtiene el formulario bajo demanda. La biblioteca escolar permite
+  separar calendarios públicos y documentación privada por nivel.
+
+### Diagnóstico de scripts del head público
+
+- Blog y Calendar reconocen scripts sin el nonce de la respuesta y usos del
+  atributo antes de su asignación. El diagnóstico indica la línea y el tipo
+  de etiqueta sin copiar el código ni sus URL. La adopción del head de Blog
+  comprueba también el orden antes de escribir en la configuración.
+- Calendar puede advertir sobre el head compartido aunque Blog esté ausente.
+  El aviso deja operativo el panel privado. Las guías de desarrollo, módulos y
+  entrega describen cómo compartir orígenes entre vistas públicas del mismo
+  proyecto sin introducir proveedores predeterminados ni modificar el
+  consentimiento. No se requieren migraciones para este cambio.
 
 ## [1.43.0] - 2026-12-27
 

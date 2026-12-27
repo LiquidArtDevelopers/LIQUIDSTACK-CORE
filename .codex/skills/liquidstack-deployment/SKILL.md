@@ -146,6 +146,18 @@ description: "Configuración, revisión y validación de CI/CD y despliegues de 
   publicación; el rastreo y la indexación por buscadores ocurren después según
   sus propios tiempos y no pueden garantizarse desde el deploy.
 
+## Comprobación de scripts públicos
+
+Cuando cambie el head o sus orígenes, probar una página estática y las
+listas y fichas de Blog y Calendar activos. Verificar una sola instancia
+del fragmento, nonce de la respuesta en cada script donde la política lo
+exija, carga en Red y ejecución real. Revisar los bloqueos en consola,
+incluidas las peticiones del gestor de consentimiento. Comparar dos
+respuestas sin registrar valores de nonce. Verificar que WebAdmin y el
+acceso privado siguen sin cargar el contenedor público. En un perfil de
+prueba aislado diferenciar carga, consentimiento y medición. No registrar
+visitas de prueba en una propiedad real ni editar el contenedor del cliente.
+
 ## Validación del workflow
 
 Antes de darlo por terminado:

@@ -191,6 +191,52 @@ final class WebAdminOperationalDoctorTest extends TestCase
         );
     }
 
+    public function testCalendarWithoutBlogDiagnosesSharedScriptsSeparatelyFromThePrivateRuntime(): void
+    {
+        $doctor = new ModuleDoctor(migrationRuntimeFactory: new OperationalDoctorRuntimeFactory(
+            new MigrationCommandRuntime($this->pdo, $this->catalog, $this->scopes)
+        ));
+        $inspect = fn(): array => $doctor->inspect($this->projectRoot, $this->coreRoot)->toArray();
+        $this->filesystem->dumpFile($this->projectRoot.'/App/config/langs.php', "<?php return ['es'];");
+        $config = $this->projectRoot.'/App/config/modules/calendar.php';
+        $head = $this->projectRoot.'/App/includes/_globalHead.php';
+        $event = $this->projectRoot.'/App/views/calendar-event.php';
+        $this->filesystem->dumpFile($head, "<script src=\"private-token\"></script>\n<script>secret_function()</script>");
+        $this->filesystem->dumpFile($this->projectRoot.'/App/views/calendar-index.php', '<html><head></head></html>');
+        $this->filesystem->dumpFile($event, "<?php /* include __DIR__.'/../includes/_globalHead.php'; */ ?>");
+        $this->filesystem->dumpFile($config, "<?php return ['public_enabled'=>false];");
+        self::assertArrayNotHasKey('calendar_public_head', $inspect()['module_diagnostics']['webadmin']);
+
+        $this->filesystem->dumpFile($config, <<<'PHP'
+<?php return [
+    'public_enabled' => true,
+    'public_paths' => ['es' => ['index' => '/agenda/', 'event' => '/evento/{slug}/']],
+];
+PHP);
+        self::assertArrayNotHasKey('calendar_public_head', $inspect()['module_diagnostics']['webadmin']);
+        $this->filesystem->dumpFile($event, <<<'PHP'
+<?php throw new RuntimeException('Never execute a view'); ?>
+<head><?php include_once (__DIR__ . '/../includes/_globalHead.php'); ?></head>
+PHP);
+        $report = $inspect();
+        self::assertTrue($report['ok']);
+        self::assertArrayNotHasKey('blog', $report['module_diagnostics']);
+        $admin = $report['module_diagnostics']['webadmin'];
+        self::assertTrue($admin['readiness']['runtime_ready']);
+        self::assertTrue($admin['readiness']['bootstrap_ready']);
+        self::assertFalse($admin['calendar_public_head']['ready']);
+        self::assertSame([1, 2], array_column($admin['calendar_public_head']['script_issues'], 'line'));
+        $check = array_column($report['checks'], null, 'id')['calendar.public_head'];
+        self::assertSame('warning', $check['status']);
+        self::assertStringContainsString('línea 1', $check['message']);
+        self::assertStringNotContainsString('private-token', json_encode($report, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString('secret_function', json_encode($report, JSON_THROW_ON_ERROR));
+        $this->filesystem->dumpFile($head, '<script nonce="<?= htmlspecialchars($cspNonce) ?>"></script>');
+        $ready = $inspect();
+        self::assertTrue($ready['module_diagnostics']['webadmin']['calendar_public_head']['ready']);
+        self::assertNotContains('calendar.public_head', array_column($ready['checks'], 'id'));
+    }
+
     public function testConnectionFailureIsGenericAndBlocksBothScopes(): void
     {
         $report = (new ModuleDoctor(

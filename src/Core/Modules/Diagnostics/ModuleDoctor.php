@@ -21,6 +21,7 @@ use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Modules\ModuleSelection;
 use PDO;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Diagnostics\CalendarPublicHeadDiagnostic;
 use App\Core\WebAdmin\Diagnostics\WebAdminDatabaseDiagnostic;
 use App\Core\WebAdmin\Diagnostics\WebAdminDiagnosticService;
 use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
@@ -224,6 +225,18 @@ final class ModuleDoctor
                     $routeResolution->toArray(),
                     $languageIssues
                 );
+                $calendarHead = (new CalendarPublicHeadDiagnostic())->inspect(
+                    $projectRoot, $languages, $environment
+                );
+                if ($calendarHead !== null) {
+                    $webAdminPayload['calendar_public_head'] = $calendarHead;
+                    if (!$calendarHead['ready']) {
+                        $checks[] = DiagnosticCheck::warning(
+                            'calendar.public_head',
+                            'Revisa el head público de Calendar.' . $this->scriptHint($calendarHead)
+                        );
+                    }
+                }
                 $moduleDiagnostics['webadmin'] = $webAdminPayload;
                 $webAdminRuntimeReady =
                     ($webAdminPayload['readiness']['runtime_ready'] ?? false)
@@ -588,6 +601,22 @@ final class ModuleDoctor
         );
     }
 
+    /** Show one actionable location in text. JSON contains all affected scripts. */
+    private function scriptHint(array $head): string
+    {
+        $issue = $head['script_issues'][0] ?? null;
+        if ($issue === null) return '';
+        return sprintf(
+            ' En %s, línea %d, el script %s %s.',
+            PublicHeadScriptInspector::HEAD,
+            $issue['line'],
+            $issue['type'] === 'external' ? 'externo' : 'en línea',
+            $issue['code'] === 'public_head.nonce_before_assignment'
+                ? 'usa el nonce antes de calcularlo'
+                : 'carece del nonce de la respuesta'
+        );
+    }
+
     /**
      * @param array<string, mixed> $payload
      * @param list<DiagnosticCheck> $checks
@@ -874,6 +903,7 @@ final class ModuleDoctor
                 'El shell publico project-owned de Blog esta configurado '
                     . 'pero incompleto; consulta '
                     . 'module_diagnostics.blog.public_shell.'
+                    . $this->scriptHint($payload['public_shell']['metadata_head'] ?? [])
             );
         } else {
             $checks[] = DiagnosticCheck::error(
