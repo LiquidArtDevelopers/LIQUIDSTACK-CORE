@@ -298,6 +298,8 @@ final class CanonicalModuleDistributionTest extends TestCase
         ], array_values(array_filter($published, static fn (string $source): bool =>
             str_starts_with($source, 'modules/webadmin/published/assets/')
         )));
-        self::assertCount(171, $published);
+        self::assertContains('modules/commerce/resources/project/App/app/commerce/CommerceSelection.php', $published);
+        self::assertContains('modules/commerce/resources/project/src/js/resources/_commerceBasket.js', $published);
+        self::assertCount(173, $published);
     }
 }
