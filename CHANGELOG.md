@@ -16,12 +16,24 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
   Los proyectos pueden personalizar `--bubble-primary`, `--bubble-secondary`
   y `--bubble-surface` en la instancia.
 
+### Corregido
+
+- Accounts admite rutas públicas con y sin barra final en la configuración
+  del módulo y en el catálogo de permisos. Se conserva la escritura elegida
+  para redirecciones y correos. Dos páginas no pueden compartir una misma
+  ruta por diferir solo en la barra. El acceso sigue exigiendo coincidencia
+  exacta y los endpoints internos conservan sus URL.
+
 ### Actualización
 
 - Actualizar `liquidstack/core` con Composer y recompilar los recursos. Para
   usarlo en una vista, importar `moduleBubbleCloud01` en SCSS y ejecutar
   `initModuleBubbleCloud01()` desde `_moduleBubbleCloud01.js`. La función
   devuelve la limpieza para vistas dinámicas. No requiere dependencias nuevas.
+- Los proyectos con rutas de cuenta terminadas en barra pueden conservarlas.
+  Para cambiar de formato, alinear las rutas GET, `public_paths`, los permisos
+  y los enlaces del proyecto. Redirigir los enlaces anteriores conservando
+  los parámetros de recuperación de cuenta.
 
 ## [1.42.1] - 2026-12-26
 
