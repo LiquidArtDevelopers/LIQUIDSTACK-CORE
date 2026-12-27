@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Mail\AccountEmail;
 use App\Core\WebAdmin\Mail\LocalCaptureSmtpWebAdminTransport;
 use App\Core\WebAdmin\Mail\PhpMailerWebAdminTransport;
 use App\Core\WebAdmin\Mail\WebAdminMailConfiguration;
@@ -14,6 +15,29 @@ use PHPUnit\Framework\TestCase;
 
 final class PhpMailerWebAdminTransportTest extends TestCase
 {
+    public function testBothTransportsAttachTheLogoOnlyForTheCorporateMessage(): void
+    {
+        $mailer = new MailTransportRecordingPhpMailer();
+        $factory = static fn (): PHPMailer => $mailer;
+        $message = AccountEmail::webAdmin(
+            'editor@example.test', 'es', 'Mi proyecto', 'https://example.test/activate', true
+        );
+        foreach ([
+            new PhpMailerWebAdminTransport(
+                $this->configuration(WebAdminMailConfiguration::ENCRYPTION_SMTPS, 465),
+                $factory
+            ),
+            new LocalCaptureSmtpWebAdminTransport($this->localCaptureConfiguration(), $factory),
+        ] as $transport) {
+            $mailer->deliveries = [];
+            $transport->send($message);
+            self::assertSame(1, $mailer->deliveries[0]['attachments']);
+            self::assertSame([], $mailer->getAttachments());
+            $transport->send($this->message());
+            self::assertSame(0, $mailer->deliveries[1]['attachments']);
+        }
+    }
+
     public function testStartTlsDeliveryUsesHardenedSmtpAndClearsMessageState(): void
     {
         $mailer = new MailTransportRecordingPhpMailer();
@@ -295,6 +319,7 @@ final class MailTransportRecordingPhpMailer extends PHPMailer
             'subject' => $this->Subject,
             'body' => $this->Body,
             'alt_body' => $this->AltBody,
+            'attachments' => count($this->getAttachments()),
         ];
 
         if ($this->failureMode === 'throw') {

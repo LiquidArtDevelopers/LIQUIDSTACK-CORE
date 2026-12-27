@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\Mail;
 
+use App\Core\Mail\TransactionalEmail;
 use Closure;
 use PHPMailer\PHPMailer\PHPMailer;
 use Throwable;
@@ -123,6 +124,7 @@ final class PhpMailerWebAdminTransport implements WebAdminMailTransportInterface
         $mailer->isHTML(true);
         $mailer->Subject = $message->subject();
         $mailer->Body = $message->htmlBody();
+        TransactionalEmail::embedLogo($mailer);
         $mailer->AltBody = $message->textBody();
     }
 

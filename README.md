@@ -109,7 +109,7 @@ Al ejecutar `composer install` o `composer update` en un proyecto que consume es
    catálogos de correo ES/EN/EU). El backend, el runtime JS legal y la pareja
    controlador/template del footer se actualizan por huella cuando siguen
    siendo copias canónicas; el footer se aplica como un único grupo atómico.
-   Las comprobaciones, plantillas y catálogos de email, estilos legales y logos
+   Las comprobaciones, catálogos de email, estilos legales y logos
    son semillas que solo se instalan cuando faltan. Cualquier variante local
    no reconocida se conserva en ambos casos.
 2. Se copian recursos frontend:
@@ -1233,11 +1233,12 @@ El proyecto consumidor debe conservar esa entrada. El backend genérico utiliza:
 - `App/config/languages/_email/{es,en,eu}.json`
 - `_formContactAdmin.html` y `_formContactUser.html`
 
-`formContact.php` y `_phpmailer.php` se sincronizan juntos por huella: una
-versión histórica intacta recibe las correcciones de CORE, mientras cualquier
-personalización local preserva ambos ficheros como una unidad. Las
-comprobaciones, catálogos y plantillas de correo continúan siendo semillas que
-solo se instalan cuando faltan.
+Los dos PHP de envío y sus dos fragmentos HTML se sincronizan por huella
+como un único grupo `runtime:mail`. Las copias históricas intactas reciben las
+correcciones. Si se ha personalizado algún archivo, se conserva todo el grupo.
+El proyecto mantiene las comprobaciones y los catálogos de traducción.
+Para adaptar un formulario propio, consulta la
+[guía de correo transaccional](docs/transactional-email.md).
 
 Configuración mínima en el `.env` del consumidor:
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Commerce\Outbox;
 
 use App\Core\Commerce\Http\CommercePublicMediaRoute;
+use App\Core\Mail\TransactionalEmail;
 use App\Core\WebAdmin\Mail\WebAdminMailConfiguration;
 use App\Core\WebAdmin\Mail\WebAdminMailMessage;
 use InvalidArgumentException;
@@ -59,9 +60,7 @@ final class CommerceInquiryMailMessageFactory implements
 
         $text = $subject . "\n\n" . $intro . "\n"
             . $copy['reference'] . ': ' . $inquiryId . "\n\n";
-        $html = '<!doctype html><html lang="' . $this->escape($locale)
-            . '"><body><h1>' . $this->escape($subject) . '</h1><p>'
-            . $this->escape($intro) . '</p><p><strong>'
+        $html = '<p style="font-size:14px;color:#51616d"><strong>'
             . $this->escape($copy['reference']) . ':</strong> '
             . $this->escape($inquiryId) . '</p>';
 
@@ -74,7 +73,7 @@ final class CommerceInquiryMailMessageFactory implements
             if ($contact['message'] !== null) {
                 $text .= $contact['message'] . "\n";
             }
-            $html .= '<h2>' . $this->escape($copy['contact']) . '</h2><p>'
+            $html .= '<h2 style="margin:24px 0 8px;font-size:19px;color:#112432">' . $this->escape($copy['contact']) . '</h2><p>'
                 . $this->escape($contact['name']) . '<br>'
                 . $this->escape($contact['email']);
             if ($contact['phone'] !== null) {
@@ -88,7 +87,7 @@ final class CommerceInquiryMailMessageFactory implements
         }
 
         $text .= "\n" . $copy['products'] . "\n";
-        $html .= '<h2>' . $this->escape($copy['products']) . '</h2><ul>';
+        $html .= '<h2 style="margin:24px 0 8px;font-size:19px;color:#112432">' . $this->escape($copy['products']) . '</h2><ul style="padding-left:20px">';
         foreach ($items as $item) {
             $url = $this->absoluteUrl($item['public_path']);
             $price = $this->price($item, $copy['price_on_request']);
@@ -96,7 +95,7 @@ final class CommerceInquiryMailMessageFactory implements
             $text .= '- ' . $item['title'] . ' × ' . $item['quantity']
                 . ' — ' . $copy['reference'] . ': ' . $reference
                 . ' — ' . $price . ' — ' . $url . "\n";
-            $html .= '<li>';
+            $html .= '<li style="padding-bottom:18px">';
             if ($item['cover_media_public_id'] !== null) {
                 $image = $this->absoluteUrl(CommercePublicMediaRoute::path(
                     $item['cover_media_public_id'],
@@ -105,7 +104,7 @@ final class CommerceInquiryMailMessageFactory implements
                 $html .= '<a href="' . $this->escape($url) . '"><img src="'
                     . $this->escape($image) . '" alt="'
                     . $this->escape($item['title'])
-                    . '" width="640"></a><br>';
+                    . '" width="480" style="width:100%;max-width:480px;height:auto"></a><br>';
             }
             $html .= '<a href="' . $this->escape($url) . '">'
                 . $this->escape($item['title']) . '</a> × '
@@ -113,7 +112,13 @@ final class CommerceInquiryMailMessageFactory implements
                 . $this->escape($copy['reference'] . ': ' . $reference)
                 . ' · ' . $this->escape($price) . '</small></li>';
         }
-        $html .= '</ul></body></html>';
+        $html = TransactionalEmail::render(
+            $locale,
+            $this->configuration->fromName(),
+            $subject,
+            $intro,
+            $html . '</ul>'
+        );
 
         return new WebAdminMailMessage(
             $lease->recipientEmail(),
