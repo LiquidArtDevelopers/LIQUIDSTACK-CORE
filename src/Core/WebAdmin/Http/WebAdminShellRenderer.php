@@ -139,7 +139,7 @@ final class WebAdminShellRenderer
     /** @return array{string,string} */
     private function navigationGroup(string $suffix, string $module): array
     {
-        if ($suffix === '/calendar' || str_starts_with($suffix, '/calendar/')) return ['calendar', 'Calendario'];
+        if ($suffix === '/calendar' || $suffix === '/school-documents' || str_starts_with($suffix, '/calendar/')) return ['calendar', 'Calendario'];
         if ($module === 'blog' || str_starts_with($suffix, '/blog')) return ['publishing', 'Publicaci&oacute;n'];
         if ($module === 'commerce') return ['commerce', 'Comercio'];
         if ($module === 'accounts') return ['people', 'Personas'];
@@ -174,7 +174,7 @@ final class WebAdminShellRenderer
             str_contains($suffix, '/venues') => 'pin',
             str_contains($suffix, '/organizers') => 'people',
             str_starts_with($suffix, '/calendar') => 'calendar',
-            str_starts_with($suffix, '/blog') => 'article',
+            $suffix === '/school-documents', str_starts_with($suffix, '/blog') => 'article',
             str_starts_with($suffix, '/media') => 'image',
             str_starts_with($suffix, '/forms') => 'form',
             str_starts_with($suffix, '/users'), str_starts_with($suffix, '/accounts') => 'people',

@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Http\Request;
+use App\Core\Http\Response;
+use App\Core\Modules\ModuleRegistry;
+use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Modules\WebAdmin\WebAdminSchoolDocumentsProvider;
+use App\Core\Modules\WebAdmin\WebAdminSchoolDocumentsPublicProvider;
+use App\Core\Routing\ModulePublicRouteDispatcher;
+use App\Core\Routing\ModuleRouteCollection;
+use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
+use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
+use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
+use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Http\WebAdminHttpRuntime;
+use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
+use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\SchoolDocuments\PublishedSchoolDocuments;
+use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentStore;
+use App\Core\WebAdmin\Support\RandomUuidV4Generator;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../Forms/FormsFixture.php';
+
+final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeFactoryInterface
+{
+    private string $root;
+    private FormsFixture $f;
+    private ModuleRouteCollection $routes;
+    private array $env;
+    private WebAdminHttpRuntime $runtime;
+
+    protected function setUp(): void
+    {
+        $this->root = str_replace('\\', '/', sys_get_temp_dir()) . '/school-documents-' . bin2hex(random_bytes(6));
+        mkdir($this->root . '/App/config/modules', 0700, true);
+        mkdir($this->root . '/App/config/routes', 0700, true);
+        mkdir($this->root . '/public', 0700, true);
+        file_put_contents($this->root . '/composer.json', '{"require":{"liquidstack/webadmin":"*"}}');
+        file_put_contents($this->root . '/App/config/langs.php', "<?php return ['es','eu'];");
+        file_put_contents($this->root . '/App/config/routes/get.php', "<?php return ['es'=>[], 'eu'=>[]];");
+        file_put_contents($this->root . '/App/config/modules/school-documents.php', "<?php return ['enabled'=>true];");
+        $this->env = ['RAIZ' => 'https://example.test', 'DEV_MODE' => '0',
+            'LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT' => $this->root . '/shared/media'];
+        $f = $this->f = new FormsFixture();
+        $tables = WebAdminTableNames::fromPdo($f->pdo, 'wa_');
+        $config = WebAdminConfig::defaults();
+        $this->runtime = new WebAdminHttpRuntime(
+            $config,
+            new WebAdminAuthenticationService(
+                new WebAdminAuthenticationRepository($f->pdo, $tables), $config,
+                $f->securityKey, $f->clock, new RandomUuidV4Generator()
+            ),
+            new WebAdminAuthorizationService($f->pdo, $tables, $f->clock),
+            navigation: WebAdminNavigationCatalogFactory::fromRegistry(ModuleRegistry::forProject($this->root))
+        );
+        $this->routes = new ModuleRouteCollection();
+        $this->routes->claimPrefix('webadmin', '/admin', static fn() => new Response(404), static fn() => new Response(405));
+        (new WebAdminSchoolDocumentsProvider($this))->registerRoutes($this->routes, new ModuleRuntimeContext($this->root, $this->env));
+    }
+
+    protected function tearDown(): void
+    {
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->root, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($files as $item) {
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+        rmdir($this->root);
+    }
+
+    public function create(ModuleRuntimeContext $context, WebAdminConfig $config): WebAdminHttpRuntime
+    {
+        return $this->runtime;
+    }
+
+    private function admin(string $action = '', array $data = [], ?string $pdf = null,
+        bool $session = true, string $origin = 'https://example.test'): Response
+    {
+        $post = $action !== '';
+        $files = [];
+        if ($pdf !== null) {
+            $tmp = $this->root . '/test-upload';
+            file_put_contents($tmp, $pdf);
+            clearstatcache(true, $tmp);
+            $files['pdf'] = ['name' => '../../foreign.pdf', 'type' => 'application/pdf', 'tmp_name' => $tmp, 'size' => strlen($pdf), 'error' => UPLOAD_ERR_OK];
+        }
+        return $this->routes->dispatch(Request::fromInput(
+            ['REQUEST_METHOD' => $post ? 'POST' : 'GET', 'REQUEST_URI' => '/admin/school-documents' . $action,
+                'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1'],
+            $post ? [] : $data, $post ? $data : [],
+            $session ? ['LS_WEBADMIN_SID' => $this->f->sid] : [],
+            ['Host' => 'example.test', 'Origin' => $origin, 'Content-Type' => $files ?
+                'multipart/form-data; boundary=example' : 'application/x-www-form-urlencoded'],
+            files: $files
+        ));
+    }
+
+    private function deliver(string $url, string $method = 'GET'): ?Response
+    {
+        return ModulePublicRouteDispatcher::forProject($this->root, $this->env)
+            ->dispatchBeforeLegacy(Request::fromInput(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $url]));
+    }
+
+    private function form(string $year = '2026', string $kind = 'calendar'): array
+    {
+        $version = (new SchoolDocumentStore($this->root, $this->env))->read((int) $year, $kind)['version'];
+        return ['csrf' => $this->f->csrf, 'version' => $version, 'year' => $year, 'kind' => $kind];
+    }
+
+    private function pdf(string $comment = 'first'): string
+    {
+        $data = "%PDF-1.4\n% $comment\n";
+        $table = "xref\n0 4\n0000000000 65535 f \n";
+        $objects = [
+            '/Type /Catalog /Pages 2 0 R',
+            '/Type /Pages /Kids [3 0 R] /Count 1',
+            '/Type /Page /Parent 2 0 R /MediaBox [0 0 200 200]',
+        ];
+        foreach ($objects as $i => $body) {
+            $table .= sprintf("%010d 00000 n \n", strlen($data));
+            $data .= ($i + 1) . " 0 obj\n<< $body >>\nendobj\n";
+        }
+        return $data . $table . "trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n" . strlen($data) . "\n%%EOF\n";
+    }
+
+    public function testOptInShellAndIndependentProviderRegistration(): void
+    {
+        $result = $this->admin('', ['year' => '2026']);
+        self::assertSame(200, $result->status());
+        self::assertStringContainsString('no-store', $result->headers()['Cache-Control']);
+        self::assertStringContainsString('href="/admin/school-documents"', $result->body());
+        self::assertStringContainsString('Curso 2026/2027', $result->body());
+        self::assertSame(3, substr_count($result->body(), 'name="pdf"'));
+        self::assertStringContainsString('webadmin-school-documents.css', $result->body());
+        self::assertDirectoryDoesNotExist($this->root . '/shared');
+        foreach ([true, false] as $enabled) {
+            if (!$enabled) {
+                unlink($this->root . '/App/config/modules/school-documents.php');
+            }
+            $registry = ModuleRegistry::forProject($this->root);
+            self::assertSame($enabled, in_array(WebAdminSchoolDocumentsProvider::class, array_column($registry->routeProviders(), 'class'), true));
+            self::assertSame($enabled, in_array(WebAdminSchoolDocumentsProvider::class, array_column($registry->webAdminNavigationProviders(), 'class'), true));
+            self::assertSame($enabled, in_array(WebAdminSchoolDocumentsPublicProvider::class, array_column($registry->publicRouteProviders(), 'class'), true));
+        }
+    }
+
+    public function testUploadDownloadReplaceWithdrawAndRetainOtherYears(): void
+    {
+        $initial = $this->form();
+        self::assertNull(PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env));
+        $pdf = $this->pdf();
+        $response = $this->admin('/save', $initial, $pdf);
+        self::assertSame(303, $response->status(), $response->body());
+        self::assertSame('/admin/school-documents?year=2026&done=saved', $response->headers()['Location']);
+        $links = PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env);
+        self::assertSame(hash('sha256', $pdf), $links['sha256']);
+        $view = $this->deliver($links['open']);
+        self::assertNotNull($view);
+        self::assertSame(200, $view->status());
+        self::assertSame('application/pdf', $view->headers()['Content-Type']);
+        self::assertStringStartsWith('inline;', $view->headers()['Content-Disposition']);
+        self::assertSame($pdf, $view->body());
+        self::assertSame('', $this->deliver($links['open'], 'HEAD')->body());
+        self::assertStringStartsWith('attachment;', $this->deliver($links['download'])->headers()['Content-Disposition']);
+        self::assertSame(409, $this->admin('/save', $initial, $pdf)->status());
+        self::assertSame(303, $this->admin('/save', $this->form('2027', 'hh'), $pdf)->status());
+        self::assertSame(303, $this->admin('/save', $this->form('2027', 'lh'), $pdf)->status());
+        self::assertSame([2027, 2026], PublishedSchoolDocuments::years($this->root, $this->env));
+        self::assertSame(303, $this->admin('/save', $this->form(), $this->pdf('second'))->status());
+        self::assertSame(404, $this->deliver($links['open'])->status());
+        $updated = PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env);
+        self::assertSame($this->pdf('second'), $this->deliver($updated['download'])->body());
+        self::assertSame(400, $this->admin('/remove', $this->form())->status());
+        self::assertSame(303, $this->admin('/remove', ['confirm' => '1'] + $this->form())->status());
+        self::assertSame([2027], PublishedSchoolDocuments::years($this->root, $this->env));
+        self::assertSame(404, $this->deliver($updated['download'])->status());
+        self::assertNull(PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env));
+        self::assertSame(409, $this->admin('/save', $initial, $pdf)->status());
+        self::assertNotNull(PublishedSchoolDocuments::find($this->root, 2027, 'hh', $this->env));
+        self::assertNotNull(PublishedSchoolDocuments::find($this->root, 2027, 'lh', $this->env));
+    }
+
+    public function testNoWritesWithInvalidScopeSessionOriginCsrfOrPermission(): void
+    {
+        $form = $this->form();
+        $pdf = $this->pdf();
+        self::assertSame(303, $this->admin('/save', $form, $pdf, false)->status());
+        self::assertSame(400, $this->admin('/save', $form, $pdf, true, 'https://other.example.test')->status());
+        self::assertSame(403, $this->admin('/save', ['csrf' => 'invalid'] + $form, $pdf)->status());
+        self::assertSame(400, $this->admin('/save', ['kind' => '../bad'] + $form, $pdf)->status());
+        self::assertSame(400, $this->admin('/save', ['year' => '1999'] + $form, $pdf)->status());
+        self::assertSame(400, $this->admin('/save', $form)->status());
+        $this->f->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id IN (SELECT id FROM wa_capabilities WHERE code='webadmin.calendar.publish')");
+        self::assertSame(403, $this->admin('/save', $form, $pdf)->status());
+        self::assertStringNotContainsString('name="pdf"', $this->admin()->body());
+        self::assertDirectoryDoesNotExist($this->root . '/shared');
+    }
+
+    public function testUntrustedOrIncompleteFilesDoNotReplaceLastPublication(): void
+    {
+        self::assertSame(303, $this->admin('/save', $this->form(), $this->pdf())->status());
+        foreach (['<html>Hello</html>', '%PDF-1.4 truncated', $this->pdf('/JavaScript'), $this->pdf('/J#53'),
+            $this->pdf('/EmbeddedFile /Subtype /text'), $this->pdf('long') . str_repeat('X', 5 * 1024 * 1024)] as $pdf) {
+            self::assertSame(422, $this->admin('/save', $this->form(), $pdf)->status());
+        }
+        $published = PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env);
+        self::assertSame(hash('sha256', $this->pdf()), $published['sha256']);
+        file_put_contents($this->root . '/shared/school-documents/2026-calendar.record', 'broken');
+        self::assertNull(PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env));
+        self::assertSame(503, $this->deliver($published['open'])->status());
+    }
+}

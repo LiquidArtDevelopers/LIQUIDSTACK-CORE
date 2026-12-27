@@ -292,6 +292,9 @@ necesita comandos manuales, debe declararlos expresamente en el
 
 ## WebAdmin, Blog y Commerce como módulos internos
 
+En centros educativos se puede activar [Documentos escolares](docs/webadmin-school-documents.md)
+para publicar el calendario y los horarios en PDF por curso, desde WebAdmin.
+
 CORE es el único paquete físico. `liquidstack/webadmin`, `liquidstack/blog` y
 `liquidstack/commerce` son selectores lógicos declarados por el proyecto
 consumidor; Blog y Commerce activan también WebAdmin como dependencia interna,

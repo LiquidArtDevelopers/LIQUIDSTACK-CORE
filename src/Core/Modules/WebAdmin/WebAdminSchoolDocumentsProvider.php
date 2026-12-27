@@ -1,0 +1,140 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Modules\WebAdmin;
+
+use App\Core\Environment\ProjectRuntimeProfile;
+use App\Core\Http\PrivateRouteTransportPolicy;
+use App\Core\Http\Request;
+use App\Core\Http\Response;
+use App\Core\Modules\ModuleProjectProviderInterface;
+use App\Core\Modules\ModuleRouteProviderInterface;
+use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Modules\ModuleWebAdminNavigationProviderInterface;
+use App\Core\Routing\ModuleRouteCollection;
+use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
+use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
+use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactory;
+use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
+use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
+use App\Core\WebAdmin\SchoolDocuments\PublishedSchoolDocuments;
+use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentController;
+use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentStore;
+use App\Core\WebAdmin\Security\SecureTokenGenerator;
+use Throwable;
+
+final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInterface, ModuleRouteProviderInterface, ModuleWebAdminNavigationProviderInterface
+{
+    public function __construct(
+        private readonly WebAdminHttpRuntimeFactoryInterface $factory = new WebAdminHttpRuntimeFactory(),
+        private readonly PrivateRouteTransportPolicy $transport = new PrivateRouteTransportPolicy()
+    ) {
+    }
+
+    public static function moduleId(): string
+    {
+        return 'webadmin';
+    }
+
+    public static function availableIn(string $projectRoot): bool
+    {
+        return PublishedSchoolDocuments::enabled($projectRoot);
+    }
+
+    public function webAdminNavigationItem(): WebAdminNavigationItem
+    {
+        return new WebAdminNavigationItem('webadmin', 'Documentos escolares', '/school-documents', 'webadmin.calendar.view');
+    }
+
+    public function registerRoutes(ModuleRouteCollection $routes, ModuleRuntimeContext $context): void
+    {
+        if (!$context->environmentIsUsable() || !self::availableIn($context->projectRoot())) {
+            return;
+        }
+        try {
+            $config = (new WebAdminConfigLoader())->load($context->projectRoot(), $context->environment());
+            $base = (new WebAdminRoutePolicy())->resolve($context->projectRoot(), $config->basePath(), $context->languages())->registeredPath();
+            if ($base === null) {
+                return;
+            }
+            if ($base !== $config->basePath()) {
+                $config = $config->withBasePath($base);
+            }
+            $responses = new WebAdminHttpResponseFactory($config);
+            $prefix = $base . '/school-documents';
+            $routes->claimChildPrefix('webadmin', 'webadmin', $base, $prefix,
+                static fn(Request $request): Response => $responses->plain(404, 'Not found'),
+                static fn(Request $request, array $allowed = []): Response => $responses->plain(405, 'Method not allowed')->withAddedHeader('Allow', implode(', ', $allowed))
+            );
+            foreach (['index' => '', 'save' => '/save', 'remove' => '/remove'] as $action => $suffix) {
+                $routes->add('webadmin', $suffix === '' ? 'GET' : 'POST', $prefix . $suffix,
+                    fn(Request $request): Response => $this->handle($action, $request, $context, $config));
+            }
+        } catch (Throwable) {
+            // A disabled or colliding route must not take over a project namespace.
+        }
+    }
+
+    private function handle(string $action, Request $request, ModuleRuntimeContext $context, WebAdminConfig $config): Response
+    {
+        $responses = new WebAdminHttpResponseFactory($config);
+        $bad = $responses->plain(400, 'Solicitud no válida. Comprueba el tamaño del PDF y los campos del formulario.');
+        if (!$this->transport->accepts($request, $context->environment()) || !$this->accepts($action, $request)) {
+            return $bad;
+        }
+        if ($action !== 'index') {
+            try {
+                if ($request->header('Origin') !== ProjectRuntimeProfile::fromEnvironment($context->environment())->origin()
+                    || strtolower((string) $request->header('Sec-Fetch-Site')) === 'cross-site') {
+                    return $bad;
+                }
+            } catch (Throwable) {
+                return $bad;
+            }
+        }
+        $sid = $request->cookie($config->cookieName());
+        if (!is_string($sid) || !(new SecureTokenGenerator())->hasValidFormat($sid)) {
+            return $responses->redirect($config->basePath() . '/login');
+        }
+        try {
+            $runtime = $this->factory->create($context, $config);
+            $store = new SchoolDocumentStore($context->projectRoot(), $context->environment());
+            return (new SchoolDocumentController($runtime, $store, $responses))->handle($action, $request, $sid);
+        } catch (Throwable) {
+            return $responses->plain(503, 'No se ha podido abrir Documentos escolares. Revisa el almacenamiento privado y los permisos.');
+        }
+    }
+
+    private function accepts(string $action, Request $request): bool
+    {
+        if (!$request->isValid()) {
+            return false;
+        }
+        if ($action === 'index') {
+            $query = $request->queryParams();
+            return !$request->formParams() && !$request->isMultipartFormData() && !$request->uploadedFiles()
+                && !array_diff(array_keys($query), ['year', 'done'])
+                && (!isset($query['year']) || (is_string($query['year']) && preg_match('/\A20\d\d\z/', $query['year'])))
+                && (!isset($query['done']) || in_array($query['done'], ['saved', 'removed'], true));
+        }
+        $fields = $request->formParams();
+        $keys = ['csrf', 'year', 'kind', 'version'];
+        if ($action === 'remove') {
+            $keys[] = 'confirm';
+        }
+        if ($request->queryParams() || count($fields) !== count($keys) || array_diff(array_keys($fields), $keys)
+            || count(array_filter($fields, 'is_string')) !== count($fields)
+            || strlen($fields['csrf']) > 128 || !preg_match('/\A20\d\d\z/', $fields['year'])
+            || !isset(PublishedSchoolDocuments::TYPES[$fields['kind']])
+            || !preg_match('/\A(?:initial|[a-f0-9]{32})\z/', $fields['version'])) {
+            return false;
+        }
+        return $action === 'save'
+            ? $request->isMultipartFormData() && array_keys($request->uploadedFiles()) === ['pdf']
+            : !$request->uploadedFiles() && !$request->isMultipartFormData() && $fields['confirm'] === '1'
+                && strtolower(trim(explode(';', (string) $request->header('Content-Type'))[0])) === 'application/x-www-form-urlencoded';
+    }
+}
