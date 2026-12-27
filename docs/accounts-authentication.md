@@ -98,6 +98,29 @@ largos, su adaptador debe definir una representación estable sin colisiones
 y un vínculo creado por un puerto confiable; no truncar ni derivar
 identidades del correo.
 
+## Cambiar la contraseña de una cuenta local
+
+En una vista privada autenticada, incluye una sola vez
+`<?= $page->passwordChangeForm() ?>`. El formulario Auth02 usa el idioma
+y el CSRF de esa sesión. El helper devuelve una cadena vacía fuera de la
+vista privada o si falta la sesión. En proyectos con autenticación
+externa omite este formulario y enlaza la gestión de acceso del proveedor.
+
+El POST a `$page->path('change-password')` recibe únicamente `locale`, `csrf`,
+`current_password`, `password` y `password_confirmation` como formulario
+`application/x-www-form-urlencoded`. El servidor verifica la contraseña
+actual, exige una clave distinta que cumpla la política local y limita el
+envío a cinco intentos por cuenta y veinte por cliente en quince minutos.
+La escritura vuelve a comprobar la sesión y la credencial dentro de la
+transacción. El cambio revoca todas las sesiones y enlaces de recuperación
+de la cuenta y devuelve al acceso local con `?status=reset`.
+
+Sin JavaScript el navegador recibe una redirección 303 o una página de
+error sin contraseñas. Con `Accept: application/json` el éxito devuelve
+`ok` y `redirect_url`. Los errores incluyen `code` y `message` traducido.
+Los códigos más habituales son `invalidCurrent` (401), `csrf` (403),
+`invalidPassword` (422) y `rate` (429 con `Retry-After`).
+
 ## Límites expresos
 
 La suite usa un proveedor de pruebas para validar el contrato externo.

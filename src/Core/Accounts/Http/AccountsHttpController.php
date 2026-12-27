@@ -34,8 +34,16 @@ final class AccountsHttpController
                 case 'recover':
                     $this->runtime->service->requestPasswordReset($preauth, $csrf, (string)$request->form('email', ''), $client, $locale);
                     return $this->success($request, $config->publicPath($locale, 'login') . '?status=requested');
+                case 'change-password':
                 case 'reset':
-                    $this->runtime->service->completePasswordReset($preauth, $csrf, $request->cookie($config->actionCookieName()) ?? '', (string)$request->form('password', ''), (string)$request->form('password_confirmation', ''), $client);
+                    if ($operation === 'change-password') {
+                        $this->runtime->service->changePassword(
+                            $request->cookie($config->cookieName()) ?? '', $csrf, (string)$request->form('current_password', ''),
+                            (string)$request->form('password', ''), (string)$request->form('password_confirmation', ''), $client
+                        );
+                    } else {
+                        $this->runtime->service->completePasswordReset($preauth, $csrf, $request->cookie($config->actionCookieName()) ?? '', (string)$request->form('password', ''), (string)$request->form('password_confirmation', ''), $client);
+                    }
                     return $this->success($request, $config->publicPath($locale, 'login') . '?status=reset')->withAddedHeader('Set-Cookie', $cookies->expire($config->actionCookieName()))->withAddedHeader('Set-Cookie', $cookies->expire($config->cookieName()))->withAddedHeader('Set-Cookie', $cookies->expire($config->preAuthenticationCookieName()));
                 case 'logout':
                     $this->runtime->service->logout($request->cookie($config->cookieName()) ?? '', $csrf);
@@ -44,6 +52,19 @@ final class AccountsHttpController
             return $responses->plain(404, 'Not found');
         } catch (Throwable $error) {
             [$status, $code] = match (true) { $error instanceof InvalidCredentials => [401, 'invalid'], $error instanceof InvalidCsrf => [403, 'csrf'], $error instanceof InvalidActionToken => [410, 'invalidToken'], $error instanceof InvalidPassword => [422, 'invalidPassword'], $error instanceof RateLimitExceeded => [429, 'rate'], default => [503, 'unavailable'] };
+            if ($operation === 'change-password') {
+                // Never issue a preauth token for a signed-in request, or return submitted secrets.
+                if ($code === 'invalid') $code = 'invalidCurrent';
+                $message = AccountsText::text($locale, $code === 'invalidPassword' ? 'invalidNew' : $code);
+                if ($this->policy->wantsJson($request)) {
+                    $response = $responses->json($status, ['ok' => false, 'code' => $code, 'message' => $message, 'csrf_token' => null, 'retry_after' => $status === 429 ? 900 : null]);
+                } else {
+                    $session = $status < 500 && $status !== 403 ? $this->runtime->service->sessionReadonly($request->cookie($config->cookieName())) : null;
+                    $page = new AccountsPageState($config, $locale, 'change-password', $session?->csrfToken() ?? '', '', $message, 'error', $session !== null, $session?->principal());
+                    $response = $responses->html($status, $this->renderer->document($page));
+                }
+                return $status === 429 ? $response->withAddedHeader('Retry-After', '900') : $response;
+            }
             $message = AccountsText::text($locale, $code);
             $preauth = $this->runtime->service->preAuthenticationSession($request->cookie($config->preAuthenticationCookieName()));
             $setCookie = null;

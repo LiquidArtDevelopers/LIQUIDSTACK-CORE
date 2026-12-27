@@ -194,6 +194,36 @@ final class AccountsService
         $hash=$this->credentials->hash($password);
         $this->repository->completeReset($this->digest('action',$token),$hash,$this->now());
     }
+    /** Authenticated rotation is local-only. It never provisions an identity or sends recovery mail. */
+    public function changePassword(
+        #[\SensitiveParameter] string $sessionToken,
+        #[\SensitiveParameter] string $csrf,
+        #[\SensitiveParameter] string $currentPassword,
+        #[\SensitiveParameter] string $password,
+        #[\SensitiveParameter] string $repeatPassword,
+        string $clientKey
+    ): void {
+        $principal = $this->requireCsrf($sessionToken, $csrf, true)->principal();
+        if ($principal === null || !$this->authentication instanceof LocalPasswordAuthenticationProvider) {
+            throw new InvalidCredentials();
+        }
+        $this->rate('change-peer', $this->client($clientKey), 20, 900);
+        $this->rate('change-account', $principal->id(), 5, 900);
+        $identity = $this->authentication->authenticate(new PasswordProof($principal->email(), $currentPassword));
+        if ($identity === null || $identity->stableSubject() !== $principal->id()
+            || $identity->observedAuthVersion() === null || $identity->expectedLocalHash() === null) {
+            throw new InvalidCredentials();
+        }
+        if (!hash_equals($password, $repeatPassword) || hash_equals($currentPassword, $password)) {
+            throw new InvalidPassword();
+        }
+        $this->repository->changePassword(
+            $principal->id(), $identity->observedAuthVersion(), $identity->expectedLocalHash(),
+            $this->digest('sid', $sessionToken), $this->digest('csrf-store', $csrf),
+            $this->credentials->hash($password), $this->clock
+        );
+    }
+
     public function logout(#[\SensitiveParameter]string $sessionToken,#[\SensitiveParameter]string $csrf):void
     {
         $this->requireCsrf($sessionToken,$csrf,true);

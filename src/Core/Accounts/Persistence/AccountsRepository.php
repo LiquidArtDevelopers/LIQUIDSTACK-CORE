@@ -8,6 +8,8 @@ use App\Core\Accounts\Domain\AccountsStorageException;
 use App\Core\Accounts\Domain\InvalidActionToken;
 use App\Core\Accounts\Domain\InvalidCredentials;
 use App\Core\Accounts\Domain\RateLimitExceeded;
+use App\Core\Accounts\Domain\InvalidCsrf;
+use App\Core\Accounts\Support\Clock;
 use App\Core\Accounts\Domain\RolesUnavailable;
 use App\Core\Accounts\RoleSchemaInspector;
 use App\Core\Accounts\Support\AccountsTransaction;
@@ -234,6 +236,36 @@ final class AccountsRepository
         try{$this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL',[$now,$hash]);}
         catch(PDOException){throw new AccountsStorageException();}
     }
+    /** Recheck the proof and the originating session under the account lock after hashing. */
+    public function changePassword(
+        string $accountId,
+        int $version,
+        #[\SensitiveParameter] string $expectedHash,
+        #[\SensitiveParameter] string $sessionHash,
+        #[\SensitiveParameter] string $csrfHash,
+        #[\SensitiveParameter] string $passwordHash,
+        Clock $clock
+    ): void {
+        $this->transaction(function () use ($accountId, $version, $expectedHash, $sessionHash, $csrfHash, $passwordHash, $clock) {
+            $account = $this->query('SELECT status,auth_version FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(), [$accountId])->fetch(PDO::FETCH_ASSOC);
+            if (!$account || $account['status'] !== 'active' || (int)$account['auth_version'] !== $version) {
+                throw new InvalidCsrf();
+            }
+            $hash = $this->query('SELECT password_hash FROM '.$this->t('credentials').' WHERE account_id=?'.$this->lock(), [$accountId])->fetchColumn();
+            if (!is_string($hash) || !hash_equals($expectedHash, $hash)) {
+                throw new InvalidCredentials();
+            }
+            $session = $this->query('SELECT * FROM '.$this->t('sessions').' WHERE token_hash=?'.$this->lock(), [$sessionHash])->fetch(PDO::FETCH_ASSOC);
+            $now = $clock->now()->getTimestamp();
+            if (!$session || $session['account_id'] !== $accountId || $session['revoked_at'] !== null
+                || (int)$session['auth_version'] !== $version || !hash_equals($session['csrf_hash'], $csrfHash)
+                || (int)$session['idle_expires_at'] <= $now || (int)$session['absolute_expires_at'] <= $now) {
+                throw new InvalidCsrf();
+            }
+            $this->replacePassword($accountId, $passwordHash, $now);
+        });
+    }
+
     public function completeReset(string $hash,string $passwordHash,int $now):void
     {
         $this->transaction(function()use($hash,$passwordHash,$now){
@@ -244,11 +276,19 @@ final class AccountsRepository
             $token=$this->query('SELECT * FROM '.$this->t('action_tokens').' WHERE token_hash=?'.$this->lock(),[$hash])->fetch(PDO::FETCH_ASSOC);
             if(!$account||!$token||$account['status']==='suspended'||$token['consumed_at']!==null||(int)$token['expires_at']<=$now||(int)$token['auth_version']!==(int)$account['auth_version']){throw new InvalidActionToken();}
             if($this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL AND expires_at>?',[$now,$hash,$now])->rowCount()!==1){throw new InvalidActionToken();}
-            if($this->query('UPDATE '.$this->t('credentials').' SET password_hash=?,legacy_bcrypt=0,password_set_at=? WHERE account_id=?',[$passwordHash,$now,$candidate])->rowCount()!==1){throw new InvalidActionToken();}
-            $this->query("UPDATE ".$this->t('accounts')." SET status='active',auth_version=auth_version+1,updated_at=? WHERE id=?",[$now,$candidate]);
-            $this->query('UPDATE '.$this->t('sessions').' SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL',[$now,$candidate]);
-            $this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE account_id=? AND consumed_at IS NULL',[$now,$candidate]);
+            $this->replacePassword($candidate, $passwordHash, $now);
         });
+    }
+
+    /** Called only in the same transaction that locked and authorized this account. */
+    private function replacePassword(string $id, #[\SensitiveParameter] string $passwordHash, int $now): void
+    {
+        if ($this->query('UPDATE '.$this->t('credentials').' SET password_hash=?,legacy_bcrypt=0,password_set_at=? WHERE account_id=?', [$passwordHash, $now, $id])->rowCount() !== 1) {
+            throw new InvalidActionToken();
+        }
+        $this->query("UPDATE ".$this->t('accounts')." SET status='active',auth_version=auth_version+1,updated_at=? WHERE id=?", [$now, $id]);
+        $this->query('UPDATE '.$this->t('sessions').' SET revoked_at=? WHERE account_id=? AND revoked_at IS NULL', [$now, $id]);
+        $this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE account_id=? AND consumed_at IS NULL', [$now, $id]);
     }
     /** Atomic fixed-window attempt reservation; stores only keyed bucket digests. */
     /** A link is reusable only for the exact reviewed source row. */
