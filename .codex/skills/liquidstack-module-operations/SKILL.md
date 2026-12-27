@@ -278,7 +278,28 @@ composer liquidstack:migrate --dry-run
   aplicado.
   El probe DB es estrictamente de solo lectura.
 - No copiar valores de entorno a logs, respuestas o informes. Los errores de parseo deben ser genéricos.
-- Entender `runtime_ready` (incluye clave, Argon2id y protección de trazas) por
+
+### Primera instalación y actualizaciones de WebAdmin
+
+- Antes de preparar el destino, comprobar qué módulos están activos, origen,
+  conexión, versión efectiva de PHP y resultado de `liquidstack:doctor`,
+  `liquidstack:migrate --plan` y `liquidstack:migrate --dry-run`. Presentar
+  los bloqueos, sin secretos, y distinguir preparación de invitación.
+- Si ya se inicializó, conservar las identidades de la base. No crear
+  cuentas, reenviar invitaciones ni cambiar claves al actualizar CORE. Para
+  un alta nueva, inyectar solo durante el proceso los dos correos distintos
+  del perfil privado del proyecto y entorno. Usar las claves
+  `LIQUIDSTACK_WEBADMIN_SYSTEM_SUPERADMIN_EMAIL` y
+  `LIQUIDSTACK_WEBADMIN_SITE_ADMIN_EMAIL`. Si faltan, indicar solo las claves.
+  No inferirlas de SMTP ni de formularios.
+- Con autorización para preparar el destino, confirmar copia, migraciones y
+  almacenamiento privado. Con autorización para enviar, verificar transporte
+  y origen, ejecutar `composer liquidstack:webadmin:onboard --yes --format=json`
+  y comprobar las dos entregas dirigidas. Si falla una, revisar su estado
+  antes de reintentar. No despachar la cola general como parte del alta.
+  Retirar el perfil inicial tras verificarla y mantener la clave de seguridad
+  estable. Véase `docs/webadmin-bootstrap.md` del paquete.
+- Entender `runtime_ready` (incluye plantillas, clave, Argon2id y protección de trazas) por
   separado de `bootstrap_ready` (incluye los dos correos, pero no la clave
   HTTP).
 - Entender `mail_ready` y `mail_blockers` como un eje adicional: una
@@ -287,6 +308,9 @@ composer liquidstack:migrate --dry-run
   solo encola trabajo. `mail_ready` valida configuración, no conectividad;
   comprobar que el capturador local escucha antes de probar cualquiera de los
   dos flujos.
+
+### Planificación y aplicación de migraciones
+
 - Usar `--plan` para revisar el catálogo sin conexión y `--dry-run` para
   comprobar el estado real de la DB sin escribir.
 - Tratar `--plan` como un preflight exclusivamente de metadatos modulares y de

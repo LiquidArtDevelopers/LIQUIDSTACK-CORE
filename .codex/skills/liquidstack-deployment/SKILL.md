@@ -20,6 +20,20 @@ description: "Configuración, revisión y validación de CI/CD y despliegues de 
 4. Separar release de CORE, build del consumidor y despliegue: una etiqueta de
    `liquidstack/core` no publica por sí sola ninguna web consumidora.
 
+## Integridad del artefacto
+
+- Conservar el paquete de Composer completo. WebAdmin lee las plantillas
+  de acceso desde `vendor/liquidstack/core/stubs/App/templates/` en cada instalación.
+  Ejecutar el diagnóstico en el artefacto final. Si aparece
+  `templates.missing_or_invalid`, reconstruirlo antes de activar la versión.
+  Probar con GET anónimo el formulario de acceso y el de recuperación
+  bajo el prefijo configurado (por defecto `/admin/login` y `/admin/password/forgot`).
+  Validar el formulario recibido además del estado HTTP. HEAD no basta.
+- Conservar el almacenamiento privado de medios fuera de las versiones
+  y comprobar permisos, directorios ocultos y límites de `open_basedir`.
+  Probar una imagen publicada y confirmar tipo MIME, contenido y caché
+  tras el cambio. Verificar que un original privado siga sin ser público.
+
 ## Contrato del build de producción
 
 - Cuando `package.json` use el contrato LiquidStack habitual, ejecutar

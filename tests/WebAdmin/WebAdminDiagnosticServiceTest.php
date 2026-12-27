@@ -6,6 +6,7 @@ use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\Modules\Migrations\MigrationDatabasePlan;
 use App\Core\WebAdmin\Diagnostics\WebAdminDatabaseDiagnostic;
 use App\Core\WebAdmin\Diagnostics\WebAdminDiagnosticService;
+use App\Core\WebAdmin\Http\WebAdminResourceTemplateRenderer;
 use App\Core\WebAdmin\Mail\WebAdminMailConfiguration;
 use App\Core\WebAdmin\Media\PrivateMediaStorage;
 use PHPUnit\Framework\TestCase;
@@ -37,6 +38,29 @@ final class WebAdminDiagnosticServiceTest extends TestCase
             $this->previousExceptionTraceSetting
         );
         $this->filesystem->remove($this->fixtureRoot);
+    }
+
+    public function testRuntimeDetectsAnIncompletePackageWithoutExposingPaths(): void
+    {
+        $renderer = new WebAdminResourceTemplateRenderer($this->fixtureRoot);
+        $missing = $renderer->unavailableTemplates();
+        self::assertCount(8, $missing);
+        $service = new WebAdminDiagnosticService(templates: $renderer);
+        foreach ($missing as $file) {
+            $this->filesystem->copy(
+                dirname(__DIR__, 2) . '/stubs/App/templates/' . $file,
+                $this->fixtureRoot . '/' . $file
+            );
+        }
+        self::assertSame([], $renderer->unavailableTemplates());
+        $bad = '_moduleFormAuthRecover02.html';
+        $this->filesystem->dumpFile($this->fixtureRoot . '/' . $bad, " \n");
+        $report = $service->inspect($this->fixtureRoot, [])->toArray();
+        self::assertSame(['ready' => false, 'unavailable' => [$bad]], $report['templates']);
+        self::assertContains('templates.missing_or_invalid', $report['readiness']['blockers']);
+        self::assertNotContains('templates.missing_or_invalid', $report['readiness']['bootstrap_blockers']);
+        $this->expectException(RuntimeException::class);
+        $renderer->render($bad, []);
     }
 
     public function testReportListsNamesButNeverEnvironmentValues(): void

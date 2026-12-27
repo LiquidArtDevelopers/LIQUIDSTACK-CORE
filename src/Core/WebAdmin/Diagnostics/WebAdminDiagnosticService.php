@@ -11,6 +11,7 @@ use App\Core\Modules\Diagnostics\ProjectAssetInspector;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Configuration\WebAdminConfigException;
 use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
+use App\Core\WebAdmin\Http\WebAdminResourceTemplateRenderer;
 use App\Core\WebAdmin\Mail\WebAdminMailConfigurationLoader;
 use App\Core\WebAdmin\Media\ImagickAvifImageProcessor;
 use App\Core\WebAdmin\Media\MediaException;
@@ -31,7 +32,9 @@ final class WebAdminDiagnosticService
         private readonly WebAdminMailConfigurationLoader $mailConfigurationLoader =
             new WebAdminMailConfigurationLoader(),
         private readonly ProjectAssetInspector $assetInspector =
-            new ProjectAssetInspector()
+            new ProjectAssetInspector(),
+        private readonly WebAdminResourceTemplateRenderer $templates =
+            new WebAdminResourceTemplateRenderer()
     ) {
     }
 
@@ -117,6 +120,10 @@ final class WebAdminDiagnosticService
         }
 
         $runtimeBlockers = $sharedBlockers;
+        $unavailableTemplates = $this->templates->unavailableTemplates();
+        if ($unavailableTemplates !== []) {
+            $runtimeBlockers[] = 'templates.missing_or_invalid';
+        }
         if ($missingSecurityEnv !== []) {
             $runtimeBlockers[] = 'environment.security_key_missing';
         }
@@ -209,6 +216,10 @@ final class WebAdminDiagnosticService
                 $missingSecurityEnv
             ))),
             'assets' => $assets,
+            'templates' => [
+                'ready' => $unavailableTemplates === [],
+                'unavailable' => $unavailableTemplates,
+            ],
             'database' => $operational,
             'media' => $media,
             'readiness' => [

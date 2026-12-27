@@ -1,5 +1,21 @@
 # Biblioteca de medios de WebAdmin
 
+## Incidencia pendiente de reproducir en el codificador AVIF · 27 de diciembre de 2026
+
+En un hosting con ImageMagick 6.9.11-60, el diagnóstico de codificación y
+lectura falla aunque se sirven variantes ya creadas. En una imagen de
+40 × 40, Fileinfo indica `image/avif` e Imagick devuelve `HEIC` al reabrir
+el bloque. Esto no identifica por sí solo el códec del elemento principal.
+
+Antes de cambiar la validación, repetir con 16 × 16 y 40 × 40 en CLI y web,
+en memoria y disco, con lectura completa y sondeo. Contrastar el contenedor
+y el códec AV1 con un lector independiente. Probar imágenes JPEG, PNG,
+WebP y AVIF admitidas por el esquema, incluyendo subida autenticada,
+generación y lectura HTTP. Rechazar HEVC real, datos truncados, códec
+incierto, marcas incompatibles y secuencias. Mantener el rechazo actual
+hasta demostrar esas condiciones. La corrección de `open_basedir` trata
+el acceso al sistema de archivos y no certifica el codificador.
+
 > Estado (2026-08-17, CORE versionado): biblioteca, vinculación con el editor
 > estructurado Blog y retirada recuperable mediante cuarentena disponibles
 > desde `v1.13.0`; inicialización segura del storage desde `v1.14.0`.

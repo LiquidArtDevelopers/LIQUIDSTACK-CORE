@@ -30,8 +30,22 @@ final class WebAdminResourceTemplateRenderer
         );
     }
 
-    /** @param array<string, string> $values */
-    public function render(string $template, array $values): string
+    /** @return list<string> Canonical filenames only, never local paths. */
+    public function unavailableTemplates(): array
+    {
+        $missing = [];
+        foreach (self::ALLOWED_TEMPLATES as $template) {
+            try {
+                $this->load($template);
+            } catch (RuntimeException) {
+                $missing[] = $template;
+            }
+        }
+
+        return $missing;
+    }
+
+    private function load(string $template): string
     {
         if (!in_array($template, self::ALLOWED_TEMPLATES, true)) {
             throw new RuntimeException('Unsupported WebAdmin resource template.');
@@ -42,10 +56,17 @@ final class WebAdminResourceTemplateRenderer
             throw new RuntimeException('WebAdmin resource template unavailable.');
         }
         $source = file_get_contents($path);
-        if (!is_string($source)) {
+        if (!is_string($source) || trim($source) === '') {
             throw new RuntimeException('WebAdmin resource template unavailable.');
         }
 
+        return $source;
+    }
+
+    /** @param array<string, string> $values */
+    public function render(string $template, array $values): string
+    {
+        $source = $this->load($template);
         preg_match_all('/\{[A-Za-z][A-Za-z0-9-]*\}/', $source, $matches);
         $placeholders = array_values(array_unique($matches[0] ?? []));
         foreach ($placeholders as $placeholder) {

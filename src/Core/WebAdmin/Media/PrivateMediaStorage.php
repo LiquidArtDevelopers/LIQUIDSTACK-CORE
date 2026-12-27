@@ -1125,7 +1125,8 @@ final class PrivateMediaStorage implements MediaStorageInterface
 
     private function ensureDirectory(string $path): void
     {
-        $this->assertNoLinks(dirname($path));
+        // The directory itself may be the outermost allowed open_basedir.
+        $this->assertNoLinks($path);
         if (!is_dir($path)) {
             @mkdir($path, 0700, true);
             clearstatcache(true, $path);
@@ -1144,16 +1145,41 @@ final class PrivateMediaStorage implements MediaStorageInterface
     private function assertNoLinks(string $path): void
     {
         $path = $this->normalizeAbsolutePath($path);
+        $restriction = (string)ini_get('open_basedir');
+        $boundary = $restriction === '' ? null : MediaStorageOpenBasedir::boundary(
+            $path,
+            $restriction,
+            getcwd() ?: '',
+            DIRECTORY_SEPARATOR === '\\'
+        );
+        $ancestors = [];
         $cursor = $path;
-        while (!file_exists($cursor) && !is_link($cursor)) {
+        while (true) {
+            $ancestors[] = $cursor;
+            if ($boundary !== null && $this->normalizedForComparison($cursor) === $boundary) {
+                break;
+            }
             $parent = dirname($cursor);
             if ($parent === $cursor) {
+                if ($boundary !== null) {
+                    throw new MediaException('webadmin.media.storage_root_invalid');
+                }
                 break;
             }
             $cursor = $parent;
         }
-        while (true) {
+        // Check the boundary as well. Inspect parents before children so a
+        // linked ancestor is rejected before probing through it.
+        while (($cursor = array_pop($ancestors)) !== null) {
             clearstatcache(true, $cursor);
+            if ($boundary !== null) {
+                // PHP cannot create a missing open_basedir itself when its
+                // parent is inaccessible. Never substitute the resolved path.
+                if (realpath($cursor) === false) {
+                    throw new MediaException('webadmin.media.storage_root_invalid');
+                }
+                $boundary = null;
+            }
             if (is_link($cursor)) {
                 throw new MediaException('webadmin.media.storage_symlink_rejected');
             }
@@ -1174,11 +1200,6 @@ final class PrivateMediaStorage implements MediaStorageInterface
                     );
                 }
             }
-            $parent = dirname($cursor);
-            if ($parent === $cursor) {
-                break;
-            }
-            $cursor = $parent;
         }
     }
 
