@@ -141,6 +141,14 @@ final class AccountsAdminHttpTest extends TestCase
         self::assertSame(303, $first->status());
         $id = $this->accounts->credentialByEmail($input['email'])['id'];
         self::assertSame('/admin/accounts/user?id=' . $id . '&invited=1', $first->headers()['Location']);
+        $receipt = $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $id, 'invited' => '1']));
+        self::assertSame(200, $receipt->status());
+        self::assertStringContainsString('Invitación enviada', $receipt->body());
+        self::assertStringContainsString('/admin/accounts#accounts-invite', $receipt->body());
+        self::assertStringContainsString('/admin/accounts#accounts-list', $receipt->body());
+        self::assertStringContainsString('Gestionar esta cuenta', $receipt->body());
+        self::assertStringNotContainsString('data-accounts-admin-form', $receipt->body());
+        self::assertStringNotContainsString('name="admin_alias"', $receipt->body());
         self::assertSame(['portal'], $this->accounts->permissions($id));
         $detail = fn() => $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $id]))->body();
         self::assertStringContainsString('Reenviar invitación', $detail());
@@ -182,6 +190,11 @@ final class AccountsAdminHttpTest extends TestCase
         $form = $index();
         self::assertStringContainsString('Solo por invitación', $form);
         self::assertStringContainsString('name="admin_alias" maxlength="120"', $form);
+        self::assertStringContainsString('id="accounts-invite"', $form);
+        self::assertStringContainsString('href="/admin/accounts" aria-current="page"', $form);
+        self::assertStringNotContainsString('href="/admin/accounts/roles" aria-current="page"', $form);
+        $rolesPage = $this->controller->handle('roles', $this->request('GET', '/admin/accounts/roles'))->body();
+        self::assertStringContainsString('href="/admin/accounts/roles" aria-current="page"', $rolesPage);
         self::assertStringContainsString('Evita nombres de menores', $form);
         self::assertSame(422, $this->post('invite', ['admin_alias' => '<b>test</b>'] + $input)->status());
         self::assertCount(0, $mail->messages);
@@ -189,6 +202,7 @@ final class AccountsAdminHttpTest extends TestCase
         $id = $this->accounts->credentialByEmail($input['email'])['id'];
         $detail = fn() => $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $id]))->body();
         self::assertStringContainsString('Grupo A &amp; B', $index('grupo'));
+        self::assertStringContainsString('<details class="accountsAdmin-aliasEdit"', $detail());
         self::assertStringContainsString('Pendiente de aceptación', $detail());
         self::assertStringContainsString('Sin acceso registrado', $detail());
         self::assertStringContainsString('action="/admin/accounts/users/alias"', $detail());

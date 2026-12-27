@@ -25,6 +25,8 @@ final class WebAdminPageDocumentRenderer
     ): string
     {
         $assets ??= new WebAdminPageAssets();
+        // Version only the feature's assets. The strict same-origin path validation stays unchanged.
+        $revision = $assets->revision === null ? '' : '?v=' . $assets->revision;
         $stylesheets = '<link rel="stylesheet" href="'
             . self::STYLESHEET_PATH . '">';
         foreach ($assets->stylesheets() as $stylesheet) {
@@ -32,7 +34,7 @@ final class WebAdminPageDocumentRenderer
                 continue;
             }
             $stylesheets .= '<link rel="stylesheet" href="'
-                . $stylesheet . '">';
+                . $stylesheet . $revision . '">';
         }
         $scripts = '<script src="' . self::SCRIPT_PATH
             . '" defer></script>';
@@ -40,7 +42,7 @@ final class WebAdminPageDocumentRenderer
             if ($script === self::SCRIPT_PATH) {
                 continue;
             }
-            $scripts .= '<script src="' . $script . '" defer></script>';
+            $scripts .= '<script src="' . $script . $revision . '" defer></script>';
         }
 
         return '<!doctype html><html lang="es"><head><meta charset="utf-8">'

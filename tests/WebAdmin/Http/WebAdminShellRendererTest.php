@@ -10,6 +10,19 @@ use PHPUnit\Framework\TestCase;
 
 final class WebAdminShellRendererTest extends TestCase
 {
+    public function testFeatureAssetsCanBeRevisedWithoutAllowingUnvalidatedQueryStrings(): void
+    {
+        $assets = new WebAdminPageAssets(
+            ['/assets/modules/accounts/accounts-admin.css'], ['/assets/modules/accounts/accounts-admin.js'], revision: 2
+        );
+        $html = (new \App\Core\WebAdmin\Http\WebAdminPageDocumentRenderer())->render('Usuarios', '', $assets);
+        self::assertStringContainsString('accounts-admin.css?v=2"', $html);
+        self::assertStringContainsString('accounts-admin.js?v=2"', $html);
+        self::assertStringNotContainsString('webadmin.css?v=', $html);
+        $this->expectException(InvalidArgumentException::class);
+        new WebAdminPageAssets(['/assets/modules/accounts/accounts-admin.css?v=2']);
+    }
+
     public function testAuthenticatedShellComposesNavigationInspectorAndAssets(): void
     {
         $context = new WebAdminShellContext(

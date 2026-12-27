@@ -28,6 +28,13 @@ final class WebAdminAccountsAccess implements AccountsAdminAccess
     }
     public function shell(AccountsAdminActor $actor, string $activePath): WebAdminShellContext
     {
-        return (new WebAdminShellContextFactory($this->config->basePath(), $this->authorization, $this->navigation))->create($actor->sessionToken(), $actor->csrfToken(), $activePath, assets: new WebAdminPageAssets(['/assets/modules/accounts/accounts-admin.css'], ['/assets/modules/accounts/accounts-admin.js']));
+        return (new WebAdminShellContextFactory($this->config->basePath(), $this->authorization, $this->navigation))->create(
+            $actor->sessionToken(), $actor->csrfToken(), $activePath,
+            assets: new WebAdminPageAssets(
+                ['/assets/modules/accounts/accounts-admin.css'],
+                ['/assets/modules/accounts/accounts-admin.js'],
+                revision: 2
+            )
+        );
     }
 }

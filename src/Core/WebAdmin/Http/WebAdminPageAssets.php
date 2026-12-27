@@ -26,7 +26,7 @@ final class WebAdminPageAssets
      * @param list<string> $stylesheets
      * @param list<string> $scripts
      */
-    public function __construct(array $stylesheets = [], array $scripts = [])
+    public function __construct(array $stylesheets = [], array $scripts = [], public readonly ?int $revision = null)
     {
         $this->stylesheets = $this->normalize(
             $stylesheets,

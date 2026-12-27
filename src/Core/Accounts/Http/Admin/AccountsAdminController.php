@@ -98,8 +98,13 @@ final class AccountsAdminController
                 return $this->html(200, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), $page->page(), $page->perPage(), $search, $status));
             }
             if ($operation === 'user') {
+                if ($request->query('invited') === '1' && $this->runtime->invitationLocales() !== []) {
+                    $account = $this->runtime->roles->account((string)$request->query('id'));
+                    if ($account !== null && $account['status'] === 'pending') {
+                        return $this->html(200, $this->renderer->invited($this->runtime, $actor, $account));
+                    }
+                }
                 $message = match (true) {
-                    $request->query('invited') === '1' && $this->runtime->invitationLocales() !== [] => 'Invitación enviada. El enlace anterior, si lo había, ya no es válido.',
                     $request->query('alias_saved') === '1' && $this->runtime->tracksActivation() => 'Alias interno guardado.',
                     $request->query('saved') === '1' => 'Cambios guardados. Las sesiones de la cuenta se han actualizado.',
                     default => '',

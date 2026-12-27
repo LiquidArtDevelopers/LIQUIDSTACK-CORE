@@ -65,6 +65,13 @@
       if (result.ok === true && typeof result.redirect_url === 'string') {
         const target = new URL(result.redirect_url, location.href);
         if (target.origin !== location.origin || !result.redirect_url.startsWith('/') || result.redirect_url.startsWith('//')) throw new Error('Invalid redirect');
+        // Never restore a previous recipient when returning from the receipt.
+        if (form.querySelector('#accounts-invite')) {
+          form.reset();
+          form.elements.namedItem('email').value = '';
+          const alias = form.elements.namedItem('admin_alias');
+          if (alias) alias.value = '';
+        }
         location.assign(target.href);
         return;
       }

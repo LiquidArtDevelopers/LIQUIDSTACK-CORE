@@ -3,12 +3,14 @@
     "algorithm": "sha256-eol-lf-v1",
     "files": {
         "modules/accounts/published/admin/accounts-admin.css": [
+            "sha256:527f035538c93a90fb42707c75ba418710b7c05ffea41acfec6790620e7d49d6",
             "sha256:e4ef6819e16be369bb5a84d55f14893328e85d90b7e4e3c13b722af679ff7651",
             "sha256:f10adbf7bd16ba745a419c0a9bbedda84f75f81c0bdfe54d3856a16d92537d66"
         ],
         "modules/accounts/published/admin/accounts-admin.js": [
             "sha256:58f673561ecb4d5422de5bab6c2b440e884674218a00258f7c121ce07f5f43a9",
             "sha256:5e5b0cccbf4540157c79be2d941a3edbad477857d64dda8ba58e1dbc7bebe623",
+            "sha256:6f591e7a1210b69310d3c8d6b94374ff7b5e23197955b6e9ec7ec7ba81ab7cba",
             "sha256:fba14615b79ba12491331a3b28463160fe37a28a456383ab8fdd496e57a9ec31"
         ],
         "modules/accounts/resources/project/App/app/_moduleAccountsLogin.php": [
