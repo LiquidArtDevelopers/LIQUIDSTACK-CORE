@@ -1,4 +1,22 @@
 {
+    "moduleH2Type01_11_h2_text": {
+        "text": "moduleInstagram01 · Galería de Instagram"
+    },
+    "moduleInstagram01_00_consent": {
+        "text": "Activa las cookies de redes sociales y de marketing para ver las publicaciones de Instagram."
+    },
+    "moduleInstagram01_00_action": {
+        "text": "Configurar cookies"
+    },
+    "moduleInstagram01_00_a_title": {
+        "text": "Perfil de Instagram"
+    },
+    "moduleInstagram01_00_b_title": {
+        "text": "Segunda publicación"
+    },
+    "moduleInstagram01_00_c_title": {
+        "text": "Tercera publicación"
+    },
 
     "example": {
         "alt": "",

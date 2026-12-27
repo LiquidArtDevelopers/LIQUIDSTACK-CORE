@@ -61,5 +61,15 @@ echo controller('artVideo02', 0, [
 ]);
 
 echo controller('moduleImgType01', 0);
+
+// moduleInstagram01 · 1–3 perfiles o publicaciones públicas vía items_data.
+// La galería funciona sin el módulo Social. Solo carga con ambos permisos.
+echo controller('moduleH2Type01', 11);
+echo controller('moduleInstagram01', 0, [
+    'items' => 1,
+    'items_data' => [
+        ['permalink' => 'https://www.instagram.com/instagram/'],
+    ],
+]);
 ?>
 </section>

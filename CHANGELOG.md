@@ -4,6 +4,19 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Añadido
+
+- WebAdmin incorpora «Redes sociales» con activación por proyecto. Permite
+  ordenar enlaces públicos de Instagram sin credenciales y, con autorización
+  de una cuenta profesional, sincronizar novedades o combinarlas con enlaces
+  fijos. El almacenamiento privado es independiente de las migraciones SQL.
+- Nuevo `moduleInstagram01` y demo en Multimedia. La galería necesita la
+  decisión guardada de CookieLAD y los permisos de redes sociales y marketing.
+  `moduleVideo01` permite exigir ambos por instancia con
+  `consent_policy => social_and_marketing` y conserva su política predeterminada.
+  Consulta la [guía de adopción](docs/webadmin-social.md) antes de retirar una
+  variante de laboratorio.
+
 ## [1.43.0] - 2026-12-27
 
 ### Añadido

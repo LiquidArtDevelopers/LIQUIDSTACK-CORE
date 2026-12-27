@@ -1,4 +1,22 @@
 {
+    "moduleH2Type01_11_h2_text": {
+        "text": "moduleInstagram01 · Instagrameko galeria"
+    },
+    "moduleInstagram01_00_consent": {
+        "text": "Instagrameko argitalpenak ikusteko, aktibatu sare sozialetako eta marketineko cookieak."
+    },
+    "moduleInstagram01_00_action": {
+        "text": "Cookieak konfiguratu"
+    },
+    "moduleInstagram01_00_a_title": {
+        "text": "Instagrameko profila"
+    },
+    "moduleInstagram01_00_b_title": {
+        "text": "Bigarren argitalpena"
+    },
+    "moduleInstagram01_00_c_title": {
+        "text": "Hirugarren argitalpena"
+    },
 
     "example": {
         "alt": "",

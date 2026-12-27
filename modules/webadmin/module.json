@@ -17,7 +17,8 @@
             "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarRouteProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarPublicRouteProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminFormsRouteProvider",
-            "App\\Core\\Modules\\WebAdmin\\WebAdminRatesProvider"
+            "App\\Core\\Modules\\WebAdmin\\WebAdminRatesProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminSocialProvider"
         ],
         "middleware": [],
         "services": [
@@ -27,7 +28,8 @@
             "App\\Core\\Modules\\WebAdmin\\WebAdminMediaNavigationProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarNavigationProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminFormsNavigationProvider",
-            "App\\Core\\Modules\\WebAdmin\\WebAdminRatesProvider"
+            "App\\Core\\Modules\\WebAdmin\\WebAdminRatesProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminSocialProvider"
         ],
         "capabilities": [],
         "migrations": [

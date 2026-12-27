@@ -1,0 +1,61 @@
+@use '../config' as c;
+
+.moduleInstagram01 {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0;
+  gap: 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  place-items: start center;
+  list-style: none;
+  margin: 0;
+  &[hidden], &-consent[hidden], &-consent [hidden] { display: none; }
+  &-consent {
+    width: 100%;
+    box-sizing: border-box;
+    padding: clamp(1.25rem, 4vw, 3rem) c.$padMin;
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    text-align: center;
+    button {
+      padding: .8rem 1.2rem;
+      border: 1px solid currentColor;
+      border-radius: .5rem;
+      color: c.$color02;
+      background: c.$color00;
+      cursor: pointer;
+    }
+  }
+  &-slide {
+    min-width: 0;
+    width: min(100%, 25rem);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  &-window {
+    width: 100%;
+    container-type: inline-size;
+    iframe {
+      display: block;
+      width: 100%;
+      height: 33rem;
+      height: calc(100cqw + 11rem);
+      border: 0;
+    }
+  }
+  &-slide--profile iframe { height: calc(67cqw + 12.5rem); }
+  &-link {
+    display: inline-flex;
+    gap: .45em;
+    align-items: center;
+    min-height: 44px;
+    margin-top: auto;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  &-link:focus-visible, &-consent button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+}

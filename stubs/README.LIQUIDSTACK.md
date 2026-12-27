@@ -344,6 +344,37 @@ composer liquidstack:migrate --apply --yes --format=json `
 composer liquidstack:migrate --dry-run --format=json
 ```
 
+## Instagram en WebAdmin
+
+Con WebAdmin activo puedes habilitar «Redes sociales» bajo el prefijo del
+panel, por defecto `/admin/social`. El proyecto crea `App/config/modules/social.php`.
+
+```php
+<?php
+return [
+    'enabled' => true,
+    'instagram' => [
+        'username' => 'perfil_del_centro',
+        'profile' => true,
+        'mode' => 'manual',
+        'posts' => [],
+    ],
+];
+```
+
+Sustituye el usuario por el identificador real en minúsculas, sin arroba.
+Para una cuenta pública personal basta el modo manual. Activa el perfil para
+reservar un marco y pega hasta dos enlaces de publicaciones. Al desactivarlo
+caben tres enlaces. Comprueba con la persona responsable que puedan insertarse
+y mostrarse en la web. El panel no descarga contenido para validar enlaces.
+
+El estado privado vive en `storage/webadmin/social`. Si cada despliegue crea
+una carpeta de versión, fija `LIQUIDSTACK_SOCIAL_STORAGE` a una ruta absoluta
+privada y persistente por proyecto. Inclúyela en las copias de seguridad.
+La galería pública se integra en la vista mediante `moduleInstagram01`. El panel
+por sí solo no inserta bloques en la web. Consulta la [guía del proveedor](vendor/liquidstack/core/docs/webadmin-social.md)
+para configurar la vista, el consentimiento y la sincronización opcional de cuentas profesionales.
+
 ## Primera activación de WebAdmin
 
 Con las migraciones a cero, inicializa Media una sola vez:
