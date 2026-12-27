@@ -269,6 +269,67 @@ final class AccountsAdminHttpTest extends TestCase
         $version = $this->roles->accountRoles($this->id)->authVersion();
         $resumed = $this->post('resume', ['id' => $this->id, 'version' => (string)$version]); self::assertSame(303, $resumed->status()); self::assertSame('pending', $this->roles->account($this->id)['status']);
     }
+    private function deletionPayload(): array
+    {
+        return [
+            'id' => $this->id,
+            'version' => (string) $this->roles->accountRoles($this->id)->authVersion(),
+            'confirm_email' => 'member@example.invalid',
+            'confirm' => 'delete',
+        ];
+    }
+
+    public function testDeleteAccountRequiresSuspensionAndBothOperatorCapabilities(): void
+    {
+        $detail = fn() => $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $this->id]));
+        self::assertStringNotContainsString('/users/delete', $detail()->body());
+        self::assertSame(409, $this->post('deleteAccount', $this->deletionPayload())->status());
+        self::assertSame(303, $this->post('suspend', ['id' => $this->id, 'version' => '1'])->status());
+        $form = $this->deletionPayload();
+        $html = $detail()->body();
+        self::assertStringContainsString('action="/admin/accounts/users/delete"', $html);
+        self::assertStringContainsString('Eliminar cuenta definitivamente', $html);
+        self::assertMatchesRegularExpression('/<input [^>]*name="confirm_email"[^>]*>/', $html);
+        self::assertDoesNotMatchRegularExpression('/<input [^>]*name="confirm_email"[^>]*value="[^"]+"/', $html);
+        foreach (['manage', 'suspend'] as $permission) {
+            $this->access->{$permission} = false;
+            self::assertStringNotContainsString('/users/delete', $detail()->body());
+            self::assertSame(403, $this->post('deleteAccount', $form, true)->status());
+            $this->access->{$permission} = true;
+        }
+        self::assertSame(403, $this->controller->handle('deleteAccount', $this->request('POST', '/admin/accounts/users/delete', ['csrf' => str_repeat('f', 43)] + $form))->status());
+        $this->access->mutationAllowed = false;
+        self::assertSame(403, $this->post('deleteAccount', $form, true)->status());
+        self::assertSame('suspended', $this->roles->account($this->id)['status']);
+    }
+
+    public function testErasureChecksExplicitConfirmationAndRedirectsWithoutPersonalData(): void
+    {
+        self::assertSame(303, $this->post('suspend', ['id' => $this->id, 'version' => '1'])->status());
+        $form = $this->deletionPayload();
+        self::assertSame(422, $this->post('deleteAccount', array_diff_key($form, ['confirm' => '']))->status());
+        self::assertSame(422, $this->post('deleteAccount', ['confirm_email' => 'another@example.invalid'] + $form, true)->status());
+        self::assertSame(409, $this->post('deleteAccount', ['version' => '1'] + $form)->status());
+        self::assertSame('suspended', $this->roles->account($this->id)['status']);
+        $result = $this->post('deleteAccount', $form);
+        self::assertSame(303, $result->status());
+        self::assertSame('/admin/accounts?deleted=1', $result->headers()['Location']);
+        self::assertNull($this->roles->account($this->id));
+        $index = $this->controller->handle('index', $this->request('GET', '/admin/accounts', query: ['deleted' => '1']));
+        self::assertStringContainsString('Cuenta web eliminada.', $index->body());
+        self::assertStringNotContainsString($form['confirm_email'], $index->body());
+        self::assertSame(404, $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $this->id]))->status());
+    }
+
+    public function testAsynchronousDeleteUsesTheSameGateAndRedirect(): void
+    {
+        self::assertSame(303, $this->post('suspend', ['id' => $this->id, 'version' => '1'])->status());
+        $result = $this->post('deleteAccount', $this->deletionPayload(), true);
+        self::assertSame(200, $result->status());
+        self::assertSame(['ok' => true, 'redirect_url' => '/admin/accounts?deleted=1'], json_decode($result->body(), true, flags: JSON_THROW_ON_ERROR));
+        self::assertNull($this->roles->account($this->id));
+    }
+
     public function testRoleInUseCannotBeDeletedAndSsrConflictRetainsSubmittedLabelAndRevision(): void
     {
         $this->role(); $this->roles->assignRoles($this->id, ['socio'], 1);

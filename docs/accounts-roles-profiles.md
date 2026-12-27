@@ -26,14 +26,16 @@ Puertos de mutación:
 - setDirectPermissions(id, permissions, expectedAuthVersion).
 - suspendAccount(id, expectedAuthVersion).
 - resumeAccount(id, expectedAuthVersion): activa una contraseña local
-  existente; sin contraseña deja pendiente la identidad hasta su prueba.
+  existente. Sin contraseña deja pendiente la identidad hasta su prueba.
+- `deleteAccount(id, expectedAuthVersion, email, guard)` elimina una
+  cuenta suspendida tras verificar la versión y la dirección de correo.
 
-Cada mutación admite al final un callback guard opcional y confiable.
-El adaptador HTTP administrativo debe revalidar dentro de ese callback
+La eliminación exige una función de autorización (`guard`). Es opcional en
+las demás mutaciones. El adaptador HTTP debe revalidar dentro de esa función
 la sesión, CSRF y capacidades del operador, lanzando una excepción si
 se deniega. El callback se ejecuta al principio de la misma transacción
-PDO; no autoriza por sí solo a quien invoque el puerto. Los comandos
-internos autorizados pueden usar estos puertos sin adaptador HTTP.
+PDO. Los comandos internos autorizados pueden usar estos puertos sin
+adaptador HTTP.
 
 Las revisiones evitan sobreescrituras por formularios obsoletos. Cambiar
 permisos de un rol invalida sesiones y acciones de todas sus cuentas;
@@ -55,6 +57,34 @@ proyecto debe declarar ambos explícitamente cuando corresponda. Una
 identidad verificada no obtiene acceso por omisión. Si se declaran roles,
 la incorporación copia la asignación dentro de la transacción de alta;
 un esquema ausente o un rol desconocido hace fallar toda el alta.
+
+## Eliminación definitiva de una cuenta web
+
+En **Usuarios web**, abre la ficha de la cuenta. **Suspender cuenta** cierra
+las sesiones e invalida las invitaciones pendientes. Permite reactivar la
+cuenta más adelante. Si la baja es definitiva, abre **Eliminar cuenta**,
+escribe la dirección de la ficha y marca la confirmación. El borrado no se
+puede deshacer. Nunca hace falta eliminar un rol compartido para dar de baja
+a una persona.
+
+El operador necesita las capacidades `webadmin.users.capabilities.manage`
+y `webadmin.users.suspend`. La ruta relativa `POST /users/delete` del
+panel de Accounts comprueba el origen y CSRF. La transacción vuelve a
+validar al operador, el estado suspendido, la versión y el correo canónico.
+Si el estado ha cambiado, recarga la ficha y comprueba la cuenta.
+
+Se eliminan las credenciales de la web, los vínculos con identidades externas,
+el perfil, el alias, las aceptaciones, las sesiones, los enlaces de activación
+y recuperación, los permisos directos y las asignaciones de roles. Los roles
+compartidos, otras cuentas, los usuarios de WebAdmin y los límites de
+intentos se conservan. El borrado solo abarca datos de Accounts. Los correos
+ya enviados, los registros del proveedor y las copias de seguridad quedan
+fuera de su alcance.
+
+Si un módulo adicional referencia estas tablas mediante claves foráneas,
+se cancela la eliminación para evitar que se borren otros datos en cascada.
+Revisa las dependencias con el responsable de ese módulo. Una invitación
+posterior a la misma dirección crea una identidad nueva.
 
 ## Invitaciones manuales
 

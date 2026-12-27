@@ -5,7 +5,7 @@ use App\Core\WebAdmin\Http\WebAdminShellRenderer;
 final class AccountsAdminHtmlRenderer
 {
     public function __construct(private readonly WebAdminShellRenderer $shell = new WebAdminShellRenderer()) {}
-    public function index(AccountsAdminRuntime $runtime, AccountsAdminActor $actor, array $items, int $total, int $page, int $perPage, string $search, string $status, array $input = [], string $message = ''): string
+    public function index(AccountsAdminRuntime $runtime, AccountsAdminActor $actor, array $items, int $total, int $page, int $perPage, string $search, string $status, array $input = [], string $message = '', bool $deleted = false): string
     {
         $base = $runtime->basePath();
         $track = $runtime->tracksActivation();
@@ -13,6 +13,7 @@ final class AccountsAdminHtmlRenderer
         $invite = $this->invitation($runtime, $actor, $input, message: $message);
         $filtered = $search !== '' || $status !== '';
         $html = $this->heading($base, 'Usuarios web')
+            . ($deleted ? $this->feedback('Cuenta web eliminada.', true) : '')
             . '<div class="accountsAdmin-layout' . ($invite === '' ? ' accountsAdmin-layout--single' : '') . '">'
             . $invite . '<section class="accountsAdmin-directory" aria-labelledby="accounts-list">'
             . '<div class="accountsAdmin-bar"><h2 id="accounts-list" tabindex="-1">Cuentas</h2>'
@@ -108,12 +109,25 @@ final class AccountsAdminHtmlRenderer
         $html .= '<form class="accountsAdmin-form" data-accounts-admin-form action="' . $this->e($base . '/users/permissions') . '" method="post">' . $this->identity($actor, $id, $version) . '<fieldset><legend class="webadminShell-visuallyHidden">Accesos individuales</legend><p>Se añaden a los roles. Usa esta opción para excepciones de una cuenta concreta.</p>' . $this->permissionChecklist($runtime->catalog, $direct) . '</fieldset><button class="webadminAction" type="submit">Guardar accesos individuales</button>' . $this->formFeedback() . '</form>';
         $html .= '</details>';
         if ($canSuspend) {
-            $html .= '<details class="accountsAdmin-fold accountsAdmin-risk"><summary>' . ($account['status'] === 'suspended' ? 'Reactivar cuenta' : 'Suspender cuenta') . '</summary>';
             $suspended = $account['status'] === 'suspended';
+            $html .= '<details class="accountsAdmin-fold' . ($suspended ? '' : ' accountsAdmin-risk') . '"><summary>'
+                . ($suspended ? 'Reactivar cuenta' : 'Suspender cuenta') . '</summary>';
             if ($account['status'] === 'pending' && $runtime->invitationLocales() !== []) {
                 $html .= '<p>Al suspender esta cuenta también se anulará la invitación pendiente.</p>';
             }
             $html .= '<section><p>' . ($suspended ? 'La cuenta recuperará su estado de acceso. Si no tiene credencial local, seguirá pendiente de activación.' : 'La suspensión impide el acceso y cierra las sesiones de esta cuenta. Sus roles se conservan.') . '</p><form class="accountsAdmin-form" data-accounts-admin-form action="' . $this->e($base . ($suspended ? '/users/resume' : '/users/suspend')) . '" method="post">' . $this->identity($actor, $id, $version) . '<button class="webadminAction ' . ($suspended ? 'webadminAction--primary' : 'webadminAction--danger') . '" type="submit">' . ($suspended ? 'Reactivar cuenta' : 'Suspender cuenta') . '</button>' . $this->formFeedback() . '</form></section></details>';
+            if ($suspended) {
+                $html .= '<details class="accountsAdmin-fold accountsAdmin-risk"' . (isset($input['confirm_email']) ? ' open' : '') . '>'
+                    . '<summary>Eliminar cuenta</summary>'
+                    . '<form class="accountsAdmin-form" data-accounts-admin-form method="post" autocomplete="off" action="' . $this->e($base . '/users/delete') . '">'
+                    . $this->identity($actor, $id, $version)
+                    . '<p id="accounts-delete-warning"><strong>Esta acción no se puede deshacer.</strong> Se borrarán la cuenta, sus datos y su historial de acceso. Perderá todos sus roles y permisos. Las demás cuentas conservarán los suyos.</p>'
+                    . '<label><span>Para confirmar, escribe <strong>' . $this->e($account['email']) . '</strong></span>'
+                    . '<input type="text" name="confirm_email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" aria-describedby="accounts-delete-warning" required></label>'
+                    . '<label class="accountsAdmin-check"><input type="checkbox" name="confirm" value="delete" autocomplete="off" required><span>Confirmo que quiero eliminar esta cuenta y su historial.</span></label>'
+                    . '<button class="webadminAction webadminAction--danger" type="submit">Eliminar cuenta definitivamente</button>'
+                    . $this->formFeedback() . '</form></details>';
+            }
         }
         return $this->document($runtime, $actor, 'Gestionar cuenta web', $html . '</div>');
     }

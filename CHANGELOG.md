@@ -4,6 +4,23 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.47.0] - 2026-12-28
+
+### Añadido
+
+- WebAdmin permite eliminar definitivamente una cuenta web suspendida.
+  La confirmación exige escribir el correo y marcar una casilla. Se eliminan
+  los datos de esa cuenta y sus asignaciones. Los roles compartidos y las
+  demás cuentas se conservan.
+
+### Actualización
+
+- Actualiza `liquidstack/core` por Composer. Accounts usa las claves foráneas
+  existentes. No se requieren migraciones ni recursos nuevos. Revisa quién
+  dispone a la vez de `webadmin.users.capabilities.manage` y
+  `webadmin.users.suspend` antes de activar la nueva versión. Consulta
+  [el alcance del borrado](docs/accounts-roles-profiles.md#eliminación-definitiva-de-una-cuenta-web).
+
 ## [1.46.0] - 2026-12-27
 
 ### Añadido

@@ -178,4 +178,56 @@ final class AccountsRoleRepository
             return $this->state($id);
         },$guard);
     }
+
+    public function deleteAccount(string $id, int $version, string $email, callable $guard): void
+    {
+        $this->transactions->run(function () use ($id, $version, $email): void {
+            $table = $this->t('accounts');
+            $row = $this->q(
+                "SELECT status, auth_version, email_canonical FROM $table WHERE id=?" . $this->lock(),
+                [$id]
+            )->fetch(PDO::FETCH_ASSOC);
+            if (!$row || $row['status'] !== 'suspended' || (int) $row['auth_version'] !== $version
+                || $row['email_canonical'] !== $email) {
+                throw new RoleConflict();
+            }
+            $this->requireOwnedAccountCascade();
+            $deleted = $this->q(
+                "DELETE FROM $table WHERE id=? AND auth_version=? AND status='suspended' AND email_canonical=?",
+                [$id, $version, $email]
+            );
+            if ($deleted->rowCount() !== 1) {
+                throw new RoleConflict();
+            }
+        }, $guard);
+    }
+
+    /** Refuse to orphan account data or cascade into a consumer's tables. */
+    private function requireOwnedAccountCascade(): void
+    {
+        $prefix = $this->tables->prefix();
+        // Check the live connection, including FK enforcement and each child's ON DELETE rule.
+        if (!(new RoleSchemaInspector())->isReady($this->pdo, $prefix)) {
+            throw new AccountsStorageException();
+        }
+        $children = ['credentials', 'external_links', 'permissions', 'action_tokens', 'sessions', 'account_roles', 'profiles'];
+        if ((new AccountsActivation($this->pdo, $this->tables))->available()) {
+            $children[] = 'activation';
+        }
+        $expected = array_map(static fn(string $name): string => $prefix . $name, $children);
+        $targets = [$prefix . 'accounts', ...$expected];
+        $in = '(' . implode(',', array_fill(0, count($targets), '?')) . ')';
+        // Include references to dependent rows too, e.g. a project FK targeting profiles.
+        $sql = $this->tables->driver() === 'sqlite'
+            ? "SELECT m.name FROM sqlite_master m JOIN pragma_foreign_key_list(m.name, 'main') f "
+                . "WHERE m.type='table' AND lower(f.\"table\") IN $in"
+            : 'SELECT CASE WHEN TABLE_SCHEMA=DATABASE() THEN TABLE_NAME END FROM information_schema.KEY_COLUMN_USAGE '
+                . "WHERE REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME IN $in";
+        $incoming = $this->q($sql, $targets)->fetchAll(PDO::FETCH_COLUMN);
+        sort($incoming);
+        sort($expected);
+        if ($incoming !== $expected) {
+            throw new AccountsStorageException();
+        }
+    }
 }

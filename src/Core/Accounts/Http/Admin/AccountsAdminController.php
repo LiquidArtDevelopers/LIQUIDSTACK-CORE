@@ -30,7 +30,7 @@ final class AccountsAdminController
         if ($request->method() === 'GET') return $this->read($operation, $request, $actor);
         $input = $request->formParams();
         if (!ConstantTime::equals($actor->csrfToken(), (string)$request->form('csrf', ''))) return $this->failure($operation, $request, $actor, 403, 'El formulario ha caducado. Revisa los datos y vuelve a enviarlo.', $input);
-        $capabilities = in_array($operation, ['suspend', 'resume'], true) ? [AccountsAdminAccess::MANAGE, AccountsAdminAccess::SUSPEND] : [AccountsAdminAccess::MANAGE];
+        $capabilities = in_array($operation, ['suspend', 'resume', 'deleteAccount'], true) ? [AccountsAdminAccess::MANAGE, AccountsAdminAccess::SUSPEND] : [AccountsAdminAccess::MANAGE];
         if (array_filter($capabilities, fn(string $cap): bool => !$this->runtime->access->can($actor, $cap)) !== []) return $this->failure($operation, $request, $actor, 403, 'No tienes permiso para esta operación.', $input);
         $guard = fn() => $this->runtime->access->authorizeMutation($actor, $capabilities);
         try {
@@ -58,6 +58,21 @@ final class AccountsAdminController
                     $method = $operation === 'suspend' ? 'suspendAccount' : 'resumeAccount';
                     $this->runtime->roles->{$method}((string)$input['id'], (int)$input['version'], $guard);
                     $redirect = $this->userPath((string)$input['id'], true); break;
+                case 'deleteAccount':
+                    $email = AccountsService::canonicalEmail($input['confirm_email'] ?? '');
+                    if (($input['confirm'] ?? null) !== 'delete' || $email === null) {
+                        return $this->failure($operation, $request, $actor, 422, 'Escribe el correo de la cuenta y confirma la eliminación definitiva.', $input);
+                    }
+                    $account = $this->runtime->roles->account($input['id']);
+                    if ($account === null || $account['status'] !== 'suspended' || $account['auth_version'] !== (int)$input['version']) {
+                        throw new RoleConflict();
+                    }
+                    if ($email !== $account['email']) {
+                        return $this->failure($operation, $request, $actor, 422, 'El correo no coincide con el de la cuenta que quieres eliminar.', $input);
+                    }
+                    $this->runtime->roles->deleteAccount($input['id'], (int)$input['version'], $email, $guard);
+                    $redirect = $this->runtime->basePath() . '?deleted=1';
+                    break;
                 case 'saveRole':
                     $role = (int)$input['revision'] === 0
                         ? $this->runtime->roles->createRole((string)$input['code'], (string)($input['label'] ?? ''), $input['permissions'] ?? [], $guard)
@@ -82,6 +97,7 @@ final class AccountsAdminController
                 $error instanceof InvalidAdminAlias => [422, 'Revisa el alias interno. Admite hasta 120 caracteres en una línea, sin etiquetas HTML.'],
                 $error instanceof RateLimitExceeded => [429, 'Se han enviado demasiadas invitaciones a esta dirección. Vuelve a intentarlo más tarde.'],
                 $error instanceof MailDeliveryFailed => [503, 'El envío ha fallado. La cuenta sigue pendiente y el enlace no es válido. Puedes reenviar la invitación.'],
+                $operation === 'deleteAccount' && $error instanceof RoleConflict => [409, 'La cuenta ha cambiado o está en uso. Revisa su estado antes de continuar. Solo se puede eliminar una cuenta suspendida.'],
                 $error instanceof RoleConflict => [409, 'El registro ha cambiado o está en uso. Conserva tus cambios y carga la versión guardada antes de continuar.'],
                 $error instanceof InvalidRole => [422, 'Revisa el código, el nombre y los accesos seleccionados. Sólo se permiten los accesos declarados para esta web.'],
                 default => [503, 'No se ha podido completar la operación. No se han confirmado los cambios.'],
@@ -95,7 +111,7 @@ final class AccountsAdminController
             if ($operation === 'index') {
                 $search = (string)$request->query('q', ''); $status = (string)$request->query('status', '');
                 $page = $this->runtime->roles->listAccounts($search, $status, (int)$request->query('page', '1'), 30);
-                return $this->html(200, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), $page->page(), $page->perPage(), $search, $status));
+                return $this->html(200, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), $page->page(), $page->perPage(), $search, $status, deleted: $request->query('deleted') === '1'));
             }
             if ($operation === 'user') {
                 if ($request->query('invited') === '1' && $this->runtime->invitationLocales() !== []) {

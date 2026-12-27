@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts;
-use App\Core\Accounts\Domain\{AccountRole,AccountRoleState,AccountsPage,InvalidRole};
+use App\Core\Accounts\Domain\{AccountRole,AccountRoleState,AccountsPage,InvalidRole,RoleConflict};
 use App\Core\Accounts\Domain\AdminAlias;
 use App\Core\Accounts\Persistence\AccountsRoleRepository;
 use App\Core\Accounts\Support\{Clock,SystemClock};
@@ -63,4 +63,13 @@ final class AccountsRoleService
     }
     public function suspendAccount(string $id,int $expectedAuthVersion,?callable $guard=null):AccountRoleState{$this->version($expectedAuthVersion);return $this->repository->changeState($id,$expectedAuthVersion,true,$this->clock->now()->getTimestamp(),$guard);}
     public function resumeAccount(string $id,int $expectedAuthVersion,?callable $guard=null):AccountRoleState{$this->version($expectedAuthVersion);return $this->repository->changeState($id,$expectedAuthVersion,false,$this->clock->now()->getTimestamp(),$guard);}
+    public function deleteAccount(string $id, int $version, string $email, callable $guard): void
+    {
+        $this->version($version);
+        $canonical = AccountsService::canonicalEmail($email);
+        if ($canonical === null) {
+            throw new RoleConflict();
+        }
+        $this->repository->deleteAccount($id, $version, $canonical, $guard);
+    }
 }

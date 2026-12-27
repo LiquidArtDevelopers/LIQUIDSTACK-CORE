@@ -114,6 +114,176 @@ final class AccountsRolesAndProfilesTest extends TestCase
         self::assertSame(3,$this->roles->resumeAccount(self::ID,2)->authVersion());self::assertSame('active',$this->roles->account(self::ID)['status']);
         $this->user(self::OTHER,'pending@example.invalid',[],false);$this->roles->suspendAccount(self::OTHER,1);$this->roles->resumeAccount(self::OTHER,2);self::assertSame('pending',$this->roles->account(self::OTHER)['status']);
     }
+    public function testDeletionRemovesTheSuspendedIdentityAndItsHistoryButKeepsSharedGrants(): void
+    {
+        $this->roles->createRole('member', 'Member', ['portal']);
+        $this->user(direct: ['documents'], password: false, admission: new Admission('directory', '1', 'Matrix', [], ['member']));
+        $this->user(self::OTHER, 'other@example.invalid', ['communications'], false, new Admission('directory', '2', 'Other', [], ['member']));
+        $this->profiles->put(self::ID, 'project.member', ['reference' => 'A'], 0);
+        $this->profiles->put(self::OTHER, 'project.member', ['reference' => 'B'], 0);
+        $this->roles->setAdminAlias(self::ID, 'Old alias', 1);
+        $this->roles->setAdminAlias(self::OTHER, 'Kept alias', 1);
+        $hash = str_repeat('b', 64);
+        self::assertTrue($this->repo->issueReset(self::ID, $hash, self::NOW, self::NOW + 120));
+        $this->repo->completeReset($hash, $this->credentials->hash('ValidPassword!42'), self::NOW, 'v1', 'v1');
+        $session = $this->login();
+        $token = $this->token();
+        $guest = $this->service->beginSession('guest');
+        $version = $this->roles->suspendAccount(self::ID, 2)->authVersion();
+        self::assertSame('v1', $this->roles->account(self::ID)['accepted_version']);
+        $other = $this->roles->account(self::OTHER);
+        $tables = ['credentials', 'external_links', 'permissions', 'account_roles', 'profiles', 'activation', 'sessions', 'action_tokens'];
+        $count = function (string $table): int {
+            $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM ls_accounts_$table WHERE account_id=?");
+            $stmt->execute([self::ID]);
+            return (int) $stmt->fetchColumn();
+        };
+        foreach ($tables as $table) self::assertGreaterThan(0, $count($table), $table);
+
+        $this->roles->deleteAccount(self::ID, $version, ' MEMBER@EXAMPLE.INVALID ', static fn() => true);
+
+        self::assertNull($this->roles->account(self::ID));
+        foreach ($tables as $table) self::assertSame(0, $count($table), $table);
+        self::assertNull($this->service->sessionReadonly($session->token()));
+        self::assertFalse($this->service->resetTokenIsValid($token));
+        self::assertNotNull($this->service->preAuthenticationSession($guest->token()));
+        self::assertSame($other, $this->roles->account(self::OTHER));
+        self::assertSame(['reference' => 'B'], $this->profiles->get(self::OTHER, 'project.member')->data());
+        self::assertSame(self::OTHER, $this->repo->accountByExternalIdentity('directory', '2')['id']);
+        self::assertSame(['communications', 'portal'], $this->repo->permissions(self::OTHER));
+        self::assertSame(1, $this->roles->role('member')->usageCount());
+    }
+
+    public function testSuspendedInvitationCanBeDeletedAndReissuedWithoutInheritingAccess(): void
+    {
+        $allow = static fn() => true;
+        $email = 'invite@example.invalid';
+        $id = $this->service->invite($email, 'es', ['portal', 'documents'], $allow, 'Old alias');
+        $version = $this->roles->suspendAccount($id, 1)->authVersion();
+        $this->roles->deleteAccount($id, $version, $email, $allow);
+        self::assertSame(0, $this->roles->listAccounts('Old alias')->total());
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ls_accounts_action_tokens')->fetchColumn());
+
+        $newId = $this->service->invite($email, 'eu', ['portal'], $allow);
+        self::assertNotSame($id, $newId);
+        self::assertSame('pending', $this->roles->account($newId)['status']);
+        self::assertSame('', $this->roles->account($newId)['admin_alias']);
+        self::assertSame(['portal'], $this->repo->permissions($newId));
+        $this->expectException(RoleConflict::class);
+        $this->roles->deleteAccount($id, $version, $email, $allow);
+    }
+
+    public function testDeletionRequiresSuspensionCurrentVersionAndMatchingEmail(): void
+    {
+        $email = 'member@example.invalid';
+        $this->user();
+        $this->user(self::OTHER, 'other@example.invalid', password: false);
+        $reject = function (string $id, int $version, string $address): void {
+            $before = $this->roles->account($id);
+            try {
+                $this->roles->deleteAccount($id, $version, $address, static fn() => true);
+                self::fail('Deletion should have failed.');
+            } catch (RoleConflict) {
+                self::assertSame($before, $this->roles->account($id));
+            }
+        };
+        $reject(self::ID, 1, $email);
+        $reject(self::OTHER, 1, 'other@example.invalid');
+        $version = $this->roles->suspendAccount(self::ID, 1)->authVersion();
+        $reject(self::ID, 1, $email);
+        $reject(self::ID, $version, 'other@example.invalid');
+        $reject(self::ID, $version, '');
+        $this->roles->resumeAccount(self::ID, $version);
+        $reject(self::ID, $version, $email);
+    }
+
+    public function testDeletionRechecksOperatorInTransactionAndRollsBackOnDenial(): void
+    {
+        $this->user(direct: ['portal'], password: false);
+        $version = $this->roles->suspendAccount(self::ID, 1)->authVersion();
+        $email = 'member@example.invalid';
+        $called = 0;
+        try {
+            $this->roles->deleteAccount(self::ID, $version, $email, function () use (&$called): bool {
+                ++$called;
+                self::assertTrue($this->pdo->inTransaction());
+                $this->pdo->exec("UPDATE ls_accounts_accounts SET display_name='Not committed'");
+                return false;
+            });
+            self::fail('Denied operator deleted an account.');
+        } catch (\LogicException) {
+            self::assertSame(1, $called);
+        }
+        self::assertFalse($this->pdo->inTransaction());
+        self::assertSame('suspended', $this->roles->account(self::ID)['status']);
+        self::assertSame('Matrix', $this->roles->account(self::ID)['display_name']);
+    }
+
+    public function testDeletionRejectsAnUnexpectedTriggerEvenWhenItDoesNotRaiseAnError(): void
+    {
+        $this->user(direct: ['portal'], password: false);
+        $version = $this->roles->suspendAccount(self::ID, 1)->authVersion();
+        $this->pdo->exec("CREATE TRIGGER qa_trigger AFTER DELETE ON ls_accounts_accounts BEGIN SELECT 1; END");
+        try {
+            $this->roles->deleteAccount(self::ID, $version, 'member@example.invalid', static fn() => true);
+            self::fail('Unexpected trigger ignored.');
+        } catch (AccountsStorageException) {
+            self::assertFalse($this->pdo->inTransaction());
+            self::assertSame('suspended', $this->repo->account(self::ID)['status']);
+            self::assertSame('portal', $this->pdo->query('SELECT permission FROM ls_accounts_permissions')->fetchColumn());
+        }
+    }
+
+    public function testDeletionFailsClosedWhenForeignKeysAreDisabled(): void
+    {
+        $this->user(password: false);
+        $version = $this->roles->suspendAccount(self::ID, 1)->authVersion();
+        $this->pdo->exec('PRAGMA foreign_keys=OFF');
+        try {
+            $this->roles->deleteAccount(self::ID, $version, 'member@example.invalid', static fn() => true);
+            self::fail('Deletion without cascading constraints accepted.');
+        } catch (AccountsStorageException) {
+            self::assertSame('suspended', $this->repo->account(self::ID)['status']);
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['accounts(id)'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['credentials(account_id)'])]
+    public function testDeletionNeverCascadesIntoConsumerTables(string $target): void
+    {
+        $this->user(password: false);
+        $version = $this->roles->suspendAccount(self::ID, 1)->authVersion();
+        $this->pdo->exec("CREATE TABLE project_orders (buyer TEXT REFERENCES ls_accounts_$target ON DELETE CASCADE)");
+        $this->pdo->prepare('INSERT INTO project_orders VALUES (?)')->execute([self::ID]);
+        try {
+            $this->roles->deleteAccount(self::ID, $version, 'member@example.invalid', static fn() => true);
+            self::fail('Deletion affected a consumer table.');
+        } catch (AccountsStorageException) {
+            self::assertSame('suspended', $this->roles->account(self::ID)['status']);
+            self::assertSame(self::ID, $this->pdo->query('SELECT buyer FROM project_orders')->fetchColumn());
+        }
+    }
+
+    public function testDeletionHonoursACustomPrefixWithoutTheOptionalActivationTable(): void
+    {
+        $this->user(password: false);
+        $this->roles->suspendAccount(self::ID, 1);
+        $prefix = 'partner_accounts_';
+        $scope = MigrationScope::forTablePrefix('accounts', $prefix);
+        foreach (AccountsMigrationProvider::migrations() as $migration) {
+            if ($migration->id() === \App\Core\Modules\Accounts\AccountsActivationMigrationProvider::ID) break;
+            foreach ($migration->statementsFor('sqlite', $scope) as $sql) $this->pdo->exec($sql);
+        }
+        $repository = new AccountsRepository($this->pdo, $prefix);
+        $roles = new AccountsRoleService(new AccountsRoleRepository($this->pdo, $prefix), ['portal'], $this->clock);
+        $repository->provision(self::ID, 'member@example.invalid', 'Partner', null, ['portal'], self::NOW);
+        $version = $roles->suspendAccount(self::ID, 1)->authVersion();
+        $roles->deleteAccount(self::ID, $version, 'member@example.invalid', static fn() => true);
+        self::assertNull($roles->account(self::ID));
+        self::assertSame('suspended', $this->roles->account(self::ID)['status']);
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM partner_accounts_permissions')->fetchColumn());
+    }
+
     public function testAdministrativeListingIsPagedSearchableAndNeverContainsCredentialHashes():void
     {
         $this->user();$this->user(self::OTHER,'other@example.invalid',[],false);
