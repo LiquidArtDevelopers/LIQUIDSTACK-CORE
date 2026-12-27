@@ -4,6 +4,21 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.44.1] - 2026-12-27
+
+### Corregido
+
+- En WebAdmin, Usuarios web separa la invitación, la búsqueda y la gestión
+  de cuentas. Tras el envío presenta el destinatario y las opciones de
+  invitar a otra persona, volver al listado o gestionar la cuenta.
+  La edición de alias, el reenvío, los permisos y la suspensión se abren
+  a petición. La navegación distingue el apartado activo.
+- Accounts publica sus estilos y su JavaScript con una revisión de caché
+  para actualizar ambos recursos en los navegadores. Se conservan las
+  rutas, los permisos y el flujo de formularios sin JavaScript. No hay
+  migraciones ni cambios en el correo o las invitaciones existentes.
+  Instala con Composer y publica el par de recursos junto con el código PHP.
+
 ## [1.44.0] - 2026-12-27
 
 ### Añadido

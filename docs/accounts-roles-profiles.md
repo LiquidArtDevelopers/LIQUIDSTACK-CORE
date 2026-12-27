@@ -58,6 +58,19 @@ un esquema ausente o un rol desconocido hace fallar toda el alta.
 
 ## Invitaciones manuales
 
+La pestaña **Usuarios web** agrupa el alta, la búsqueda y el estado de cada
+cuenta. Tras enviar la invitación se muestra una confirmación con el correo
+de destino. **Invitar a otra persona** vuelve a un formulario vacío.
+**Ver todas las cuentas** lleva al listado y **Gestionar esta cuenta** abre
+la ficha de la persona invitada. Comprueba el destinatario antes de reenviar
+una invitación, ya que el último enlace sustituye al anterior.
+
+La ficha resume la activación y los accesos efectivos. El alias solo se
+modifica al abrir su edición. El reenvío, la asignación de roles, los permisos
+individuales y la suspensión están separados. Para modificar un rol
+compartido, usa **Roles y accesos**. Los controles se pueden utilizar también
+con teclado y sin JavaScript.
+
 Para activar las invitaciones, instala Accounts y WebAdmin con las
 migraciones de ambos módulos al día. En `App/config/accounts-access.php`
 declara qué permisos directos reciben las cuentas nuevas. El ejemplo

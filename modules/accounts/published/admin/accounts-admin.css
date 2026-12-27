@@ -1,41 +1,267 @@
-.accountsAdmin { max-width: 90rem; margin-inline: auto; }
-.accountsAdmin h1 { margin-top: 0; }
-.accountsAdmin-tabs, .accountsAdmin-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-block: 1.2rem; }
-.accountsAdmin-search { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem; margin-block: 1.5rem; }
-.accountsAdmin-search label, .accountsAdmin-form > label { display: grid; gap: .4rem; }
-.accountsAdmin input:not([type='checkbox']), .accountsAdmin select { width: 100%; min-width: 0; padding: .7rem; border: 1px solid #647384; border-radius: .35rem; color: inherit; background: #fff; font: inherit; }
-.accountsAdmin-search input { min-width: min(18rem, 70vw); }
-.accountsAdmin-tableScroll { overflow-x: auto; max-width: 100%; margin-block: 1rem; }
-.accountsAdmin table { border-collapse: collapse; width: 100%; min-width: 38rem; }
-.accountsAdmin th, .accountsAdmin td { padding: .9rem; text-align: left; vertical-align: top; border-bottom: 1px solid #cad3dd; overflow-wrap: anywhere; }
-.accountsAdmin-form { display: grid; gap: 1rem; padding: 1.2rem; margin-block: 1.3rem; background: #fff; border: 1px solid #cad3dd; border-radius: .5rem; }
-.accountsAdmin-form fieldset { display: grid; gap: 1rem; min-width: 0; margin: 0; padding: 0; border: 0; }
-.accountsAdmin-form legend { font-weight: 700; margin-bottom: 1rem; }
-.accountsAdmin-check { display: flex; align-items: flex-start; gap: .75rem; line-height: 1.5; cursor: pointer; }
-.accountsAdmin-check input { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; margin-top: .2rem; }
-.accountsAdmin small { display: block; font-size: .85rem; font-weight: 400; }
-.accountsAdmin-permission { padding-block: .8rem; border-bottom: 1px solid #dbe2e9; }
-.accountsAdmin-permission p { margin: .5rem 0 0 2rem; overflow-wrap: anywhere; }
-.accountsAdmin-roleLayout { display: grid; grid-template-columns: minmax(14rem, .6fr) minmax(0, 1.4fr); gap: 2rem; }
-.accountsAdmin-roleList { display: grid; gap: 1rem; padding-left: 1.2rem; }
-.accountsAdmin-account { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem 1rem; }
-.accountsAdmin-account dt { font-weight: 650; }
-.accountsAdmin-account dd { margin: 0; overflow-wrap: anywhere; }
-.accountsAdmin-mode { width: fit-content; padding: .5rem .85rem; border-inline-start: .25rem solid #356577; background: #e7f2f5; color: #173c49; }
-.accountsAdmin-alias { max-width: 20rem; }
-.accountsAdmin-alias small { color: #415366; line-height: 1.4; }
-.accountsAdmin-activity { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
-.accountsAdmin-activity li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); column-gap: .5rem; align-items: baseline; line-height: 1.35; }
-.accountsAdmin-activity li > span:first-child { text-align: center; grid-row: span 2; }
-.accountsAdmin-activity .accountsAdmin-complete { border-radius: 50%; background: #d3efdf; color: #105f36; font-weight: 800; font-size: .95rem; }
-.accountsAdmin-activity small { color: #415366; overflow-wrap: anywhere; }
-.accountsAdmin td:has(.accountsAdmin-activity) { min-width: 15rem; }
-.accountsAdmin section > .accountsAdmin-activity { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
-.accountsAdmin section > .accountsAdmin-activity li { padding: .85rem; border: 1px solid #cad3dd; border-radius: .5rem; background: #fff; align-content: start; }
-.accountsAdmin-feedback { padding: 1rem; margin-block: 1rem; background: #e9f0f7; border-radius: .35rem; }
-.accountsAdmin [data-accounts-admin-feedback] { margin: 0; overflow-wrap: anywhere; }
-.accountsAdmin [data-accounts-admin-feedback]:empty { display: none; }
-.accountsAdmin [role='alert'] { color: #9b2020; }
-.accountsAdmin button:disabled { opacity: .6; cursor: wait; }
-.accountsAdmin :focus-visible { outline: 3px solid #0065a8; outline-offset: 3px; }
-@media (max-width: 48rem) { .accountsAdmin-roleLayout { grid-template-columns: 1fr; } .accountsAdmin-search { align-items: stretch; flex-direction: column; } .accountsAdmin-alias { max-width: none; } .accountsAdmin-account { grid-template-columns: 1fr; } .accountsAdmin-form { padding: 1rem; } }
+/* Scoped to the optional Accounts screens. The shell still owns controls and focus colours. */
+.webadmin .accountsAdmin {
+    --ac-ink: var(--ls-webadmin-text);
+    --ac-dim: #526379;
+    --ac-key: var(--ls-webadmin-accent);
+    --ac-line: var(--ls-webadmin-border);
+    --ac-paper: var(--ls-webadmin-surface-strong);
+    --ac-pad: clamp(1.1rem, 2.2vw, 1.8rem);
+    max-width: 77rem;
+    margin-inline: auto;
+    font-size: .94rem;
+    line-height: 1.5;
+    color: var(--ac-ink);
+    container: accounts / inline-size;
+}
+.webadmin .accountsAdmin :is(form, fieldset, section, label, td, details, div, a, input, select) { min-width: 0; }
+.webadmin .accountsAdmin :is(strong, p, a, code, h2, small, summary, td) { overflow-wrap: anywhere; }
+.webadmin .accountsAdmin :is(h1, h2, h3, ul, p, form) { margin: 0; }
+.webadmin .accountsAdmin :is(p, small) { color: var(--ac-dim); line-height: 1.55; }
+.webadmin .accountsAdmin p { font-size: .9rem; }
+.webadmin .accountsAdmin :is(h2, .accountsAdmin-manage, .accountsAdmin-textLink, .accountsAdmin-grants span, .accountsAdmin-tabs a, summary) {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+}
+.webadmin .accountsAdmin svg { flex: none; }
+.webadmin .accountsAdmin h2 svg { color: var(--ac-key); width: 1.35rem; height: 1.35rem; }
+.webadmin .accountsAdmin a { text-decoration: none; }
+.webadmin .accountsAdmin .accountsAdmin-textLink,
+.webadmin .accountsAdmin .accountsAdmin-manage,
+.webadmin .accountsAdmin .accountsAdmin-aliasEdit summary {
+    color: var(--ac-key);
+    width: fit-content;
+    font-size: .87rem;
+    font-weight: 650;
+    padding: .5rem .25rem;
+    gap: .25rem;
+    border-radius: .45rem;
+}
+.webadmin .accountsAdmin :is(.accountsAdmin-textLink, .accountsAdmin-manage, summary):hover { background-color: #edf4ff; color: var(--ls-webadmin-accent-hover); }
+.webadmin .accountsAdmin-header, .webadmin .accountsAdmin-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .8rem;
+}
+.webadmin .accountsAdmin-header { margin-bottom: 1.55rem; }
+.webadmin .accountsAdmin-tabs {
+    padding: .24rem;
+    background: #e4eaf3;
+    border-radius: .84rem;
+    display: inline-flex;
+    gap: .2rem;
+    max-width: 100%;
+}
+.webadmin .accountsAdmin-tabs a {
+    flex: auto;
+    justify-content: center;
+    padding: .64rem .92rem;
+    font-size: .89rem;
+    border-radius: .64rem;
+    color: #425570;
+    font-weight: 650;
+}
+.webadmin .accountsAdmin-tabs a:hover { background: #f4f8ff; }
+.webadmin .accountsAdmin-tabs a[aria-current] { color: white; background: var(--ac-key); }
+.webadmin .accountsAdmin-layout {
+    display: grid;
+    grid-template-columns: minmax(19.5rem, .45fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+.webadmin .accountsAdmin-layout--single { grid-template-columns: minmax(0,1fr); }
+.webadmin .accountsAdmin :is(.accountsAdmin-invite, .accountsAdmin-directory, .accountsAdmin-summary, .accountsAdmin-receipt, .accountsAdmin-roleLayout > section) {
+    padding: var(--ac-pad);
+    border-radius: var(--ls-webadmin-radius, 1rem);
+    background-color: var(--ac-paper);
+}
+.webadmin .accountsAdmin :is(.accountsAdmin-invite, .accountsAdmin-roleLayout) h2 + p,
+.webadmin .accountsAdmin :is(.accountsAdmin-hint, .accountsAdmin-invite > p, .accountsAdmin-summary > p) { margin-top: .65rem; }
+.webadmin .accountsAdmin .accountsAdmin-count { background: transparent; padding: 0; color: var(--ac-dim); font-size: .84rem; }
+.webadmin .accountsAdmin :is(.accountsAdmin-fields, .accountsAdmin-form) {
+    display: grid;
+    gap: 1rem;
+    max-width: 31rem;
+    margin-top: 1.3rem;
+}
+.webadmin .accountsAdmin label:not(.accountsAdmin-check) { display: grid; gap: .35rem; }
+.webadmin .accountsAdmin :is(input:not([type=checkbox]), select) {
+    width: 100%;
+    border: 1px solid #acbacc;
+    background-color: #fff;
+    color: var(--ac-ink);
+    padding: .68rem .78rem;
+    border-radius: .62rem;
+    font-family: inherit;
+    font-size: .935rem;
+    line-height: 1.35;
+    font-weight: 400;
+    min-height: 2.875rem;
+}
+.webadmin .accountsAdmin input::placeholder { color: #68778b; opacity: 1; }
+.webadmin .accountsAdmin input[readonly] { background-color: #eef2f6; }
+.webadmin .accountsAdmin small { font-size: .8rem; font-weight: 450; display: block; }
+.webadmin .accountsAdmin #accounts-alias-hint { margin-top: -.7rem; }
+.webadmin .accountsAdmin .accountsAdmin-grants { padding-block: .1rem; gap: .2rem; }
+.webadmin .accountsAdmin-grants strong { font-size: .85rem; }
+.webadmin .accountsAdmin-grants span { color: #146352; font-weight: 600; font-size: .89rem; }
+.webadmin .accountsAdmin .accountsAdmin-invite button { width: 100%; }
+.webadmin .accountsAdmin .accountsAdmin-search {
+    display: grid;
+    grid-template-columns: minmax(9rem, 1fr) minmax(10rem, .7fr) auto;
+    align-items: end;
+    gap: .65rem;
+    margin: 1.15rem 0;
+}
+.webadmin .accountsAdmin .accountsAdmin-search button { min-height: 2.875rem; }
+.webadmin .accountsAdmin-tableScroll { max-width: 100%; overflow-x: auto; container: accountsList / inline-size; }
+.webadmin .accountsAdmin table { display: table; overflow: visible; width: 100%; border-collapse: collapse; margin: 0; }
+.webadmin .accountsAdmin :is(th,td) {
+    padding: 1rem .5rem;
+    text-align: left;
+    vertical-align: middle;
+    border: 0;
+    border-bottom: 1px solid var(--ac-line);
+    font-size: .885rem;
+}
+.webadmin .accountsAdmin th { font-size: .79rem; padding-block: .7rem; color: var(--ac-dim); font-weight: 650; background-color: #f5f7fb; }
+.webadmin .accountsAdmin tr:last-child td { border-bottom: 0; }
+.webadmin .accountsAdmin .accountsAdmin-person { min-width: 8rem; max-width: 19rem; }
+.webadmin .accountsAdmin-person :is(strong, span) { display: block; }
+.webadmin .accountsAdmin-person strong + span { font-size: .83rem; color: var(--ac-dim); margin-top: .15rem; }
+.webadmin .accountsAdmin td:last-child { padding-inline-end: 0; }
+.webadmin .accountsAdmin .accountsAdmin-manage { margin-left: auto; gap: 0; }
+.webadmin .accountsAdmin-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: .28rem .65rem;
+    border-radius: 2rem;
+    font-size: .785rem;
+    font-weight: 650;
+    background: #edf0f5;
+    color: #42556f;
+}
+.webadmin .accountsAdmin-badge[data-status=active] { background: #dcf4ea; color: #075d45; }
+.webadmin .accountsAdmin-badge[data-status=pending] { background: #fff2d6; color: #7b4b05; }
+.webadmin .accountsAdmin .accountsAdmin-activity { display: grid; gap: .4rem; padding: 0; list-style: none; }
+.webadmin .accountsAdmin .accountsAdmin-activity li {
+    display: grid;
+    grid-template-columns: 1.05rem minmax(0,1fr);
+    align-content: start;
+    column-gap: .4rem;
+    color: #43556d;
+    font-size: .8rem;
+    line-height: 1.35;
+}
+.webadmin .accountsAdmin .accountsAdmin-activity li > span:first-child {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 50%;
+    width: 1.05rem;
+    height: 1.05rem;
+    background: #edf1f6;
+    color: #526379;
+    font-weight: bold;
+}
+.webadmin .accountsAdmin .accountsAdmin-activity li > .accountsAdmin-complete:first-child { background: #cef2e0; color: #076148; }
+.webadmin .accountsAdmin .accountsAdmin-activity small { grid-column: 2; font-size: .77rem; }
+.webadmin .accountsAdmin td .accountsAdmin-activity small:empty { display: none; }
+.webadmin .accountsAdmin td .accountsAdmin-activity small:not(:has(time)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.webadmin .accountsAdmin .accountsAdmin-empty { padding-block: 2.75rem; text-align: center; }
+.webadmin .accountsAdmin-pagination { display: flex; justify-content: center; align-items: center; margin-top: .8rem; gap: .6rem; }
+.webadmin .accountsAdmin .accountsAdmin-pagination a { padding: .65rem; }
+
+.webadmin .accountsAdmin :is(.accountsAdmin-detail, .accountsAdmin-receipt) { margin-inline: auto; }
+.webadmin .accountsAdmin .accountsAdmin-detail { max-width: 60rem; display: grid; gap: .75rem; }
+.webadmin .accountsAdmin .accountsAdmin-summary h3 { margin-top: 1.5rem; margin-bottom: .65rem; }
+.webadmin .accountsAdmin .accountsAdmin-summary .accountsAdmin-activity {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem),1fr));
+    gap: 1rem;
+    padding-block: 1.05rem;
+    border-block: 1px solid var(--ac-line);
+}
+.webadmin .accountsAdmin .accountsAdmin-summary .accountsAdmin-activity li { font-size: .89rem; font-weight: 650; color: var(--ac-ink); row-gap: .3rem; }
+.webadmin .accountsAdmin .accountsAdmin-summary .accountsAdmin-hint { font-size: .8rem; }
+.webadmin .accountsAdmin .accountsAdmin-summary ul:not(.accountsAdmin-activity) { padding: 0; list-style: none; font-size: .92rem; color: #155e50; }
+.webadmin .accountsAdmin .accountsAdmin-summary code { color: var(--ac-dim); padding-inline: .5rem; }
+.webadmin .accountsAdmin .accountsAdmin-receipt { max-width: 36rem; margin-top: clamp(1rem, 6vh, 4rem); text-align: center; padding-block: 2.5rem; }
+.webadmin .accountsAdmin .accountsAdmin-receipt h2 { justify-content: center; font-size: 1.65rem; margin: 1rem 0 .65rem; }
+.webadmin .accountsAdmin-receipt strong { font-size: 1.02rem; color: var(--ac-ink); }
+.webadmin .accountsAdmin-receipt p + p { font-size: .83rem; margin-top: .75rem; }
+.webadmin .accountsAdmin-receipt .webadminActionGroup { justify-content: center; margin-block: 1.5rem .5rem; }
+.webadmin .accountsAdmin-receipt .accountsAdmin-textLink { margin-inline: auto; }
+.webadmin .accountsAdmin-seal { display: inline-grid; place-items: center; width: 3.75rem; height: 3.75rem; border-radius: 50%; color: #075d45; background: #d7f4e7; }
+.webadmin .accountsAdmin-seal svg { width: 2rem; height: 2rem; stroke-width: 2.5; }
+.webadmin .accountsAdmin .accountsAdmin-fold { padding: 0 var(--ac-pad); background: var(--ac-paper); border-radius: .9rem; }
+.webadmin .accountsAdmin .accountsAdmin-fold[open] { padding-bottom: 1.4rem; }
+.webadmin .accountsAdmin summary { cursor: pointer; list-style: none; font-weight: 650; }
+.webadmin .accountsAdmin summary::-webkit-details-marker { display: none; }
+.webadmin .accountsAdmin .accountsAdmin-fold > summary { padding: 1rem var(--ac-pad); margin-inline: calc(-1 * var(--ac-pad)); border-radius: inherit; }
+.webadmin .accountsAdmin .accountsAdmin-fold > summary::after {
+    content: "";
+    width: .55rem;
+    height: .55rem;
+    margin-left: auto;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+.webadmin .accountsAdmin .accountsAdmin-fold[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.webadmin .accountsAdmin :is(.accountsAdmin-aliasEdit, .accountsAdmin-risk) { margin-top: .5rem; }
+.webadmin .accountsAdmin .accountsAdmin-risk > summary { color: var(--ls-webadmin-danger); }
+.webadmin .accountsAdmin .accountsAdmin-check { display: flex; align-items: flex-start; gap: .7rem; cursor: pointer; }
+.webadmin .accountsAdmin .accountsAdmin-check input { flex: 0 0 1.2rem; min-height: 1.2rem; margin-top: .1rem; }
+.webadmin .accountsAdmin .accountsAdmin-permission { padding-block: .6rem; }
+.webadmin .accountsAdmin .accountsAdmin-permission p, .webadmin .accountsAdmin .accountsAdmin-routes { margin: .4rem 0 0 1.9rem; font-size: .83rem; }
+.webadmin .accountsAdmin .accountsAdmin-routes summary { width: fit-content; color: var(--ac-key); }
+.webadmin .accountsAdmin .accountsAdmin-routes[open] summary { color: var(--ac-ink); }
+.webadmin .accountsAdmin .accountsAdmin-routes p { margin-left: 0; }
+.webadmin .accountsAdmin-roleLayout { display: grid; grid-template-columns: minmax(16rem, .68fr) minmax(0, 1.32fr); gap: 1.25rem; max-width: 62rem; margin: 1.4rem auto 0; align-items: start; }
+.webadmin .accountsAdmin-header + p { margin-inline: auto; max-width: 62rem; }
+.webadmin .accountsAdmin-roleLayout h2 { margin-bottom: 1.35rem; }
+.webadmin .accountsAdmin-roleLayout h2 + a { margin-bottom: .9rem; }
+.webadmin .accountsAdmin .accountsAdmin-roleList { display: grid; list-style: none; padding: 0; }
+.webadmin .accountsAdmin-roleList a { display: block; padding: .8rem; color: var(--ac-ink); border-radius: .65rem; }
+.webadmin .accountsAdmin-roleList a:is(:hover, [aria-current]) { background: #e7f0ff; color: var(--ac-key); }
+.webadmin .accountsAdmin .accountsAdmin-roleLayout .accountsAdmin-risk { padding-inline: 0; }
+.webadmin .accountsAdmin .accountsAdmin-roleLayout .accountsAdmin-risk > summary { margin-inline: 0; padding-inline: .25rem; }
+.webadmin .accountsAdmin .accountsAdmin-fields button, .webadmin .accountsAdmin .webadminAction { font-size: .9rem; }
+.webadmin .accountsAdmin .accountsAdmin-feedback { margin-block: .85rem; }
+.webadmin .accountsAdmin .accountsAdmin-feedback [role=status] { color: #085543; background: #dcf4ea; }
+.webadmin .accountsAdmin [role=alert] { color: #8e2131; background: #fff0f2; }
+.webadmin .accountsAdmin [data-accounts-admin-feedback]:empty { display: none; }
+.webadmin .accountsAdmin button:disabled { opacity: .6; cursor: wait; }
+.webadmin .accountsAdmin :focus-visible { outline: 3px solid #0065a8; outline-offset: 3px; }
+@container accountsList (max-width: 39rem) {
+    .webadmin .accountsAdmin table, .webadmin .accountsAdmin tbody { display: block; }
+    .webadmin .accountsAdmin thead { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+    .webadmin .accountsAdmin tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .7rem; padding-block: 1rem; border-top: 1px solid var(--ac-line); }
+    .webadmin .accountsAdmin tr td { display: block; border: 0; padding: 0; min-width: 0; }
+    .webadmin .accountsAdmin .accountsAdmin-person { min-width: 0; max-width: none; }
+    .webadmin .accountsAdmin td:last-child { align-self: end; }
+}
+@container accounts (max-width: 60rem) {
+    .webadmin .accountsAdmin-layout { grid-template-columns: minmax(0,1fr); }
+    .webadmin .accountsAdmin .accountsAdmin-invite .accountsAdmin-fields { max-width: 100%; grid-template-columns: repeat(2, minmax(0,1fr)); align-items: start; }
+    .webadmin .accountsAdmin .accountsAdmin-invite :is(#accounts-alias-hint, [data-accounts-admin-feedback]) { grid-column: 1 / -1; }
+    .webadmin .accountsAdmin .accountsAdmin-invite #accounts-alias-hint { grid-column: 2; }
+}
+@container accounts (max-width: 44rem) {
+    .webadmin .accountsAdmin .accountsAdmin-invite .accountsAdmin-fields, .webadmin .accountsAdmin-roleLayout { display: flex; flex-direction: column; align-items: stretch; }
+    .webadmin .accountsAdmin .accountsAdmin-invite .accountsAdmin-fields { max-width: 28rem; }
+    .webadmin .accountsAdmin .accountsAdmin-search { grid-template-columns: minmax(0,1fr) auto; }
+    .webadmin .accountsAdmin .accountsAdmin-search label:first-child { grid-column: 1/-1; }
+    .webadmin .accountsAdmin .accountsAdmin-tabs { width: 100%; }
+    .webadmin .accountsAdmin .accountsAdmin-tabs a { padding-inline: .35rem; font-size: .84rem; gap: .35rem; }
+    .webadmin .accountsAdmin .webadminActionGroup { flex-direction: column; align-items: stretch; }
+    .webadmin .accountsAdmin .webadminActionGroup a { width: 100%; }
+    .webadmin .accountsAdmin :is(input:not([type=checkbox]), select) { font-size: 1rem; }
+}
+@container accounts (max-width: 22rem) {
+    .webadmin .accountsAdmin .accountsAdmin-tabs svg, .webadmin .accountsAdmin .accountsAdmin-search svg { display: none; }
+    .webadmin .accountsAdmin .accountsAdmin-search { grid-template-columns: minmax(0,1fr); }
+    .webadmin .accountsAdmin .accountsAdmin-search button { width: 100%; }
+}
