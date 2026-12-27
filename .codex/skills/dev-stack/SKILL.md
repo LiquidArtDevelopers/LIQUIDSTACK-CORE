@@ -5,6 +5,23 @@ description: "Desarrollo y mantenimiento de proyectos LiquidStack PHP/Vite: arra
 
 # Dev Stack
 
+## Fragmentos entregados para el head público
+
+Cuando el cliente entregue un fragmento literal, conservar los atributos,
+identificadores y llamadas. Comprobar duplicados y localizar el head común
+antes de editar. En BASE, `App/includes/_globalHead.php` prepara
+`$headScriptNonceAttribute` para las respuestas con CSP. Colocar los scripts
+que necesiten ese atributo después de calcularlo. Si el encargo exige copia
+literal, informar del bloqueo y obtener autorización antes de adaptar las
+etiquetas. Con autorización, usar `<script<?= $headScriptNonceAttribute ?>>`
+también para el bloque inline. El atributo se omite si la vista carece de
+nonce. Conservar el resto del código. No reescribir HTML recibido del editor.
+
+Separar el código de carga, las preferencias del gestor de consentimiento y la
+configuración de etiquetas del cliente. Mantener el panel y las pantallas de
+acceso privadas independientes del head de marketing. Consultar la sección
+«CSP de las páginas públicas» de `liquidstack-module-operations`.
+
 ## Preparación
 
 Al instalar BASE, deja que Composer publique las skills de CORE. Antes del

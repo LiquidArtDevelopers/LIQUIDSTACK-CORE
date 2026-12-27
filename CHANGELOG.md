@@ -4,6 +4,18 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Diagnóstico de scripts del head público
+
+- Blog y Calendar reconocen scripts sin el nonce de la respuesta y usos del
+  atributo antes de su asignación. El diagnóstico indica la línea y el tipo
+  de etiqueta sin copiar el código ni sus URL. La adopción del head de Blog
+  comprueba también el orden antes de escribir en la configuración.
+- Calendar puede advertir sobre el head compartido aunque Blog esté ausente.
+  El aviso deja operativo el panel privado. Las guías de desarrollo, módulos y
+  entrega describen cómo compartir orígenes entre vistas públicas del mismo
+  proyecto sin introducir proveedores predeterminados ni modificar el
+  consentimiento. No se requieren migraciones para este cambio.
+
 ## [1.43.0] - 2026-12-27
 
 ### Añadido
