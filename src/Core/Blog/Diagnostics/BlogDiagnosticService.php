@@ -21,6 +21,7 @@ use App\Core\Modules\Blog\BlogTagCapabilitySeedPostcondition;
 use App\Core\Modules\Blog\BlogTagSchemaMigrationPostconditionVerifier;
 use App\Core\Modules\Diagnostics\ProjectAssetInspector;
 use App\Core\Modules\Diagnostics\ProjectPublicRootResolver;
+use App\Core\Modules\Diagnostics\PublicHeadScriptInspector;
 use App\Core\WebAdmin\Configuration\WebAdminConfigException;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
@@ -672,24 +673,25 @@ final class BlogDiagnosticService
         ];
     }
 
-    /** @return array{path: ?string, ready: bool, status: string} */
+    /** @return array{path: ?string, ready: bool, status: string, script_issues?: list<array>} */
     private function metadataHeadStatus(string $projectRoot): array
     {
-        $path = 'App/includes/_globalHead.php';
+        $path = PublicHeadScriptInspector::HEAD;
         $source = $this->projectFileContents($projectRoot, $path);
         if ($source === null) {
             return $this->shellComponent($path, false, 'missing_or_invalid');
         }
         $tokens = $this->phpTokens($source);
+        $scripts = (new PublicHeadScriptInspector())->inspect($source);
         $ready = is_array($tokens)
             && $this->globalHeadConsumesPageMeta($tokens)
-            && $this->hasCspNonceScriptContract($tokens);
+            && $scripts['ready'] && $scripts['count'] > 0;
 
         return $this->shellComponent(
             $path,
             $ready,
             $ready ? 'ready' : 'contract_missing'
-        );
+        ) + ['script_issues' => $scripts['issues']];
     }
 
     /**
@@ -850,7 +852,8 @@ final class BlogDiagnosticService
             }
         }
 
-        return $this->hasCspNonceScriptContract($tokens);
+        $scripts = (new PublicHeadScriptInspector())->inspect($source);
+        return $scripts['ready'] && $scripts['count'] > 0;
     }
 
     private function validArticleHookContract(string $projectRoot): bool
@@ -1856,255 +1859,6 @@ final class BlogDiagnosticService
         }
 
         return null;
-    }
-
-    /**
-     * @param list<array{id: int|null, text: string, start: int, end: int,
-     *     interpolated: bool}> $tokens
-     */
-    private function hasCspNonceScriptContract(array $tokens): bool
-    {
-        $assignments = [];
-        $nonceAssignments = [];
-        $count = count($tokens);
-        for ($index = 0; $index + 2 < $count; ++$index) {
-            if ($tokens[$index]['interpolated']
-                || $tokens[$index]['id'] !== T_VARIABLE) {
-                continue;
-            }
-            $operator = $this->nextActivePhpToken($tokens, $index + 1);
-            if (!isset($tokens[$operator]) || $tokens[$operator]['text'] !== '=') {
-                continue;
-            }
-            $dependencies = [];
-            $buildsNonceAttribute = false;
-            $depth = 0;
-            for ($cursor = $operator + 1; $cursor < $count; ++$cursor) {
-                $candidate = $tokens[$cursor];
-                if (!$candidate['interpolated']) {
-                    if (in_array($candidate['text'], ['(', '[', '{'], true)) {
-                        ++$depth;
-                    } elseif (in_array($candidate['text'], [')', ']', '}'], true)) {
-                        $depth = max(0, $depth - 1);
-                    } elseif (($candidate['text'] === ';'
-                        || $candidate['id'] === T_CLOSE_TAG) && $depth === 0) {
-                        break;
-                    }
-                }
-                if ($candidate['id'] === T_VARIABLE) {
-                    $dependencies[$candidate['text']] = true;
-                }
-                if (in_array($candidate['id'], [
-                    T_CONSTANT_ENCAPSED_STRING,
-                    T_ENCAPSED_AND_WHITESPACE,
-                ], true) && preg_match(
-                    '/\bnonce\s*=/i',
-                    $candidate['text']
-                ) === 1) {
-                    $buildsNonceAttribute = true;
-                }
-            }
-            $target = $tokens[$index]['text'];
-            $dependencyList = array_keys($dependencies);
-            $assignments[$target][] = $dependencyList;
-            if ($buildsNonceAttribute) {
-                $nonceAssignments[$target][] = $dependencyList;
-            }
-            if (count($assignments) > 256) {
-                return false;
-            }
-        }
-
-        $dependsOnNonce = ['$cspNonce' => true];
-        for ($pass = 0; $pass <= count($assignments); ++$pass) {
-            $changed = false;
-            foreach ($assignments as $target => $variants) {
-                if (isset($dependsOnNonce[$target])) {
-                    continue;
-                }
-                foreach ($variants as $dependencies) {
-                    if (array_intersect_key(
-                        array_fill_keys($dependencies, true),
-                        $dependsOnNonce
-                    ) === []) {
-                        continue;
-                    }
-                    $dependsOnNonce[$target] = true;
-                    $changed = true;
-                    break;
-                }
-            }
-            if (!$changed) {
-                break;
-            }
-        }
-        $nonceAttributeVariables = [];
-        foreach ($nonceAssignments as $target => $variants) {
-            foreach ($variants as $dependencies) {
-                if (array_intersect_key(
-                    array_fill_keys($dependencies, true),
-                    $dependsOnNonce
-                ) !== []) {
-                    $nonceAttributeVariables[$target] = true;
-                    break;
-                }
-            }
-        }
-
-        $projection = $this->templateOutputProjection(
-            $tokens,
-            $dependsOnNonce,
-            $nonceAttributeVariables
-        );
-        $matches = [];
-        if (preg_match_all(
-            '/<script\b(?<attributes>(?:"[^"]*"|\'[^\']*\'|[^>])*)>/i',
-            $projection,
-            $matches
-        ) < 1) {
-            return false;
-        }
-        foreach ($matches['attributes'] as $attributes) {
-            if (!$this->scriptAttributesUseCspNonce($attributes)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * @param list<array{id: int|null, text: string, start: int, end: int,
-     *     interpolated: bool}> $tokens
-     * @param array<string, true> $dependsOnNonce
-     * @param array<string, true> $nonceAttributeVariables
-     */
-    private function templateOutputProjection(
-        array $tokens,
-        array $dependsOnNonce,
-        array $nonceAttributeVariables
-    ): string {
-        $projection = '';
-        $count = count($tokens);
-        for ($index = 0; $index < $count; ++$index) {
-            if ($tokens[$index]['id'] === T_INLINE_HTML) {
-                $projection .= preg_replace(
-                    '/<!--.*?-->/s',
-                    ' ',
-                    $tokens[$index]['text']
-                ) ?? '';
-                continue;
-            }
-            if ($tokens[$index]['id'] === T_OPEN_TAG_WITH_ECHO) {
-                $start = $index + 1;
-                while ($index < $count
-                    && $tokens[$index]['id'] !== T_CLOSE_TAG) {
-                    ++$index;
-                }
-                $projection .= $this->echoProjection(
-                    array_slice($tokens, $start, $index - $start),
-                    $dependsOnNonce,
-                    $nonceAttributeVariables
-                );
-                continue;
-            }
-            if ($tokens[$index]['id'] !== T_ECHO) {
-                continue;
-            }
-            $start = $index + 1;
-            while ($index < $count
-                && $tokens[$index]['text'] !== ';'
-                && $tokens[$index]['id'] !== T_CLOSE_TAG) {
-                ++$index;
-            }
-            $projection .= $this->echoProjection(
-                array_slice($tokens, $start, $index - $start),
-                $dependsOnNonce,
-                $nonceAttributeVariables
-            );
-        }
-
-        return $projection;
-    }
-
-    /**
-     * @param list<array<string, mixed>> $tokens
-     * @param array<string, true> $dependsOnNonce
-     * @param array<string, true> $nonceAttributeVariables
-     */
-    private function echoProjection(
-        array $tokens,
-        array $dependsOnNonce,
-        array $nonceAttributeVariables
-    ): string {
-        $usesNonce = false;
-        foreach ($tokens as $token) {
-            if ($token['id'] !== T_VARIABLE) {
-                continue;
-            }
-            if (isset($nonceAttributeVariables[$token['text']])) {
-                return ' nonce="__LIQUIDSTACK_CSP_VALUE__" ';
-            }
-            $usesNonce = $usesNonce || isset($dependsOnNonce[$token['text']]);
-        }
-
-        return $usesNonce
-            ? '__LIQUIDSTACK_CSP_VALUE__'
-            : '__LIQUIDSTACK_PHP_ECHO__';
-    }
-
-    private function scriptAttributesUseCspNonce(string $attributes): bool
-    {
-        $length = strlen($attributes);
-        $quote = null;
-        for ($index = 0; $index < $length; ++$index) {
-            $character = $attributes[$index];
-            if ($quote !== null) {
-                if ($character === $quote) {
-                    $quote = null;
-                }
-                continue;
-            }
-            if ($character === '"' || $character === "'") {
-                $quote = $character;
-                continue;
-            }
-            if (strtolower(substr($attributes, $index, 5)) !== 'nonce') {
-                continue;
-            }
-            $before = $index === 0 ? ' ' : $attributes[$index - 1];
-            $after = $attributes[$index + 5] ?? ' ';
-            if (preg_match('/[A-Za-z0-9_-]/', $before . $after) === 1) {
-                continue;
-            }
-            $cursor = $index + 5;
-            while ($cursor < $length && ctype_space($attributes[$cursor])) {
-                ++$cursor;
-            }
-            if (($attributes[$cursor] ?? null) !== '=') {
-                continue;
-            }
-            do {
-                ++$cursor;
-            } while ($cursor < $length && ctype_space($attributes[$cursor]));
-            $valueQuote = $attributes[$cursor] ?? null;
-            if ($valueQuote === '"' || $valueQuote === "'") {
-                $end = strpos($attributes, $valueQuote, $cursor + 1);
-                $value = $end === false
-                    ? '' : substr($attributes, $cursor + 1, $end - $cursor - 1);
-            } else {
-                $end = $cursor;
-                while ($end < $length && !ctype_space($attributes[$end])) {
-                    ++$end;
-                }
-                $value = substr($attributes, $cursor, $end - $cursor);
-            }
-            if (str_contains($value, '__LIQUIDSTACK_CSP_VALUE__')) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function projectFileContents(
