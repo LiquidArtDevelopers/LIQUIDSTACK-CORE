@@ -66,6 +66,9 @@ final class WebAdminSchoolDocumentsPublicProvider implements ModuleProjectProvid
                 }
                 try {
                     $store = new SchoolDocumentStore($context->projectRoot(), $context->environment());
+                    if (!isset($store->kinds[$m[2]])) {
+                        return $missing;
+                    }
                     $data = $store->read((int) $m[1], $m[2], true);
                     if (!isset($data['pdf']) || !hash_equals($data['sha256'], $m[3])) {
                         return $missing;

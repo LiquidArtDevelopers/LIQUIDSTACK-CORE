@@ -34,9 +34,9 @@ final class SchoolDocumentView
         $html .= $canPublish
             ? '<p>Publica un PDF de hasta 5 MiB por apartado. Comprueba el curso y los datos antes de publicar. Las fechas de la agenda se actualizan por separado.</p>'
             : '<p>Puedes consultar los documentos. Para publicarlos necesitas permisos de edición y publicación del calendario y de subida de medios.</p>';
-        foreach (PublishedSchoolDocuments::TYPES as $kind => $label) {
+        foreach ($store->kinds as $kind => $label) {
             $record = $store->read($year, $kind);
-            $links = PublishedSchoolDocuments::links($year, $kind, $record);
+            $links = $store->links($year, $kind, $record);
             $html .= '<section aria-labelledby="school-doc-' . $kind . '"><div><h3 id="school-doc-' . $kind . '">' . $label . '</h3>';
             if ($links) {
                 $date = (new DateTimeImmutable('@' . $record['saved']))->setTimezone(new DateTimeZone('Europe/Madrid'));
