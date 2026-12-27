@@ -167,6 +167,10 @@
         "resources/js/_artHeroScroll01.js": [
             "sha256:78add34b91495cee47678251d56a81a1dfea6c4d4bd9852318c34cbe41f08ca6"
         ],
+        "resources/js/_bubbleCloud.js": [
+            "sha256:0c0b1b63bcc4afc2b95876e19fd7e4829ba12bc25df682633db18a940f2bf4c0",
+            "sha256:545b5808eb71e59bd345964e62e99dc0c48934ffd5f13da8d27044a3672faf1a"
+        ],
         "resources/js/_calendarInlineEditing.js": [
             "sha256:4c283ae00c096b381a2a8f8f97661533b6540c0e537dc4279184ccd43ac7736b",
             "sha256:773e0c302de890bd8497642db168b86cacb5c7bd3207ce7ee226bb4241f0f099"
@@ -179,6 +183,9 @@
             "sha256:bd8ce112d8960948a223ca5fbf37ec36af054e17a7ef9460c0b524b51104454c",
             "sha256:66be1168eb970c709ad711186aea30407704f78e2fd696ef43264662a148a1e8",
             "sha256:11967478cb1ca258ab035cc7fa758e1fb0227811cbf4c5f29e9f91e78d3fa5be"
+        ],
+        "resources/js/_moduleBubbleCloud01.js": [
+            "sha256:da98ff1e08dfea623ec96854ee061d3fb85c53ad261a97f3c34bca83dfec8de6"
         ],
         "resources/js/_moduleForm01.js": [
             "sha256:da1c867e79d2f0c36516d95285b36499b8c4d6915c86ce155a2c30f73582f7fd"
@@ -202,6 +209,17 @@
         ],
         "resources/scss/_artPricingGlass01.scss": [
             "sha256:6dde9657fd3f9b63a63d35803eade377e570ce0871536e0c576076bb5136b535"
+        ],
+        "resources/scss/_bubbleCloud.scss": [
+            "sha256:8b6f04add41b199d27719436891e754c45a4a8d8219130a56c26da8b4da334dc",
+            "sha256:bbad8884c4d2a931a3e5d78597a026fd82e5e6e3798102dc9ff667de599c83e9"
+        ],
+        "resources/scss/_moduleBubbleCloud01.scss": [
+            "sha256:552f61413249bb8ad5acb42942a844b1e8dc06708e7ccaa046eaf51a3e465756"
+        ],
+        "resources/scss/_moduleBubbleCloud02.scss": [
+            "sha256:3663025356e12b1cbe812c8b4a414226a1d8442fcc71686d241c6b474baaf53b",
+            "sha256:67199ea33d32c2169640ab6aa7abf2dc4063d3185385227e6dc947fb45fe48df"
         ],
         "resources/scss/_moduleForm01.scss": [
             "sha256:188be16a9e493ffafb53f04841f01a6bb63a9d972d9ba3222d01cd295a9d3cdd"
@@ -238,6 +256,9 @@
         "stubs/App/config/helpers.php": [
             "sha256:1bff11e0583f293c7de85d064c3132ae4e166b632c5a6af8a2f01180d09ee491"
         ],
+        "stubs/App/controllers/_bubbleCloud.php": [
+            "sha256:fe3311e3cd3c39a07045a461715c89075909d3525effff8940b9c8b0ab94e846"
+        ],
         "stubs/App/controllers/art19.php": [
             "sha256:15172776155ec38e88ffeb60fd6b56e284e68ca62fbd86aaf079738e1f5ad1fa"
         ],
@@ -249,6 +270,12 @@
         ],
         "stubs/App/controllers/artWorksSkew01.php": [
             "sha256:c4b344962378891d002454aefa5b16786165aa6f687c3bb2cce43be0a178a1f1"
+        ],
+        "stubs/App/controllers/moduleBubbleCloud01.php": [
+            "sha256:6cc390f595d881c4bde07cb080c13429973c381e83731e08d584ee3df3e0fceb"
+        ],
+        "stubs/App/controllers/moduleBubbleCloud02.php": [
+            "sha256:5901127facd732171f619b82c4d3a922510cfffc72977222206d022c757aea50"
         ],
         "stubs/App/controllers/moduleForm01.php": [
             "sha256:3087564d0d552ad1193a772d0fa06373149294be783757da919e2e113a67c14e",
@@ -275,6 +302,9 @@
         ],
         "stubs/App/templates/_artHeroScroll01.html": [
             "sha256:fd2f9801cdf1ebd1495b3acdff7eff3384302052ca250c922c879c3ff8ae2794"
+        ],
+        "stubs/App/templates/_moduleBubbleCloud02.html": [
+            "sha256:d4ad231dd8a4cfcdacda7075a6589bd1d18e18675442f25905aa5d3296465165"
         ],
         "stubs/App/templates/_navMegamenu01.html": [
             "sha256:885b5a519b8c5b98d55e177b38a1990af92955e1803e7c9452ba094e87a9ee16",

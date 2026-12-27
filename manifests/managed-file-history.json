@@ -1096,6 +1096,8 @@
             "sha256:40218fa0537d1bca9dd9748df84f9529fb01b52f279c19c411d928ccfbedb1b7"
         ],
         "resources/js/_bubbleCloud.js": [
+            "sha256:0c0b1b63bcc4afc2b95876e19fd7e4829ba12bc25df682633db18a940f2bf4c0",
+            "sha256:545b5808eb71e59bd345964e62e99dc0c48934ffd5f13da8d27044a3672faf1a",
             "sha256:f1334a585e9177fabdea288ec339ba79470291ac9640c211a13801e6af7485fb"
         ],
         "resources/js/_calendarInlineEditing.js": [
@@ -1198,7 +1200,8 @@
             "sha256:7b5eb8a8e6daef8cac122e668ce0dbee7a5de4ea661f0312ea57dfba3a88783f"
         ],
         "resources/js/_moduleBubbleCloud01.js": [
-            "sha256:751e07523becb0acd1078ac45fb618f562ba2123063fc5f4bbc168f8ad04b004"
+            "sha256:751e07523becb0acd1078ac45fb618f562ba2123063fc5f4bbc168f8ad04b004",
+            "sha256:da98ff1e08dfea623ec96854ee061d3fb85c53ad261a97f3c34bca83dfec8de6"
         ],
         "resources/js/_moduleBubbleCloud02.js": [
             "sha256:d05d23609f9f518bf6977729f5b2f231043988b729bcd178cf55e2317047099f"
@@ -1576,7 +1579,9 @@
             "sha256:c75c32daba0539a8ba199764faa6d64b10d6be3704a71ca3b922776c1b5be03f"
         ],
         "resources/scss/_bubbleCloud.scss": [
-            "sha256:3802fde141ebdca8bd2dea03faba3285b78d3f80d967967909c894aec02687f3"
+            "sha256:3802fde141ebdca8bd2dea03faba3285b78d3f80d967967909c894aec02687f3",
+            "sha256:8b6f04add41b199d27719436891e754c45a4a8d8219130a56c26da8b4da334dc",
+            "sha256:bbad8884c4d2a931a3e5d78597a026fd82e5e6e3798102dc9ff667de599c83e9"
         ],
         "resources/scss/_cursorTracking.scss": [
             "sha256:00a6bb67f30abe53fbc366fd8ebc573918f38d8099cab6444a7fe736c815c62c"
@@ -1643,9 +1648,12 @@
             "sha256:3e358dfb0c9ff1c3e74d73e2f33ffa7cc10bf628ae1dbc1cf018ce6aab3fb5f4"
         ],
         "resources/scss/_moduleBubbleCloud01.scss": [
-            "sha256:184b71bc55b747caec6c547893d938cbfbb4463d386e2c5a38237cf9c3ce6489"
+            "sha256:184b71bc55b747caec6c547893d938cbfbb4463d386e2c5a38237cf9c3ce6489",
+            "sha256:552f61413249bb8ad5acb42942a844b1e8dc06708e7ccaa046eaf51a3e465756"
         ],
         "resources/scss/_moduleBubbleCloud02.scss": [
+            "sha256:3663025356e12b1cbe812c8b4a414226a1d8442fcc71686d241c6b474baaf53b",
+            "sha256:67199ea33d32c2169640ab6aa7abf2dc4063d3185385227e6dc947fb45fe48df",
             "sha256:dee26c110b8a5a450a42a5045844809cb546065896ecf2bb7bc8bad0c0fc6403"
         ],
         "resources/scss/_moduleButtonType01.scss": [
@@ -2062,7 +2070,8 @@
             "sha256:1bff11e0583f293c7de85d064c3132ae4e166b632c5a6af8a2f01180d09ee491"
         ],
         "stubs/App/controllers/_bubbleCloud.php": [
-            "sha256:4a420142cbf6ecc189aa3e0ce3c21b99e5d9a0b46d9fad031f495aa010b9ba8e"
+            "sha256:4a420142cbf6ecc189aa3e0ce3c21b99e5d9a0b46d9fad031f495aa010b9ba8e",
+            "sha256:fe3311e3cd3c39a07045a461715c89075909d3525effff8940b9c8b0ab94e846"
         ],
         "stubs/App/controllers/_moduleFormAuth.php": [
             "sha256:baf2dfc56d8f05e4843a167f3fa31f4c07a6df6db762053813f1ad7728ef8035"
@@ -2327,10 +2336,12 @@
             "sha256:e529801fa3c64794219dc5b22803a225993472b298d5da15b67fe3b28c9dff90"
         ],
         "stubs/App/controllers/moduleBubbleCloud01.php": [
+            "sha256:6cc390f595d881c4bde07cb080c13429973c381e83731e08d584ee3df3e0fceb",
             "sha256:ea0dbd68c0e5e21f0d9fcf389fbe527280a83f48b884ec7fcccd5d879929f8ef"
         ],
         "stubs/App/controllers/moduleBubbleCloud02.php": [
-            "sha256:1637c5c1be3144fb59bc04ca07efe9ef01d4150c3ee90f1bc3d0b83f67bff97e"
+            "sha256:1637c5c1be3144fb59bc04ca07efe9ef01d4150c3ee90f1bc3d0b83f67bff97e",
+            "sha256:5901127facd732171f619b82c4d3a922510cfffc72977222206d022c757aea50"
         ],
         "stubs/App/controllers/moduleButtonType01.php": [
             "sha256:22c050f4b8b3f6cd2822afbc7e652d3e2c84a6133cd76c8b9db7334f2151c000",
@@ -2756,7 +2767,8 @@
             "sha256:460d6bc7fb07bdb399e48f4a8b6dab5505dccb51bd961bb9b5152af688b764b5"
         ],
         "stubs/App/templates/_moduleBubbleCloud02.html": [
-            "sha256:176af024bd7c509a0f3d2614fbe3e3ec57a6deb5f9d15a4dfdf27855b413d3bd"
+            "sha256:176af024bd7c509a0f3d2614fbe3e3ec57a6deb5f9d15a4dfdf27855b413d3bd",
+            "sha256:d4ad231dd8a4cfcdacda7075a6589bd1d18e18675442f25905aa5d3296465165"
         ],
         "stubs/App/templates/_moduleButtonType01.html": [
             "sha256:0f353574a09494ca587e62db6e7fdfa50c839c0f5ff126205f5da56851398528",
