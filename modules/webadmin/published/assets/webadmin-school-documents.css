@@ -21,7 +21,17 @@
 .schoolDocs button { border: 0; font: inherit; min-height: 2.75rem; font-weight: 650; padding: .5rem .9rem; border-radius: .55rem; cursor: pointer; background: var(--ls-webadmin-accent); color: white; }
 .schoolDocs button:hover { filter: brightness(.9); }
 .schoolDocs a { font-weight: 650; color: var(--ls-webadmin-accent-hover); text-underline-offset: .15em; }
-.schoolDocs :is(a,button,input,summary):focus-visible { outline: solid 3px var(--ls-webadmin-focus); outline-offset: 3px; }
+.schoolDocs :is(a,button,input,select,summary):focus-visible { outline: solid 3px var(--ls-webadmin-focus); outline-offset: 3px; }
+.schoolDocs-private { margin-block-start: 2rem; padding-block-start: 1.5rem; border-top: 2px solid var(--ls-webadmin-border); }
+.schoolDocs-private label { display: grid; gap: .4rem; min-width: 0; }
+.schoolDocs-private :is(input[type="text"], input[type="file"], select) { width: 100%; }
+.schoolDocs-private select { min-width: 0; font: inherit; background: white; color: var(--ls-webadmin-text); min-height: 2.75rem; border: 1px solid #8797af; border-radius: .55rem; padding-inline: .5rem; }
+.schoolDocs-private .schoolDocs-upload { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin-block: 1rem; background: white; border: 1px solid var(--ls-webadmin-border); padding: 1rem; border-radius: .85rem; }
+.schoolDocs-upload :is(details,p) { grid-column: 1 / -1; }
+.schoolDocs-upload details { border: none; }
+.schoolDocs-upload summary { color: var(--ls-webadmin-accent-hover); }
+.schoolDocs-upload button { align-self: end; }
+.schoolDocs-private details form label { display: block; }
 .schoolDocs p[role] { padding: .8rem 1rem; background: white; border-inline-start: .25rem solid var(--ls-webadmin-accent); color: var(--ls-webadmin-text); margin-block: .85rem; }
 .schoolDocs p[role="alert"] { border-color: var(--ls-webadmin-danger); }
 @media (max-width: 52rem) {

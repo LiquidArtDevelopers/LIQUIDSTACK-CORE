@@ -39,9 +39,16 @@ final class SchoolDocumentStore
         $this->directory = $base;
     }
 
-    private function ensure(bool $create): bool
+    /** @internal The private PDFs are separate from all public .record snapshots. */
+    public function familyRoot(bool $create): ?string
     {
-        $path = $this->directory;
+        $path = $this->directory . '/families';
+        return $this->ensure($create, $path . '/files') ? $path : null;
+    }
+
+    private function ensure(bool $create, ?string $directory = null): bool
+    {
+        $path = $directory ?? $this->directory;
         $missing = [];
         while (!is_dir($path)) {
             if (is_link($path) || file_exists($path) || dirname($path) === $path) {

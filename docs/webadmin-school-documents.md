@@ -52,6 +52,58 @@ if (isset($allowed[$kind])) {
 
 Los ficheros válidos se sirven solo por GET y HEAD desde `/_liquidstack/school-documents/{year}/{kind}/{sha256}/open.pdf` o `download.pdf` antes de iniciar la sesión pública. El servidor comprueba tamaño y huella de la versión activa. Evita el caché del navegador y la indexación de estas URL de sustitución.
 
+## Área privada de familias con Accounts
+
+El calendario puede seguir en la web pública y en la zona privada al mismo tiempo. Para los horarios y otros PDF por nivel utiliza la opción `private`. El centro debe tener activos WebAdmin y Accounts. Si se configura la sección `private`, los horarios de Infantil y Primaria quedan excluidos del proveedor público, incluso si se conservaron por error en `kinds` o si Accounts deja de funcionar. Los documentos privados se guardan por separado y nunca aparecen en `PublishedSchoolDocuments::find()` ni en su listado de cursos.
+
+Declara las opciones en `App/config/modules/school-documents.php`.
+
+```php
+<?php
+return [
+    'enabled' => true,
+    'kinds' => ['calendar'],
+    'private' => [
+        'levels' => ['hh', 'lh', 'hh2', 'hh3', 'hh4', 'hh5', 'lh1', 'lh2', 'lh3', 'lh4', 'lh5', 'lh6'],
+        'permission' => 'portal',
+    ],
+];
+```
+
+Incluye el permiso elegido en el catálogo `App/config/accounts-access.php` y concédelo desde la gestión de cuentas solo a las familias admitidas. La configuración no asigna permisos. El permiso es común a toda la colección. Los niveles sirven para ordenar contenidos, sin datos ni fichas de menores. Al retirar un nivel se deshabilitan sus enlaces y formularios sin borrar los archivos.
+
+Para integrar la descarga con el localizador de Accounts, crea `App/app/accounts-files.php` en el consumidor.
+
+```php
+<?php
+use App\Core\WebAdmin\SchoolDocuments\FamilySchoolDocuments;
+
+return new FamilySchoolDocuments(dirname(__DIR__, 2));
+```
+
+Si el proyecto ya dispone de un `AccountsFileLocator`, conserva su lógica y delega únicamente los identificadores que empiecen por `school-` en `FamilySchoolDocuments::locate()`. No conviertas los identificadores recibidos desde el cliente en rutas de disco.
+
+En una vista autorizada de Accounts, con sesión vigente y una respuesta privada sin caché, consulta los ficheros mediante el principal de esa sesión.
+
+```php
+$files = FamilySchoolDocuments::all($root, $principal);
+foreach ($files as $item) {
+    $label = $item['title'][$lang] ?? $item['title']['eu'];
+    // Escapa la etiqueta y las URL open y download al generar el enlace.
+}
+```
+
+Cada entrada contiene `year`, `level`, `type`, `title` en euskera y castellano, `bytes`, `open` y `download`. Los enlaces usan la ruta de Accounts configurada, habitualmente `/_liquidstack/accounts/file?id=…`. En cada solicitud GET o HEAD, Accounts valida la sesión y el permiso y comprueba el contenido antes de entregarlo. La retirada o sustitución revoca los enlaces antiguos. Una descarga ya guardada por una familia no se puede recuperar desde el panel.
+
+### Uso por el profesorado
+
+1. En **Documentos escolares**, selecciona el curso y ve a **Área privada de familias**. La sección **Web pública** se reserva al calendario.
+2. Elige el nivel y selecciona **Horario** u **Otro documento**. Los horarios llevan el nombre del nivel y el curso. Para los demás PDF, añade un título en uno o en ambos idiomas.
+3. Revisa que el PDF se pueda compartir con todas las familias. Pulsa **Compartir con las familias**. Solo se admite un horario por curso y nivel, además de los demás documentos.
+4. Para actualizarlo selecciona el fichero nuevo en la fila existente y pulsa **Sustituir PDF**. Para dejar de ofrecerlo usa **Retirar PDF privado** y confirma la retirada.
+
+El subdirectorio privado `families/` contiene las fichas del documento y los PDF bajo nombres aleatorios en `families/files/`. Incluye ambas partes en el mismo respaldo. No copies los documentos privados a la carpeta pública, los recursos de Vite ni el repositorio.
+
 ## Verificación
 
-Ejecuta `php vendor/bin/phpunit tests/WebAdmin/SchoolDocuments`. Revisa además la instalación y la actualización de un consumidor con sus personalizaciones, los permisos del directorio privado, la navegación con teclado y las dos presentaciones del PDF en equipos y móviles.
+Ejecuta `php vendor/bin/phpunit tests/WebAdmin/SchoolDocuments tests/Accounts`. Revisa además la instalación y la actualización de un consumidor con sus personalizaciones, los permisos del directorio privado, la navegación con teclado y las dos presentaciones del PDF en equipos y móviles.
