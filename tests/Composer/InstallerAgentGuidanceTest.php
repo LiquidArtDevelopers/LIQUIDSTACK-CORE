@@ -152,11 +152,16 @@ final class InstallerAgentGuidanceTest extends TestCase
             dirname(__DIR__, 2) . '/.codex/skills/test-functional-ui/agents/openai.yaml',
             $this->projectRoot . '/.codex/skills/test-functional-ui/agents/openai.yaml'
         );
+        foreach (['SKILL.md', 'agents/openai.yaml'] as $file) {
+            $path = '/.codex/skills/liquidstack-cookielad-gtm/' . $file;
+            self::assertFileEquals(dirname(__DIR__, 2) . $path, $this->projectRoot . $path);
+        }
         self::assertDirectoryDoesNotExist($this->projectRoot . '/.agents');
         self::assertSame(
             [
                 'dev-stack',
                 'liquidstack-content-localization',
+                'liquidstack-cookielad-gtm',
                 'liquidstack-deployment',
                 'liquidstack-github-actions',
                 'liquidstack-module-operations',
@@ -199,11 +204,16 @@ final class InstallerAgentGuidanceTest extends TestCase
         );
         self::assertFileDoesNotExist($obsoleteFile);
         self::assertDirectoryDoesNotExist(dirname($retiredSkill));
+        foreach (['SKILL.md', 'agents/openai.yaml'] as $file) {
+            $path = '/.codex/skills/liquidstack-cookielad-gtm/' . $file;
+            self::assertFileEquals(dirname(__DIR__, 2) . $path, $this->projectRoot . $path);
+        }
         self::assertDirectoryDoesNotExist($this->projectRoot . '/.agents');
         self::assertSame(
             [
                 'dev-stack',
                 'liquidstack-content-localization',
+                'liquidstack-cookielad-gtm',
                 'liquidstack-deployment',
                 'liquidstack-github-actions',
                 'liquidstack-module-operations',

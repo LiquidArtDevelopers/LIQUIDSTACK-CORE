@@ -4,6 +4,21 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.48.0] - 2026-12-28
+
+### Añadido
+
+- La skill `liquidstack-cookielad-gtm` reúne las comprobaciones del origen
+  y color de CookieLAD, el fragmento literal de Tag Manager en el head público
+  y el nonce de las páginas del Blog. Distingue la carga del contenedor de
+  la recepción de mediciones.
+
+### Actualización
+
+- Actualiza `liquidstack/core` con el plugin de Composer activo para recibir
+  la guía en `.codex/skills`. Se conservan el head, los identificadores y las
+  preferencias de cada proyecto. Esta versión no introduce migraciones.
+
 ## [1.47.0] - 2026-12-28
 
 ### Añadido

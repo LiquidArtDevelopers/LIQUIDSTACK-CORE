@@ -1,0 +1,4 @@
+interface:
+  display_name: "CookieLAD y Tag Manager en LiquidStack"
+  short_description: "Configura y verifica CookieLAD y GTM en el head público"
+  default_prompt: "Usa $liquidstack-cookielad-gtm para revisar CookieLAD y el fragmento de Tag Manager en la web pública y el Blog."

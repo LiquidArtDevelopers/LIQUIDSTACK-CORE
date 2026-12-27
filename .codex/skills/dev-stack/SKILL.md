@@ -7,6 +7,11 @@ description: "Desarrollo y mantenimiento de proyectos LiquidStack PHP/Vite: arra
 
 ## Fragmentos entregados para el head público
 
+Para instalar o verificar CookieLAD y Google Tag Manager, aplicar
+`liquidstack-cookielad-gtm`. Mantener literal el fragmento entregado y
+limitar su adaptación al nonce del Blog cuando proceda. El responsable
+del contenedor gestiona las condiciones de Analytics en GTM.
+
 Cuando el cliente entregue un fragmento literal, conservar los atributos,
 identificadores y llamadas. Comprobar duplicados y localizar el head común
 antes de editar. En BASE, `App/includes/_globalHead.php` prepara

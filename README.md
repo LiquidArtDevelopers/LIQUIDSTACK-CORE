@@ -176,6 +176,10 @@ de modificadores alojados en una vista consumidora.
    - `liquidstack-content-localization` separa la traducción de catálogos
      estáticos del ciclo editorial de variantes Blog y preserva rutas, SEO,
      medios, taxonomías y estado de publicación.
+   - `liquidstack-cookielad-gtm` explica cómo verificar la clave del dominio
+     y el color corporativo de CookieLAD, reproducir el fragmento entregado
+     de GTM en el head público y comprobar el nonce del Blog. Las condiciones
+     de Analytics se configuran dentro del contenedor.
    - `liquidstack-deployment` fija el contrato de CI/CD de los consumidores:
      ejecutar el build orquestado antes de publicar, transportar sitemap y
      robots estáticos en el mismo artefacto y mantener el sitemap Blog como
