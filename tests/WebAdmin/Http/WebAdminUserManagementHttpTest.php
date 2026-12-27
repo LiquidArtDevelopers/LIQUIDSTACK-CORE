@@ -1303,7 +1303,7 @@ final class WebAdminUserManagementHttpTest extends TestCase
     {
         $this->assertCommonSecurityHeaders($response);
         self::assertSame(
-            "default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
             $response->headers()['Content-Security-Policy']
         );
         self::assertSame(

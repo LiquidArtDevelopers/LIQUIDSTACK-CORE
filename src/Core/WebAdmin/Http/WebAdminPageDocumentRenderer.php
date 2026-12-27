@@ -13,6 +13,8 @@ namespace App\Core\WebAdmin\Http;
  */
 final class WebAdminPageDocumentRenderer
 {
+    // BASE and its consumers own the icon. Never load the public head or third-party assets here.
+    public const FAVICON_LINK = '<link rel="icon" href="/favicon.ico" type="image/x-icon">';
     public const STYLESHEET_PATH = '/assets/modules/webadmin/webadmin.css';
     public const SCRIPT_PATH = '/assets/modules/webadmin/webadmin.js';
 
@@ -44,6 +46,7 @@ final class WebAdminPageDocumentRenderer
         return '<!doctype html><html lang="es"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<meta name="robots" content="noindex,nofollow,noarchive">'
+            . self::FAVICON_LINK
             . $stylesheets
             . '<title>' . htmlspecialchars(
                 $title,

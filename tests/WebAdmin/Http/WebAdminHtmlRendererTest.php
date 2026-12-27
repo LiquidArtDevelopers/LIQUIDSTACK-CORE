@@ -52,6 +52,7 @@ final class WebAdminHtmlRendererTest extends TestCase
         $html = $this->renderer->login('/admin', 'csrf', false);
 
         self::assertStringContainsString('<body class="webadmin">', $html);
+        self::assertSame(1, substr_count($html, '<link rel="icon" href="/favicon.ico" type="image/x-icon">'));
         self::assertStringContainsString(
             '<link rel="stylesheet" href="'
                 . WebAdminPageDocumentRenderer::STYLESHEET_PATH . '">',
@@ -89,6 +90,7 @@ final class WebAdminHtmlRendererTest extends TestCase
             'data-auth02-password-toggle data-auth-label-show='
         ));
         foreach ([$login, $recover, $password] as $html) {
+            self::assertSame(1, substr_count($html, '<link rel="icon" href="/favicon.ico" type="image/x-icon">'));
             self::assertDoesNotMatchRegularExpression(
                 '/\{[A-Za-z][A-Za-z0-9-]*\}/',
                 $html

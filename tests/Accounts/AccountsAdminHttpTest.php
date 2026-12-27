@@ -177,7 +177,7 @@ final class AccountsAdminHttpTest extends TestCase
         foreach ($responses as $response) {
             $headers = $response->headers();
             self::assertStringContainsString('text/html', $headers['Content-Type']);
-            self::assertSame("default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", $headers['Content-Security-Policy']);
+            self::assertSame("default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'", $headers['Content-Security-Policy']);
             self::assertSame('same-origin', $headers['Referrer-Policy']);
             self::assertStringContainsString('no-store', $headers['Cache-Control']);
             self::assertSame('nosniff', $headers['X-Content-Type-Options']);
