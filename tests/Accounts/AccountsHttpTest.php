@@ -132,6 +132,32 @@ final class AccountsHttpTest extends TestCase
     {
         return (new AccountsPageBootstrap($this->factory))->prepare(new ModuleRuntimeContext($this->root, $this->environment), $this->request($method, $path, cookies: $cookies, query: $query), $kind);
     }
+    public function testLogoutFromPublicShellUsesSeparateReadOnlyForm(): void
+    {
+        $path = '/_liquidstack/accounts/logout-form';
+        $routes = $this->routes();
+        $headers = ['x-liquidstack-locale' => 'eu', 'sec-fetch-site' => 'same-origin'];
+        $this->assertPrivateContextResponse($routes->dispatch($this->request('GET', $path, headers: $headers)), 401);
+        $this->provision();
+        $session = $this->login();
+        $cookie = [$this->config->cookieName() => $session->token()];
+        $before = $this->databaseSnapshot();
+        foreach ([[], ['x-liquidstack-locale' => 'zz'], ['origin' => 'https://other.invalid'] + $headers,
+            ['sec-fetch-site' => 'cross-site'] + $headers] as $wrong) {
+            $this->assertPrivateContextResponse($routes->dispatch($this->request('GET', $path, cookies: $cookie, headers: $wrong)), 400);
+        }
+        $response = $routes->dispatch($this->request('GET', $path, cookies: $cookie, headers: $headers));
+        $this->assertPrivateContextResponse($response);
+        self::assertStringContainsString('Amaitu saioa', $response->body());
+        self::assertStringContainsString($session->csrfToken(), $response->body());
+        self::assertStringNotContainsString($session->token(), $response->body());
+        self::assertStringNotContainsString('member@example.invalid', $response->body());
+        self::assertSame('', $routes->dispatch($this->request('HEAD', $path, cookies: $cookie, headers: $headers))->body());
+        self::assertSame($before, $this->databaseSnapshot());
+        $this->service->logout($session->token(), $session->csrfToken());
+        $this->assertPrivateContextResponse($routes->dispatch($this->request('GET', $path, cookies: $cookie, headers: $headers)), 401);
+    }
+
     public function testAuthFormUsesCanonicalResourceAndEscapesRetainedEmailWithoutPasswordEcho(): void
     {
         $page = new AccountsPageState($this->config, 'es', 'login', str_repeat('a', 64), '\"><script>alert(1)</script>', 'Mensaje <seguro>', 'error');
