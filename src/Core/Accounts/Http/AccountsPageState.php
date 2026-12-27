@@ -20,10 +20,15 @@ final class AccountsPageState
     public function cookieHeaders(): array { return $this->cookieHeaders; }
     public function path(string $name): string
     {
-        if (in_array($name, ['logout', 'file'], true)) return $this->config->backendPath() . '/' . $name;
+        if (in_array($name, ['logout', 'file', 'change-password'], true)) return $this->config->backendPath() . '/' . $name;
         return $this->config->publicPath($this->locale, match ($name) { 'area' => 'home', 'recovery' => 'recover', default => $name });
     }
-    public function action(): string { return $this->config->backendPath() . '/' . match ($this->kind) { 'recovery', 'recover' => 'recover', 'reset' => 'reset', default => 'login' }; }
+    public function action(): string { return $this->config->backendPath() . '/' . match ($this->kind) { 'recovery', 'recover' => 'recover', 'reset' => 'reset', 'change-password' => 'change-password', default => 'login' }; }
+    public function passwordChangeForm(): string
+    {
+        if ($this->kind !== 'private' || $this->principal === null || !$this->canSubmit || $this->csrfToken === '') return '';
+        return (new self($this->config, $this->locale, 'change-password', $this->csrfToken, principal: $this->principal))->form();
+    }
     public function form(): string { return (new AccountsAuthHtmlRenderer())->form($this); }
     public function __debugInfo(): array { return ['locale' => $this->locale, 'kind' => $this->kind, 'authenticated' => $this->principal !== null]; }
 }

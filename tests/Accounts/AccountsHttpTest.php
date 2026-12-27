@@ -259,6 +259,165 @@ final class AccountsHttpTest extends TestCase
         self::assertStringNotContainsString('<input', $page->form());
         self::assertStringContainsString('href="/area-socio/recuperar-acceso/"', $page->form());
     }
+    private function passwordChangeFields(string $csrf): array
+    {
+        return [
+            'locale' => 'eu', 'csrf' => $csrf, 'current_password' => 'ValidPassword!42',
+            'password' => 'UpdatedPass!73', 'password_confirmation' => 'UpdatedPass!73',
+        ];
+    }
+
+    public function testPasswordChangeUsesAuth02AndRevokesSessionsAndOutstandingLinks(): void
+    {
+        $this->provision();
+        $session = $this->login();
+        $other = $this->login();
+        $cookies = [$this->config->cookieName() => $session->token()];
+        $pre = $this->service->beginSession('127.0.0.1');
+        $this->service->requestPasswordReset($pre->token(), $pre->csrfToken(), 'member@example.invalid', '127.0.0.1');
+        $link = $this->mail->messages[0]->token();
+        self::assertTrue($this->service->resetTokenIsValid($link));
+        $page = $this->bootstrap('private', $this->config->publicPath('eu', 'home'), cookies: $cookies);
+        self::assertInstanceOf(AccountsPageState::class, $page);
+        $html = $page->passwordChangeForm();
+        self::assertSame('', (new AccountsPageState($this->config, 'eu', 'login'))->passwordChangeForm());
+        self::assertStringContainsString('moduleFormAuthPassword02', $html);
+        self::assertStringContainsString('data-accounts-form', $html);
+        self::assertStringContainsString('Oraingo pasahitza', $html);
+        self::assertStringContainsString('autocomplete="current-password"', $html);
+        self::assertSame(2, substr_count($html, 'autocomplete="new-password"'));
+        self::assertSame(3, substr_count($html, 'type="password" maxlength="1024"'));
+        self::assertSame(6, substr_count($html, 'data-auth02-rule='));
+        self::assertStringContainsString('value="' . $session->csrfToken() . '"', $html);
+        self::assertStringContainsString('action="/_liquidstack/accounts/change-password"', $html);
+        self::assertDoesNotMatchRegularExpression('/\{[a-zA-Z0-9-]+\}/', $html);
+        $response = $this->routes()->dispatch($this->request('POST', $page->path('change-password'), $this->passwordChangeFields($page->csrfToken()), $cookies));
+        self::assertSame(303, $response->status());
+        self::assertSame([$this->config->publicPath('eu', 'login') . '?status=reset'], $response->headerValues('Location'));
+        self::assertCount(3, $response->headerValues('Set-Cookie'));
+        foreach ($response->headerValues('Set-Cookie') as $cookie) {
+            self::assertStringStartsWith('LS_ACCOUNTS_', $cookie);
+            self::assertStringContainsString('Max-Age=0', $cookie);
+        }
+        self::assertNull($this->service->sessionReadonly($session->token()));
+        self::assertNull($this->service->sessionReadonly($other->token()));
+        self::assertFalse($this->service->resetTokenIsValid($link));
+        self::assertCount(1, $this->mail->messages);
+        $fresh = $this->service->login($pre->token(), $pre->csrfToken(), 'member@example.invalid', 'UpdatedPass!73', '127.0.0.1');
+        self::assertTrue($fresh->isAuthenticated());
+        $this->expectException(\App\Core\Accounts\Domain\InvalidCredentials::class);
+        $this->login();
+    }
+
+    public function testPasswordChangeChecksSessionAndCurrentPasswordWithoutCreatingPreauth(): void
+    {
+        $this->provision();
+        $session = $this->login();
+        $path = '/_liquidstack/accounts/change-password';
+        $routes = $this->routes();
+        $cookies = [$this->config->cookieName() => $session->token()];
+        $fields = $this->passwordChangeFields($session->csrfToken());
+        $backup = $this->databaseSnapshot();
+        foreach ([['LS_WEBADMIN_SID' => $session->token()], []] as $wrong) {
+            $denied = $routes->dispatch($this->request('POST', $path, $fields, $wrong));
+            self::assertSame(403, $denied->status());
+            self::assertStringNotContainsString('type="password"', $denied->body());
+            self::assertSame([], $denied->headerValues('Set-Cookie'));
+        }
+        $denied = $routes->dispatch($this->request('POST', $path, ['csrf' => str_repeat('z', 64)] + $fields, $cookies));
+        self::assertSame(403, $denied->status());
+        self::assertSame($backup, $this->databaseSnapshot());
+        foreach ([
+            [['current_password' => 'Incorrect!77'], 401, 'invalidCurrent'],
+            [['password' => 'different'], 422, 'invalidPassword'],
+            [['password' => 'short', 'password_confirmation' => 'short'], 422, 'invalidPassword'],
+            [['password' => $fields['current_password'], 'password_confirmation' => $fields['current_password']], 422, 'invalidPassword'],
+        ] as [$changes, $status, $code]) {
+            $response = $routes->dispatch($this->request('POST', $path, $changes + $fields, $cookies, headers: ['accept' => 'application/json']));
+            self::assertSame($status, $response->status());
+            $data = json_decode($response->body(), true, 8, JSON_THROW_ON_ERROR);
+            self::assertSame($code, $data['code']);
+            self::assertNull($data['csrf_token']);
+            self::assertStringNotContainsString($fields['password'], $response->body());
+            self::assertSame([], $response->headerValues('Set-Cookie'));
+        }
+        $html = $routes->dispatch($this->request('POST', $path, ['locale' => 'es', 'current_password' => 'Incorrect!77'] + $fields, $cookies));
+        self::assertSame(401, $html->status());
+        self::assertStringContainsString('Comprueba tu contraseña actual', $html->body());
+        self::assertStringContainsString('name="current_password"', $html->body());
+        self::assertStringNotContainsString('Incorrect!77', $html->body());
+        self::assertStringNotContainsString($fields['password'], $html->body());
+        $blocked = $routes->dispatch($this->request('POST', $path, $fields, $cookies));
+        self::assertSame(429, $blocked->status());
+        self::assertSame(['900'], $blocked->headerValues('Retry-After'));
+        self::assertNotNull($this->service->sessionReadonly($session->token()));
+        $this->clock->timestamp += 901;
+        $ok = $routes->dispatch($this->request('POST', $path, $fields, $cookies, headers: ['accept' => 'application/json']));
+        self::assertSame(200, $ok->status());
+        self::assertSame(['ok' => true, 'redirect_url' => $this->config->publicPath('eu', 'login') . '?status=reset'], json_decode($ok->body(), true));
+    }
+
+    public static function passwordChangeInterleavings(): iterable
+    {
+        yield 'session expired during hashing' => ['expired', \App\Core\Accounts\Domain\InvalidCsrf::class];
+        yield 'logout while hashing' => ['logout', \App\Core\Accounts\Domain\InvalidCsrf::class];
+        yield 'credential rehashed in another request' => ['rehash', \App\Core\Accounts\Domain\InvalidCredentials::class];
+        yield 'session revocation cannot be committed' => ['rollback', \App\Core\Accounts\Domain\AccountsStorageException::class];
+    }
+
+    #[DataProvider('passwordChangeInterleavings')]
+    public function testPasswordChangeRevalidatesInsideTransactionAndRollsBackOnFailure(string $interleaving, string $expected): void
+    {
+        $this->provision();
+        $session = $this->login();
+        $account = $this->repository->credentialByEmail('member@example.invalid');
+        $proof = $this->pdo->query('SELECT * FROM ls_accounts_sessions WHERE account_id IS NOT NULL AND revoked_at IS NULL')->fetch(PDO::FETCH_ASSOC);
+        $verifier = new LocalCredentialVerifier();
+        $replacement = $verifier->hash('UpdatedPass!73');
+        switch ($interleaving) {
+            case 'expired':
+                $this->clock->timestamp = (int)$proof['idle_expires_at'];
+                break;
+            case 'logout':
+                $this->service->logout($session->token(), $session->csrfToken());
+                break;
+            case 'rehash':
+                $this->pdo->prepare('UPDATE ls_accounts_credentials SET password_hash=? WHERE account_id=?')
+                    ->execute([$verifier->hash('ValidPassword!42'), $account['id']]);
+                break;
+            case 'rollback':
+                $this->pdo->exec("CREATE TRIGGER fail_rotation BEFORE UPDATE ON ls_accounts_sessions BEGIN SELECT RAISE(ABORT,'rollback'); END");
+                break;
+        }
+        $before = $this->databaseSnapshot();
+        $this->expectException($expected);
+        try {
+            $this->repository->changePassword(
+                $account['id'], (int)$account['auth_version'], $account['password_hash'],
+                $proof['token_hash'], $proof['csrf_hash'], $replacement, $this->clock
+            );
+        } finally {
+            self::assertSame($before, $this->databaseSnapshot());
+        }
+    }
+
+    public function testPasswordChangeRejectsOtherAccountsFieldsAndCrossOriginBeforeOpeningRuntime(): void
+    {
+        $routes = $this->routes();
+        $path = '/_liquidstack/accounts/change-password';
+        $fields = $this->passwordChangeFields(str_repeat('b', 64));
+        foreach ([
+            $this->request('POST', $path, $fields + ['email' => 'other@example.invalid']),
+            $this->request('POST', $path, $fields, headers: ['origin' => 'https://other.example.invalid']),
+            $this->request('POST', $path, ['current_password' => str_repeat('a', 1025)] + $fields),
+            $this->request('POST', $path, array_diff_key($fields, ['current_password' => true])),
+        ] as $request) {
+            self::assertSame(400, $routes->dispatch($request)->status());
+        }
+        self::assertSame(405, $routes->dispatch($this->request('GET', $path))->status());
+        self::assertSame(0, $this->factory->calls);
+    }
+
     public function testLogoutRevokesSessionAndClearsOnlyAccountsCookies(): void
     {
         $this->provision(); $session = $this->login();

@@ -22,7 +22,7 @@ final class AccountsRouteProvider implements ModuleRouteProviderInterface
         $this->context = $context;
         $prefix = $this->config?->backendPath() ?? AccountsConfig::DEFAULT_BASE_PATH;
         $routes->claimPrefix('accounts', $prefix, [$this, 'notFound'], [$this, 'methodNotAllowed']);
-        foreach (['login', 'recover', 'reset', 'logout'] as $operation) $routes->add('accounts', 'POST', $prefix . '/' . $operation, fn(Request $request): Response => $this->handle($operation, $request));
+        foreach (['login', 'recover', 'reset', 'change-password', 'logout'] as $operation) $routes->add('accounts', 'POST', $prefix . '/' . $operation, fn(Request $request): Response => $this->handle($operation, $request));
         foreach (['GET', 'HEAD'] as $method) {
             $routes->add('accounts', $method, $prefix . '/context', fn(Request $request): Response => $this->handle('context', $request));
             $routes->add('accounts', $method, $prefix . '/file', fn(Request $request): Response => $this->handle('file', $request));

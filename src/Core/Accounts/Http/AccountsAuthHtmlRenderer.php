@@ -9,7 +9,9 @@ final class AccountsAuthHtmlRenderer
     public function form(AccountsPageState $page): string
     {
         if (!$page->canSubmit()) return $this->unavailable($page);
-        $kind = match ($page->kind()) { 'recovery', 'recover' => 'recover', 'reset' => 'reset', default => 'login' };
+        $change = $page->kind() === 'change-password';
+        if ($change && ($page->principal() === null || $page->csrfToken() === '')) return $this->unavailable($page);
+        $kind = match ($page->kind()) { 'recovery', 'recover' => 'recover', 'reset', 'change-password' => 'reset', default => 'login' };
         $template = match ($kind) { 'recover' => '_moduleFormAuthRecover02.html', 'reset' => '_moduleFormAuthPassword02.html', default => '_moduleFormAuthLogin02.html' };
         $path = ($this->templateRoot ?? dirname(__DIR__, 4) . '/stubs/App/templates') . '/' . $template;
         if (!is_file($path) || is_link($path) || !is_readable($path)) throw new RuntimeException('accounts.resource_unavailable');
@@ -17,7 +19,7 @@ final class AccountsAuthHtmlRenderer
         if (!is_string($source)) throw new RuntimeException('accounts.resource_unavailable');
         preg_match_all('/\{[a-zA-Z][a-zA-Z0-9-]*\}/', $source, $matches);
         $values = array_fill_keys(array_unique($matches[0]), '');
-        $prefix = 'accounts-' . $kind;
+        $prefix = 'accounts-' . ($change ? 'change-password' : $kind);
         $text = static fn(string $name): string => AccountsText::escape(AccountsText::text($page->locale(), $name));
         foreach (['root', 'form', 'legend', 'email', 'email-hint', 'email-error', 'password', 'password-hint', 'password-error', 'confirmation', 'confirmation-hint', 'confirmation-error'] as $name) $values['{' . $name . '-id}'] = $prefix . '-' . $name;
         foreach (['email' => 'email', 'password' => 'password', 'confirmation' => 'password_confirmation'] as $name => $field) $values['{' . $name . '-name}'] = $field;
@@ -30,6 +32,25 @@ final class AccountsAuthHtmlRenderer
         $values['{feedback-slot}'] = '<p data-accounts-feedback role="' . ($page->status() === 'error' ? 'alert' : 'status') . '" tabindex="-1">' . AccountsText::escape($page->feedback()) . '</p>';
         $linkName = $kind === 'login' ? 'recover' : 'login';
         $values['{secondary-action-slot}'] = '<a href="' . AccountsText::escape($page->path($linkName)) . '">' . $text($kind === 'login' ? 'recover' : 'back') . '</a>';
+        if ($change) {
+            $values['{legend-text}'] = $text('changePassword');
+            $values['{intro-text}'] = $text('introChangePassword');
+            $values['{password-label-text}'] = $text('newPassword');
+            $values['{confirmation-label-text}'] = $text('repeatNew');
+            $values['{secondary-action-slot}'] = '<a href="' . AccountsText::escape($page->path('home')) . '">' . $text('privateHome') . '</a>';
+            // Keep the Auth02 rules scoped to the new-password pair.
+            $id = $prefix . '-current';
+            $current = '<div class="moduleFormAuth02-field moduleFormAuth02-field--password">'
+                . '<label for="' . $id . '">' . $text('currentPassword') . '</label>'
+                . '<div class="moduleFormAuth02-passwordControl">'
+                . '<input id="' . $id . '" name="current_password" type="password" autocomplete="current-password" data-auth02-password-input required>'
+                . '<button class="moduleFormAuth02-toggle" type="button" aria-controls="' . $id . '" aria-pressed="false" aria-label="{toggle-show-text}" data-auth02-password-toggle data-auth-label-show="{toggle-show-text}" data-auth-label-hide="{toggle-hide-text}">'
+                . '<span class="moduleFormAuth02-toggleIcon" aria-hidden="true"></span>'
+                . '<span class="moduleFormAuth02-visuallyHidden" data-auth02-password-toggle-text>{toggle-show-text}</span></button></div></div>';
+            $slot = '{intro-text}</p>';
+            $source = str_replace($slot, $slot . $current, $source, $count);
+            if ($count !== 1) throw new RuntimeException('accounts.resource_unavailable');
+        }
         $html = strtr($source, $values);
         $html = preg_replace('/<form\s/', '<form data-accounts-form data-accounts-network-error="' . $text('unavailable') . '" ', $html, 1) ?? $html;
         $html = preg_replace_callback('/<input\b[^>]*\bname="email"[^>]*>/', static fn(array $m): string => substr($m[0], 0, -1) . ' value="' . AccountsText::escape($page->email()) . '">', $html) ?? $html;
@@ -38,7 +59,7 @@ final class AccountsAuthHtmlRenderer
     }
     public function document(AccountsPageState $page): string
     {
-        $kind = match ($page->kind()) { 'recover', 'recovery' => 'recover', 'reset' => 'reset', default => 'login' };
+        $kind = match ($page->kind()) { 'recover', 'recovery' => 'recover', 'reset' => 'reset', 'change-password' => 'changePassword', default => 'login' };
         $title = AccountsText::escape(AccountsText::text($page->locale(), $kind));
         return $this->documentBody($page, $title, $this->form($page));
     }
