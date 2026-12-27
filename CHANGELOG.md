@@ -4,6 +4,17 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.44.2] - 2026-12-27
+
+### Corregido
+
+- Form01 mantiene los grupos, horarios y opciones filtrados al corregir un
+  envío inválido. Permite revisar la respuesta rechazada y dirige el foco al
+  primer campo con error una vez habilitado el formulario. Los conflictos de
+  definición siguen permitiendo revisar los datos.
+- Adopción: actualizar `liquidstack/core`, sincronizar el JS gestionado de
+  Form01 y recompilar los recursos. Sin cambios de esquema ni de configuración.
+
 ## [1.44.1] - 2026-12-27
 
 ### Corregido

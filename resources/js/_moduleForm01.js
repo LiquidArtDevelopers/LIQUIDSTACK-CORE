@@ -149,7 +149,9 @@ function createInstance(module) {
   instances.get(module)?.();
   let state = initial; let locale = initial.locale; let pending = false; let complete = initial.status === 'success';
   let terminal = complete || initial.terminal === true;
-  let destroyed = false; let currentRequest = null; let forceReview = ['invalid', 'conflict'].includes(initial.status);
+  let destroyed = false; let currentRequest = null; let forceReview = initial.status === 'conflict';
+  // SSR flash errors are rendered in the form, never in the inline editor's public model.
+  const reviewFields = new Set([...form.querySelectorAll('[data-form-error]:not([hidden])')].map((node) => node.dataset.formError));
   let structuralConflict = false; let successorCleanup = null;
   const body = form.querySelector(':scope > fieldset');
   const status = form.querySelector('[data-form-status]');
@@ -253,14 +255,19 @@ function createInstance(module) {
     for (const definition of state.definition.fields) {
       const id = definition.id; const node = fieldNodes.get(id);
       if (!node) continue;
-      const active = forceReview || projection.fields[id] !== false;
+      // Only a field actually rejected by the server may need a normally hidden
+      // value for correction. Keep unrelated branches and options filtered.
+      const review = reviewFields.has(id);
+      const visible = projection.fields[id] !== false;
+      const active = forceReview || review || visible;
       if (userChange && !active && previous?.fields[id] !== false) reconciled = clearField(node) || reconciled;
       node.hidden = !active;
       const allowed = projection.options[id];
       for (const control of formControls(node)) {
         const directOption = control.closest('[data-form-option]');
-        const permitted = forceReview || !allowed || !directOption || allowed.includes(directOption.dataset.formOption);
-        control.disabled = Boolean(originalDisabled.get(control)) || !active || !permitted || (!forceReview && active && own(projection.derived, id));
+        const permitted = forceReview || !directOption || (visible && (!allowed || allowed.includes(directOption.dataset.formOption)))
+          || (review && (directOption.dataset.formOption === '' ? !visible : control.checked));
+        control.disabled = Boolean(originalDisabled.get(control)) || !active || !permitted || (!forceReview && !review && own(projection.derived, id));
         control.required = active && projection.required.includes(id) && (control.type !== 'checkbox' || definition.type === 'checkbox');
         if (directOption) {
           directOption.hidden = !permitted;
@@ -268,13 +275,13 @@ function createInstance(module) {
         }
         if (control.tagName === 'SELECT') {
           for (const option of control.querySelectorAll('[data-form-option]')) {
-            const available = !originalOptions.get(option)?.disabled && (forceReview || !allowed || allowed.includes(option.value));
+            const available = !originalOptions.get(option)?.disabled && (forceReview || (visible && (!allowed || allowed.includes(option.value))) || (review && option.selected));
             option.disabled = !available; option.hidden = !available;
             if (!available && option.selected) { option.selected = false; reconciled = true; }
           }
         }
       }
-      if (!forceReview && own(projection.derived, id) && active) setValue(node, projection.derived[id]);
+      if (!forceReview && !review && own(projection.derived, id) && active) setValue(node, projection.derived[id]);
       else if (userChange && previous && own(previous.derived, id) && !own(projection.derived, id)) clearField(node);
     }
     for (const [id, node] of blockNodes) node.hidden = !forceReview && projection.blocks[id] === false;
@@ -311,6 +318,7 @@ function createInstance(module) {
     applyRules();
   };
   const clearErrors = () => {
+    reviewFields.clear();
     for (const node of form.querySelectorAll('[data-form-error]')) { node.textContent = ''; node.hidden = true; }
     for (const control of form.querySelectorAll('[aria-invalid]')) control.removeAttribute('aria-invalid');
   };
@@ -319,11 +327,16 @@ function createInstance(module) {
     for (const node of form.querySelectorAll('[data-form-error]')) {
       const key = node.dataset.formError;
       if (typeof errors?.[key] !== 'string') continue;
+      reviewFields.add(key);
       node.textContent = errors[key]; node.hidden = false;
       if (key === 'captcha_answer') form.querySelector('[name="captcha_answer"]')?.setAttribute('aria-invalid', 'true');
       else for (const control of formControls(fieldNodes.get(key) || document.createElement('div'))) control.setAttribute('aria-invalid', 'true');
     }
-    form.querySelector('[aria-invalid="true"]')?.focus();
+  };
+  const focusErrors = () => {
+    // :enabled also accounts for the disabled fieldset during submission.
+    const first = [...form.querySelectorAll('[aria-invalid="true"]:enabled')].find((control) => !control.closest('[hidden], [inert]'));
+    (first || status)?.focus();
   };
   const schemaSignature = (definition) => JSON.stringify({ fields: definition.fields.map(({ id, type, options, multiple }) => ({ id, type, options, multiple })), blocks: definition.blocks });
   const replaceAfterConflict = (fresh, message) => {
@@ -378,7 +391,7 @@ function createInstance(module) {
       }
     } else { state = { ...state, ...fresh }; publishModel(); }
   };
-  const onChange = () => { if (!pending && !terminal) { forceReview = false; applyRules({ userChange: true }); } };
+  const onChange = () => { if (!pending && !terminal) { forceReview = false; reviewFields.clear(); applyRules({ userChange: true }); } };
   const onLanguage = (event) => {
     const language = event.detail?.lang ?? event.detail?.locale;
     if (typeof language === 'string') localize(language);
@@ -397,6 +410,7 @@ function createInstance(module) {
     clearErrors();
     setBusy(true);
     const abort = new AbortController(); currentRequest = abort;
+    let focusAfterValidation = false;
     let timedOut = false;
     const timeout = setTimeout(() => { timedOut = true; abort.abort(); }, 20000);
     try {
@@ -407,9 +421,11 @@ function createInstance(module) {
       if (!object(result) || typeof result.ok !== 'boolean' || typeof result.message !== 'string' || !object(result.state)) throw new Error('Invalid form response');
       if (destroyed || currentRequest !== abort) return;
       if (response.status === 409 && replaceAfterConflict(result.state, result.message)) return;
+      // updateState can relocalize and immediately project the rules again.
+      forceReview = !result.ok && (response.status === 409 || result.status === 'conflict');
+      if (!result.ok) showErrors(result.field_errors);
       updateState(result.state);
       if (result.code === 'forms.uncertain') terminal = true;
-      forceReview = !result.ok;
       if (result.ok && response.ok && (result.status === 'success' || result.state.status === 'success' || result.state.complete === true)) {
         complete = true;
         terminal = true;
@@ -418,15 +434,18 @@ function createInstance(module) {
         showStatus(result.message, 'success', true);
       } else {
         applyRules();
-        showStatus(result.message, result.code || 'invalid', true);
-        showErrors(result.field_errors);
+        showStatus(result.message, result.code || 'invalid');
+        focusAfterValidation = true;
       }
     } catch (error) {
       if (!destroyed && (error.name !== 'AbortError' || timedOut)) showStatus(ui('network_error'), 'network', true);
       // Never retry automatically: a timeout may follow a successful delivery.
     } finally {
       clearTimeout(timeout);
-      if (!destroyed && currentRequest === abort) { currentRequest = null; publishModel(); setBusy(false); }
+      if (!destroyed && currentRequest === abort) {
+        currentRequest = null; publishModel(); setBusy(false);
+        if (focusAfterValidation) focusErrors();
+      }
     }
   };
   form.addEventListener('input', onChange);
