@@ -44,7 +44,7 @@ function mount(root, createLinks) {
     const events = new AbortController();
     const listen = (element, type, fn, options) => element.addEventListener(type, fn, { ...options, signal: events.signal });
     let width = 0, height = 0, frame = 0, last = 0, until = 0;
-    let visible = false, drag = null;
+    let visible = false, interactive = false, drag = null;
     let pointer = null, fieldTop = 0, scrollingUntil = 0;
 
     function confine(p) {
@@ -83,7 +83,7 @@ function mount(root, createLinks) {
     function brush(event) {
         const prev = pointer;
         pointer = null;
-        if (!visible || reduced.matches || event.pointerType !== 'mouse' || drag
+        if (!interactive || !visible || reduced.matches || event.pointerType !== 'mouse' || drag
             || event.buttons || event.ctrlKey || event.metaKey || document.hidden) return;
         pointer = { x: event.clientX, y: event.clientY, time: event.timeStamp };
         if (!prev || pointer.time - prev.time > 160) return;
@@ -143,7 +143,7 @@ function mount(root, createLinks) {
     }
 
     function wake() {
-        if (!visible || document.hidden || reduced.matches || !width) {
+        if (!interactive || !visible || document.hidden || reduced.matches || !width) {
             cancelAnimationFrame(frame);
             frame = 0;
             pointer = null;
@@ -157,9 +157,40 @@ function mount(root, createLinks) {
         frame = requestAnimationFrame(tick);
     }
 
+    // Keep the original data-lang nodes reachable by Ctrl + double click.
+    // Native disabled buttons suppress those events, so reserve disabled for teardown.
+    function showList(dispose = false) {
+        interactive = false;
+        if (drag) {
+            const { ball, id } = drag;
+            drag = null;
+            ball.held = false;
+            if (ball.button.hasPointerCapture(id)) ball.button.releasePointerCapture(id);
+        }
+        wake();
+        root.removeAttribute('data-active');
+        field.style.removeProperty('height');
+        canvas.removeAttribute('width');
+        canvas.removeAttribute('height');
+        for (const { button, node } of balls) {
+            node.style.removeProperty('--diameter');
+            node.style.removeProperty('transform');
+            button.disabled = dispose;
+            if (dispose) {
+                button.removeAttribute('aria-disabled');
+                button.removeAttribute('tabindex');
+            } else {
+                button.setAttribute('aria-disabled', 'true');
+                button.tabIndex = -1;
+            }
+        }
+        width = field.clientWidth;
+        height = field.clientHeight;
+    }
+
     function layout() {
         const available = field.clientWidth;
-        if (available < 64) return;
+        if (available < 64) return showList();
         width = available;
         root.setAttribute('data-active', '');
         const rows = [];
@@ -182,7 +213,14 @@ function mount(root, createLinks) {
             row.height = Math.max(row.height, diameter);
             row.balls.push(p);
             p.button.disabled = false;
+            p.button.removeAttribute('aria-disabled');
+            p.button.removeAttribute('tabindex');
         }
+        // Measure wrapped text with the actual font and padding, also after
+        // catalogue edits, language changes and resizes. Never clip a label.
+        if (balls.some(({ button }) => button.scrollHeight > button.clientHeight + 1
+            || button.scrollWidth > button.clientWidth + 1)) return showList();
+        interactive = true;
         const required = rows.reduce((total, row) => total + row.height + gap, gap);
         field.style.height = required + 'px';
         height = field.clientHeight;
@@ -226,7 +264,7 @@ function mount(root, createLinks) {
     for (const p of balls) {
         let moved = false;
         listen(p.button, 'pointerdown', event => {
-            if (drag || event.button !== 0 || event.ctrlKey) return;
+            if (!interactive || drag || event.button !== 0 || event.ctrlKey) return;
             pointer = null;
             p.button.setPointerCapture(event.pointerId);
             drag = { ball: p, id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -261,12 +299,12 @@ function mount(root, createLinks) {
         listen(p.button, 'pointercancel', release);
         listen(p.button, 'lostpointercapture', release);
         listen(p.button, 'click', event => {
-            if (event.ctrlKey || (event.detail && moved)) return;
+            if (!interactive || event.ctrlKey || (event.detail && moved)) return;
             impulse(p, p.x < width / 2 ? .6 : -.6, p.y < height / 2 ? .8 : -.8);
         });
         listen(p.button, 'keydown', event => {
             const vector = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-            if (!vector || event.ctrlKey || event.metaKey || event.altKey) return;
+            if (!interactive || !vector || event.ctrlKey || event.metaKey || event.altKey) return;
             event.preventDefault();
             impulse(p, ...vector);
         });
@@ -306,21 +344,11 @@ function mount(root, createLinks) {
     layout();
 
     return () => {
-        if (drag) drag.ball.button.releasePointerCapture(drag.id);
         events.abort();
         observer.disconnect();
         resize.disconnect();
         copy.disconnect();
-        cancelAnimationFrame(frame);
-        root.removeAttribute('data-active');
-        field.style.removeProperty('height');
-        canvas.removeAttribute('width');
-        canvas.removeAttribute('height');
-        for (const p of balls) {
-            p.button.disabled = true;
-            p.node.style.removeProperty('--diameter');
-            p.node.style.removeProperty('transform');
-        }
+        showList(true);
     };
 }
 

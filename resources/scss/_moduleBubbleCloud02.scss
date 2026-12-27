@@ -6,7 +6,7 @@
     // The canvas reads the resolved tint here, outside button hover transitions.
     > div > ul > li { color: var(--tint); }
 
-    > div > ul > li > button:enabled {
+    > div > ul > li > button:enabled:not([aria-disabled="true"]) {
         border-color: color-mix(in srgb, var(--edge) 72%, transparent);
         background:
             radial-gradient(ellipse 52% 32% at 38% 8%, color-mix(in srgb, var(--edge) 38%, transparent), transparent),

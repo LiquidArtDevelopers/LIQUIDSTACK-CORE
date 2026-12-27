@@ -85,7 +85,7 @@
                         color-mix(in srgb, var(--tint) 24%, c.$color01);
                     box-shadow: inset 0 1px .5rem c.$color00bis2, inset 0 -.3rem 1rem color-mix(in srgb, var(--tint) 48%, transparent);
 
-                    &:enabled {
+                    &:enabled:not([aria-disabled="true"]) {
                         padding: 11%;
                         border-radius: 50%;
                         cursor: grab;
