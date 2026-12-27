@@ -2538,7 +2538,6 @@
             "sha256:7f7851523750926c107ad0e79bea5cbc3174cf440254700ea6fb0d82bf3be183"
         ],
         "stubs/App/controllers/navInline01.php": [
-            "sha256:0d5727fb527bc74f9b3cf4e3598291aef4d5482c094bc9e8790e54c0525d172e",
             "sha256:e7b633dfc5f798e0bae051180c82eb9ffff66818fd477293ec5774112962302e"
         ],
         "stubs/App/controllers/navMegamenu01.php": [
@@ -3104,7 +3103,6 @@
             "sha256:62aa4f4cfb3e852bb31df5640f9194c665ebefca456640745c455ae9ebb59188",
             "sha256:75b285e57880f64abac7e59b3e6d499efbe1cd0d2ca839c69daff99cf121d959",
             "sha256:833aeddb7d9ef2c0b6ffc0ba49a4be908dacb47d4146da3dd2ef2213012cc41c",
-            "sha256:bba5682c7d2fe181991ee08ed996be1a9081dde04457b4e022ea22c21c4cc067",
             "sha256:c08275f5de2a37fb5668c2d1458bf17cd723282bd08fcc98c533db2e766d9cc3",
             "sha256:cddce0b517497066e6f5c21bf4e29133773aa2fb1aba32450db44db6f5711a9d",
             "sha256:d3e24e8bd127a99d03cc6e48db01e5a64c3b8680eb5f9abdbfaa53eaa4e76798",
