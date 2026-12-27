@@ -14,12 +14,12 @@ function liquidstack_art_slider01_gallery(
 ): string {
     $runtime = array_key_exists('items_data', $params);
     if ($runtime && !is_array($params['items_data'])) return '';
-    $rows = $runtime ? array_values(array_slice($params['items_data'], 0, 26)) : array_fill(0, $items, []);
+    $rows = $runtime ? array_values(array_slice($params['items_data'], 0, 50)) : array_fill(0, $items, []);
     $photos = [];
     $portrait = false;
     foreach ($rows as $i => $row) {
         if (!is_array($row)) continue;
-        $base = $prefix . '_card' . chr(97 + $i);
+        $base = $runtime ? '' : $prefix . '_card' . chr(97 + $i);
         $key = $base . '_img';
         $field = static function (string $name) use ($runtime, $row, $read, $key): string {
             $value = $runtime ? ($row[$name] ?? '') : $read($key, $name);

@@ -94,8 +94,8 @@ final class ArtSlider01GalleryTest extends TestCase
         self::assertStringNotContainsString('javascript:', $html);
         self::assertStringNotContainsString('data-lang="artSlider01_49_card', $html);
         self::assertStringNotContainsString('artSlider01-playback', $html);
-        $many = controller('artSlider01', 49, $params + ['items_data' => array_fill(0, 40, $photo)]);
-        self::assertSame(26, substr_count($many, '<figure '));
+        $many = controller('artSlider01', 49, $params + ['items_data' => array_fill(0, 51, $photo)]);
+        self::assertSame(\App\Core\Commerce\CommerceMediaLimits::GALLERY, substr_count($many, '<figure '));
         self::assertStringContainsString('artSlider01-playback', $many);
     }
 

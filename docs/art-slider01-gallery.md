@@ -44,7 +44,7 @@ y el texto alternativo `alt`. Admite `title`, `caption` y `srcset` con un máxim
 de cinco candidatos separados por comas. Usa rutas públicas o URL HTTP(S).
 El visor enlaza la variante mayor y la pista usa las variantes responsive.
 
-La lista prevalece sobre `items`, incluso vacía. Se procesan hasta 26 filas.
+La lista prevalece sobre `items`, incluso vacía. Se procesan hasta 50 fotos de servidor. Las galerías del catálogo de idiomas mantienen las 26 claves de la a a la z.
 Las fotos sin URL válida, dimensiones de 1 a 20000 o nombre accesible se
 omiten. El pie sirve de nombre cuando falta el texto alternativo. Si falta
 la colección, el módulo puede entregar `items_data => []` y el recurso no
