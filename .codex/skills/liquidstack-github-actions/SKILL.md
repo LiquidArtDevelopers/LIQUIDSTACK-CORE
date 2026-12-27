@@ -14,6 +14,14 @@ description: Crear, revisar y endurecer workflows de GitHub Actions para constru
   reconstruirlos desde Git.
 - Tratar la biblioteca Media de WebAdmin y, cuando esté activa, la caché LKG
   del sitemap Blog como storage privado persistente. No son assets del build.
+- Desde que el hosting sea utilizable, desarrollo y producción trabajan con
+  la misma DB editorial y la misma biblioteca Media de producción. Guardar un
+  artículo desde desarrollo escribe en el servidor, con su imagen destacada
+  y sus imágenes interiores. Esto también rige para los productos y sus
+  galerías. La edición y la publicación de contenido no dependen de un push.
+- Si se empezó sin hosting, coordinar una única migración de la DB local y
+  Media con copias verificadas al obtener acceso. Si después falla el acceso,
+  detener la edición y avisar. Nunca activar una copia local de forma automática.
 - Recordar que `.gitignore` solo evita el tracking de Git. No protege frente a
   `rsync --delete`, `--delete-excluded`, una extracción que sobrescriba el
   destino, `git clean`, la limpieza de releases o un panel que vacíe la raíz.
@@ -83,6 +91,12 @@ Antes de escribir el workflow:
 
 ### Build reproducible
 
+- Ejecutar las pruebas con DB, Media y transporte de correo aislados. El
+  runner no necesita acceso a la DB ni a la biblioteca de producción para
+  construir. Mantener el `.env` privado del desarrollador fuera del workflow.
+- Usar `npm run build` para ejecutar el ciclo de producción completo del
+  consumidor. Verificar los resultados de ese build y desplegar esos mismos
+  archivos, incluidos los ocultos requeridos por el sitio.
 - Fijar versiones compatibles de PHP y Node, extensiones PHP necesarias y el
   package manager que ya usa el proyecto.
 - Ejecutar las validaciones reales del repositorio. Para producción, resolver
@@ -99,6 +113,14 @@ Antes de escribir el workflow:
 
 ### Despliegue y rollback
 
+- Desplegar el código por SSH con clave restringida y verificación del host.
+  Hacer la entrega incremental respecto de la versión realmente instalada.
+  Comparar un inventario de archivos gestionados y sus hashes, transferir los
+  cambios y acotar las retiradas a archivos antes gestionados y sin cambios
+  ajenos. Si se usan releases, preparar la versión completa en privado con los
+  archivos intactos y los cambios verificados antes de activarla. En la primera
+  entrega, o sin base fiable de comparación, preparar una versión completa
+  aislada. Nunca deducir borrados del contenido del servidor.
 - Preferir una release nueva o un staging remoto verificado y una activación
   atómica cuando el hosting lo permita. Acotar la limpieza exclusivamente a
   releases conocidas.
@@ -148,6 +170,9 @@ constituye autorización para hacerlo.
   subida controlada son mutaciones: hacerlas solo en el entorno autorizado y
   con una limpieza acordada. Las comprobaciones HTTP de lectura pueden cubrir
   `/admin/media` y una imagen pública referenciada.
+- Verificar que un contenido real autorizado y sus imágenes se consultan
+  desde ambos entornos antes del push y se mantienen después del despliegue.
+  Comprobar los borradores únicamente en el gestor autenticado.
 - Simular fallo de build, fallo de health check y rollback sin tocar DB o Media.
 
 No desbloquear un deploy con borrado hasta demostrar conjuntamente que la raíz

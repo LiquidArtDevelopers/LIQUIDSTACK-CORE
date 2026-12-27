@@ -4,6 +4,20 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.43.1] - 2026-12-27
+
+### Corregido
+
+- La sesión y los verificadores de restricciones consultan `SELECT VERSION()`
+  para identificar el motor detrás de un router. MariaDB vuelve a validar sus
+  restricciones cuando el intermediario anuncia MySQL. No requiere migraciones.
+
+### Documentación
+
+- Las guías de desarrollo, módulos y GitHub Actions comparten la base y Media
+  de producción para la edición en cuanto el hosting está disponible. Incluyen
+  la transición desde un proyecto sin hosting y el aislamiento de las pruebas.
+
 ## [1.43.0] - 2026-12-27
 
 ### Añadido

@@ -16,6 +16,28 @@ description: Activación, diagnóstico, actualización, desarrollo y cierre func
 - No confundir WebAdmin con una zona privada legacy del cliente. No compartir sus rutas, tablas, endpoints, modelos, cookie o sesión.
 - No editar `vendor/liquidstack/core` ni decidir módulos desde `composer.lock`, `replace`, `provide` o `InstalledVersions`.
 
+## Destino del trabajo editorial
+
+- En cuanto el hosting sea utilizable, configurar WebAdmin, Blog y Commerce
+  para trabajar desde desarrollo y producción con una única DB de producción
+  y una única biblioteca Media privada y persistente en el servidor. Mantener
+  el `.env` privado local con `DEV_MODE=1` y su origen de desarrollo. Comprobar
+  la identidad de la DB y el destino efectivo de los archivos antes de editar.
+- Guardar directamente en el hosting el artículo, la imagen destacada y las
+  imágenes interiores, así como las fichas y galerías de Commerce. Respetar
+  borradores, permisos y publicación. No esperar al despliegue de código.
+  Cuando el proceso local no pueda operar sobre la biblioteca del servidor,
+  usar el gestor de producción por HTTPS desde el equipo de desarrollo para
+  todo el flujo editorial y servir las variantes públicas desde el hosting.
+- Solo antes de disponer de acceso al hosting puede existir contenido real
+  temporal en DB y Media locales. Al obtener acceso, hacer copias verificadas,
+  [migrar ambos una sola vez](references/production-db-media-promotion.md)
+  y retirar ese destino de la edición. Si se pierde la conexión, interrumpir
+  la operación con un aviso. No volver silenciosamente a una copia local.
+- Aislar las pruebas, demos y datos de ejemplo en otra DB y otra raíz Media.
+  Desactivar fixtures contra la DB compartida. Las escrituras desde localhost
+  en esa DB son reales, incluidas las colas que puede procesar el servidor.
+
 ## Preflight del PHP local en Windows
 
 Antes de ejecutar `composer update`, `composer liquidstack:doctor` o
@@ -137,7 +159,7 @@ return [
   selector de desarrollo/producción. En consumidores legacy esas variables
   pueden pertenecer a una zona privada de negocio independiente.
 - En BASE y proyectos nuevos, seleccionar explícitamente `liquidstack` para la
-  única DB modular de WebAdmin, Blog y futuras extensiones. Requiere
+  única DB modular de WebAdmin, Blog, Commerce y futuras extensiones. Requiere
   `LIQUIDSTACK_DB_HOST`, `LIQUIDSTACK_DB_PORT`,
   `LIQUIDSTACK_DB_NAME`, `LIQUIDSTACK_DB_USER`,
   `LIQUIDSTACK_DB_PASSWORD` y `LIQUIDSTACK_DB_CHARSET=utf8mb4`.
@@ -369,8 +391,10 @@ composer liquidstack:migrate --dry-run
    y sin revocación. No usar el dispatcher global como sustituto de esta
    postcondición ni considerar suficiente un lote vacío.
 3. Obtener el par de correos aprobado desde el entorno project-owned o perfil
-   privado del operador y comprobar la configuración local del transporte
-   antes del onboarding. La autenticación y aceptación SMTP solo pueden
+   privado del operador y comprobar el transporte del entorno de destino.
+   Para la DB de producción, ejecutar el onboarding desde el servidor con
+   su origen HTTPS para que las invitaciones funcionen fuera del equipo local.
+   La autenticación y aceptación SMTP solo pueden
    confirmarse al intentar la entrega, ya después del bootstrap; un fallo deja
    backoff recuperable y el comando debe terminar como incompleto. En
    automatización usar `liquidstack:webadmin:onboard --yes`; añadir
@@ -486,7 +510,9 @@ composer liquidstack:migrate --dry-run
   `storage/liquidstack/webadmin/media` puede declararse explícitamente si el
   document root es un hijo separado como `www` y el workflow preserva
   `storage`; sin variable solo actúa como default cuando coinciden `DEV_MODE=1`
-  y una `RAIZ` loopback canónica.
+  y una `RAIZ` loopback canónica. Ese valor por defecto es almacenamiento local.
+  Bloquear la gestión local de medios si la DB ya es la compartida y esa ruta
+  no accede a Media de producción. Configurar la DB no conecta el filesystem.
 - No usar `public`, `vendor`, `.git`, la raíz del proyecto, una raíz de disco,
   traversal, symlinks o junctions como storage. DB y storage se respaldan y
   restauran como una unidad; cambiar la variable no mueve ni adopta medios.
@@ -1501,16 +1527,15 @@ composer liquidstack:migrate --dry-run
 - Probar el update en un stack controlado antes de recomendarlo a proyectos publicados.
 - Para una instalación nueva con DB dedicada, crear primero una DB vacía y un
   usuario acotado, declarar las seis variables `LIQUIDSTACK_DB_*` fuera de Git
-  y seleccionar `connection => liquidstack` en los dos configs project-owned.
+  y seleccionar `connection => liquidstack` en la configuración de cada módulo activo.
   BASE ya nace con esa selección; `shared` queda para consumidores legacy.
 - Antes del primer onboarding, obtener desde la fuente privada del operador las
   dos variables bootstrap distintas y preparar el transporte. No copiar sus
   valores a documentación, `.env.example`, commits, salidas o informes.
-- Registrar el entorno real antes de operar. Otros consumidores pueden usar
-  una DB local, staging o producción, pero el código no cambia entre ellos. El
-  `.env` privado de cada runtime declara un único bloque modular activo; un
-  perfil del tooling del consumidor puede materializar en `.env` solo otro
-  host si nombre/usuario/clave son realmente los mismos, sin versionar secretos.
+- Registrar el entorno y destino reales antes de operar. El `.env` privado de
+  cada runtime declara un único bloque modular activo. El endpoint y los
+  permisos de acceso pueden variar entre el servidor y el equipo local aunque
+  ambos apunten a la misma DB de producción para el trabajo editorial.
   CORE no carga por sí mismo `.env.development` o `.env.production`: consume el
   `.env` ya resuelto y las variables de proceso, que tienen prioridad.
 - Distinguir una producción vacía de una promoción con datos. En el primer

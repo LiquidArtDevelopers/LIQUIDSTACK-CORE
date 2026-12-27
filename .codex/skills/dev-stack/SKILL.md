@@ -45,6 +45,22 @@ de empezar a maquetar. Repite esta lectura al cambiar de versión de CORE.
    Si requieren otros permisos o un ciclo de vida independiente, considerar
    otra base. Validar destino, copia y plan antes de modificar producción.
 
+## Desarrollo con contenido real
+
+- En cuanto exista acceso al hosting, usar desde desarrollo la misma base de
+  datos y la misma biblioteca Media persistente de producción. Mantener el
+  `.env` local privado con perfil de desarrollo, origen local y HMR. Verificar
+  el destino al arrancar. Si falla el acceso, bloquear la edición y avisar.
+- Al crear un artículo desde el equipo local, guardarlo en el servidor junto
+  con la imagen destacada y las imágenes interiores. Aplicar lo mismo a las
+  fichas y galerías de Commerce. Si PHP local carece de acceso a esa biblioteca,
+  abrir el WebAdmin del servidor por HTTPS para editar y subir los archivos.
+  Los cambios editoriales respetan el estado de publicación y no requieren push.
+- Usar una DB y Media locales para contenido real solo mientras falte acceso
+  inicial al hosting. Al obtenerlo, hacer copia y trasladar ambas una vez según
+  [la guía de promoción](../liquidstack-module-operations/references/production-db-media-promotion.md).
+  Ejecutar las pruebas con datos y almacenamiento aislados de producción.
+
 ## Orden de decisión obligatorio para cada componente
 
 1. **Recurso existente.** Revisar el showroom y el código de su familia.

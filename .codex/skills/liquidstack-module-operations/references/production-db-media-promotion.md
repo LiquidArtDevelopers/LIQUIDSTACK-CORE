@@ -5,16 +5,44 @@ trasladar contenido creado en local o cambiar de servidor. Es un procedimiento
 manual y project-owned: CORE no dispone todavía de un comando universal de
 exportación/importación.
 
+## Un único destino para el contenido real
+
+En cuanto el hosting sea utilizable, tanto desarrollo como producción deben
+leer y guardar el contenido real en la DB de producción y usar la biblioteca
+Media persistente de ese servidor. La DB y los archivos locales solo son una
+solución temporal antes de obtener acceso al hosting. En ese caso, respaldar
+y trasladar ambos una sola vez. Si el destino ya está operativo, comprobar
+el acceso compartido sin repetir la promoción.
+
+1. Conservar un `.env` privado por runtime. En desarrollo mantener el modo y
+   origen locales. Conectar por una vía autorizada y segura al mismo esquema
+   productivo. Verificar servidor, base seleccionada y registro de migraciones.
+   Si se interrumpe el acceso, avisar y detener las operaciones afectadas.
+   No cambiar automáticamente a una DB o una biblioteca local.
+2. Comprobar por separado quién procesa las subidas y dónde escribe. Cuando
+   PHP local no acceda a la biblioteca productiva con garantías de permisos,
+   integridad y bloqueo, abrir el WebAdmin del servidor por HTTPS desde el
+   equipo local y deshabilitar la edición local paralela. Resolver las imágenes
+   públicas desde el servidor sin exponer los originales privados.
+3. Al guardar desde desarrollo, el artículo y las referencias de su imagen
+   destacada y sus imágenes interiores quedan en la DB de producción. Los
+   archivos y sus variantes quedan en Media de producción. Aplicar el mismo
+   criterio a productos y galerías. El estado editorial controla la visibilidad.
+   Ninguna de estas operaciones espera al siguiente push.
+4. Mantener las pruebas automatizadas y las demos en una DB y un almacenamiento
+   aislados, sin acceso a las colas reales. Desactivar los datos de ejemplo en
+   el perfil de desarrollo que consume producción.
+
 ## Elegir el caso correcto
 
-### Producción vacía
+### Producción vacía sin contenido previo
 
 Crear una DB vacía y un usuario de privilegios mínimos, configurar secretos del
 destino y seguir el flujo normal de `doctor`, plan, dry-run, backup,
 migraciones autorizadas, inicialización de Media y onboarding. No copiar
 usuarios, posts o medios locales si no deben publicarse.
 
-### Producción con contenido procedente de local
+### Contenido temporal creado sin hosting
 
 Tratar DB y Media como una sola promoción. Es el caso de un proyecto que ya ha
 creado posts e imágenes iniciales en desarrollo. Cambiar `LIQUIDSTACK_DB_*` o
@@ -135,9 +163,14 @@ exportación/importación de DB, no sus backups, freeze, inventario ni QA.
    usuario PHP.
 3. Probar login, `/admin/media`, catálogo, imágenes de posts publicadas,
    variantes responsive, Blog y sitemap dinámico.
-4. Ejecutar un despliegue de ensayo y demostrar que el inventario Media no
-   cambia. Verificar también que el artefacto no contiene la DB ni el storage.
-5. Registrar evidencia del corte y conservar temporalmente los backups.
+4. Comprobar antes de un push que los dos entornos consultan los mismos
+   registros y que las imágenes destacadas, interiores y galerías cargan
+   desde el hosting. Usar material existente o una edición autorizada y
+   limitar la revisión de borradores al gestor autenticado.
+5. Ejecutar un despliegue de ensayo de código y demostrar que el inventario
+   Media no cambia. Verificar también que el artefacto no contiene la DB,
+   el storage ni los secretos.
+6. Registrar evidencia del corte y conservar temporalmente los backups.
 
 ## Rollback y operación posterior
 

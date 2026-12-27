@@ -58,6 +58,12 @@ Para generar producción:
 npm run build
 ```
 
+El despliegue de código usa SSH con verificación del servidor y una entrega
+incremental de los archivos gestionados que cambian respecto a la versión
+instalada. La primera entrega parte de un paquete completo verificado. Mantén
+la DB, Media, copias, secretos y `.env` privados fuera del paquete y del alcance
+de la limpieza. Al volver al desarrollo, recupera el perfil local con LAD.
+
 ### PHP web en Dinahosting
 
 Con WebAdmin activo, CORE crea `public/.php.ini` si falta, con
@@ -88,14 +94,21 @@ versión exacta como `1.37`.
 Un update sincroniza código y recursos. Nunca migra la DB, crea cuentas,
 inicializa Media ni envía correo automáticamente.
 
-## Elegir el recorrido de DB
+## Base de datos y biblioteca Media del proyecto
 
-| Situación | Decisión sobre Media |
+En cuanto dispongas de acceso al hosting, utiliza desde desarrollo y
+producción la misma DB de producción y la misma biblioteca Media persistente
+del servidor. Por ejemplo, al guardar un artículo desde tu equipo, el texto,
+la imagen destacada y las imágenes interiores se guardan directamente en el
+hosting. Lo mismo ocurre con las fichas y galerías de Commerce. El contenido
+conserva su estado de borrador o publicado sin esperar a un push.
+
+| Situación | Dónde trabajar |
 | --- | --- |
-| DB local durante el desarrollo | Usa Media local; al publicar, exporta la DB y copia/verifica Media en el mismo corte. |
-| DB remota usada desde desarrollo | Media sigue en el equipo local; cópiala/verifícala en el servidor antes de abrir producción. |
-| Runtime de producción | Configura una ruta absoluta, privada y persistente que el deploy no sustituya. |
-| DB heredada o demo | Composer y las migraciones no refrescan sus datos; el instalador demo solo copia bytes, no filas ni referencias. |
+| Hosting disponible | Conecta a la DB de producción y usa la biblioteca del servidor desde el primer artículo. |
+| Sin acceso inicial al hosting | Usa DB y Media locales de forma temporal y migra ambas una sola vez cuando tengas acceso. |
+| Interrupción del acceso compartido | Detén la operación y muestra el error. Evita cualquier retorno automático a datos locales. |
+| Pruebas y demos | Usa DB, Media y correo aislados de producción. |
 
 WebAdmin, Blog y Commerce comparten una sola conexión `LIQUIDSTACK_DB_*`.
 No existen dos bloques simultáneos «local» y «producción»: cada runtime usa el
@@ -103,17 +116,34 @@ No existen dos bloques simultáneos «local» y «producción»: cada runtime us
 `.env.development` o `.env.production`; si el proyecto usa perfiles, su
 tooling materializa primero el perfil elegido en `.env`.
 
-Antes de cualquier comando con escritura, comprueba qué host está activo con
-`composer liquidstack:doctor --format=json`. Cambiar las variables selecciona
-otro destino, pero no copia esquema, contenido ni Media.
+Conserva `DEV_MODE=1`, el origen de desarrollo y HMR en el equipo local.
+Desactiva los datos de ejemplo cuando uses producción. En Commerce configura
+`LIQUIDSTACK_COMMERCE_DEVELOPMENT_FIXTURES=0`. Antes de escribir,
+ejecuta `composer liquidstack:doctor --format=json` y verifica la identidad
+del servidor y la base seleccionada, especialmente si usas un túnel.
 
-Media mantiene su propio filesystem en cada runtime. En desarrollo loopback,
-`LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT` puede quedar vacía para usar
-`storage/liquidstack/webadmin/media`. Si se define, debe ser siempre una ruta
-absoluta; una ruta relativa como `storage/liquidstack/webadmin/media` es
-inválida.
+Media sigue siendo filesystem. Cambiar la conexión de DB no traslada las
+imágenes ni da acceso a sus archivos. En el servidor configura
+`LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT` como ruta absoluta, privada y
+persistente fuera de la raíz pública y del árbol reemplazado por el despliegue.
+Si se configura, una ruta relativa como `storage/liquidstack/webadmin/media` es
+inválida. Dejar la variable vacía en desarrollo con origen loopback activa
+almacenamiento local, válido solo para el arranque sin hosting o pruebas aisladas.
+
+Si PHP local no tiene acceso seguro a la biblioteca productiva, abre desde
+desarrollo el WebAdmin del servidor por HTTPS para editar y subir archivos.
+Bloquea la edición local paralela y sirve las variantes públicas desde el
+hosting. Verifica desde ambos entornos que el contenido publicado y todas sus
+imágenes se ven antes de desplegar código. Revisa los borradores únicamente
+en el gestor autenticado.
 
 ### Caso 1: crear contenido en DB local y promoverlo después
+
+Usa este recorrido solo si comenzaste sin acceso al hosting. En cuanto
+dispongas de acceso, respalda origen y destino, comprueba la restauración
+y haz el traslado conjunto de DB y Media. Los pasos de importación completa
+requieren un destino vacío. Si ya hay datos, concilia los contenidos sin
+sobrescribirlos. Consulta la [guía de promoción](.codex/skills/liquidstack-module-operations/references/production-db-media-promotion.md).
 
 1. Configura el `.env` local con `LIQUIDSTACK_DB_HOST=127.0.0.1` o
    `localhost`, crea una DB vacía y sigue «Aplicar migraciones pendientes» y
@@ -189,13 +219,13 @@ inválida.
    sincronización con borrado sobre una raíz viva y no ejecutes
    `media:init --adopt-existing` sobre una raíz que ya conserva su marker.
 7. Configura el `.env` del servidor con sus `LIQUIDSTACK_DB_*` y
-   `LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT`. Repite `doctor`, plan y dry-run;
-   aplica únicamente migraciones nuevas si las hubiera, después de otro
+   `LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT`. Repite `doctor`, plan y dry-run.
+   Si hay migraciones pendientes, aplica solo las autorizadas tras otro
    backup. Compara recuentos y prueba login, Media, Blog, Commerce e imágenes.
+8. Conecta el perfil de desarrollo a la DB y a la biblioteca del servidor
+   como se indica arriba. Retira la copia local del flujo editorial.
 
-Si producción ya contiene datos o ha recibido escrituras, no la sobrescribas
-con el dump local: requiere una reconciliación específica. Conserva un rollback
-capaz de restaurar DB y Media del mismo punto lógico.
+Conserva una copia recuperable de DB y Media del mismo punto lógico.
 
 ### Caso 2: desarrollar desde el principio contra una DB productiva vacía
 
@@ -206,21 +236,12 @@ capaz de restaurar DB y Media del mismo punto lógico.
    extremo local del túnel. En el `.env` privado del servidor puede ser
    `127.0.0.1` o el hostname interno del proveedor. No copies el `.env` local
    completo a producción.
-3. Desde un solo entorno ejecuta `doctor`, plan, dry-run y el `--apply`
-   autorizado de la sección siguiente. Esos comandos escriben directamente en
-   producción aunque se lancen desde el portátil.
-4. No hay que trasladar después la DB, pero Media sigue siendo filesystem: una
-   subida hecha desde PHP local queda en el storage local aunque sus filas
-   estén en la DB productiva. Antes de abrir la web, congela escrituras, haz
-   backup conjunto y copia/verifica esa raíz Media en producción como en el
-   caso 1. Si no hubo uploads, inicializa la raíz productiva vacía allí.
-5. Ejecuta onboarding una sola vez con el origen del entorno cuyos enlaces
-   deban utilizarse. En producción debe ser el HTTPS real, no localhost.
-
-Tras el corte, producción es la única fuente de escritura. No vuelvas a subir
-o retirar medios desde PHP local contra esa DB: crearías filas productivas que
-solo tienen bytes locales. Para seguir desarrollando, usa una copia aislada de
-DB y Media o una infraestructura de storage compartido expresamente validada.
+3. Ejecuta `doctor`, plan y dry-run. Tras verificar la copia, aplica desde un
+   único entorno el `--apply` autorizado. Escribe en producción incluso si lo
+   lanzas desde el equipo local.
+4. Inicializa Media en el servidor antes de la primera subida y ejecuta el
+   onboarding con el origen HTTPS de producción. Verifica que el acceso desde
+   desarrollo usa esa biblioteca. No hay una segunda copia que sincronizar.
 
 ### Datos demo heredados de BASE
 
@@ -230,9 +251,9 @@ versión anterior de BASE, conservará sus posts, assets y referencias antiguos.
 Las migraciones no actualizan ni reponen esos datos demo.
 
 Para obtener el snapshot demo actual, importa el `example_liquidstack_dev.sql`
-de la misma versión de BASE únicamente sobre una DB vacía o desechable y tras
-un backup. No lo importes sobre contenido que deba conservarse. Cuando ese SQL
-ya contenga los posts y metadatos Media, prepara el storage de cada entorno:
+de la misma versión de BASE únicamente sobre una DB de pruebas aislada y
+vacía tras un backup. Cuando ese SQL ya contenga los posts y metadatos Media,
+prepara el almacenamiento de pruebas con estos comandos.
 
 ```powershell
 composer liquidstack:media:init --yes --format=json
@@ -241,8 +262,7 @@ composer liquidstack:demo-blog-media:install
 
 El segundo comando solo existe en proyectos derivados de BASE que conserven
 su instalador demo: copia los AVIF, pero no crea filas ni referencias en la DB.
-Si local y producción comparten la misma DB remota, cada runtime necesita su
-propia raíz Media coherente con esas mismas filas.
+Mantén la instalación demo separada del contenido real y sus archivos.
 
 ### Caso 3: añadir módulos a un stack y DB existentes
 
@@ -305,7 +325,8 @@ catálogo si todavía no debe ser público.
 
 Después del dry-run, crea y verifica un backup conjunto de la DB y del storage
 Media actuales. Aplica el plan mediante la sección siguiente y cierra la
-adopción con:
+adopción. Ejecuta las operaciones de Media y onboarding en el servidor cuando
+uses la DB de producción. Compila en el entorno de build.
 
 ```powershell
 composer liquidstack:media:init --yes --format=json
@@ -346,13 +367,19 @@ composer liquidstack:migrate --dry-run --format=json
 
 ## Primera activación de WebAdmin
 
-Con las migraciones a cero, inicializa Media una sola vez:
+Con las migraciones a cero, inicializa Media una sola vez en el servidor
+si ya tienes acceso al hosting. Ejecuta allí el onboarding con la `RAIZ`
+HTTPS de producción y comprueba el diagnóstico.
 
 ```powershell
 composer liquidstack:media:init --yes --format=json
+composer liquidstack:webadmin:onboard --yes --format=json
+composer liquidstack:doctor --format=json
 ```
 
-Arranca `npm run lad` y copia el origen PHP exacto que muestre. En otra consola:
+Solo para una instalación local temporal o de pruebas, inicializa su Media
+aislada, arranca `npm run lad` y copia el origen PHP exacto que muestre.
+En otra consola usa ese origen para las invitaciones locales.
 
 ```powershell
 $LiquidStackOrigin = Read-Host 'Origen PHP anunciado por LAD'
