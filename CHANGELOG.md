@@ -4,6 +4,8 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.43.0] - 2026-12-27
+
 ### Añadido
 
 - `moduleBubbleCloud01` convierte una lista de términos en burbujas que se
@@ -24,9 +26,21 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
   campo, incluido el recorrido de ScrollSmoother. Los parámetros del snippet
   `scroll_push` y `pointer_push` ajustan cada impulso de 0 a 1. Con valor cero
   o movimiento reducido se conserva la interacción directa y el teclado.
+- Si una etiqueta no cabe, las dos nubes ofrecen una lista editable que
+  recupera la presentación en burbujas al disponer de espacio suficiente.
 
 ### Corregido
 
+- Commerce sirve las imágenes publicadas en GET y HEAD sin que las rutas
+  de cesta o consultas las absorban. Admin, catálogo y ficha comparten
+  una portada opcional y hasta 50 fotos adicionales, con hasta nueve
+  variantes por imagen.
+- Media respeta los límites de `open_basedir` al revisar ancestros del
+  almacenamiento privado. Mantiene el rechazo de enlaces dentro del ámbito
+  permitido.
+- El diagnóstico de WebAdmin señala `templates.missing_or_invalid` si falta
+  alguna plantilla de acceso, está vacía o resulta ilegible. Informa de los
+  nombres sin revelar rutas privadas. El estado de alta inicial es independiente.
 - Accounts admite rutas públicas con y sin barra final en la configuración
   del módulo y en el catálogo de permisos. Se conserva la escritura elegida
   para redirecciones y correos. Dos páginas no pueden compartir una misma
@@ -35,6 +49,11 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ### Actualización
 
+- No hay migraciones nuevas. Mantener el paquete completo en el artefacto,
+  incluidas las plantillas en `stubs/App/templates`. Revisar las guías de
+  despliegue y de operaciones antes de inicializar WebAdmin o cambiar de host.
+  Las cuentas existentes se mantienen. Probar los medios publicados antes
+  de retirar adaptaciones locales del servidor.
 - Actualizar `liquidstack/core` con Composer y recompilar los recursos. Para
   usarlo en una vista, importar `moduleBubbleCloud01` en SCSS y ejecutar
   `initModuleBubbleCloud01()` desde `_moduleBubbleCloud01.js`. La función
