@@ -9,7 +9,7 @@ use Throwable;
 
 /**
  * Consumer API. No database or session is opened by a public read.
- * A missing replacement leaves the consumer free to render its bundled edition.
+ * Consumers must check kinds() before offering any fallback from their own files.
  */
 final class PublishedSchoolDocuments
 {
@@ -18,15 +18,36 @@ final class PublishedSchoolDocuments
 
     public static function enabled(string $projectRoot): bool
     {
+        return self::kinds($projectRoot) !== [];
+    }
+
+    /** @return array<string,string> Allowed document identifiers and their labels. */
+    public static function kinds(string $projectRoot): array
+    {
         $file = $projectRoot . '/App/config/modules/school-documents.php';
         if (!is_file($file) || is_link($file)) {
-            return false;
+            return [];
         }
         try {
             $config = (static fn(string $path) => require $path)($file);
-            return is_array($config) && ($config['enabled'] ?? null) === true;
+            if (!is_array($config) || ($config['enabled'] ?? null) !== true) {
+                return [];
+            }
+            // School timetables are private until the site explicitly opts in.
+            $kinds = array_key_exists('kinds', $config) ? $config['kinds'] : ['calendar'];
+            if (!is_array($kinds) || !array_is_list($kinds)) {
+                return [];
+            }
+            $allowed = [];
+            foreach ($kinds as $kind) {
+                if (!is_string($kind) || !isset(self::TYPES[$kind])) {
+                    return [];
+                }
+                $allowed[$kind] = self::TYPES[$kind];
+            }
+            return $allowed;
         } catch (Throwable) {
-            return false;
+            return [];
         }
     }
 
@@ -34,11 +55,11 @@ final class PublishedSchoolDocuments
     public static function find(string $projectRoot, int $year, string $kind, ?array $environment = null): ?array
     {
         try {
-            if (!self::enabled($projectRoot) || !ModuleRegistry::forProject($projectRoot)->isEnabled('webadmin')) {
+            if (!isset(self::kinds($projectRoot)[$kind]) || !ModuleRegistry::forProject($projectRoot)->isEnabled('webadmin')) {
                 return null;
             }
-            $snapshot = (new SchoolDocumentStore($projectRoot, $environment ?? $_ENV))->read($year, $kind);
-            return self::links($year, $kind, $snapshot);
+            $store = new SchoolDocumentStore($projectRoot, $environment ?? $_ENV);
+            return $store->links($year, $kind, $store->read($year, $kind));
         } catch (Throwable) {
             return null;
         }
@@ -55,20 +76,5 @@ final class PublishedSchoolDocuments
             // Do not suppress the school's original version if the optional store is unavailable.
         }
         return [];
-    }
-
-    /** @internal */
-    public static function links(int $year, string $kind, array $snapshot): ?array
-    {
-        if (!isset($snapshot['sha256'])) {
-            return null;
-        }
-        $url = self::PREFIX . "/$year/$kind/" . $snapshot['sha256'];
-        return [
-            'open' => $url . '/open.pdf',
-            'download' => $url . '/download.pdf',
-            'bytes' => $snapshot['bytes'],
-            'sha256' => $snapshot['sha256'],
-        ];
     }
 }

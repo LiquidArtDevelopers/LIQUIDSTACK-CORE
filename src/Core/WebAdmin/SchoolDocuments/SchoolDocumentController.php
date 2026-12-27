@@ -51,6 +51,9 @@ final class SchoolDocumentController
         if ($action !== 'index' && !ConstantTime::equals($csrf, (string) $request->form('csrf'))) {
             return $this->responses->plain(403, 'La sesión del formulario ha caducado. Recarga la página.');
         }
+        if ($action !== 'index' && !isset($this->store->kinds[(string) $request->form('kind')])) {
+            return $this->responses->plain(403, 'Este tipo de documento no está habilitado en el centro.');
+        }
 
         $today = new DateTimeImmutable('now', new DateTimeZone('Europe/Madrid'));
         $current = (int) $today->format('Y') - ((int) $today->format('n') < 9 ? 1 : 0);

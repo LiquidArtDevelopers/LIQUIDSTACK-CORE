@@ -42,7 +42,7 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         file_put_contents($this->root . '/composer.json', '{"require":{"liquidstack/webadmin":"*"}}');
         file_put_contents($this->root . '/App/config/langs.php', "<?php return ['es','eu'];");
         file_put_contents($this->root . '/App/config/routes/get.php', "<?php return ['es'=>[], 'eu'=>[]];");
-        file_put_contents($this->root . '/App/config/modules/school-documents.php', "<?php return ['enabled'=>true];");
+        $this->configure(['enabled' => true, 'kinds' => ['calendar', 'hh', 'lh']]);
         $this->env = ['RAIZ' => 'https://example.test', 'DEV_MODE' => '0',
             'LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT' => $this->root . '/shared/media'];
         $f = $this->f = new FormsFixture();
@@ -60,6 +60,11 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         $this->routes = new ModuleRouteCollection();
         $this->routes->claimPrefix('webadmin', '/admin', static fn() => new Response(404), static fn() => new Response(405));
         (new WebAdminSchoolDocumentsProvider($this))->registerRoutes($this->routes, new ModuleRuntimeContext($this->root, $this->env));
+    }
+
+    private function configure(array $config): void
+    {
+        file_put_contents($this->root . '/App/config/modules/school-documents.php', '<?php return ' . var_export($config, true) . ';');
     }
 
     protected function tearDown(): void
@@ -184,6 +189,54 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         self::assertSame(409, $this->admin('/save', $initial, $pdf)->status());
         self::assertNotNull(PublishedSchoolDocuments::find($this->root, 2027, 'hh', $this->env));
         self::assertNotNull(PublishedSchoolDocuments::find($this->root, 2027, 'lh', $this->env));
+    }
+
+    public function testExcludingTimetablesRevokesBothLinksAndExistingFormsWithoutDeletingRecords(): void
+    {
+        $pdf = $this->pdf();
+        self::assertSame(303, $this->admin('/save', $this->form(), $pdf)->status());
+        $calendar = PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env);
+        foreach (['hh', 'lh'] as $kind) {
+            self::assertSame(303, $this->admin('/save', $this->form('2027', $kind), $pdf)->status());
+            $forms[$kind] = $this->form('2027', $kind);
+            $links[$kind] = PublishedSchoolDocuments::find($this->root, 2027, $kind, $this->env);
+            self::assertSame(200, $this->deliver($links[$kind]['open'])->status());
+        }
+        foreach ([['enabled' => true], ['enabled' => true, 'kinds' => ['calendar']]] as $config) {
+            $this->configure($config);
+            self::assertSame(['calendar'], array_keys(PublishedSchoolDocuments::kinds($this->root)));
+            $html = $this->admin('', ['year' => '2027'])->body();
+            self::assertSame(1, substr_count($html, 'name="pdf"'));
+            self::assertStringContainsString('id="pdf-calendar"', $html);
+            self::assertSame([2026], PublishedSchoolDocuments::years($this->root, $this->env));
+            self::assertSame($pdf, $this->deliver($calendar['download'])->body());
+            foreach (['hh', 'lh'] as $kind) {
+                self::assertNull(PublishedSchoolDocuments::find($this->root, 2027, $kind, $this->env));
+                self::assertStringNotContainsString('id="pdf-' . $kind . '"', $html);
+                self::assertSame(403, $this->admin('/save', $forms[$kind], $this->pdf('replacement'))->status());
+                self::assertSame(403, $this->admin('/remove', ['confirm' => '1'] + $forms[$kind])->status());
+                foreach (['open', 'download'] as $operation) {
+                    $url = $links[$kind][$operation];
+                    self::assertStringNotContainsString($url, $html);
+                    self::assertSame(404, $this->deliver($url)->status());
+                    self::assertSame(404, $this->deliver($url, 'HEAD')->status());
+                }
+            }
+        }
+        $this->configure(['enabled' => true, 'kinds' => ['hh']]);
+        self::assertSame([2027], PublishedSchoolDocuments::years($this->root, $this->env));
+        self::assertSame($pdf, $this->deliver($links['hh']['download'])->body());
+        self::assertSame(404, $this->deliver($links['lh']['open'])->status());
+        self::assertSame(404, $this->deliver($calendar['open'])->status());
+    }
+
+    public function testMalformedOrEmptyAllowlistDoesNotActivatePublication(): void
+    {
+        foreach ([null, false, 'hh', [], ['typo'], ['calendar', 'unknown'], ['hh' => true], [['lh']]] as $kinds) {
+            $this->configure(['enabled' => true, 'kinds' => $kinds]);
+            self::assertFalse(PublishedSchoolDocuments::enabled($this->root));
+            self::assertSame([], PublishedSchoolDocuments::kinds($this->root));
+        }
     }
 
     public function testNoWritesWithInvalidScopeSessionOriginCsrfOrPermission(): void

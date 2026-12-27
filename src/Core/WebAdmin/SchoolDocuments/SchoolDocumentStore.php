@@ -15,9 +15,12 @@ use RuntimeException;
 final class SchoolDocumentStore
 {
     private readonly string $directory;
+    /** @var array<string,string> */
+    public readonly array $kinds;
 
     public function __construct(string $root, array $environment)
     {
+        $this->kinds = PublishedSchoolDocuments::kinds($root);
         $base = trim((string) ($environment['LIQUIDSTACK_WEBADMIN_SCHOOL_DOCUMENTS_ROOT'] ?? ''));
         $media = rtrim(str_replace('\\', '/', (string) ($environment['LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT'] ?? '')), '/');
         if ($base === '' && $media !== '') {
@@ -64,7 +67,7 @@ final class SchoolDocumentStore
 
     private function path(int $year, string $kind): string
     {
-        if ($year < 2000 || $year > 2099 || !isset(PublishedSchoolDocuments::TYPES[$kind])) {
+        if ($year < 2000 || $year > 2099 || !isset($this->kinds[$kind])) {
             throw new InvalidArgumentException('Selecciona el año de inicio del curso y un tipo de documento válido.');
         }
         return $this->directory . "/$year-$kind.record";
@@ -82,7 +85,7 @@ final class SchoolDocumentStore
                 continue;
             }
             $year = (int) $m[1];
-            if (isset($years[$year]) || $item->isLink() || !$item->isFile()) {
+            if (!isset($this->kinds[$m[2]]) || isset($years[$year]) || $item->isLink() || !$item->isFile()) {
                 continue;
             }
             // Listing past courses should not read years of PDF bodies. A public file
@@ -104,6 +107,21 @@ final class SchoolDocumentStore
         }
         rsort($years, SORT_NUMERIC);
         return $years;
+    }
+
+    public function links(int $year, string $kind, array $snapshot): ?array
+    {
+        if (!isset($this->kinds[$kind], $snapshot['sha256'])
+            || ($snapshot['year'] ?? null) !== $year || ($snapshot['kind'] ?? null) !== $kind) {
+            return null;
+        }
+        $url = PublishedSchoolDocuments::PREFIX . "/$year/$kind/" . $snapshot['sha256'];
+        return [
+            'open' => $url . '/open.pdf',
+            'download' => $url . '/download.pdf',
+            'bytes' => $snapshot['bytes'],
+            'sha256' => $snapshot['sha256'],
+        ];
     }
 
     public function read(int $year, string $kind, bool $includePdf = false): array

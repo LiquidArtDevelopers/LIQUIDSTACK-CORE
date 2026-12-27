@@ -1,6 +1,6 @@
 # Documentos escolares en WebAdmin
 
-La pantalla **Calendario → Documentos escolares** permite publicar tres PDF por curso, uno para el calendario, otro para el horario de Infantil (HH) y otro para Primaria (LH). El año identifica el comienzo del curso. Por ejemplo, 2026 corresponde a 2026/2027. Se puede preparar otro curso antes de septiembre sin alterar el anterior. El curso predeterminado cambia el 1 de septiembre en la zona Europe/Madrid.
+La pantalla **Calendario → Documentos escolares** permite publicar el calendario escolar en PDF. El centro puede habilitar también los horarios de Infantil (HH) y Primaria (LH) si ha confirmado que son públicos. El año identifica el comienzo del curso. Por ejemplo, 2026 corresponde a 2026/2027. Se puede preparar otro curso antes de septiembre sin alterar el anterior. El curso predeterminado cambia el 1 de septiembre en la zona Europe/Madrid.
 
 ## Activación
 
@@ -8,8 +8,12 @@ Con WebAdmin activo, crea `App/config/modules/school-documents.php` en el consum
 
 ```php
 <?php
-return ['enabled' => true];
+return ['enabled' => true, 'kinds' => ['calendar']];
 ```
+
+Al omitir `kinds` se habilita únicamente `calendar`. Para añadir un horario autorizado incluye su clave en la lista. Solo si los tres tipos son públicos utiliza `['calendar', 'hh', 'lh']`. Una lista vacía o con formato o claves no válidas desactiva el proveedor.
+
+Al retirar una clave se ocultan sus formularios, se rechazan los envíos anteriores y dejan de funcionar los enlaces del panel para abrir y descargar el PDF, incluidos los que ya se conocían. Los archivos privados se conservan. Si se vuelve a habilitar el tipo, su última publicación vuelve a estar accesible. Retira también las copias estáticas del consumidor si dejan de ser públicas.
 
 El proveedor se registra en la navegación y en las rutas de WebAdmin, incluido el prefijo personalizado del panel. Si falta el fichero, se desactiva la opción o se desinstala WebAdmin, desaparecen la navegación y las rutas sin eliminar los documentos. Esta ampliación utiliza la sesión, la conexión y las capacidades existentes. No añade migraciones.
 
@@ -34,13 +38,17 @@ Cada combinación de curso y tipo se guarda en un único fichero privado con rev
 use App\Core\WebAdmin\SchoolDocuments\PublishedSchoolDocuments;
 
 $root = dirname(__DIR__, 2); // Vista en App/views
-$document = class_exists(PublishedSchoolDocuments::class)
-    ? PublishedSchoolDocuments::find($root, 2026, 'calendar')
-    : null;
-$links = $document ?? $original;
+$kind = 'calendar';
+$available = class_exists(PublishedSchoolDocuments::class);
+$allowed = $available ? PublishedSchoolDocuments::kinds($root) : ['calendar' => true];
+$links = null;
+if (isset($allowed[$kind])) {
+    $document = $available ? PublishedSchoolDocuments::find($root, 2026, $kind) : null;
+    $links = $document ?? $original;
+}
 ```
 
-`find()` admite `calendar`, `hh` y `lh`. Devuelve `open`, `download`, `bytes` y `sha256`, o `null` cuando el consumidor debe recurrir al original. Escapa las URL en la vista, indica el tipo de archivo y añade `target="_blank" rel="noopener noreferrer"` al enlace de apertura. `PublishedSchoolDocuments::years($root)` devuelve una lista descendente de años iniciales. Combínala con los años disponibles en los originales del sitio. Ambos métodos leen por defecto `$_ENV` y admiten el entorno como último argumento.
+`kinds()` devuelve las claves habilitadas con sus etiquetas. Comprueba esa lista antes de mostrar también los originales del sitio. `find()` devuelve `open`, `download`, `bytes` y `sha256`, o `null` si falta la publicación o el tipo está deshabilitado. Escapa las URL en la vista, indica el tipo de archivo y añade `target="_blank" rel="noopener noreferrer"` al enlace de apertura. `PublishedSchoolDocuments::years($root)` devuelve una lista descendente de años con publicaciones habilitadas. Combínala con los años disponibles en los originales autorizados del sitio. Tanto `find()` como `years()` leen por defecto `$_ENV` y admiten el entorno como último argumento.
 
 Los ficheros válidos se sirven solo por GET y HEAD desde `/_liquidstack/school-documents/{year}/{kind}/{sha256}/open.pdf` o `download.pdf` antes de iniciar la sesión pública. El servidor comprueba tamaño y huella de la versión activa. Evita el caché del navegador y la indexación de estas URL de sustitución.
 
