@@ -125,3 +125,142 @@
         }
     }
 }
+
+html:has(.artSlider01-viewer[open]) {
+    overflow: hidden;
+}
+
+.artSlider01-viewer {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: c.$color01;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    touch-action: none;
+    &::backdrop { background: c.$color01; }
+    img {
+        position: absolute;
+        top: 0;
+        left: 0;
+        max-width: none;
+        max-height: none;
+        user-select: none;
+        pointer-events: auto;
+        margin: 0;
+        cursor: move;
+    }
+    .artSlider01-close {
+        position: absolute;
+        top: max(1rem, env(safe-area-inset-top));
+        right: max(1rem, env(safe-area-inset-right));
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        padding: 0;
+        border: 1px solid rgba(c.$color00, .65);
+        border-radius: 50%;
+        background: rgba(c.$color01, .8);
+        color: c.$color00;
+        cursor: pointer;
+        transition: background-color .5s ease-in-out;
+        &:hover { background: c.$color02; }
+        &:focus-visible { outline: 3px solid c.$color00; outline-offset: 3px; }
+        .artSlider01-label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+}
+
+.artSlider01.artSlider01--gallery {
+    --art-slider-photo-width: 100%;
+
+    .artSlider01-head {
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .artSlider01-track {
+        scroll-snap-type: x mandatory;
+        scroll-behavior: auto;
+        .artSlider01-card {
+            width: var(--art-slider-photo-width);
+            min-width: var(--art-slider-photo-width);
+            flex-basis: var(--art-slider-photo-width);
+            margin: 0;
+            padding: 0 clamp(.25rem, .7vw, .75rem);
+            a { display: block; background: c.$color00bis; }
+            a:focus-visible { outline: 3px solid c.$color02; outline-offset: -3px; }
+            img {
+                display: block;
+                width: 100%;
+                height: auto;
+                object-fit: contain;
+                border-radius: 0;
+            }
+            figcaption { line-height: 1.5; overflow-wrap: anywhere; }
+        }
+    }
+    // Misma altura para toda la pista, también al pasar de vertical a horizontal.
+    &.artSlider01--portrait .artSlider01-track .artSlider01-card img {
+        aspect-ratio: 3 / 4;
+        max-height: clamp(18rem, 59svh, 44rem);
+    }
+    // Impide que un desplazamiento táctil pendiente desplace la pista de GSAP.
+    &[data-art-slider-ready] .artSlider01-track {
+        overflow: clip;
+        scroll-snap-type: none;
+    }
+    &[data-art-gallery-controls] .artSlider01-track {
+        scrollbar-width: none;
+        a, img {
+            cursor: inherit;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        &[data-dragging] { scroll-snap-type: none; }
+    }
+    &:is(.artSlider01--photos-1, .artSlider01--photos-2) .artSlider01-track {
+        max-width: 920px;
+        margin-inline: auto;
+    }
+    @media (min-width: c.$tablet) {
+        &:is(.artSlider01--photos-3, .artSlider01--photos-4) { --art-slider-photo-width: 50%; }
+    }
+    @media (min-width: 1150px) {
+        &.artSlider01--photos-4 { --art-slider-photo-width: calc(100% / 3); }
+    }
+
+    &[data-art-gallery-controls] .artSlider01-nav { display: flex; }
+    .artSlider01-nav button, .artSlider01-playback {
+        width: auto;
+        min-width: 48px;
+        height: 48px;
+        box-shadow: none;
+        border: 0;
+        border-radius: 0;
+        color: c.$color00;
+        background: c.$color01;
+        transition: background-color .5s ease-in-out;
+        svg { stroke: currentColor; width: 23px; height: 23px; }
+        &:is(:hover, :focus-visible) { background: c.$color02; }
+    }
+    .artSlider01-playback {
+        font: inherit;
+        font-weight: 700;
+        padding-inline: 1rem;
+    }
+}

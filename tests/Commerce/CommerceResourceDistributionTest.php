@@ -71,7 +71,8 @@ final class CommerceResourceDistributionTest extends TestCase
             'sectionCommerceStock01',
         ], $manifest['resources']);
         self::assertNotEmpty($manifest['project_files']);
-        self::assertCount(46, $manifest['project_files']);
+        self::assertCount(48, $manifest['project_files']);
+        self::assertContains('src/js/resources/_commerceBasket.js', array_column($manifest['project_files'], 'target'));
 
         $targets = [];
         foreach ($manifest['project_files'] as $entry) {
@@ -111,6 +112,10 @@ final class CommerceResourceDistributionTest extends TestCase
             'App/app/commerce/CommercePresentationAdapter.php',
             $targets
         );
+        self::assertContains(
+            'App/app/commerce/CommerceSelection.php',
+            $targets
+        );
         foreach ([
             'App/views/showroom/_commerce.php',
             'src/js/showroom/commerce.js',
@@ -132,6 +137,8 @@ final class CommerceResourceDistributionTest extends TestCase
             ['commerce', $resource, 'App/app/commerce/OtherCard.php'],
             ['commerce', $resource, 'App/templates/_sectionCommerceStock01Other.html'],
             ['commerce', $resource, 'App/app/commerce/CommerceStockCard.php', 'dir'],
+            ['blog', [], 'src/js/resources/_commerceBasket.js'],
+            ['commerce', [], 'src/js/resources/_commerceBasketOther.js'],
         ] as $case) {
             [$id, $resources, $target] = $case;
             $manifest = $this->temporary . '/' . $id . '/module.json';
@@ -373,6 +380,10 @@ final class CommerceResourceDistributionTest extends TestCase
         self::assertFileExists(
             $this->project . '/src/js/resources/_commerce.js'
         );
+        self::assertFileEquals(
+            $this->root . '/modules/commerce/resources/project/src/js/resources/_commerceBasket.js',
+            $this->project . '/src/js/resources/_commerceBasket.js'
+        );
         self::assertFileExists(
             $this->project
                 . '/src/scss/resources/_sectionCommerceCatalog01.scss'
@@ -471,6 +482,7 @@ final class CommerceResourceDistributionTest extends TestCase
         foreach ([
             'App/controllers/sectionCommerceCatalog01.php',
             'App/app/commerce/CommercePresentationAdapter.php',
+            'App/app/commerce/CommerceSelection.php',
             'src/js/resources/_commerce.js',
         ] as $target) {
             self::assertFileEquals(

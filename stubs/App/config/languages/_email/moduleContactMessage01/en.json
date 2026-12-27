@@ -1,0 +1,9 @@
+{
+    "notification": "New contact message",
+    "receipt": "We received your message",
+    "confirmation": "Thank you for getting in touch. We received your message through our contact form.",
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "message": "Message"
+}

@@ -15,6 +15,7 @@ final class ManagedFileRegistry
      * @var list<string>
      */
     private const INSTALL_IF_MISSING_FILES = [
+        'stubs/App/app/_moduleContactMessage01.php',
         'resources/scss/_moduleTerminos.scss',
         'stubs/App/class/_comprobaciones.php',
         'stubs/App/includes/_navMegamenu01.php',
@@ -34,6 +35,7 @@ final class ManagedFileRegistry
      * @var list<string>
      */
     private const DISTRIBUTED_FILES = [
+        'stubs/App/app/_moduleContactMessage01.php',
         'src/js/templates.js',
         'src/scss/templates.scss',
         'stubs/README.LIQUIDSTACK.md',
@@ -194,8 +196,24 @@ final class ManagedFileRegistry
             return 'resource:artForm01';
         }
 
+        if (in_array($sourceId, [
+            'stubs/App/templates/_moduleContactMessage01Phone.html',
+            'stubs/App/templates/_moduleContactMessage01Post.html',
+        ], true)) {
+            return 'resource:moduleContactMessage01';
+        }
+
         if ($sourceId === 'resources/js/_navMegamenuContext.mjs') {
             return 'resource:navMegamenu01';
+        }
+
+        if (in_array($sourceId, [
+            'resources/js/_artSlider01Gallery.js',
+            'stubs/App/controllers/_artSlider01Gallery.php',
+            'stubs/App/templates/_artSlider01Viewer.html',
+            'stubs/App/templates/_artSlider01Photo.html',
+        ], true)) {
+            return 'resource:artSlider01';
         }
 
         $patterns = [

@@ -560,6 +560,34 @@ const installInquiry = (root) => {
   };
 };
 
+// Commerce sustituye los resultados sin navegar. Mover el foco solo al cambiar
+// de página, para que el buscador y las categorías conserven el suyo.
+export function initCommercePagination(doc, { smoother, navigation, gap = 20 } = {}) {
+  const results = doc.querySelector('[data-commerce-filter-results]');
+  if (!results || !doc.defaultView) return () => {};
+  const view = doc.defaultView;
+  let current = new URL(view.location.href).searchParams;
+
+  function onUpdate(event) {
+    if (!event.detail?.url) return;
+    const previous = current;
+    current = new URL(event.detail.url, view.location.href).searchParams;
+    if ((current.get('page') || '1') === (previous.get('page') || '1')
+        || ['q', 'category', 'tag'].some(k => current.get(k) !== previous.get(k))) return;
+    const first = results.querySelector('[data-commerce-product-card] h3 a');
+    if (!first) return;
+    first.focus({ preventScroll: true });
+    const inset = (navigation?.offsetHeight ?? 0) + gap;
+    if (smoother) {
+      smoother.scrollTo(results, !view.matchMedia('(prefers-reduced-motion: reduce)').matches, 'top ' + inset + 'px');
+    } else {
+      view.scrollBy({ top: results.getBoundingClientRect().top - inset });
+    }
+  }
+  results.addEventListener(RESULTS_UPDATED_EVENT, onUpdate);
+  return () => results.removeEventListener(RESULTS_UPDATED_EVENT, onUpdate);
+}
+
 export const cleanupCommerce = () => {
   disposeActiveCommerce();
   disposeActiveCommerce = () => {};

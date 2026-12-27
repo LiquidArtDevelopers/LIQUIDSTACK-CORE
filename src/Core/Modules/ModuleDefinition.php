@@ -611,6 +611,7 @@ final class ModuleDefinition
                     'App/config/languages/commerce/en.json',
                     'App/app/_moduleCommercePublic.php',
                     'App/app/commerce/CommercePresentationAdapter.php',
+                    'App/app/commerce/CommerceSelection.php',
                     'App/views/commerce.php',
                     'App/views/commerce-item.php',
                     'App/views/commerce-inquiry.php',
@@ -621,6 +622,7 @@ final class ModuleDefinition
                     'src/scss/commerceItem.scss',
                     'src/scss/commerceInquiry.scss',
                     'src/js/resources/_commerce.js',
+                    'src/js/resources/_commerceBasket.js',
                 ], true)
             ) {
                 return;

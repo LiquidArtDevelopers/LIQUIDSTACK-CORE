@@ -1,10 +1,10 @@
 import gsap from 'gsap';
 import {Draggable, InertiaPlugin} from 'gsap/all';
+import initGallery from './_artSlider01Gallery.js';
 
-const instances = new Map();
+const instances = new WeakMap();
 
-function initInstance(root) {
-  instances.get(root)?.();
+function initLoop(root, gallery = false) {
   const track = root.querySelector('.artSlider01-track');
   const slides = [...root.querySelectorAll('.artSlider01-card')];
   const prevButton = root.querySelector('.artSlider01-nav .prev');
@@ -44,6 +44,7 @@ function initInstance(root) {
 
   const draggable = new Draggable(proxy, {
     trigger: track,
+    ...(gallery ? { dragClickables: true, minimumMovement: 6 } : {}),
     inertia: true,
     type: 'x',
     onPress: updateDraggable,
@@ -134,7 +135,19 @@ function initInstance(root) {
     originalTrackStyle === null ? track.removeAttribute('style') : track.setAttribute('style', originalTrackStyle);
     slides.forEach((slide, index) => originalStyles[index] === null ? slide.removeAttribute('style') : slide.setAttribute('style', originalStyles[index]));
     if (!wasReady) root.removeAttribute('data-art-slider-ready');
-    if (instances.get(root) === cleanup) instances.delete(root);
+  };
+  return cleanup;
+}
+
+function initInstance(root) {
+  instances.get(root)?.();
+  const dispose = root.matches?.('.artSlider01--gallery')
+    ? initGallery(root, () => initLoop(root, true))
+    : initLoop(root);
+  const cleanup = () => {
+    if (instances.get(root) !== cleanup) return;
+    instances.delete(root);
+    dispose();
   };
   instances.set(root, cleanup);
   return cleanup;
