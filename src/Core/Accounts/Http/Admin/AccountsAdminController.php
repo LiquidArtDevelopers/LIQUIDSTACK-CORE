@@ -106,7 +106,7 @@ final class AccountsAdminController
     private function html(int $status, string $body): Response
     {
         return $this->responses->html($status, $body, [
-            'Content-Security-Policy' => "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            'Content-Security-Policy' => "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
             'Referrer-Policy' => 'same-origin',
         ]);
     }

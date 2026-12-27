@@ -376,7 +376,7 @@ final class BlogTagAdminHttpController
     private function html(int $status, string $body): Response
     {
         return new Response($status, $body, $this->headers(
-            "default-src 'none'; style-src 'self'; script-src 'self'; "
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; "
             . "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
         ) + [
             'Content-Type' => 'text/html; charset=utf-8',
