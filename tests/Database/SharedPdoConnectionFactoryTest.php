@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Database\DatabaseConnectionException;
+use App\Core\Database\MySqlSessionContract;
 use App\Core\Database\SharedPdoConnectionFactory;
 use PHPUnit\Framework\TestCase;
 
@@ -11,6 +12,11 @@ final class MysqlSessionStatementFixture extends PDOStatement
     /** @param array<string, mixed> $row */
     public function __construct(private readonly array $row)
     {
+    }
+
+    public function fetchColumn(int $column = 0): mixed
+    {
+        return array_values($this->row)[$column] ?? false;
     }
 
     public function fetch(
@@ -46,7 +52,7 @@ final class MysqlUtcPdoFixture extends PDO
     {
         return match ($attribute) {
             PDO::ATTR_DRIVER_NAME => 'mysql',
-            PDO::ATTR_SERVER_VERSION => $this->serverVersion,
+            PDO::ATTR_SERVER_VERSION => '8.4.10-router',
             default => parent::getAttribute($attribute),
         };
     }
@@ -64,6 +70,10 @@ final class MysqlUtcPdoFixture extends PDO
         mixed ...$fetchModeArgs
     ): PDOStatement|false {
         $this->queriedSql[] = $query;
+
+        if ($query === 'SELECT VERSION()') {
+            return new MysqlSessionStatementFixture([$this->serverVersion]);
+        }
 
         return new MysqlSessionStatementFixture($this->sessionRow);
     }
@@ -166,17 +176,20 @@ final class SharedPdoConnectionFactoryTest extends TestCase
             $pdo->executedSql[0]
         );
         self::assertStringContainsString('sql_mode = CASE', $pdo->executedSql[0]);
-        self::assertCount(1, $pdo->queriedSql);
+        self::assertCount(2, $pdo->queriedSql);
+        self::assertSame('SELECT VERSION()', $pdo->queriedSql[0]);
         self::assertStringContainsString(
             '@@SESSION.sql_mode',
-            $pdo->queriedSql[0]
+            $pdo->queriedSql[1]
         );
+        self::assertStringNotContainsString('check_constraint_checks', $pdo->executedSql[0]);
+        self::assertStringNotContainsString('check_constraint_checks', $pdo->queriedSql[1]);
     }
 
-    public function testEnablesAndVerifiesMariaDbCheckConstraints(): void
+    public function testEnablesAndVerifiesMariaDbCheckConstraintsBehindRouter(): void
     {
         $pdo = new MysqlUtcPdoFixture();
-        $pdo->serverVersion = '10.4.32-MariaDB';
+        $pdo->serverVersion = '11.4.13-MariaDB-deb11-log';
         $pdo->sessionRow['check_constraint_checks'] = 1;
 
         self::assertSame($pdo, (new SharedPdoConnectionFactory(
@@ -189,8 +202,30 @@ final class SharedPdoConnectionFactoryTest extends TestCase
         );
         self::assertStringContainsString(
             '@@SESSION.check_constraint_checks',
-            $pdo->queriedSql[0]
+            $pdo->queriedSql[1]
         );
+
+        $pdo->sessionRow['check_constraint_checks'] = 0;
+        self::assertSame(
+            ['database.mysql_check_constraints_disabled'],
+            (new MySqlSessionContract())->issueCodes($pdo)
+        );
+    }
+
+    public function testDoesNotTrustRouterWhenServerVersionIsUnknown(): void
+    {
+        $pdo = new MysqlUtcPdoFixture();
+        $pdo->serverVersion = '';
+        self::assertSame(
+            ['database.mysql_session_contract_unavailable'],
+            (new MySqlSessionContract())->issueCodes($pdo)
+        );
+
+        $this->expectException(DatabaseConnectionException::class);
+        (new SharedPdoConnectionFactory(
+            $this->environment('localhost'),
+            static fn (): PDO => $pdo
+        ))->connect();
     }
 
     public function testRejectsAConnectionThatCannotProveStrictMode(): void

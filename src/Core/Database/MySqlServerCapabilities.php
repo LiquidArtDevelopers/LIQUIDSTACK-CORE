@@ -4,8 +4,21 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use PDO;
+
 final class MySqlServerCapabilities
 {
+    public static function serverVersion(PDO $pdo): ?string
+    {
+        // A router can advertise its own version in the connection handshake.
+        $result = $pdo->query('SELECT VERSION()');
+        $version = $result === false ? null : $result->fetchColumn();
+
+        return is_string($version) && self::normalizedVersion($version) !== null
+            ? $version
+            : null;
+    }
+
     public static function isMariaDb(string $rawVersion): bool
     {
         return stripos($rawVersion, 'mariadb') !== false;

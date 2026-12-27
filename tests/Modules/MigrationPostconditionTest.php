@@ -62,6 +62,11 @@ final class PlannerMySqlSessionStatementFixture extends PDOStatement
     {
     }
 
+    public function fetchColumn(int $column = 0): mixed
+    {
+        return array_values($this->row)[$column] ?? false;
+    }
+
     public function fetch(
         int $mode = PDO::FETCH_DEFAULT,
         int $cursorOrientation = PDO::FETCH_ORI_NEXT,
@@ -83,7 +88,6 @@ final class PlannerUnsafeMySqlPdoFixture extends PDO
             PDO::ATTR_DRIVER_NAME => 'mysql',
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_EMULATE_PREPARES => false,
-            PDO::ATTR_SERVER_VERSION => '8.0.36',
             default => null,
         };
     }
@@ -93,6 +97,10 @@ final class PlannerUnsafeMySqlPdoFixture extends PDO
         ?int $fetchMode = null,
         mixed ...$fetchModeArgs
     ): PDOStatement|false {
+        if ($query === 'SELECT VERSION()') {
+            return new PlannerMySqlSessionStatementFixture(['8.0.36']);
+        }
+
         return new PlannerMySqlSessionStatementFixture([
             'time_zone' => '+00:00',
             'foreign_key_checks' => 0,

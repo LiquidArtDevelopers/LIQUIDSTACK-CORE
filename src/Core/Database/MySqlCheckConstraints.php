@@ -12,8 +12,11 @@ final class MySqlCheckConstraints
     /** @param array<string,list<string>> $byTable Unquoted table names and expected SQL expressions. */
     public static function match(PDO $pdo, array $byTable): bool
     {
-        $version = (string) $pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
-        if ($byTable === [] || !MySqlServerCapabilities::supportsReliableCheckMetadata($version)) {
+        if ($byTable === []) {
+            return false;
+        }
+        $version = MySqlServerCapabilities::serverVersion($pdo);
+        if ($version === null || !MySqlServerCapabilities::supportsReliableCheckMetadata($version)) {
             return false;
         }
         $maria = MySqlServerCapabilities::isMariaDb($version);

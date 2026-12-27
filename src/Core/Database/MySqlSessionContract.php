@@ -12,7 +12,10 @@ final class MySqlSessionContract
 {
     public function enforce(PDO $pdo): void
     {
-        $rawVersion = (string) $pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
+        $rawVersion = MySqlServerCapabilities::serverVersion($pdo);
+        if ($rawVersion === null) {
+            throw new RuntimeException('The MySQL server version is unavailable.');
+        }
         $isMariaDb = MySqlServerCapabilities::isMariaDb($rawVersion);
         $assignments = [
             "time_zone = '+00:00'",
@@ -29,7 +32,7 @@ final class MySqlSessionContract
         }
         if ($pdo->exec(
             'SET SESSION ' . implode(', ', $assignments)
-        ) === false || $this->issueCodes($pdo) !== []) {
+        ) === false || $this->sessionIssues($pdo, $rawVersion) !== []) {
             throw new RuntimeException(
                 'The MySQL session contract could not be enforced.'
             );
@@ -39,10 +42,17 @@ final class MySqlSessionContract
     /** @return list<string> */
     public function issueCodes(PDO $pdo): array
     {
+        return $this->sessionIssues($pdo, null);
+    }
+
+    /** @return list<string> */
+    private function sessionIssues(PDO $pdo, ?string $rawVersion): array
+    {
         try {
-            $rawVersion = (string) $pdo->getAttribute(
-                PDO::ATTR_SERVER_VERSION
-            );
+            $rawVersion ??= MySqlServerCapabilities::serverVersion($pdo);
+            if ($rawVersion === null) {
+                return ['database.mysql_session_contract_unavailable'];
+            }
             $isMariaDb = MySqlServerCapabilities::isMariaDb($rawVersion);
             $fields = [
                 '@@SESSION.time_zone AS time_zone',
