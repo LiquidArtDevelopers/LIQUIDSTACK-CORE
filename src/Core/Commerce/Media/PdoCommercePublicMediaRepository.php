@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Commerce\Media;
 
 use App\Core\Commerce\CommerceInput;
+use App\Core\Commerce\CommerceMediaLimits;
 use App\Core\Commerce\Persistence\CommerceTableNames;
 use App\Core\Commerce\ProductEditorialStatus;
 use App\Core\WebAdmin\Media\MediaStoredVariant;
@@ -89,7 +90,7 @@ final class PdoCommercePublicMediaRepository
                     . 'SELECT 1 FROM ' . $this->productLocalizations
                     . ' l WHERE l.product_id = p.id '
                     . 'AND l.public_path IS NOT NULL) '
-                    . 'ORDER BY v.width ASC LIMIT 10'
+                    . 'ORDER BY v.width ASC LIMIT ' . (CommerceMediaLimits::VARIANTS_PER_ASSET + 1)
             );
             if (!$statement instanceof PDOStatement) {
                 throw new CommercePublicMediaException();
@@ -109,7 +110,7 @@ final class PdoCommercePublicMediaRepository
                 throw new CommercePublicMediaException();
             }
             $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
-            if (!is_array($rows) || count($rows) > 9) {
+            if (!is_array($rows) || count($rows) > CommerceMediaLimits::VARIANTS_PER_ASSET) {
                 throw new CommercePublicMediaException();
             }
             if ($rows === []) {

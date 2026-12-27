@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Commerce\Http;
 
+use App\Core\Commerce\CommerceMediaLimits;
 use App\Core\Http\Request;
 use App\Core\WebAdmin\Http\WebAdminHttpRequestPolicy;
 
@@ -271,8 +272,8 @@ final class CommerceAdminRequestPolicy
         return preg_match(self::UUID, (string) $request->form('product')) === 1
             && $this->positiveInteger((string) $request->form('lock_version'))
             && preg_match(self::LOCALE, (string) $request->form('locale')) === 1
-            && $covers <= 1
-            && count($selected) <= 51
+            && $covers <= CommerceMediaLimits::COVERS
+            && count($selected) - $covers <= CommerceMediaLimits::GALLERY
             && $this->mediaTextMap($alts, 500, true)
             && $this->mediaTextMap($captions, 2_000, true)
             && array_diff($selected, array_keys($alts)) === []

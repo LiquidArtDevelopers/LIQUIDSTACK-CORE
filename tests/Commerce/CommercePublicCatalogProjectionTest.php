@@ -11,18 +11,26 @@ use App\Core\Commerce\CommerceAttributeType;
 use App\Core\Commerce\CommerceCatalogService;
 use App\Core\Commerce\CommercePublicCatalogQuery;
 use App\Core\Commerce\CommercePublicTaxonomyTerm;
+use App\Core\Commerce\Configuration\CommerceConfig;
+use App\Core\Commerce\Http\CommerceAdminRequestPolicy;
+use App\Core\Commerce\Http\CommercePublicHttpController;
+use App\Core\Commerce\Http\CommercePublicHttpRuntime;
+use App\Core\Commerce\Http\CommercePublicItemRenderer;
 use App\Core\Commerce\Media\CommercePublicMediaDelivery;
 use App\Core\Commerce\Media\PdoCommercePublicMediaRepository;
 use App\Core\Commerce\Persistence\CommerceTableNames;
+use App\Core\Commerce\Persistence\CommercePersistenceException;
 use App\Core\Commerce\Persistence\PdoCommerceCatalogRepository;
 use App\Core\Commerce\ProductLocalizationDraft;
 use App\Core\Commerce\TagLocalizationDraft;
+use App\Core\Http\Request;
 use App\Core\Modules\Commerce\CommerceMigrationProvider;
 use App\Core\Modules\Migrations\MigrationDefinition;
 use App\Core\Modules\Migrations\MigrationScope;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use App\Core\WebAdmin\Media\MediaFileMetadata;
+use App\Core\WebAdmin\Media\MediaFilePayload;
 use App\Core\WebAdmin\Media\MediaStorageInterface;
 use App\Core\WebAdmin\Media\MediaStoredVariant;
 use DateTimeImmutable;
@@ -371,6 +379,142 @@ final class CommercePublicCatalogProjectionTest extends TestCase
             '99999999-9999-4999-8999-999999999999',
             640
         ));
+    }
+
+    public function testTheWholeAdminGalleryCanBeReadWithAllItsVariants(): void
+    {
+        $id = $this->publishedProductWithCover();
+        $asset = $this->pdo->prepare(
+            'INSERT INTO ls_webadmin_media_assets '
+            . '(public_id, label, source_mime, source_width, source_height, source_bytes, source_sha256, created_by_user_id) '
+            . "VALUES (?, 'Gallery', 'image/jpeg', 1800, 1200, 2048, ?, 1)"
+        );
+        $variant = $this->pdo->prepare(
+            'INSERT INTO ls_webadmin_media_variants (asset_id, width, height, bytes, sha256, storage_key, mime) '
+            . "VALUES (?, ?, 320, 512, ?, ?, 'image/avif')"
+        );
+        $link = $this->pdo->prepare(
+            'INSERT INTO ls_commerce_product_media (product_id, media_asset_public_id, role, sort_order) '
+            . "SELECT id, ?, 'gallery', ? FROM ls_commerce_products WHERE public_id = ?"
+        );
+        $copy = $this->pdo->prepare(
+            'INSERT INTO ls_commerce_product_media_localizations (media_id, locale, alt_text, caption, translation_status) '
+            . "VALUES (?, 'es', 'Gallery photo', NULL, 'source'), (?, 'eu', NULL, NULL, 'fallback')"
+        );
+        for ($i = 1; $i <= 50; ++$i) {
+            $uuid = sprintf('aabbccdd-9999-4999-8999-%012d', $i);
+            $asset->execute([$uuid, hash('sha256', $uuid)]);
+            $assetId = $this->pdo->lastInsertId();
+            for ($width = 200; $width <= 1800; $width += 200) {
+                $variant->execute([$assetId, $width, hash('sha256', "$uuid-$width"), "aa/$uuid/$width.avif"]);
+            }
+            $link->execute([$uuid, $i, $id]);
+            $linkId = $this->pdo->lastInsertId();
+            $copy->execute([$linkId, $linkId]);
+        }
+        $product = $this->repository->publicProduct($id, 'eu', 'es');
+        self::assertNotNull($product);
+        self::assertCount(51, $product->media());
+        self::assertSame($product->cover(), $product->media()[0]);
+        self::assertSame($uuid, $product->media()[50]->publicId());
+        self::assertCount(9, $product->media()[50]->variants());
+        self::assertTrue($product->media()[50]->isFallback());
+        $list = $this->repository->searchPublished('es', 'es', new CommercePublicCatalogQuery('Camper'));
+        self::assertCount(51, $list->items()[0]->media());
+
+        // Fill the cover's seven remaining variants to hit the exact 459-row ceiling.
+        foreach ([200, 400, 600, 800, 1000, 1200, 1400] as $width) {
+            $variant->execute([1, $width, hash('sha256', "cover-$width"),
+                "99/99999999-9999-4999-8999-999999999999/$width.avif"]);
+        }
+        self::assertCount(9, $this->repository->publicProduct($id, 'es', 'es')->cover()->variants());
+
+        // A tenth width must still fail, even below the total row budget.
+        $this->pdo->exec('DELETE FROM ls_webadmin_media_variants WHERE asset_id = 1 AND width IN (200, 400)');
+        $variant->execute([$assetId, 2000, hash('sha256', "$uuid-2000"), "aa/$uuid/2000.avif"]);
+        $this->expectException(CommercePersistenceException::class);
+        $this->repository->publicProduct($id, 'es', 'es');
+    }
+
+    public function testAdminAcceptsFiftyGalleryEntriesAndOnlyOneOptionalCover(): void
+    {
+        $policy = new CommerceAdminRequestPolicy();
+        $accepts = static function (int $covers, int $gallery) use ($policy): bool {
+            $roles = [];
+            for ($i = 0; $i < $covers + $gallery; ++$i) {
+                $roles[sprintf('aabbccdd-9999-4999-8999-%012d', $i)] = $i < $covers ? 'cover' : 'gallery';
+            }
+            return $policy->acceptsProductMediaSave(Request::fromInput(
+                ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/admin/commerce', 'CONTENT_TYPE' => 'application/x-www-form-urlencoded'],
+                form: [
+                    'csrf' => 'sample', 'product' => '99999999-9999-4999-8999-999999999999',
+                    'lock_version' => '1', 'locale' => 'es', 'roles' => $roles,
+                    'alts' => array_fill_keys(array_keys($roles), 'Photo'),
+                    'captions' => array_fill_keys(array_keys($roles), ''),
+                ]
+            ));
+        };
+        self::assertTrue($accepts(1, 50));
+        self::assertTrue($accepts(0, 50));
+        self::assertFalse($accepts(0, 51));
+        self::assertFalse($accepts(1, 51));
+        self::assertFalse($accepts(2, 1));
+    }
+
+    public function testMediaGetAndHeadOnlyDeliverPublishedVerifiedAssets(): void
+    {
+        $this->publishedProductWithCover();
+        $id = '99999999-9999-4999-8999-999999999999';
+        $repository = new PdoCommercePublicMediaRepository(
+            $this->pdo, CommerceTableNames::fromPdo($this->pdo, 'ls_commerce_'),
+            WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_')
+        );
+        $storage = $this->createMock(MediaStorageInterface::class);
+        $payload = str_repeat('x', 512);
+        $storage->expects(self::once())->method('readVerified')
+            ->willReturn(new MediaFilePayload($payload, 900, 600));
+        $storage->expects(self::once())->method('probeVerified')
+            ->willReturn(new MediaFileMetadata(900, 600, 512));
+        $controller = new CommercePublicHttpController(
+            new CommercePublicHttpRuntime(
+                CommerceConfig::defaults(['es', 'eu']), $this->repository, 'https://example.test',
+                new CommercePublicMediaDelivery($repository, $storage)
+            ),
+            new CommercePublicItemRenderer(dirname(__DIR__, 2) . '/modules/commerce/resources/project')
+        );
+        foreach ([false, true] as $head) {
+            $response = $controller->media($id, 640, $head);
+            self::assertSame(200, $response->status());
+            self::assertSame('image/avif', $response->headers()['Content-Type']);
+            self::assertSame('512', $response->headers()['Content-Length']);
+            self::assertSame($head ? '' : $payload, $response->body());
+        }
+        $this->pdo->exec("UPDATE ls_commerce_products SET editorial_status = 'inactive'");
+        foreach ([false, true] as $head) {
+            $private = $controller->media($id, 640, $head);
+            self::assertSame(404, $private->status());
+            self::assertSame('no-store', $private->headers()['Cache-Control']);
+            self::assertSame($head ? '' : 'Not found', $private->body());
+        }
+    }
+
+    private function publishedProductWithCover(): string
+    {
+        $product = $this->catalog->createProduct(
+            ProductLocalizationDraft::source('es', 'Camper', 'camper', 'Camper nueva', 'Descripción'),
+            'MEDIA-001', null, $this->now
+        );
+        $id = $product->publicId();
+        $category = $this->catalog->createCategory(
+            CategoryLocalizationDraft::source('es', 'Vehículos', 'vehiculos'), null, $this->now
+        );
+        $this->catalog->assignCategories($id, [$category], $category, $this->now);
+        $this->catalog->activateProduct(
+            $id, (int)$this->pdo->query('SELECT lock_version FROM ls_commerce_products')->fetchColumn(),
+            ['es' => '/es/comercio', 'eu' => '/eu/merkataritza'], $this->now
+        );
+        $this->insertMedia($id);
+        return $id;
     }
 
     private function insertMedia(string $productPublicId): void

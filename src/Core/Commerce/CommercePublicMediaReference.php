@@ -33,7 +33,8 @@ final class CommercePublicMediaReference
         if ($caption !== null) {
             CommerceInput::text($caption, 2_000);
         }
-        if ($variants === [] || !array_is_list($variants) || count($variants) > 9) {
+        if ($variants === [] || !array_is_list($variants)
+            || count($variants) > CommerceMediaLimits::VARIANTS_PER_ASSET) {
             throw new CommerceValidationException('Invalid media variants.');
         }
         $previousWidth = 0;

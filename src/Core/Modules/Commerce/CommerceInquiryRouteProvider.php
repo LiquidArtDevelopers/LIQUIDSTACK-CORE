@@ -35,12 +35,16 @@ final class CommerceInquiryRouteProvider implements ModuleRouteProviderInterface
         ModuleRouteCollection $routes,
         ModuleRuntimeContext $context
     ): void {
-        $routes->claimPrefix(
-            self::moduleId(),
-            self::PREFIX,
-            [$this, 'notFound'],
-            [$this, 'methodNotAllowed']
-        );
+        // The private dispatcher runs first. Claiming the common root also
+        // intercepted the public AVIF namespace before its publication checks.
+        foreach (['/basket', '/inquiry'] as $namespace) {
+            $routes->claimPrefix(
+                self::moduleId(),
+                self::PREFIX . $namespace,
+                [$this, 'notFound'],
+                [$this, 'methodNotAllowed']
+            );
+        }
         $routes->add(
             self::moduleId(),
             'POST',

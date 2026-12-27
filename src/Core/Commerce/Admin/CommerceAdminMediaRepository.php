@@ -7,6 +7,7 @@ namespace App\Core\Commerce\Admin;
 use App\Core\Commerce\CommerceCapabilities;
 use App\Core\Commerce\CommerceConflictException;
 use App\Core\Commerce\CommerceInput;
+use App\Core\Commerce\CommerceMediaLimits;
 use App\Core\Commerce\CommerceTranslationStatus;
 use App\Core\Commerce\CommerceValidationException;
 use App\Core\Commerce\Persistence\CommercePersistenceException;
@@ -63,7 +64,7 @@ final class CommerceAdminMediaRepository
         }
         $coverPublicId = $coverPublicId === null
             ? null : CommerceInput::uuid($coverPublicId);
-        if ($expectedLockVersion < 1 || count($galleryPublicIds) > 50) {
+        if ($expectedLockVersion < 1 || count($galleryPublicIds) > CommerceMediaLimits::GALLERY) {
             throw new CommerceValidationException('Invalid Commerce media assignment.');
         }
         $gallery = [];

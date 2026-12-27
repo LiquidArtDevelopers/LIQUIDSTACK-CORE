@@ -10,6 +10,7 @@ use App\Core\Commerce\CategoryLocalizationDraft;
 use App\Core\Commerce\CommerceAttributeType;
 use App\Core\Commerce\CommerceConflictException;
 use App\Core\Commerce\CommerceInput;
+use App\Core\Commerce\CommerceMediaLimits;
 use App\Core\Commerce\CommercePublicAttribute;
 use App\Core\Commerce\CommercePublicAttributeOption;
 use App\Core\Commerce\CommercePublicCatalogPage;
@@ -1955,7 +1956,8 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 . 'ON s.media_id = pm.id AND s.locale = :primary_locale '
                 . 'WHERE pm.product_id = :product_id '
                 . "ORDER BY CASE WHEN pm.role = 'cover' THEN 0 ELSE 1 END, "
-                . 'pm.sort_order ASC, pm.id ASC, v.width ASC LIMIT 181',
+                . 'pm.sort_order ASC, pm.id ASC, v.width ASC LIMIT '
+                . (CommerceMediaLimits::VARIANT_ROWS + 1),
             [
                 'mime' => 'image/avif',
                 'requested_locale' => $requestedLocale,
@@ -1963,9 +1965,10 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 'product_id' => $productId,
             ]
         );
-        if (count($rows) > 180) {
+        if (count($rows) > CommerceMediaLimits::VARIANT_ROWS) {
             throw new CommercePersistenceException();
         }
+        $remaining = ['cover' => CommerceMediaLimits::COVERS, 'gallery' => CommerceMediaLimits::GALLERY];
         /** @var array<string, array{role:string,sort_order:int,resolved_locale:string,fallback:bool,alt_text:string,caption:?string,variants:list<array{width:int,height:int,path:string}>}> $grouped */
         $grouped = [];
         foreach ($rows as $row) {
@@ -1973,13 +1976,13 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 ? CommerceInput::uuid($row['media_asset_public_id'])
                 : throw new CommercePersistenceException();
             if (!isset($grouped[$publicId])) {
-                if (count($grouped) >= 20) {
+                $role = $row['role'] ?? null;
+                if (!is_string($role) || !isset($remaining[$role]) || $remaining[$role] === 0) {
                     throw new CommercePersistenceException();
                 }
+                --$remaining[$role];
                 $grouped[$publicId] = [
-                    'role' => is_string($row['role'] ?? null)
-                        ? $row['role']
-                        : throw new CommercePersistenceException(),
+                    'role' => $role,
                     'sort_order' => $this->nonNegativeInt(
                         $row['sort_order'] ?? null
                     ),
@@ -2000,7 +2003,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                     'variants' => [],
                 ];
             }
-            if (count($grouped[$publicId]['variants']) >= 9) {
+            if (count($grouped[$publicId]['variants']) >= CommerceMediaLimits::VARIANTS_PER_ASSET) {
                 throw new CommercePersistenceException();
             }
             $width = $this->positiveInt($row['width'] ?? null);

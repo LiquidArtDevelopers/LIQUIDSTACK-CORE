@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Tests\Commerce;
 
 use App\Core\Commerce\Http\CommercePublicMediaRoute;
+use App\Core\Http\Request;
 use App\Core\Modules\Commerce\CommercePublicRouteProvider;
 use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Routing\ModulePublicRouteDispatcher;
+use App\Core\Routing\ModuleRouteDispatcher;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -117,5 +120,44 @@ PHP
         self::assertNull(CommercePublicMediaRoute::match(
             '/_liquidstack/commerce/media/not-an-id/640.avif'
         ));
+    }
+
+    public function testInquiryDoesNotShadowPublicMediaBeforeLegacyBootstrap(): void
+    {
+        $this->filesystem->dumpFile(
+            $this->root . '/composer.json',
+            '{"require":{"liquidstack/commerce":"*","liquidstack/webadmin":"*"}}'
+        );
+        $this->filesystem->dumpFile($this->root . '/App/config/routes/get.php', '<?php return [];');
+        $this->filesystem->dumpFile($this->root . '/App/config/modules/commerce.php',
+            "<?php return ['public' => ['enabled' => true], 'public_paths' => ['es' => '/es/shop', 'eu' => '/eu/denda']];");
+        $env = ['RAIZ' => 'https://example.test', 'DEV_MODE' => '0'];
+        $private = ModuleRouteDispatcher::forProject($this->root, $env);
+        $public = ModulePublicRouteDispatcher::forProject($this->root, $env);
+        $path = CommercePublicMediaRoute::path('99999999-9999-4999-8999-999999999999', 640);
+        foreach (['GET', 'HEAD'] as $method) {
+            $request = Request::fromServer(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $path]);
+            self::assertNull($private->dispatch($request));
+            // This project deliberately has no database. A real media path reaches
+            // the public runtime and fails closed before touching the legacy site.
+            self::assertSame(503, $public->dispatchBeforeLegacy($request)?->status());
+            $invalid = Request::fromServer([
+                'REQUEST_METHOD' => $method,
+                'REQUEST_URI' => CommercePublicMediaRoute::PREFIX . '/unknown/640.avif',
+            ]);
+            self::assertNull($private->dispatch($invalid));
+            $response = $public->dispatchBeforeLegacy($invalid);
+            self::assertSame(404, $response?->status());
+            self::assertSame('no-store', $response->headers()['Cache-Control']);
+            self::assertSame($method === 'HEAD' ? '' : 'Not found', $response->body());
+        }
+        foreach (['basket/add', 'basket/remove', 'inquiry/submit'] as $action) {
+            $url = '/_liquidstack/commerce/' . $action;
+            $get = Request::fromServer(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => $url]);
+            $post = Request::fromServer(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => $url]);
+            self::assertSame(405, $private->dispatch($get)?->status());
+            self::assertSame(503, $private->dispatch($post)?->status());
+            self::assertNull($public->dispatchBeforeLegacy($post));
+        }
     }
 }

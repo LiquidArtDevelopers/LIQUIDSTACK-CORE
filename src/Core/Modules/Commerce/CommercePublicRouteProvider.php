@@ -16,6 +16,7 @@ use App\Core\Commerce\Http\CommercePublicShellRenderer;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\Modules\ModulePreBootstrapPublicRouteProviderInterface;
+use App\Core\Modules\ModulePreBootstrapPublicRoutePrefixProviderInterface;
 use App\Core\Modules\ModulePublicRouteProviderInterface;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Routing\ModulePublicRouteCollection;
@@ -24,7 +25,8 @@ use Throwable;
 
 final class CommercePublicRouteProvider implements
     ModulePublicRouteProviderInterface,
-    ModulePreBootstrapPublicRouteProviderInterface
+    ModulePreBootstrapPublicRouteProviderInterface,
+    ModulePreBootstrapPublicRoutePrefixProviderInterface
 {
     private ?CommercePublicHttpController $controller = null;
     private ?ModuleRuntimeContext $context = null;
