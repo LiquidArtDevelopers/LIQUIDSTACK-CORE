@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\Accounts\Domain\AccountPrincipal;
+use App\Core\Accounts\Http\AccountsFileResponder;
+use App\Core\Accounts\Http\AccountsProjectLoader;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\Modules\ModuleRegistry;
@@ -18,6 +21,7 @@ use App\Core\WebAdmin\Http\WebAdminHttpRuntime;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\SchoolDocuments\FamilySchoolDocuments;
 use App\Core\WebAdmin\SchoolDocuments\PublishedSchoolDocuments;
 use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentStore;
 use App\Core\WebAdmin\Support\RandomUuidV4Generator;
@@ -57,6 +61,11 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
             new WebAdminAuthorizationService($f->pdo, $tables, $f->clock),
             navigation: WebAdminNavigationCatalogFactory::fromRegistry(ModuleRegistry::forProject($this->root))
         );
+        $this->register();
+    }
+
+    private function register(): void
+    {
         $this->routes = new ModuleRouteCollection();
         $this->routes->claimPrefix('webadmin', '/admin', static fn() => new Response(404), static fn() => new Response(405));
         (new WebAdminSchoolDocumentsProvider($this))->registerRoutes($this->routes, new ModuleRuntimeContext($this->root, $this->env));
@@ -65,6 +74,34 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
     private function configure(array $config): void
     {
         file_put_contents($this->root . '/App/config/modules/school-documents.php', '<?php return ' . var_export($config, true) . ';');
+    }
+
+    private function enableFamilies(): AccountPrincipal
+    {
+        file_put_contents($this->root . '/composer.json', '{"require":{"liquidstack/webadmin":"*", "liquidstack/accounts":"*"}}');
+        file_put_contents($this->root . '/App/config/accounts-access.php', "<?php return ['permissions'=>['portal'=>['label'=>'Familias']]];");
+        mkdir($this->root . '/App/app', 0700, true);
+        file_put_contents($this->root . '/App/app/accounts-files.php',
+            '<?php return new \App\Core\WebAdmin\SchoolDocuments\FamilySchoolDocuments(dirname(__DIR__,2), ' . var_export($this->env, true) . ');');
+        $this->configure(['enabled' => true, 'kinds' => ['calendar'], 'private' => [
+            'levels' => ['hh', 'lh', 'hh2', 'hh3', 'hh4', 'hh5', 'lh1', 'lh2', 'lh3', 'lh4', 'lh5', 'lh6'],
+            'permission' => 'portal',
+        ]]);
+        $this->register();
+        return new AccountPrincipal('fake', 'family@example.test', 'Family', ['portal']);
+    }
+
+    private function familyFile(string $url, AccountPrincipal $principal, bool $head = false): Response
+    {
+        $file = (new AccountsProjectLoader())->files($this->root);
+        parse_str(parse_url($url, PHP_URL_QUERY), $params);
+        return (new AccountsFileResponder())->respond($file, $principal, $params['id'], $head);
+    }
+
+    private function familyForm(string $level = 'hh', string $type = 'timetable'): array
+    {
+        return ['csrf' => $this->f->csrf, 'version' => 'initial', 'year' => '2026', 'level' => $level,
+            'id' => 'new', 'type' => $type, 'title_eu' => '', 'title_es' => ''];
     }
 
     protected function tearDown(): void
@@ -237,6 +274,98 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
             self::assertFalse(PublishedSchoolDocuments::enabled($this->root));
             self::assertSame([], PublishedSchoolDocuments::kinds($this->root));
         }
+    }
+
+    public function testFamilyDocumentsUseAccountsOnlyAndCanBeReplacedAndRevoked(): void
+    {
+        $form = $this->familyForm();
+        $pdf = $this->pdf('school');
+        self::assertSame(404, $this->admin('/family-save', $form, $pdf)->status());
+        $family = $this->enableFamilies();
+        $noAccess = new AccountPrincipal('other', 'account@example.test', 'Other', []);
+        $html = $this->admin('', ['year' => '2026'])->body();
+        self::assertStringContainsString('action="/admin/school-documents/family-save"', $html);
+        self::assertStringContainsString('id="pdf-calendar"', $html);
+        self::assertStringNotContainsString('id="pdf-hh"', $html);
+        self::assertSame(403, $this->admin('/family-save', ['csrf' => 'bad'] + $form, $pdf)->status());
+        self::assertSame(403, $this->admin('/family-save', ['level' => 'hh1'] + $form, $pdf)->status());
+        self::assertSame(400, $this->admin('/family-save', $form, $pdf, true, 'https://other.example.test')->status());
+        self::assertSame(422, $this->admin('/family-save', $form, '%PDF-1.6 incomplete')->status());
+        $response = $this->admin('/family-save', $form, $pdf);
+        self::assertSame(303, $response->status(), $response->body());
+        self::assertSame('/admin/school-documents?year=2026&done=family-saved', $response->headers()['Location']);
+        self::assertSame(422, $this->admin('/family-save', $form, $pdf)->status());
+        self::assertSame([], FamilySchoolDocuments::all($this->root, $noAccess, $this->env));
+        self::assertSame([], PublishedSchoolDocuments::years($this->root, $this->env));
+        self::assertNull(PublishedSchoolDocuments::find($this->root, 2026, 'hh', $this->env));
+        self::assertSame(404, $this->deliver('/_liquidstack/school-documents/2026/hh/' . hash('sha256', $pdf) . '/open.pdf')->status());
+
+        $rows = FamilySchoolDocuments::all($this->root, $family, $this->env);
+        self::assertCount(1, $rows);
+        $row = $rows[0];
+        self::assertSame('HH · 2026/2027', $row['title']['eu']);
+        self::assertSame(['year', 'level', 'type', 'title', 'bytes', 'open', 'download'], array_keys($row));
+        self::assertStringStartsWith('/_liquidstack/accounts/file?id=school-2026-', $row['open']);
+        self::assertSame(404, $this->familyFile($row['open'], $noAccess)->status());
+        self::assertSame(404, $this->familyFile($row['open'] . 'x', $family)->status());
+        $download = $this->familyFile($row['download'], $family);
+        self::assertSame(200, $download->status());
+        self::assertSame($pdf, $download->body());
+        self::assertStringContainsString('no-store', $download->headers()['Cache-Control']);
+        self::assertStringStartsWith('attachment;', $download->headers()['Content-Disposition']);
+        self::assertStringStartsWith('inline;', $this->familyFile($row['open'], $family)->headers()['Content-Disposition']);
+        self::assertSame('', $this->familyFile($row['open'], $family, true)->body());
+
+        $html = $this->admin('', ['year' => '2026'])->body();
+        self::assertStringContainsString('HH · 2026/2027', $html);
+        self::assertStringNotContainsString($row['open'], $html);
+        self::assertSame(1, preg_match('~name="id" value="([a-f0-9]{24})"><input type="hidden" name="version" value="([a-f0-9]{32})"~', $html, $m));
+        $replace = ['id' => $m[1], 'version' => $m[2]] + $form;
+        self::assertSame(303, $this->admin('/family-save', $replace, $this->pdf('second'))->status());
+        self::assertSame(404, $this->familyFile($row['open'], $family)->status());
+        self::assertSame(409, $this->admin('/family-save', $replace, $this->pdf('stale'))->status());
+        $next = FamilySchoolDocuments::all($this->root, $family, $this->env)[0];
+        self::assertSame($this->pdf('second'), $this->familyFile($next['open'], $family)->body());
+        preg_match('~name="id" value="([a-f0-9]{24})"><input type="hidden" name="version" value="([a-f0-9]{32})"~',
+            $this->admin('', ['year' => '2026'])->body(), $m);
+        $remove = ['id' => $m[1], 'version' => $m[2]] + $form;
+        unset($remove['title_eu'], $remove['title_es']);
+        self::assertSame(400, $this->admin('/family-remove', $remove)->status());
+        self::assertSame(303, $this->admin('/family-remove', ['confirm' => '1'] + $remove)->status());
+        self::assertSame(404, $this->familyFile($next['download'], $family)->status());
+        self::assertSame([], FamilySchoolDocuments::all($this->root, $family, $this->env));
+    }
+
+    public function testFamiliesShareLevelsAndAdditionalPdfTitlesWithoutPublicFallback(): void
+    {
+        $family = $this->enableFamilies();
+        $pdf = $this->pdf();
+        $form = $this->familyForm('hh2', 'document');
+        self::assertSame(422, $this->admin('/family-save', $form, $pdf)->status());
+        self::assertSame(422, $this->admin('/family-save', ['title_eu' => '<tag>'] + $form, $pdf)->status());
+        self::assertSame(303, $this->admin('/family-save', ['title_eu' => 'Liburuak'] + $form, $pdf)->status());
+        self::assertSame(303, $this->admin('/family-save', ['title_eu' => 'Irteerak', 'title_es' => 'Excursiones'] + $form, $pdf)->status());
+        foreach (['hh','lh','hh2','hh3','hh4','hh5','lh1','lh2','lh3','lh4','lh5','lh6'] as $level) {
+            self::assertSame(303, $this->admin('/family-save', $this->familyForm($level), $pdf)->status());
+        }
+        self::assertSame(303, $this->admin('/family-save', ['year' => '2027'] + $this->familyForm('lh6'), $pdf)->status());
+        $all = FamilySchoolDocuments::all($this->root, $family, $this->env);
+        self::assertCount(15, $all);
+        self::assertSame(2027, $all[0]['year']);
+        self::assertContains(['eu' => 'Irteerak', 'es' => 'Excursiones'], array_column($all, 'title'));
+        self::assertContains(['eu' => 'Liburuak', 'es' => 'Liburuak'], array_column($all, 'title'));
+        $this->configure(['enabled' => true, 'kinds' => ['calendar', 'hh', 'lh'], 'private' => ['levels' => ['hh'], 'permission' => 'portal']]);
+        self::assertSame(['calendar'], array_keys(PublishedSchoolDocuments::kinds($this->root)));
+        self::assertCount(1, FamilySchoolDocuments::all($this->root, $family, $this->env));
+        self::assertSame(404, $this->familyFile($all[0]['download'], $family)->status());
+        self::assertSame(303, $this->admin('/save', $this->form(), $pdf)->status());
+        self::assertSame([2026], PublishedSchoolDocuments::years($this->root, $this->env));
+        file_put_contents($this->root . '/composer.json', '{"require":{"liquidstack/webadmin":"*"}}');
+        self::assertSame([], FamilySchoolDocuments::all($this->root, $family, $this->env));
+        self::assertSame(404, $this->familyFile($all[1]['open'], $family)->status());
+        self::assertSame(403, $this->admin('/family-save', $this->familyForm(), $pdf)->status());
+        $this->register();
+        self::assertStringNotContainsString('/family-save', $this->admin()->body());
     }
 
     public function testNoWritesWithInvalidScopeSessionOriginCsrfOrPermission(): void

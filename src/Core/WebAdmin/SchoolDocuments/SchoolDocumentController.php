@@ -20,7 +20,8 @@ final class SchoolDocumentController
     public function __construct(
         private readonly WebAdminHttpRuntime $runtime,
         private readonly SchoolDocumentStore $store,
-        private readonly WebAdminHttpResponseFactory $responses
+        private readonly WebAdminHttpResponseFactory $responses,
+        private readonly ?FamilyDocumentStore $families = null
     ) {
     }
 
@@ -51,7 +52,11 @@ final class SchoolDocumentController
         if ($action !== 'index' && !ConstantTime::equals($csrf, (string) $request->form('csrf'))) {
             return $this->responses->plain(403, 'La sesión del formulario ha caducado. Recarga la página.');
         }
-        if ($action !== 'index' && !isset($this->store->kinds[(string) $request->form('kind')])) {
+        $family = str_starts_with($action, 'family-');
+        if ($family && (!$this->families || !in_array($request->form('level'), $this->families->levels, true))) {
+            return $this->responses->plain(403, 'Este nivel no está habilitado en el área privada.');
+        }
+        if (!$family && $action !== 'index' && !isset($this->store->kinds[(string) $request->form('kind')])) {
             return $this->responses->plain(403, 'Este tipo de documento no está habilitado en el centro.');
         }
 
@@ -62,16 +67,19 @@ final class SchoolDocumentController
         $message = match ($request->query('done')) {
             'saved' => 'Documento publicado. Puedes abrir el PDF para comprobarlo.',
             'removed' => 'Se ha retirado el documento del panel. Si hay una edición original en la web, vuelve a estar disponible.',
+            'family-saved' => 'PDF disponible únicamente en el área privada de familias.',
+            'family-removed' => 'PDF retirado del área privada de familias.',
             default => '',
         };
         if ($action !== 'index') {
             try {
-                $saved = $this->store->publish(
-                    $year, (string) $request->form('kind'), (string) $request->form('version'),
-                    $user->userId(), $action === 'save' ? $request->uploadedFile('pdf') : null
-                );
+                $upload = str_ends_with($action, 'save') ? $request->uploadedFile('pdf') : null;
+                $saved = $family
+                    ? $this->families->publish($request->formParams(), $user->userId(), $upload)
+                    : $this->store->publish($year, (string) $request->form('kind'), (string) $request->form('version'), $user->userId(), $upload);
                 if ($saved) {
-                    return $this->responses->redirect($path . '?year=' . $year . '&done=' . ($action === 'save' ? 'saved' : 'removed'));
+                    $result = ($family ? 'family-' : '') . ($upload ? 'saved' : 'removed');
+                    return $this->responses->redirect($path . '?year=' . $year . '&done=' . $result);
                 }
                 $status = 409;
                 $message = 'El documento ha cambiado desde que abriste la página. Revisa la versión actual antes de volver a publicar.';
@@ -85,7 +93,7 @@ final class SchoolDocumentController
             $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'])
         );
         $html = (new SchoolDocumentView())->render(
-            $shell, $this->store, $csrf, $year, $current, $canPublish, $message, $status >= 400
+            $shell, $this->store, $csrf, $year, $current, $canPublish, $message, $status >= 400, $this->families
         );
         return $this->responses->html($status, $html, ['Referrer-Policy' => 'same-origin']);
     }

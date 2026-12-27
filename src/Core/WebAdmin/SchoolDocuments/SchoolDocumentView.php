@@ -12,7 +12,7 @@ use DateTimeZone;
 final class SchoolDocumentView
 {
     public function render(WebAdminShellContext $shell, SchoolDocumentStore $store, string $csrf, int $year,
-        int $current, bool $canPublish, string $message, bool $error): string
+        int $current, bool $canPublish, string $message, bool $error, ?FamilyDocumentStore $families = null): string
     {
         $path = self::escape($shell->basePath() . '/school-documents');
         $course = $year . '/' . ($year + 1);
@@ -21,7 +21,8 @@ final class SchoolDocumentView
             . '<div class="schoolDocs-courses"><form action="' . $path . '" method="get">'
             . '<label for="school-doc-year">Año de inicio</label><input id="school-doc-year" type="number" min="2000" max="2099" name="year" required value="' . $year . '">'
             . '<button>Ver curso</button></form>';
-        $years = array_unique([$current, $current + 1, ...$store->years()]);
+        $private = $families?->records() ?? [];
+        $years = array_unique([$current, $current + 1, ...$store->years(), ...array_column($private, 'year')]);
         foreach ($years as $other) {
             if ($other !== $year) {
                 $html .= '<a href="' . $path . '?year=' . $other . '">' . $other . '/' . ($other + 1) . '</a>';
@@ -30,6 +31,9 @@ final class SchoolDocumentView
         $html .= '</div><h2>Curso ' . $course . '</h2>';
         if ($message !== '') {
             $html .= '<p role="' . ($error ? 'alert' : 'status') . '">' . self::escape($message) . '</p>';
+        }
+        if ($families) {
+            $html .= '<h2>Web pública</h2>';
         }
         $html .= $canPublish
             ? '<p>Publica un PDF de hasta 5 MiB por apartado. Comprueba el curso y los datos antes de publicar. Las fechas de la agenda se actualizan por separado.</p>'
@@ -62,6 +66,9 @@ final class SchoolDocumentView
                 }
             }
             $html .= '</section>';
+        }
+        if ($families) {
+            $html .= (new FamilyDocumentView())->render($path, $csrf, $year, $families->levels, $private, $canPublish);
         }
         return (new WebAdminShellRenderer())->render('Documentos escolares', $html . '</div>', $shell);
     }

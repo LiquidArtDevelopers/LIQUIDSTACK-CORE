@@ -20,6 +20,7 @@ use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
+use App\Core\WebAdmin\SchoolDocuments\FamilyDocumentStore;
 use App\Core\WebAdmin\SchoolDocuments\PublishedSchoolDocuments;
 use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentController;
 use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentStore;
@@ -69,7 +70,11 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
                 static fn(Request $request): Response => $responses->plain(404, 'Not found'),
                 static fn(Request $request, array $allowed = []): Response => $responses->plain(405, 'Method not allowed')->withAddedHeader('Allow', implode(', ', $allowed))
             );
-            foreach (['index' => '', 'save' => '/save', 'remove' => '/remove'] as $action => $suffix) {
+            $operations = ['index' => '', 'save' => '/save', 'remove' => '/remove'];
+            if (FamilyDocumentStore::forProject($context->projectRoot(), $context->environment())) {
+                $operations += ['family-save' => '/family-save', 'family-remove' => '/family-remove'];
+            }
+            foreach ($operations as $action => $suffix) {
                 $routes->add('webadmin', $suffix === '' ? 'GET' : 'POST', $prefix . $suffix,
                     fn(Request $request): Response => $this->handle($action, $request, $context, $config));
             }
@@ -102,7 +107,8 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
         try {
             $runtime = $this->factory->create($context, $config);
             $store = new SchoolDocumentStore($context->projectRoot(), $context->environment());
-            return (new SchoolDocumentController($runtime, $store, $responses))->handle($action, $request, $sid);
+            $family = FamilyDocumentStore::forProject($context->projectRoot(), $context->environment());
+            return (new SchoolDocumentController($runtime, $store, $responses, $family))->handle($action, $request, $sid);
         } catch (Throwable) {
             return $responses->plain(503, 'No se ha podido abrir Documentos escolares. Revisa el almacenamiento privado y los permisos.');
         }
@@ -118,21 +124,30 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             return !$request->formParams() && !$request->isMultipartFormData() && !$request->uploadedFiles()
                 && !array_diff(array_keys($query), ['year', 'done'])
                 && (!isset($query['year']) || (is_string($query['year']) && preg_match('/\A20\d\d\z/', $query['year'])))
-                && (!isset($query['done']) || in_array($query['done'], ['saved', 'removed'], true));
+                && (!isset($query['done']) || in_array($query['done'], ['saved', 'removed', 'family-saved', 'family-removed'], true));
         }
         $fields = $request->formParams();
-        $keys = ['csrf', 'year', 'kind', 'version'];
-        if ($action === 'remove') {
+        $family = str_starts_with($action, 'family-');
+        $save = in_array($action, ['save', 'family-save'], true);
+        $keys = $family ? ['csrf', 'year', 'level', 'type', 'id', 'version'] : ['csrf', 'year', 'kind', 'version'];
+        if ($family && $save) {
+            $keys[] = 'title_eu';
+            $keys[] = 'title_es';
+        }
+        if (!$save) {
             $keys[] = 'confirm';
         }
         if ($request->queryParams() || count($fields) !== count($keys) || array_diff(array_keys($fields), $keys)
             || count(array_filter($fields, 'is_string')) !== count($fields)
             || strlen($fields['csrf']) > 128 || !preg_match('/\A20\d\d\z/', $fields['year'])
-            || !isset(PublishedSchoolDocuments::TYPES[$fields['kind']])
+            || (!$family && !isset(PublishedSchoolDocuments::TYPES[$fields['kind']]))
+            || ($family && (!preg_match('/\A(?:new|[a-f0-9]{24})\z/', $fields['id'])
+                || !in_array($fields['type'], ['timetable', 'document'], true)
+                || strlen($fields['level']) > 3 || strlen($fields['title_eu'] ?? '') > 480 || strlen($fields['title_es'] ?? '') > 480))
             || !preg_match('/\A(?:initial|[a-f0-9]{32})\z/', $fields['version'])) {
             return false;
         }
-        return $action === 'save'
+        return $save
             ? $request->isMultipartFormData() && array_keys($request->uploadedFiles()) === ['pdf']
             : !$request->uploadedFiles() && !$request->isMultipartFormData() && $fields['confirm'] === '1'
                 && strtolower(trim(explode(';', (string) $request->header('Content-Type'))[0])) === 'application/x-www-form-urlencoded';
