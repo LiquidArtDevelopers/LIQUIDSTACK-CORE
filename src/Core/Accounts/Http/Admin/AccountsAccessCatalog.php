@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
+use App\Core\Accounts\Configuration\AccountsConfig;
 use InvalidArgumentException;
 /** Private, project-declared explanations of permissions; never an executable route or a role grant. */
 final class AccountsAccessCatalog
@@ -21,7 +22,7 @@ final class AccountsAccessCatalog
                 if (!is_string($locale) || preg_match('/\A[a-z]{2}(?:-[a-z]{2})?\z/', $locale) !== 1) throw new InvalidArgumentException('accounts.access_catalog_invalid');
                 $urls = is_string($localePaths) ? [$localePaths] : $localePaths;
                 if (!is_array($urls) || !array_is_list($urls) || count($urls) > 100) throw new InvalidArgumentException('accounts.access_catalog_invalid');
-                foreach ($urls as $path) if (!is_string($path) || strlen($path) > 1024 || preg_match('#\A/(?:[a-z0-9][a-z0-9-]*/)*\z#', $path) !== 1) throw new InvalidArgumentException('accounts.access_catalog_invalid');
+                foreach ($urls as $path) if (!is_string($path) || strlen($path) > 1024 || ($path !== '/' && !AccountsConfig::isPublicPath($path))) throw new InvalidArgumentException('accounts.access_catalog_invalid');
             }
         }
     }

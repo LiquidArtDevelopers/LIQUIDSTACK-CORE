@@ -71,14 +71,20 @@ final class AccountsConfig
                 throw new AccountsConfigException('config.invalid_public_paths', 'public_paths');
             }
             foreach ($paths as $path) {
-                if (!is_string($path) || preg_match('#\A/(?:[a-z0-9][a-z0-9-]*/)+\z#', $path) !== 1
-                    || str_starts_with(rtrim($path, '/') . '/', $basePath . '/') || isset($used[$path])) {
+                if (!self::isPublicPath($path) || str_starts_with(rtrim($path, '/') . '/', $basePath . '/')
+                    || isset($used[rtrim($path, '/')])) {
                     throw new AccountsConfigException('config.invalid_public_paths', 'public_paths');
                 }
-                $used[$path] = true;
+                $used[rtrim($path, '/')] = true;
             }
         }
     }
+    /** Preserve the exact spelling chosen by the project. Dispatch still requires an exact match. */
+    public static function isPublicPath(mixed $path): bool
+    {
+        return is_string($path) && preg_match('#\A(?:/[a-z0-9][a-z0-9-]*)+/?\z#', $path) === 1;
+    }
+
     public static function defaults(?string $developmentProjectId = null): self { return new self(developmentProjectId: $developmentProjectId); }
     public function basePath(): string { return $this->basePath; }
     public function backendPath(): string { return $this->basePath; }
