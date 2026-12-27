@@ -62,6 +62,22 @@ final class AccountsAdminRuntimeFactoryTest extends TestCase
         self::assertInstanceOf(AccountsAdminRuntime::class, $factory->create($this->context, WebAdminConfig::defaults()));
         self::assertSame(1, $this->reads('accounts')); self::assertSame(1, $this->reads('roles'));
     }
+    public function testActivationSchemaIsRequiredOnlyForProjectsTrackingInvitations(): void
+    {
+        $configPath = $this->root . '/App/config/modules/accounts.php';
+        mkdir(dirname($configPath));
+        file_put_contents($configPath, "<?php return ['registration_mode' => 'invitation'];");
+        $runtime = $this->factory()->create($this->context, WebAdminConfig::defaults());
+        $runtime->roles->listAccounts('', '', 1, 30);
+        self::assertSame(1, $this->reads('activation'));
+        $this->pdo->exec('DROP TABLE ls_accounts_activation');
+        file_put_contents($configPath, '<?php return [];');
+        self::assertFalse($this->factory()->create($this->context, WebAdminConfig::defaults())->tracksActivation());
+        file_put_contents($configPath, "<?php return ['registration_mode' => 'invitation'];");
+        $this->expectException(\RuntimeException::class);
+        $this->factory()->create($this->context, WebAdminConfig::defaults());
+    }
+
     public function testMissingRolesExtensionFailsClosedAfterTheBaseGate(): void
     {
         foreach (['profiles', 'account_roles', 'role_permissions', 'roles'] as $table) $this->pdo->exec('DROP TABLE ls_accounts_' . $table);

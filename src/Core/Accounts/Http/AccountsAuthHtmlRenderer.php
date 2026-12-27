@@ -32,6 +32,15 @@ final class AccountsAuthHtmlRenderer
         $values['{feedback-slot}'] = '<p data-accounts-feedback role="' . ($page->status() === 'error' ? 'alert' : 'status') . '" tabindex="-1">' . AccountsText::escape($page->feedback()) . '</p>';
         $linkName = $kind === 'login' ? 'recover' : 'login';
         $values['{secondary-action-slot}'] = '<a href="' . AccountsText::escape($page->path($linkName)) . '">' . $text($kind === 'login' ? 'recover' : 'back') . '</a>';
+        if ($page->kind() === 'reset' && $page->acceptanceVersion() !== null) {
+            $values['{legend-text}'] = $text('activate');
+            $values['{intro-text}'] = $text('introActivate');
+            $values['{submit-text}'] = $text('activate');
+            $values['{hidden-fields}'] .= '<input type="hidden" name="acceptance_version" value="' . AccountsText::escape($page->acceptanceVersion()) . '">';
+            $source = str_replace('</fieldset>', '{acceptance-slot}</fieldset>', $source, $count);
+            if ($count !== 1) throw new RuntimeException('accounts.resource_unavailable');
+            $values['{acceptance-slot}'] = $this->acceptance($page, $prefix . '-accepted');
+        }
         if ($change) {
             $values['{legend-text}'] = $text('changePassword');
             $values['{intro-text}'] = $text('introChangePassword');
@@ -57,9 +66,26 @@ final class AccountsAuthHtmlRenderer
         $html = preg_replace('/(<input\b[^>]*\btype="password")/', '$1 maxlength="1024"', $html) ?? $html;
         return $html;
     }
+    private function acceptance(AccountsPageState $page, string $id): string
+    {
+        $copy = $page->config()->acceptance($page->locale());
+        if ($copy === null || $page->config()->acceptanceVersion() !== $page->acceptanceVersion()) {
+            throw new RuntimeException('accounts.acceptance_unavailable');
+        }
+        $e = AccountsText::escape(...);
+        $link = static fn(string $key): string => '<a href="' . $e($copy[$key . '_url'])
+            . '" target="_blank" rel="noopener noreferrer">' . $e($copy[$key . '_label']) . '</a>';
+        $label = implode(' ', array_filter([
+            trim($e($copy['prefix'])), $link('terms'), trim($e($copy['between'])), $link('privacy'),
+        ], static fn(string $part): bool => $part !== '')) . $e($copy['suffix']);
+        return '<div class="moduleFormAuth02-field moduleFormAuth02-acceptance">'
+            . '<input id="' . $id . '" type="checkbox" name="accepted" value="1" autocomplete="off" required>'
+            . '<label for="' . $id . '">' . $label . '</label></div>';
+    }
     public function document(AccountsPageState $page): string
     {
         $kind = match ($page->kind()) { 'recover', 'recovery' => 'recover', 'reset' => 'reset', 'change-password' => 'changePassword', default => 'login' };
+        if ($kind === 'reset' && $page->acceptanceVersion() !== null) $kind = 'activate';
         $title = AccountsText::escape(AccountsText::text($page->locale(), $kind));
         return $this->documentBody($page, $title, $this->form($page));
     }

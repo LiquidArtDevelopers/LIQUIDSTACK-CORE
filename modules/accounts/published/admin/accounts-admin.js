@@ -1,6 +1,22 @@
 (() => {
   if (window.__liquidAccountsAdminInstalled) return;
   window.__liquidAccountsAdminInstalled = true;
+  // Keep the UTC fallback accessible without JavaScript, or before the shell is ready.
+  const localDates = () => {
+    if (typeof Intl === 'undefined' || !Intl.DateTimeFormat) return;
+    const format = new Intl.DateTimeFormat('es-ES', {
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+    });
+    document.querySelectorAll('.accountsAdmin-activity time[datetime]').forEach((time) => {
+      const stamp = Date.parse(time.dateTime);
+      if (!Number.isFinite(stamp)) return;
+      time.title = time.textContent;
+      time.textContent = format.format(stamp);
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', localDates, { once: true });
+  else localDates();
   let pending = false;
   const feedback = (form, message, reloadUrl = null) => {
     const region = form.querySelector('[data-accounts-admin-feedback]');

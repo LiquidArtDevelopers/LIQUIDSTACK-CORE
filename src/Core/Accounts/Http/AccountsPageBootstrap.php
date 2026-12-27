@@ -62,15 +62,16 @@ final class AccountsPageBootstrap
                 $preauth = $runtime->service->beginSession($request->clientIp() ?? 'unidentified-peer');
                 $cookieHeaders[] = $cookies->preauth($preauth);
             }
-            $message = ''; $state = ''; $canSubmit = true;
+            $message = ''; $state = ''; $canSubmit = true; $acceptanceVersion = null;
             if ($kind === 'reset') {
                 $action = $request->cookie($config->actionCookieName()) ?? '';
                 if (!$runtime->service->resetTokenIsValid($action)) { $message = AccountsText::text($locale, 'invalidToken'); $state = 'error'; $canSubmit = false; }
+                elseif ($config->acceptanceVersion() !== null) $acceptanceVersion = $runtime->service->requiredAcceptanceVersion($action);
             } elseif ($kind === 'login') {
                 $notice = match ($request->query('status')) { 'requested' => 'requested', 'reset' => 'resetDone', 'logout' => 'loggedOut', default => null };
                 if ($notice !== null) { $message = AccountsText::text($locale, $notice); $state = 'success'; }
             }
-            return new AccountsPageState($config, $locale, $kind, $preauth->csrfToken(), feedback: $message, status: $state, canSubmit: $canSubmit, cookieHeaders: $cookieHeaders);
+            return new AccountsPageState($config, $locale, $kind, $preauth->csrfToken(), feedback: $message, status: $state, canSubmit: $canSubmit, cookieHeaders: $cookieHeaders, acceptanceVersion: $acceptanceVersion);
         } catch (Throwable) { return $responses->plain(503, 'El acceso privado no está disponible. Inténtalo más tarde.'); }
     }
     private function localeForPath(AccountsConfig $config, string $path): ?string

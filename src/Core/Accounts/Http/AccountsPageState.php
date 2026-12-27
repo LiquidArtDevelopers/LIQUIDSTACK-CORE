@@ -6,7 +6,8 @@ use App\Core\Accounts\Domain\AccountPrincipal;
 final class AccountsPageState
 {
     /** @param list<string> $cookieHeaders */
-    public function __construct(private readonly AccountsConfig $config, private readonly string $locale, private readonly string $kind, #[\SensitiveParameter] private readonly string $csrfToken = '', private readonly string $email = '', private readonly string $feedback = '', private readonly string $status = '', private readonly bool $canSubmit = true, private readonly ?AccountPrincipal $principal = null, private readonly array $cookieHeaders = []) {}
+    public function __construct(private readonly AccountsConfig $config, private readonly string $locale, private readonly string $kind, #[\SensitiveParameter] private readonly string $csrfToken = '', private readonly string $email = '', private readonly string $feedback = '', private readonly string $status = '', private readonly bool $canSubmit = true, private readonly ?AccountPrincipal $principal = null, private readonly array $cookieHeaders = [], private readonly ?string $acceptanceVersion = null) {}
+    public function acceptanceVersion(): ?string { return $this->acceptanceVersion; }
     public function config(): AccountsConfig { return $this->config; }
     public function locale(): string { return $this->locale; }
     public function kind(): string { return $this->kind; }

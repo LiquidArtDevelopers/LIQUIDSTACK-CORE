@@ -3,7 +3,8 @@ declare(strict_types=1);
 namespace Tests\Accounts;
 
 use App\Core\Accounts\AccountsService;
-use App\Core\Accounts\Configuration\AccountsConfig;
+use App\Core\Accounts\Configuration\{AccountsConfig,AccountsConfigLoader};
+use App\Core\Accounts\Http\AccountsProviderContext;
 use App\Core\Accounts\Domain\{AccountPrincipal,AccountsPolicy,AdmissionProvider,Admission,MailDelivery,ResetMessage};
 use App\Core\Accounts\Http\{AccountsAuthHtmlRenderer,AccountsCookieFactory,AccountsDownloadFile,AccountsFileLocator,AccountsFileResponder,AccountsHttpController,AccountsHttpRuntime,AccountsHttpRuntimeFactoryInterface,AccountsPageBootstrap,AccountsPageState,AccountsProjectLoader,AccountsRequestPolicy};
 use App\Core\Accounts\Persistence\AccountsRepository;
@@ -72,6 +73,10 @@ final class AccountsHttpTest extends TestCase
         $this->clock = new AccountsHttpClock(); $this->mail = new AccountsHttpMail();
         $this->admission = new AccountsHttpAdmission();
         $this->service = new AccountsService($this->repository, new LocalCredentialVerifier(), $this->admission, $this->mail, new AccountsPolicy(str_repeat('h', 32)), $this->clock);
+        $this->buildRuntime();
+    }
+    private function buildRuntime(): void
+    {
         $this->runtime = new AccountsHttpRuntime($this->config, $this->service, ProjectRuntimeProfile::fromEnvironment($this->environment), $this->root);
         $runtime = $this->runtime;
         $this->factory = new class($runtime) implements AccountsHttpRuntimeFactoryInterface {
@@ -272,6 +277,74 @@ final class AccountsHttpTest extends TestCase
         self::assertSame(303, $response->status()); self::assertSame('/area-socio/acceso/?status=reset', $response->headers()['Location']);
         self::assertFalse($this->service->resetTokenIsValid($token));
         foreach ($response->headerValues('Set-Cookie') as $cookie) self::assertStringContainsString('Max-Age=0', $cookie);
+    }
+    public function testInvitationActivationRequiresExplicitCurrentAcceptanceAndNeverRepeatsOnRecovery(): void
+    {
+        $es = ['prefix' => 'Acepto las', 'terms_label' => 'condiciones de uso', 'terms_url' => '/uso/#familias', 'between' => 'y he leído la',
+            'privacy_label' => 'información de privacidad', 'privacy_url' => '/privacidad/#familias', 'suffix' => '.'];
+        $eu = ['prefix' => '', 'terms_label' => 'Erabilera-baldintzak', 'terms_url' => '/eu/erabilera/#familiak', 'between' => 'onartzen ditut eta',
+            'privacy_label' => 'pribatutasunari buruzko informazioa', 'privacy_url' => '/eu/pribatutasuna/#familiak', 'suffix' => ' irakurri dut.'];
+        $settings = ['public_paths' => ['es' => $this->config->publicPaths('es'), 'eu' => $this->config->publicPaths('eu')],
+            'registration_mode' => 'invitation', 'acceptance_version' => 'v2', 'acceptance' => ['es' => $es, 'eu' => $eu]];
+        file_put_contents($this->root . '/' . AccountsConfig::PROJECT_CONFIG_PATH, '<?php return ' . var_export($settings, true) . ';');
+        $this->config = (new AccountsConfigLoader())->load($this->root);
+        $env = [AccountsConfig::SECURITY_KEY_ENV => rtrim(base64_encode(str_repeat('h', 32)), '=')];
+        $policy = (new AccountsProjectLoader())->policy(new AccountsProviderContext($this->root, $env, $this->config));
+        self::assertTrue($policy->invitationOnly);
+        self::assertSame('v2', $policy->acceptanceVersion);
+        $this->service = new AccountsService($this->repository, new LocalCredentialVerifier(), $this->admission, $this->mail, $policy, $this->clock);
+        $this->buildRuntime();
+        $routes = $this->routes();
+        $pre = $this->service->beginSession('127.0.0.1');
+        $this->service->requestPasswordReset($pre->token(), $pre->csrfToken(), 'uninvited@example.invalid', '127.0.0.1');
+        self::assertSame(0, $this->admission->calls);
+        self::assertSame([], $this->mail->messages);
+        $this->service->invite('guest@example.invalid', 'eu', ['portal'], static fn() => null, 'Office only');
+        $token = $this->mail->messages[0]->token();
+        $cookies = [$this->config->preAuthenticationCookieName() => $pre->token(), $this->config->actionCookieName() => $token];
+        foreach (['es' => $es, 'eu' => $eu] as $locale => $copy) {
+            $page = $this->bootstrap('reset', $this->config->publicPath($locale, 'reset'), cookies: $cookies);
+            self::assertInstanceOf(AccountsPageState::class, $page);
+            $html = $page->form();
+            self::assertSame(1, substr_count($html, 'type="checkbox" name="accepted" value="1" autocomplete="off" required'));
+            self::assertStringContainsString('name="acceptance_version" value="v2"', $html);
+            self::assertStringNotContainsString(' checked', $html);
+            self::assertStringNotContainsString('Office only', $html);
+            self::assertStringNotContainsString($token, $html);
+            foreach (['terms', 'privacy'] as $name) {
+                self::assertStringContainsString('href="' . $copy[$name . '_url'] . '" target="_blank" rel="noopener noreferrer">' . $copy[$name . '_label'] . '</a>', $html);
+            }
+        }
+        $path = $this->config->backendPath() . '/reset';
+        $fields = ['locale' => 'eu', 'csrf' => $pre->csrfToken(), 'password' => 'ValidPassword!42', 'password_confirmation' => 'ValidPassword!42', 'acceptance_version' => 'v2'];
+        $post = fn(array $form, bool $json = false) => $routes->dispatch($this->request('POST', $path, $form, $cookies, headers: $json ? ['accept' => 'application/json'] : []));
+        self::assertSame(400, $post(['accepted' => 'yes'] + $fields)->status());
+        self::assertSame(400, $post(['accepted' => ['1']] + $fields)->status());
+        self::assertSame(400, $post(['acceptance_version' => '<tag>'] + $fields)->status());
+        self::assertSame(403, $post(['csrf' => 'wrong', 'accepted' => '1'] + $fields)->status());
+        $missing = $post($fields);
+        self::assertSame(422, $missing->status());
+        self::assertStringContainsString('markatu laukia', $missing->body());
+        self::assertStringContainsString('name="accepted"', $missing->body());
+        self::assertStringNotContainsString($fields['password'], $missing->body());
+        $stale = $post(['accepted' => '1', 'acceptance_version' => 'v1'] + $fields, true);
+        self::assertSame(422, $stale->status());
+        self::assertSame('acceptanceRequired', json_decode($stale->body(), true, flags: JSON_THROW_ON_ERROR)['code']);
+        self::assertStringContainsString('Eguneratu orria', $stale->body());
+        self::assertTrue($this->service->resetTokenIsValid($token));
+        self::assertSame('pending', $this->repository->credentialByEmail('guest@example.invalid')['status']);
+        $accepted = $post(['accepted' => '1'] + $fields, true);
+        self::assertSame(200, $accepted->status());
+        self::assertSame($this->config->publicPath('eu', 'login') . '?status=reset', json_decode($accepted->body(), true)['redirect_url']);
+        self::assertFalse($this->service->resetTokenIsValid($token));
+        $this->service->requestPasswordReset($pre->token(), $pre->csrfToken(), 'guest@example.invalid', '127.0.0.1');
+        $cookies[$this->config->actionCookieName()] = $this->mail->messages[1]->token();
+        $reset = $this->bootstrap('reset', $this->config->publicPath('eu', 'reset'), cookies: $cookies);
+        self::assertInstanceOf(AccountsPageState::class, $reset);
+        self::assertStringNotContainsString('name="accepted"', $reset->form());
+        self::assertStringNotContainsString('name="acceptance_version"', $reset->form());
+        unset($fields['acceptance_version']);
+        self::assertSame(303, $routes->dispatch($this->request('POST', $path, $fields, $cookies))->status());
     }
     public function testInvalidResetIsNonSubmittableAndDoesNotEchoToken(): void
     {
@@ -698,7 +771,7 @@ final class AccountsHttpTest extends TestCase
         $scopes = (new ConfiguredMigrationScopeFactory())->create($registry, $this->root);
         self::assertSame($accountsEnabled, $scopes->get('accounts') !== null);
         $accountMigrations = array_filter(MigrationCatalog::fromRegistry($registry)->entries(), static fn(array $entry): bool => $entry['module'] === 'accounts');
-        self::assertCount($accountsEnabled ? 2 : 0, $accountMigrations);
+        self::assertCount($accountsEnabled ? 3 : 0, $accountMigrations);
         $routes = new ModuleRouteCollection();
         foreach ($registry->routeProviders() as $provider) {
             $instance = $provider['class'] === AccountsRouteProvider::class ? new AccountsRouteProvider($this->factory) : new $provider['class']();

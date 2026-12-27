@@ -14,5 +14,6 @@ final class AccountsAdminRuntime
     {
         return $this->invitationService && $this->catalog->invitationPermissions() ? $this->accounts->locales() : [];
     }
+    public function tracksActivation(): bool { return $this->accounts->tracksActivation(); }
     public function basePath(): string { return $this->webadmin->basePath() . '/accounts'; }
 }

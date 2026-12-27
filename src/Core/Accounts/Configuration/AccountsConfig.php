@@ -27,6 +27,7 @@ final class AccountsConfig
     public const PREAUTH_COOKIE_SAME_SITE = 'Lax';
     public const ACTION_COOKIE_SAME_SITE = 'Lax';
     public const PUBLIC_PATH_NAMES = ['home', 'login', 'recover', 'reset', 'documents', 'communications'];
+    private const ACCEPTANCE_FIELDS = ['prefix', 'terms_label', 'terms_url', 'between', 'privacy_label', 'privacy_url', 'suffix'];
 
     /** @param array<string,array<string,string>> $publicPaths */
     public function __construct(
@@ -41,6 +42,9 @@ final class AccountsConfig
         private readonly int $actionTtlSeconds = self::DEFAULT_ACTION_TTL_SECONDS,
         private readonly int $preAuthenticationTtlSeconds = self::DEFAULT_PREAUTH_TTL_SECONDS,
         private readonly array $publicPaths = [],
+        private readonly ?string $registrationMode = null,
+        private readonly ?string $acceptanceVersion = null,
+        private readonly array $acceptance = [],
     ) {
         if (preg_match('#\A/(?:_[a-z0-9]+|[a-z0-9][a-z0-9-]*)(?:/[a-z0-9][a-z0-9-]*)*\z#', $basePath) !== 1) {
             throw new AccountsConfigException('config.invalid_base_path', 'path');
@@ -78,6 +82,34 @@ final class AccountsConfig
                 $used[rtrim($path, '/')] = true;
             }
         }
+        if ($registrationMode !== null && $registrationMode !== 'invitation') {
+            throw new AccountsConfigException('config.invalid_registration_mode', 'registration_mode');
+        }
+        if ($acceptanceVersion === null && $acceptance === []) return;
+        if ($acceptanceVersion === null || preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/', $acceptanceVersion) !== 1) {
+            throw new AccountsConfigException('config.invalid_acceptance_version', 'acceptance_version');
+        }
+        if ($acceptance === [] || array_diff_key($publicPaths, $acceptance) !== [] || array_diff_key($acceptance, $publicPaths) !== []) {
+            throw new AccountsConfigException('config.invalid_acceptance_locales', 'acceptance');
+        }
+        foreach ($acceptance as $locale => $copy) {
+            if (!is_array($copy) || array_diff(self::ACCEPTANCE_FIELDS, array_keys($copy)) !== []
+                || array_diff(array_keys($copy), self::ACCEPTANCE_FIELDS) !== []) {
+                throw new AccountsConfigException('config.invalid_acceptance', 'acceptance.' . $locale);
+            }
+            foreach ($copy as $key => $value) {
+                if (!is_string($value) || strlen($value) > 1024 || preg_match('/\A[^\p{C}<>]*\z/u', $value) !== 1
+                    || (str_ends_with($key, '_label') && trim($value) === '')) {
+                    throw new AccountsConfigException('config.invalid_acceptance', 'acceptance.' . $locale . '.' . $key);
+                }
+                if (!str_ends_with($key, '_url')) continue;
+                [$path, $fragment] = array_pad(explode('#', $value, 2), 2, null);
+                if (!self::isPublicPath($path) || str_starts_with(rtrim($path, '/') . '/', $basePath . '/')
+                    || ($fragment !== null && preg_match('/\A[A-Za-z0-9][A-Za-z0-9_.-]*\z/', $fragment) !== 1)) {
+                    throw new AccountsConfigException('config.invalid_acceptance_url', 'acceptance.' . $locale . '.' . $key);
+                }
+            }
+        }
     }
     /** Preserve the exact spelling chosen by the project. Dispatch still requires an exact match. */
     public static function isPublicPath(mixed $path): bool
@@ -99,6 +131,11 @@ final class AccountsConfig
     public function actionTtlSeconds(): int { return $this->actionTtlSeconds; }
     public function preAuthenticationTtlSeconds(): int { return $this->preAuthenticationTtlSeconds; }
     public function source(): string { return $this->source; }
+    public function registrationMode(): ?string { return $this->registrationMode; }
+    public function tracksActivation(): bool { return $this->registrationMode === 'invitation' || $this->acceptanceVersion !== null; }
+    public function acceptanceVersion(): ?string { return $this->acceptanceVersion; }
+    /** @return array<string,string>|null */
+    public function acceptance(string $locale): ?array { return $this->acceptance[$locale] ?? null; }
     /** @return list<string> */
     public function locales(): array { return array_keys($this->publicPaths); }
     /** @return array<string,string> */

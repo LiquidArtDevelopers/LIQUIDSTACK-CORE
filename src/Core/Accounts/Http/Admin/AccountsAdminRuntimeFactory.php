@@ -49,6 +49,7 @@ final class AccountsAdminRuntimeFactory implements AccountsAdminRuntimeFactoryIn
             // once. Construct it before authentication and reuse that checked
             // instance instead of repeating its metadata audit in this factory.
             $roles = new AccountsRoleRepository($pdo, $accounts->tablePrefix());
+            if ($accounts->tracksActivation()) $roles->requireActivationSchema();
             $tables = WebAdminTableNames::fromPdo($pdo, $config->tablePrefix()); $clock = new SystemClock(); $hasher = PasswordHasher::productive();
             $authentication = new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($pdo, $tables), $config, $key, $clock, new RandomUuidV4Generator(), $hasher);
             $authorization = new WebAdminAuthorizationService($pdo, $tables, $clock, passwordHasher: $hasher);

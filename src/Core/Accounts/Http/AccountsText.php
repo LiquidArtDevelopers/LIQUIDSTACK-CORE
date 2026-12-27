@@ -6,6 +6,10 @@ final class AccountsText
     public static function text(string $locale, string $name): string
     {
         $copy = [
+            'activate' => ['Activar cuenta', 'Aktibatu kontua'],
+            'introActivate' => ['Elige una contraseña y revisa las condiciones para activar tu cuenta.', 'Aukeratu pasahitza eta irakurri baldintzak kontua aktibatzeko.'],
+            'acceptanceRequired' => ['Para activar tu cuenta, lee las condiciones de uso y la información de privacidad y marca la casilla.', 'Kontua aktibatzeko, irakurri erabilera-baldintzak eta pribatutasunari buruzko informazioa, eta markatu laukia.'],
+            'acceptanceChanged' => ['Actualiza la página para revisar las condiciones vigentes antes de activar tu cuenta.', 'Eguneratu orria eta berrikusi indarrean dauden baldintzak kontua aktibatu aurretik.'],
             'changePassword' => ['Cambiar contraseña', 'Aldatu pasahitza'],
             'introChangePassword' => ['Al guardar la contraseña nueva se cerrarán todas tus sesiones. Vuelve a entrar con ella.', 'Pasahitz berria gordetzean, saio guztiak itxiko dira. Hasi berriro saioa pasahitz berriarekin.'],
             'currentPassword' => ['Contraseña actual', 'Oraingo pasahitza'],

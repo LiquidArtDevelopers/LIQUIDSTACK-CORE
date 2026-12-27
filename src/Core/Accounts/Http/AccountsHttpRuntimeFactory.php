@@ -40,6 +40,7 @@ final class AccountsHttpRuntimeFactory implements AccountsHttpRuntimeFactoryInte
             if (!$factory instanceof PdoConnectionFactoryInterface) throw new RuntimeException();
             $pdo = $factory->connect();
             $repository = AccountsRepository::withRoles($pdo, $config->tablePrefix());
+            if ($config->tracksActivation()) $repository->requireActivationSchema();
             $service = $loader->service($project, $repository, $policy);
             return new AccountsHttpRuntime($config, $service, $profile, $context->projectRoot(), $loader->files($context->projectRoot()));
         } catch (Throwable) {

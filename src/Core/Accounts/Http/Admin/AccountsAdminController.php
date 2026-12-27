@@ -2,7 +2,7 @@
 declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
 use App\Core\Accounts\AccountsService;
-use App\Core\Accounts\Domain\{AccountRole,AdmissionConflict,MailDeliveryFailed,RateLimitExceeded,RoleConflict,InvalidRole};
+use App\Core\Accounts\Domain\{AccountRole,AdmissionConflict,InvalidAdminAlias,MailDeliveryFailed,RateLimitExceeded,RoleConflict,InvalidRole};
 use App\Core\Accounts\Http\AccountsHttpResponseFactory;
 use App\Core\Http\{Request,Response};
 use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
@@ -18,6 +18,8 @@ final class AccountsAdminController
         $actor = $this->runtime->access->resolve($request);
         if ($actor instanceof Response) return $request->method() === 'HEAD' ? $actor->withoutBody() : $actor;
         if ($operation === 'invite' && !$this->runtime->invitationLocales()) return $this->responses->plain(404, 'Not found');
+        if ($operation === 'alias' && !$this->runtime->tracksActivation()) return $this->responses->plain(404, 'Not found');
+        if ($operation === 'invite' && !$this->runtime->tracksActivation() && $request->form('admin_alias') !== null) return $this->responses->plain(400, 'Bad request');
         if ($request->method() === 'HEAD') {
             try {
                 $missing = $operation === 'user' && $this->runtime->roles->account((string)$request->query('id')) === null
@@ -39,8 +41,12 @@ final class AccountsAdminController
                         return $this->failure($operation, $request, $actor, 422, 'Revisa la dirección de correo y el idioma de la invitación.', $input);
                     }
                     $service = ($this->runtime->invitationService)();
-                    $id = $service->invite($email, $input['locale'], $this->runtime->catalog->invitationPermissions(), $guard);
+                    $id = $service->invite($email, $input['locale'], $this->runtime->catalog->invitationPermissions(), $guard, $input['admin_alias'] ?? '');
                     $redirect = $this->userPath($id) . '&invited=1';
+                    break;
+                case 'alias':
+                    $this->runtime->roles->setAdminAlias($input['id'], $input['admin_alias'], (int)$input['version'], $guard);
+                    $redirect = $this->userPath($input['id']) . '&alias_saved=1';
                     break;
                 case 'assign':
                     $this->runtime->roles->assignRoles((string)$input['id'], $input['roles'] ?? [], (int)$input['version'], $guard);
@@ -73,6 +79,7 @@ final class AccountsAdminController
             }
             [$status, $message] = match (true) {
                 $error instanceof AdmissionConflict => [409, 'Esa cuenta ya está activa o suspendida. Solo se puede reenviar una invitación pendiente.'],
+                $error instanceof InvalidAdminAlias => [422, 'Revisa el alias interno. Admite hasta 120 caracteres en una línea, sin etiquetas HTML.'],
                 $error instanceof RateLimitExceeded => [429, 'Se han enviado demasiadas invitaciones a esta dirección. Vuelve a intentarlo más tarde.'],
                 $error instanceof MailDeliveryFailed => [503, 'El envío ha fallado. La cuenta sigue pendiente y el enlace no es válido. Puedes reenviar la invitación.'],
                 $error instanceof RoleConflict => [409, 'El registro ha cambiado o está en uso. Conserva tus cambios y carga la versión guardada antes de continuar.'],
@@ -93,6 +100,7 @@ final class AccountsAdminController
             if ($operation === 'user') {
                 $message = match (true) {
                     $request->query('invited') === '1' && $this->runtime->invitationLocales() !== [] => 'Invitación enviada. El enlace anterior, si lo había, ya no es válido.',
+                    $request->query('alias_saved') === '1' && $this->runtime->tracksActivation() => 'Alias interno guardado.',
                     $request->query('saved') === '1' => 'Cambios guardados. Las sesiones de la cuenta se han actualizado.',
                     default => '',
                 };

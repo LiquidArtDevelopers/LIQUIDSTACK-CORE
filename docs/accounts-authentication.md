@@ -68,9 +68,11 @@ La resolución de identidad es cerrada:
 4. La emisión bloquea la cuenta y comprueba de nuevo estado, auth_version,
    vínculo externo o hash local y consumo de preautenticación.
    Todo se confirma en una transacción.
-5. Una cuenta suspendida siempre se rechaza. Una cuenta pendiente solo
-   puede activarse mediante una prueba externa válida del vínculo
-   explícito ya registrado. La operación no añade permisos.
+5. Una cuenta suspendida siempre se rechaza. Si el proyecto exige
+   aceptación o admite altas solo por invitación, la cuenta pendiente
+   debe completar su activación local antes del acceso externo. En los
+   demás proyectos una prueba externa válida del vínculo ya registrado
+   permite activarla. La operación conserva los permisos existentes.
 6. La estrategia local sigue exigiendo cuenta activa y hash local válido.
    Conserva CAS y rehash seguro. Una entrada bcrypt de 72 bytes o más
    exige reset para evitar rehash de un prefijo ambiguo.
@@ -97,6 +99,50 @@ estable ASCII de hasta 190 bytes. Si un proveedor usa identificadores más
 largos, su adaptador debe definir una representación estable sin colisiones
 y un vínculo creado por un puerto confiable; no truncar ni derivar
 identidades del correo.
+
+## Altas por invitación y aceptación en el primer acceso
+
+Aplica la migración de [activación de Accounts](accounts-activation.md)
+antes de habilitar estas opciones en App/config/modules/accounts.php.
+El catálogo de accesos del proyecto determina los permisos de la invitación.
+El modo de alta se muestra en WebAdmin y reserva las altas al operador.
+El formulario de recuperación sigue atendiendo las cuentas existentes.
+
+~~~php
+'registration_mode' => 'invitation',
+'acceptance_version' => '2026-12-27',
+'acceptance' => [
+    'es' => [
+        'prefix' => 'Acepto las',
+        'terms_label' => 'condiciones de uso',
+        'terms_url' => '/condiciones/#familias',
+        'between' => 'y confirmo que he leído la',
+        'privacy_label' => 'información de privacidad',
+        'privacy_url' => '/privacidad/#familias',
+        'suffix' => '.',
+    ],
+    'eu' => [
+        'prefix' => '',
+        'terms_label' => 'Erabilera-baldintzak',
+        'terms_url' => '/eu/baldintzak/#familiak',
+        'between' => 'onartzen ditut eta',
+        'privacy_label' => 'pribatutasunari buruzko informazioa',
+        'privacy_url' => '/eu/pribatutasuna/#familiak',
+        'suffix' => ' irakurri dudala berresten dut.',
+    ],
+],
+~~~
+
+Incluye una entrada por cada idioma de public_paths. Usa texto plano y
+rutas internas que empiecen por una barra, con un fragmento opcional.
+El correo puede reutilizar los textos y rutas desde $config->acceptance($locale).
+El formulario separa las etiquetas con espacios y añade el sufijo tal cual.
+
+Cambia la versión al revisar los textos legales. Solo las activaciones
+pendientes requieren marcar la casilla y enviar la versión mostrada. La
+recuperación posterior de la contraseña conserva la aceptación original.
+El alias opcional aparece exclusivamente en WebAdmin. La fecha del último
+inicio de sesión se conserva al salir de la web.
 
 ## Cambiar la contraseña de una cuenta local
 

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts\Http;
-use App\Core\Accounts\Domain\{InvalidCredentials,InvalidCsrf,InvalidActionToken,InvalidPassword,RateLimitExceeded};
+use App\Core\Accounts\Domain\{AcceptanceRequired,InvalidCredentials,InvalidCsrf,InvalidActionToken,InvalidPassword,RateLimitExceeded};
 use App\Core\Http\{Request,Response};
 use Throwable;
 final class AccountsHttpController
@@ -10,6 +10,10 @@ final class AccountsHttpController
     public function handle(string $operation, Request $request): Response
     {
         $responses = new AccountsHttpResponseFactory(); $config = $this->runtime->config;
+        if ($operation === 'reset' && $config->acceptanceVersion() === null
+            && array_intersect(['accepted', 'acceptance_version'], array_keys($request->formParams())) !== []) {
+            return $responses->plain(400, 'Bad request');
+        }
         if ($operation === 'context') {
             // A read-only capability projection, never a serialized identity or session.
             $principal = $this->runtime->service->sessionReadonly($request->cookie($config->cookieName()))?->principal();
@@ -42,7 +46,11 @@ final class AccountsHttpController
                             (string)$request->form('password', ''), (string)$request->form('password_confirmation', ''), $client
                         );
                     } else {
-                        $this->runtime->service->completePasswordReset($preauth, $csrf, $request->cookie($config->actionCookieName()) ?? '', (string)$request->form('password', ''), (string)$request->form('password_confirmation', ''), $client);
+                        $this->runtime->service->completePasswordReset(
+                            $preauth, $csrf, $request->cookie($config->actionCookieName()) ?? '',
+                            (string)$request->form('password', ''), (string)$request->form('password_confirmation', ''),
+                            $client, $request->form('accepted') === '1', $request->form('acceptance_version')
+                        );
                     }
                     return $this->success($request, $config->publicPath($locale, 'login') . '?status=reset')->withAddedHeader('Set-Cookie', $cookies->expire($config->actionCookieName()))->withAddedHeader('Set-Cookie', $cookies->expire($config->cookieName()))->withAddedHeader('Set-Cookie', $cookies->expire($config->preAuthenticationCookieName()));
                 case 'logout':
@@ -51,7 +59,15 @@ final class AccountsHttpController
             }
             return $responses->plain(404, 'Not found');
         } catch (Throwable $error) {
-            [$status, $code] = match (true) { $error instanceof InvalidCredentials => [401, 'invalid'], $error instanceof InvalidCsrf => [403, 'csrf'], $error instanceof InvalidActionToken => [410, 'invalidToken'], $error instanceof InvalidPassword => [422, 'invalidPassword'], $error instanceof RateLimitExceeded => [429, 'rate'], default => [503, 'unavailable'] };
+            [$status, $code] = match (true) {
+                $error instanceof AcceptanceRequired => [422, 'acceptanceRequired'],
+                $error instanceof InvalidCredentials => [401, 'invalid'],
+                $error instanceof InvalidCsrf => [403, 'csrf'],
+                $error instanceof InvalidActionToken => [410, 'invalidToken'],
+                $error instanceof InvalidPassword => [422, 'invalidPassword'],
+                $error instanceof RateLimitExceeded => [429, 'rate'],
+                default => [503, 'unavailable'],
+            };
             if ($operation === 'change-password') {
                 // Never issue a preauth token for a signed-in request, or return submitted secrets.
                 if ($code === 'invalid') $code = 'invalidCurrent';
@@ -65,7 +81,8 @@ final class AccountsHttpController
                 }
                 return $status === 429 ? $response->withAddedHeader('Retry-After', '900') : $response;
             }
-            $message = AccountsText::text($locale, $code);
+            $staleAcceptance = $code === 'acceptanceRequired' && $request->form('acceptance_version') !== $config->acceptanceVersion();
+            $message = AccountsText::text($locale, $staleAcceptance && $this->policy->wantsJson($request) ? 'acceptanceChanged' : $code);
             $preauth = $this->runtime->service->preAuthenticationSession($request->cookie($config->preAuthenticationCookieName()));
             $setCookie = null;
             if ($preauth === null && $operation !== 'logout') {
@@ -75,7 +92,14 @@ final class AccountsHttpController
             if ($this->policy->wantsJson($request)) {
                 $response = $responses->json($status, ['ok' => false, 'code' => $code, 'message' => $message, 'csrf_token' => $operation === 'logout' ? null : $csrfToken, 'retry_after' => $status === 429 ? 60 : null]);
             } else {
-                $page = new AccountsPageState($config, $locale, $operation === 'logout' ? 'login' : $operation, $csrfToken, (string)$request->form('email', ''), $message, 'error', $preauth !== null && $code !== 'invalidToken');
+                $canSubmit = $preauth !== null && $code !== 'invalidToken';
+                $version = null;
+                if ($canSubmit && $operation === 'reset' && $config->acceptanceVersion() !== null) {
+                    $action = $request->cookie($config->actionCookieName()) ?? '';
+                    $canSubmit = $this->runtime->service->resetTokenIsValid($action);
+                    if ($canSubmit) $version = $this->runtime->service->requiredAcceptanceVersion($action);
+                }
+                $page = new AccountsPageState($config, $locale, $operation === 'logout' ? 'login' : $operation, $csrfToken, (string)$request->form('email', ''), $message, 'error', $canSubmit, acceptanceVersion: $version);
                 $response = $responses->html($status, $this->renderer->document($page));
             }
             if ($setCookie !== null) $response = $response->withAddedHeader('Set-Cookie', $setCookie);
