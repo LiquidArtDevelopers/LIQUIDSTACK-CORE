@@ -4,6 +4,25 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Añadido
+
+- `moduleBubbleCloud01` convierte una lista de términos en burbujas que se
+  pueden arrastrar, lanzar y mover con el teclado. Los textos se renderizan
+  en el servidor y conservan la edición en línea. El lienzo solo dibuja las
+  conexiones. La simulación se detiene al salir de la vista, al ocultar la
+  pestaña o al activar la preferencia de movimiento reducido.
+- El ejemplo de `/es/showroom/particles` muestra cómo configurar entre 0 y 26
+  términos, la atracción al centro, el rebote y las conexiones desde el snippet.
+  Los proyectos pueden personalizar `--bubble-primary`, `--bubble-secondary`
+  y `--bubble-surface` en la instancia.
+
+### Actualización
+
+- Actualizar `liquidstack/core` con Composer y recompilar los recursos. Para
+  usarlo en una vista, importar `moduleBubbleCloud01` en SCSS y ejecutar
+  `initModuleBubbleCloud01()` desde `_moduleBubbleCloud01.js`. La función
+  devuelve la limpieza para vistas dinámicas. No requiere dependencias nuevas.
+
 ## [1.42.1] - 2026-12-26
 
 ### Corregido

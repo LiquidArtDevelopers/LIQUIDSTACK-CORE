@@ -1015,6 +1015,36 @@ PHP
         ];
     }
 
+    public function testBubbleCloudHydratesTheRequestedCountAndKeepsEachInstanceSeparate(): void
+    {
+        $stubs = dirname(__DIR__, 2) . '/stubs/App';
+        $this->filesystem->copy(
+            $stubs . '/controllers/moduleBubbleCloud01.php',
+            $this->fixtureRoot . '/App/controllers/moduleBubbleCloud01.php'
+        );
+        $this->writeFile($this->fixtureRoot . '/App/views/home.php', <<<'PHP'
+<?php
+echo controller('moduleBubbleCloud01', 2, ['items' => 1]);
+echo controller('moduleBubbleCloud01', 7, ['items' => 12]);
+PHP);
+        foreach (['es', 'eu', 'en'] as $language) {
+            $file = "config/languages/templates/{$language}.json";
+            $this->writeJson($this->fixtureRoot . "/App/{$file}", $this->readJson("{$stubs}/{$file}"));
+        }
+        $this->writeFile($this->fixtureRoot . '/App/config/langs.php', "<?php return ['es','eu','en'];");
+        $this->runUpdater('home');
+        foreach (['es', 'eu', 'en'] as $language) {
+            $catalog = $this->readJson($this->fixtureRoot . "/App/config/languages/home/{$language}.json");
+            self::assertNotEmpty($catalog['moduleBubbleCloud01_02_hint']['text']);
+            self::assertSame('Matrix', $catalog['moduleBubbleCloud01_02_a_text']['text']);
+            self::assertArrayNotHasKey('moduleBubbleCloud01_02_b_text', $catalog);
+            foreach (range('a', 'l') as $letter) {
+                self::assertNotEmpty($catalog["moduleBubbleCloud01_07_{$letter}_text"]['text']);
+            }
+            self::assertArrayNotHasKey('moduleBubbleCloud01_07_m_text', $catalog);
+        }
+    }
+
     public function testCanonicalSegmentedShowroomHydratesAllPartialsWithoutPruningItsCopy(): void
     {
         $coreRoot = dirname(__DIR__, 2);

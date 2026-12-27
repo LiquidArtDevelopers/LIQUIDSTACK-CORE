@@ -5320,5 +5320,38 @@
         "text": "Contact",
         "href": "#main",
         "title": "Contact"
+    },
+    "sectionEditorial01_96_title": {
+        "text": "moduleBubbleCloud01 · sectionEditorial01"
+    },
+    "sectionEditorial01_96_intro": {
+        "text": ""
+    },
+    "moduleBubbleCloud01_00_hint": {
+        "text": "Drag the bubbles, tap to launch them or use the arrow keys."
+    },
+    "moduleBubbleCloud01_00_a_text": {
+        "text": "Matrix"
+    },
+    "moduleBubbleCloud01_00_b_text": {
+        "text": "Neo"
+    },
+    "moduleBubbleCloud01_00_c_text": {
+        "text": "Trinity"
+    },
+    "moduleBubbleCloud01_00_d_text": {
+        "text": "Oracle"
+    },
+    "moduleBubbleCloud01_00_e_text": {
+        "text": "Zion"
+    },
+    "moduleBubbleCloud01_00_f_text": {
+        "text": "Morpheus"
+    },
+    "moduleBubbleCloud01_00_g_text": {
+        "text": "Code"
+    },
+    "moduleBubbleCloud01_00_h_text": {
+        "text": "Signal"
     }
 }

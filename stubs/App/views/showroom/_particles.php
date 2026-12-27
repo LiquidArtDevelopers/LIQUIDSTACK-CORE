@@ -118,3 +118,15 @@ $particlesItems = [
 echo controller('sectionParticles01', 0, [
     'items' => $particlesItems,
 ]);
+
+// moduleBubbleCloud01. 0–26 términos editables en el catálogo, con claves
+// moduleBubbleCloud01_00_a_text, ... y moduleBubbleCloud01_00_hint.
+// Para datos de servidor, sustituir items por 'labels' => ['Neo', 'Trinity']
+// y 'hint' => $instrucciones. Texto plano, sin edición de los datos externos.
+$cloud = controller('moduleBubbleCloud01', 0, [
+    'items' => 8,
+    'gravity' => 0.18, // Atracción hacia el centro, 0–1.
+    'bounce' => 0.72,  // Restitución en los choques, 0–1.
+    'links' => true,   // Dibujar conexiones entre las burbujas cercanas.
+]);
+echo controller('sectionEditorial01', 96, ['{content}' => $cloud]);

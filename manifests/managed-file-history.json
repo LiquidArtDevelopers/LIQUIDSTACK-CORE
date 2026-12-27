@@ -1194,6 +1194,9 @@
         "resources/js/_moduleBirthCategory01.js": [
             "sha256:7b5eb8a8e6daef8cac122e668ce0dbee7a5de4ea661f0312ea57dfba3a88783f"
         ],
+        "resources/js/_moduleBubbleCloud01.js": [
+            "sha256:57b7d1ea1568c306074385ba702647abe23168abaac1773f7ebba51e6157bea8"
+        ],
         "resources/js/_moduleContacts01.js": [
             "sha256:4d6dad6c95ab6a01abf8980da3d4080129454b8d8f43c5e6da45a4c0a3bc22ff"
         ],
@@ -1630,6 +1633,9 @@
         "resources/scss/_moduleBirthCategory01.scss": [
             "sha256:3e358dfb0c9ff1c3e74d73e2f33ffa7cc10bf628ae1dbc1cf018ce6aab3fb5f4"
         ],
+        "resources/scss/_moduleBubbleCloud01.scss": [
+            "sha256:9f5ce38f3fa656541556064f998984e66a1a044464a45cf90dbe0ed8df111199"
+        ],
         "resources/scss/_moduleButtonType01.scss": [
             "sha256:9a5b06b8ce54f025819685cc0c91f10027e47b2edbad62f2c545f57e0ed0a4bd",
             "sha256:af4d638bed472576dad5765ede1e7fc142310504bbcefa902e9d0f24015336ca",
@@ -1940,7 +1946,8 @@
             "sha256:f3d68a5b285941003737942bb7d87d030aa79a9400167fd1bc8f4ad75a713d09"
         ],
         "src/js/showroom/particles.js": [
-            "sha256:27fb6cc9364e69b865d16a849ef101966fcb5b9147f2fb54f194b4f12efc70a3"
+            "sha256:27fb6cc9364e69b865d16a849ef101966fcb5b9147f2fb54f194b4f12efc70a3",
+            "sha256:d0f46796c9178dcef724cef67a3611e3d51b40e0e3c553e9e7c8754d4ae0094a"
         ],
         "src/js/templates.js": [
             "sha256:010498479187a4cab4cbf177d95d2e0623b2d9e8452e0f8b4aa45001fa48144b",
@@ -1993,7 +2000,8 @@
             "sha256:a57acd7883eac2bfeaabe1b6856e6d7396c2cb8a430cd87c01d125e7e8e35a85"
         ],
         "src/scss/showroom/particles.scss": [
-            "sha256:2571c03f364a3c95c0ed38c9c1a131655edfcc15230952d7cfd34fc83ca67f0c"
+            "sha256:2571c03f364a3c95c0ed38c9c1a131655edfcc15230952d7cfd34fc83ca67f0c",
+            "sha256:abe3b8096f5c10aa229c608e84381cc9b55a96a59118cf94ff53909a72a4cd08"
         ],
         "src/scss/templates.scss": [
             "sha256:767dccc606a6d46c9e079225dab52492f2348bca181f15eca5acc014d429dfc4",
@@ -2302,6 +2310,9 @@
         ],
         "stubs/App/controllers/moduleBirthCategory01.php": [
             "sha256:e529801fa3c64794219dc5b22803a225993472b298d5da15b67fe3b28c9dff90"
+        ],
+        "stubs/App/controllers/moduleBubbleCloud01.php": [
+            "sha256:e53098dd64c407c5d6991946c939aadefc45b7a02ba5cc02f3176ab4306d7cb1"
         ],
         "stubs/App/controllers/moduleButtonType01.php": [
             "sha256:22c050f4b8b3f6cd2822afbc7e652d3e2c84a6133cd76c8b9db7334f2151c000",
@@ -2723,6 +2734,9 @@
         "stubs/App/templates/_moduleBirthCategory01.html": [
             "sha256:4f4f56a03f14405421afd670f102231a8f4fe0e0419007e17d3dab7b38408a91"
         ],
+        "stubs/App/templates/_moduleBubbleCloud01.html": [
+            "sha256:6c63790f66fb292c700fa6711f7564ff7dc73c2bb49ca28e6ebf0299740b4e0a"
+        ],
         "stubs/App/templates/_moduleButtonType01.html": [
             "sha256:0f353574a09494ca587e62db6e7fdfa50c839c0f5ff126205f5da56851398528",
             "sha256:3a42048ece99d13f18247e10f0beca9578d11546a9edc1039537d22f0bdc5da0"
@@ -3020,6 +3034,7 @@
             "sha256:c6bba5e5a36efc9a74f9170fdcb1e0b56d629573a4d7e20776e9e8d038085abf"
         ],
         "stubs/App/views/showroom/_particles.php": [
+            "sha256:1888c0bd61554168c49671c6a557ccbe71a69a8c75f2a1959af3a66b82ff0623",
             "sha256:4b1cf06c796a557aec7e0fe515e69e52ff5e1e7beb181f797b3423a68d1d3ca8"
         ],
         "stubs/README.LIQUIDSTACK.md": [

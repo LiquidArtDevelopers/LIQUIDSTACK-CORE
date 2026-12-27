@@ -5304,5 +5304,38 @@
         "text": "Kontaktua",
         "href": "#main",
         "title": "Kontaktua"
+    },
+    "sectionEditorial01_96_title": {
+        "text": "moduleBubbleCloud01 · sectionEditorial01"
+    },
+    "sectionEditorial01_96_intro": {
+        "text": ""
+    },
+    "moduleBubbleCloud01_00_hint": {
+        "text": "Arrastatu burbuilak, sakatu bultzatzeko edo erabili teklatuko geziak."
+    },
+    "moduleBubbleCloud01_00_a_text": {
+        "text": "Matrix"
+    },
+    "moduleBubbleCloud01_00_b_text": {
+        "text": "Neo"
+    },
+    "moduleBubbleCloud01_00_c_text": {
+        "text": "Trinity"
+    },
+    "moduleBubbleCloud01_00_d_text": {
+        "text": "Orakulua"
+    },
+    "moduleBubbleCloud01_00_e_text": {
+        "text": "Zion"
+    },
+    "moduleBubbleCloud01_00_f_text": {
+        "text": "Morfeo"
+    },
+    "moduleBubbleCloud01_00_g_text": {
+        "text": "Kodea"
+    },
+    "moduleBubbleCloud01_00_h_text": {
+        "text": "Seinalea"
     }
 }

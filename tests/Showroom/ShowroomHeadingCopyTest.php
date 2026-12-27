@@ -29,6 +29,7 @@ final class ShowroomHeadingCopyTest extends TestCase
             'moduleH2Type01_04_h2_text' => ['art17', 'moduleH2Type01'],
             'moduleH2Type01_05_h2_text' => ['art02little', 'moduleList01'],
             'moduleH2Type01_06_h2_text' => ['sectionParticles01', 'moduleH2Type01'],
+            'sectionEditorial01_96_title' => ['moduleBubbleCloud01', 'sectionEditorial01'],
             'moduleH2Type01_09_h2_text' => [
                 'moduleButtonType03',
                 'moduleButtonType04',
