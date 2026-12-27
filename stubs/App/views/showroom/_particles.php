@@ -119,6 +119,22 @@ echo controller('sectionParticles01', 0, [
     'items' => $particlesItems,
 ]);
 
+// sectionParticles02. Fondo WebGL autónomo con pausa y arrastre sobre el lienzo.
+// El título, párrafo y los textos de pausa y reproducción pertenecen a la instancia.
+// El slot {content} admite una acción opcional sin encabezados. Rangos y valores
+// iniciales en el controlador y en docs/section-particles02.md.
+echo controller('sectionParticles02', 0, [
+    'hole_x' => 0.68,            // 0.08–0.92 desde la izquierda.
+    'hole_y' => 0.52,            // 0.08–0.92 desde abajo.
+    'mouse_influence' => 0.06,  // 0–0.2. Cero desactiva el arrastre.
+    'disk_rotation_speed' => -8.7, // -20–20.
+    'stars_enabled' => true,
+    'nebula_enabled' => true,
+    'star_background_color' => '#020816',
+    'nebula1_color' => '#153f77',
+    'nebula2_color' => '#0d1d3d',
+]);
+
 // moduleBubbleCloud01. 0–26 términos editables en el catálogo, con claves
 // moduleBubbleCloud01_00_a_text, ... y moduleBubbleCloud01_00_hint.
 // Para datos de servidor, sustituir items por 'labels' => ['Neo', 'Trinity']

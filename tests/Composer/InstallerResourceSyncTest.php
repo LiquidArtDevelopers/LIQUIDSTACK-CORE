@@ -771,6 +771,33 @@ PHP
         self::assertSame($updated, file_get_contents($configPath));
     }
 
+    public function testContactMessageSeedInstallsOnceWithoutReplacingRoutesTransportOrCatalogs(): void
+    {
+        $backend = '/App/app/_moduleContactMessage01.php';
+        $translation = '/App/config/languages/_email/moduleContactMessage01/';
+        $project = [
+            '/App/app/_phpmailer.php' => '<?php // project mail transport',
+            '/App/config/routes/post.php' => '<?php return ["/project" => "project.php"];',
+            '/.env' => 'EXAMPLE_RECIPIENT=project@example.test',
+            $translation . 'eu.json' => '{"receipt":"custom"}',
+        ];
+        foreach ($project as $path => $content) {
+            $this->writeFile($this->projectRoot . $path, $content);
+        }
+        Installer::postUpdate($this->createEvent());
+        foreach ([$backend, $translation . 'es.json', $translation . 'en.json',
+            '/App/templates/_moduleContactMessage01Phone.html', '/App/templates/_moduleContactMessage01Post.html',
+            '/App/templates/_moduleContactMessage01.html', '/App/controllers/moduleContactMessage01.php'] as $path) {
+            self::assertFileEquals(dirname(__DIR__, 2) . '/stubs' . $path, $this->projectRoot . $path);
+        }
+        $project[$backend] = '<?php // customized delivery';
+        $this->writeFile($this->projectRoot . $backend, $project[$backend]);
+        Installer::postUpdate($this->createEvent());
+        foreach ($project as $path => $content) {
+            self::assertSame($content, file_get_contents($this->projectRoot . $path), $path);
+        }
+    }
+
     public function testComposerUpdatePreservesProjectFormAndLegalOverrides(): void
     {
         $localFiles = [

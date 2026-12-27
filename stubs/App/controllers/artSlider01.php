@@ -3,6 +3,8 @@
  * Copy: heading 3–9 words; item title 1–9 words; CTA 1–3 words.
  * Images retain editable src/alt/title and optional responsive candidates.
  * Article with relative child headings; 0–26 items, scoped controls.
+ * gallery=true uses catalogue photos or an explicit list in items_data.
+ * Each photo needs src, width, height and alt; srcset, title and caption are optional.
  */
 function controller_artSlider01(int $i = 0, array $params = []): string
 {
@@ -25,7 +27,14 @@ function controller_artSlider01(int $i = 0, array $params = []): string
         if (preg_match('#(?:^|/)\.\.(?:/|$)#', $value)) return '';
         return $asset ? rtrim((string) ($_ENV['RAIZ'] ?? ''), '/') . '/' . ltrim($value, '/') : resolve_localized_href($value, ['lang' => $lang]);
     };
+    $title = $read($prefix . '_headerPrimary');
+    $heading = is_string($params['{header-primary}'] ?? null) ? $params['{header-primary}']
+        : (trim($title) === '' ? '' : '<h' . $levels['base'] . ' data-lang="' . $prefix . '_headerPrimary" data-lang-format="text">' . $escape($title) . '</h' . $levels['base'] . '>');
     $items = is_int($params['items'] ?? null) ? max(0, min(26, $params['items'])) : 0;
+    if (($params['gallery'] ?? false) === true) {
+        require_once __DIR__ . '/_artSlider01Gallery.php';
+        return liquidstack_art_slider01_gallery($params, $items, $prefix, $heading, $read, $escape, $safeUrl);
+    }
     $cards = '';
     for ($j = 0; $j < $items; $j++) {
         $base = $prefix . '_card' . chr(97 + $j);
@@ -53,9 +62,6 @@ function controller_artSlider01(int $i = 0, array $params = []): string
         $cards .= '</div>';
     }
     if ($cards === '') return '';
-    $title = $read($prefix . '_headerPrimary');
-    $heading = is_string($params['{header-primary}'] ?? null) ? $params['{header-primary}']
-        : (trim($title) === '' ? '' : '<h' . $levels['base'] . ' data-lang="' . $prefix . '_headerPrimary" data-lang-format="text">' . $escape($title) . '</h' . $levels['base'] . '>');
     $viewHref = $safeUrl($read($prefix . '_viewmore', 'href')); $viewText = $read($prefix . '_viewmore');
     $viewMore = $viewHref === '' || trim($viewText) === '' ? '' : '<a class="view-more" data-lang="' . $prefix . '_viewmore" data-lang-format="text" href="' . $escape($viewHref) . '">' . $escape($viewText) . '</a>';
     return render('App/templates/_artSlider01.html', [

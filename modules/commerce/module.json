@@ -78,6 +78,13 @@
             "group": "commerce-public-support"
         },
         {
+            "source": "resources/project/App/app/commerce/CommerceSelection.php",
+            "target": "App/app/commerce/CommerceSelection.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-public-support"
+        },
+        {
             "source": "resources/project/App/controllers/_moduleCommerceResources.php",
             "target": "App/controllers/_moduleCommerceResources.php",
             "type": "file",
@@ -153,6 +160,13 @@
             "type": "file",
             "policy": "managed_hash",
             "group": "commerce-resource-support"
+        },
+        {
+            "source": "resources/project/src/js/resources/_commerceBasket.js",
+            "target": "src/js/resources/_commerceBasket.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-basket"
         },
         {
             "source": "resources/project/App/controllers/artCommerceItem01.php",

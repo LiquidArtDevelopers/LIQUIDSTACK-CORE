@@ -411,6 +411,9 @@
             "sha256:306443b5893c62ec8f33568aac67b67e3bf7c959ac1241c95ab2ae48450faeaf",
             "sha256:c4ab5be0f9157afe8e18afa32ccc75b45e80cbb29b939da705c9add00f302fd9"
         ],
+        "modules/commerce/resources/project/App/app/commerce/CommerceSelection.php": [
+            "sha256:da4e9780f550945256e6b19f08d40d1421d532c002354f552fe1d4a8ec79731d"
+        ],
         "modules/commerce/resources/project/App/app/commerce/CommerceStockCard.php": [
             "sha256:6623d830100a5701b0f899aadd279700f07b8b8c171d713286c3ae460ad11eff"
         ],
@@ -431,6 +434,7 @@
         ],
         "modules/commerce/resources/project/App/controllers/sectionCommerceInquiry01.php": [
             "sha256:05db6a1742424f062c68badab72430dc04eddaa84dd240e89de1b5ff66745686",
+            "sha256:3407d892220fc1266f5816ce08b8e4ca50a79b7a812c232c36d9c417da1505be",
             "sha256:640c7f4be9e205e12c6637913f63300e6c87de0e95c1a88d65187a77b71262eb",
             "sha256:f18cb2b231d346e5da36eaf32f4d7502a24dab9294c78568b04043d68b3f801c"
         ],
@@ -476,7 +480,8 @@
             "sha256:ae2450f1f051387365746766943dae4cf61c73354e460ab855d4ff0b3139ab78"
         ],
         "modules/commerce/resources/project/App/views/commerce-inquiry.php": [
-            "sha256:643ddb05beebbc333f76ae26af5d596edb83835b033cc0769cc2d31d3a22470d"
+            "sha256:643ddb05beebbc333f76ae26af5d596edb83835b033cc0769cc2d31d3a22470d",
+            "sha256:73cae2b5995f8ce96e35dec2c4ab43438e57c3e82c64742bdea91e859ef7bf92"
         ],
         "modules/commerce/resources/project/App/views/commerce-item.php": [
             "sha256:63ef6b33ea362ea4fc7dbe48b8bd3c5e4e73c71f673a2c64947151299939a0c6"
@@ -488,6 +493,7 @@
         "modules/commerce/resources/project/App/views/showroom/_commerce.php": [
             "sha256:2faf9bb9331ab9bb77bdfcf490a3b145561b6489314141940afb596940468621",
             "sha256:50418ef42455da550a15186cf5e8e2b2c66c3c4129a147ba3c0d31fc6f97a394",
+            "sha256:5cceffc68b902699339e4b1c282148daea7a75ab9c91fad8c70614b0a02fac08",
             "sha256:fd73ab74a8cce58015cd666959b93c050528b437062f2c0acbe22837c842ac8a"
         ],
         "modules/commerce/resources/project/src/js/commerce.js": [
@@ -503,8 +509,12 @@
         "modules/commerce/resources/project/src/js/resources/_commerce.js": [
             "sha256:22822d11b150fd586ff408f45968cbdce1f7ce9f30f92a2ace1141d1894699c6",
             "sha256:25182a17ce12e02eb85a38a9c56759ea532276884a62459137869613e9dee06c",
+            "sha256:26f2b4f78276040488bccc2b9d24b531e81d23be69ef0df3a1c72c1d70bcf969",
             "sha256:3d974740a7a5b330cb29483d8d37250f8b861ec38eba4180060d67e42ddf9df6",
             "sha256:f75f856f1f9abe619c4d33e346ab0317e3c32f544e838c292da3cfedc4c65f7e"
+        ],
+        "modules/commerce/resources/project/src/js/resources/_commerceBasket.js": [
+            "sha256:6f4c1a37454bd6f63ed9b37708a9cb78d4b0b36b841b03e8977bb0ad2c8b2877"
         ],
         "modules/commerce/resources/project/src/js/resources/_sectionCommerceSlider01.js": [
             "sha256:42cea6c126501b1447dcfdeaf30298cf6f7e9cad5e085521dee3765e22505ac5"
@@ -1095,7 +1105,11 @@
         ],
         "resources/js/_artSlider01.js": [
             "sha256:263e35a4be34377c2b15291861c35c745b9744160c0762ca599fb7c02f9bc7ef",
-            "sha256:939aa1c865425f2cc107289e7c6e724a826d89d476a6526264e40931c1582f4e"
+            "sha256:939aa1c865425f2cc107289e7c6e724a826d89d476a6526264e40931c1582f4e",
+            "sha256:be1c27d1ea349ad09c69c53fa8564af0c9cb52273c37e39249f9b9adebf0677a"
+        ],
+        "resources/js/_artSlider01Gallery.js": [
+            "sha256:2204f951195d4c2b791af1a6d0d55c45eadee43d96b4350a9b7b8729f1b76fef"
         ],
         "resources/js/_artSlider02.js": [
             "sha256:0aa124582c3977ec7fad96dff0a3e7297e48354beb8296a5a241dd79b58dba17",
@@ -1222,6 +1236,9 @@
         "resources/js/_moduleBubbleCloud02.js": [
             "sha256:d05d23609f9f518bf6977729f5b2f231043988b729bcd178cf55e2317047099f"
         ],
+        "resources/js/_moduleContactMessage01.js": [
+            "sha256:fac4c9b9b40bd67dc00ab42f8548d92ab0969ac45d39792761143f69fe48006d"
+        ],
         "resources/js/_moduleContacts01.js": [
             "sha256:4d6dad6c95ab6a01abf8980da3d4080129454b8d8f43c5e6da45a4c0a3bc22ff"
         ],
@@ -1293,6 +1310,9 @@
         "resources/js/_sectionParticles01.js": [
             "sha256:8f7c5ed0855ffd15e5d7b54922aeec2d0ac166a12468c0186cc9c510dcd4a630",
             "sha256:952f550a7001febd7fe08cf5b17662588eee716c9f0fe85bf534efc920eb1af2"
+        ],
+        "resources/js/_sectionParticles02.js": [
+            "sha256:8eb92207985c29bdc3e8ac87bced8cd131ae3b2b4ee6972b3559de075bd75055"
         ],
         "resources/js/_sectionSkewGallery01.js": [
             "sha256:007b23fe35b0ecfabf8a6b987bd2c12fd3e4f08608b949fb26c86d8ac8cb6e38"
@@ -1568,6 +1588,7 @@
             "sha256:8b667a66f87ee380af34fd119557307f0ec0e53cebcf3bd36611252b01853b4e"
         ],
         "resources/scss/_artSlider01.scss": [
+            "sha256:004ce44f82a7eefac9c07a931442d3d3563204a09da046cc67442929a7140e92",
             "sha256:230a6e94d4268490143d033246fbed2a7fbb4be8a2bdd92d167fad25ad95059f",
             "sha256:299e34a250c1a21e8174467ad43e8e6351d8d3222c91aae9330e23433c1c6d99",
             "sha256:2b874b1c11f2028ca096b53e71378397b6bed649330daee7121bcb3a87148de4",
@@ -1698,6 +1719,9 @@
         ],
         "resources/scss/_moduleButtonType04.scss": [
             "sha256:02daf525a03fbc103299daf9ebadc1bd862b2f43fa6dd68df1bb04896b0076ba"
+        ],
+        "resources/scss/_moduleContactMessage01.scss": [
+            "sha256:28123656a6c3cd5d097171dfb85466fa7c4a647c5d12b6243d9661c0aec1e101"
         ],
         "resources/scss/_moduleContacts01.scss": [
             "sha256:75e6fcebc7abd51da8b0e4a47ed6726d4891178960567c3ea8dbab86b5fac2c2"
@@ -1925,6 +1949,9 @@
             "sha256:6f9c35e87a2d6f2fbcc274f5c425508d611a61798a706c80169961bcf519f2d4",
             "sha256:7a3ef61a1f08097f345efdba872d8981208c6f971d03bf3cd3f52dc5822a174b"
         ],
+        "resources/scss/_sectionParticles02.scss": [
+            "sha256:17c65ac54590d4e769900e630342e5018a7d3c2cede373633b02d17ce9fe0702"
+        ],
         "resources/scss/_sectionSkewGallery01.scss": [
             "sha256:831870c6d79e4a960b677c1383785623481b70922cb9ca9c044ff9893de146b6",
             "sha256:85bf2ec07eb6442b70220b1d834512099461cbd1338970b76182d69ab0274420",
@@ -1968,6 +1995,7 @@
         "src/js/showroom/forms-interactive.js": [
             "sha256:04182dd758433d60faa0effd8bd56cbd3cab6f8e7b1ce3b503a4cdfe2279bfd9",
             "sha256:15349380f572018a9a78b064e6c016ab0a8215a8688ba39bbdc2a86e368733b0",
+            "sha256:6e8478f25ae45e4bf9f3b9cb45269e3590583de12b6a183f971cad305138f569",
             "sha256:7a43a9c4ddb2317add469879fa83e805af0c002f2bad77a3b89c723e710c11db",
             "sha256:c70b22812cbbed637158c3bd58d033f03b0b3ebd649c126a7493bbb949c0d091",
             "sha256:db5cebfc1ed173c281950cf654816127201462bad0aedde8a8371a49206df83b"
@@ -1983,6 +2011,7 @@
             "sha256:edf8ee6893cb336698ec5e9e89948566acaf0546d93c59ba864339b70abe3fe8"
         ],
         "src/js/showroom/media.js": [
+            "sha256:468a1559f9e4d50d540f5db2a2969a9655b9211cb1a9baf1ef138d2f8f6c4df6",
             "sha256:a075f1a5f08b0ef24a3febb1f6ef59b141f7775422dc4a19f0632ea787cddc76",
             "sha256:d6afe78f7e4dcd62fcec36af4b123bbbbea0615131efd0cfb05697f8c1ea39b1"
         ],
@@ -1992,7 +2021,8 @@
         ],
         "src/js/showroom/particles.js": [
             "sha256:27fb6cc9364e69b865d16a849ef101966fcb5b9147f2fb54f194b4f12efc70a3",
-            "sha256:3fd91e2ae581e20b2861c705b978d3014b7dc52a6e90e8031b9b4fb5f4529549"
+            "sha256:3fd91e2ae581e20b2861c705b978d3014b7dc52a6e90e8031b9b4fb5f4529549",
+            "sha256:6e0387f3ec204adc47bd7b0947962cbb8f0a989405068ef9af21d6ab19caa27d"
         ],
         "src/js/templates.js": [
             "sha256:010498479187a4cab4cbf177d95d2e0623b2d9e8452e0f8b4aa45001fa48144b",
@@ -2023,6 +2053,7 @@
             "sha256:f8bab7b5ea3974d9f76c2cd9bccc9853ee9ffb4040b3a1a507b61feec01a618f"
         ],
         "src/scss/showroom/forms-interactive.scss": [
+            "sha256:068e3a8c1c1354ddf254167ec567dc2c0563fb8230ab2907c33af92b91cd6c6b",
             "sha256:2fef6ea3774af891bbffab80c0dc1d110eb976f0d2be7e6915520d8ac34b3706",
             "sha256:328dbe0929dd9892c19472e86825d8e9c39d37a17cd2fdf7916a4c8186bc5522",
             "sha256:336dbdc5714055db21c50f7a73e9c41ab605c7f658d6fdbfb67eb9eb41aa000a",
@@ -2047,7 +2078,8 @@
         ],
         "src/scss/showroom/particles.scss": [
             "sha256:1b4a55dd51032f2ca381fbf3916236a6760a36ee17761b4c9b55cd92f2cc4761",
-            "sha256:2571c03f364a3c95c0ed38c9c1a131655edfcc15230952d7cfd34fc83ca67f0c"
+            "sha256:2571c03f364a3c95c0ed38c9c1a131655edfcc15230952d7cfd34fc83ca67f0c",
+            "sha256:78daf3992c8d223314daeea00c96691f7d29dc0cf86c6d35af6ac8ef46b974dc"
         ],
         "src/scss/templates.scss": [
             "sha256:767dccc606a6d46c9e079225dab52492f2348bca181f15eca5acc014d429dfc4",
@@ -2094,6 +2126,9 @@
         "stubs/App/config/helpers.php": [
             "sha256:06446170601d2b758cec7c3cde45ab66913e3dccd9fff5962f0e0967c3979d1f",
             "sha256:1bff11e0583f293c7de85d064c3132ae4e166b632c5a6af8a2f01180d09ee491"
+        ],
+        "stubs/App/controllers/_artSlider01Gallery.php": [
+            "sha256:bde8800db39ac99d599e051e593a5957f9ea26d92982c018a5be1e49b4b85445"
         ],
         "stubs/App/controllers/_bubbleCloud.php": [
             "sha256:4a420142cbf6ecc189aa3e0ce3c21b99e5d9a0b46d9fad031f495aa010b9ba8e",
@@ -2286,6 +2321,7 @@
         ],
         "stubs/App/controllers/artSlider01.php": [
             "sha256:22704e541df4280238e84d142d5b83907e156fe9998a067433c20202755361bf",
+            "sha256:3c0fefd4ca2862c76a6f8421c5aaf1cbb441461a591cec2dc7c77a2113384482",
             "sha256:828d2324c08c262a46956241de0dae8dd76a914fc91293e177ed1c7511cd19f9",
             "sha256:f12cacc30aacd62a939994e9676a93e417b86d32f5ae27d1725c6be8d3476095"
         ],
@@ -2385,6 +2421,9 @@
         "stubs/App/controllers/moduleButtonType04.php": [
             "sha256:d5c5c7c3f4b64976b70beee136fe2a61e53f57de41e960c798fb4d5adb6d4b29",
             "sha256:dc19f5fd04cde773d3add55f2012960641915d3c34884da1bfcd7c452594c156"
+        ],
+        "stubs/App/controllers/moduleContactMessage01.php": [
+            "sha256:5ccbec87145c30970d4d2b9025eebedeee951aee76138fb8755a25fb27c31c77"
         ],
         "stubs/App/controllers/moduleContacts01.php": [
             "sha256:d05b9ed217d48dbc62fa374c716b2bb199a8f935e8794b85723f2886f687213b"
@@ -2560,6 +2599,9 @@
         "stubs/App/controllers/sectionParticles01.php": [
             "sha256:dafc68bf5b67f17e2ca2c0b3957abb6697d5247fe3e645771391bed0e6552ebd"
         ],
+        "stubs/App/controllers/sectionParticles02.php": [
+            "sha256:4d32a3deea12520f81e909e5e80ef0d579036e614d7dd1c61232a3d7ab16826d"
+        ],
         "stubs/App/controllers/sectionSkewGallery01.php": [
             "sha256:dec119477f1d4b5ae7940df3ef92421e3079d42f08b646e3868473aaf2905a60"
         ],
@@ -2728,6 +2770,12 @@
             "sha256:72f16f0d2b18e27c88f8de277b4208d701b82ef0b1523744cf57a21b2234369a",
             "sha256:f8ae2fc55948a44f28a18c2d2ff7640dfc39084a459b150ab12e9f9976250cfd"
         ],
+        "stubs/App/templates/_artSlider01Photo.html": [
+            "sha256:aab841823b85ce9b6393bc6635cb32a22ba04b906c4e9319d3f0bec037687200"
+        ],
+        "stubs/App/templates/_artSlider01Viewer.html": [
+            "sha256:3d032b03ff283cb686df0d62854efb5d390fd37f94ca14cc02abc98aeae6cd89"
+        ],
         "stubs/App/templates/_artSlider02.html": [
             "sha256:28c1250342b3f85e3d5bb5375ab72ef5a34c5c570d59abedd3f3ca0786a443b0",
             "sha256:c6876dd470581016432eb1b5010fa56e17fc2ca4528e3e68e728b8dac90bddbe"
@@ -2817,6 +2865,15 @@
         "stubs/App/templates/_moduleButtonType04.html": [
             "sha256:46dd09238a4f317c8324bd4db8c6f2da07f1a943a6c7dcb6cd304015b12717db",
             "sha256:bf701c295937cf9a1e011ca015777be7b701eb2d4b53e3d5cfc8364e063a2591"
+        ],
+        "stubs/App/templates/_moduleContactMessage01.html": [
+            "sha256:331488380c3e0d6db06a5d2b3c285e7a164016742a22ed086a85c4c1439e6e43"
+        ],
+        "stubs/App/templates/_moduleContactMessage01Phone.html": [
+            "sha256:9c8be6c82fb9e4d23ea961b172cf13e44133d7e07c7fe230ba2edd772653e9b7"
+        ],
+        "stubs/App/templates/_moduleContactMessage01Post.html": [
+            "sha256:8c252b0a1a6866cd8b01ebfc703f395ccb1e0e6373f13029d68395271c733a0a"
         ],
         "stubs/App/templates/_moduleContacts01.html": [
             "sha256:6916043729515a3a75fdd11cce8b3d626488e2d61ceb6063dc819fb262e5a85e"
@@ -2984,6 +3041,9 @@
         "stubs/App/templates/_sectionParticles01.html": [
             "sha256:193e27026560b12d94b3084c3fc7e834984174399d08bf1bc37e338ee64ff40e"
         ],
+        "stubs/App/templates/_sectionParticles02.html": [
+            "sha256:86a3176eed1ffa6d174ba605dc48f8fc96086ca457e7a45b558bfd20efcec0a7"
+        ],
         "stubs/App/templates/_sectionSkewGallery01.html": [
             "sha256:3fc928272b5e061e504fc3672b94733225f2b78ac91c6087c617d883aefc3f7e",
             "sha256:42f99c14b9c6cde84078d4e51322040c3460e5a8b092d8d9e41b71116403bb63"
@@ -3084,7 +3144,8 @@
             "sha256:30b484aefc646e10b9397ac9c567e2f932c0f3b5b5bc72a8a6e9f18e4e4aafa7",
             "sha256:31e7255a3053c963a06c85019510e172900ac3a1b32c806c6d408b41f454436b",
             "sha256:96413810af28851a97be58da6067d842261a2fde0815c74addc64125682534dd",
-            "sha256:d335075a7096d2c502ab579c903eaa493f1d65eb1cd1b8b2f8aacf624c78f996"
+            "sha256:d335075a7096d2c502ab579c903eaa493f1d65eb1cd1b8b2f8aacf624c78f996",
+            "sha256:eed40bb83a0cf39f67f189b2845d1e4778fa6e59a5e4d70f94acad01911cd0f8"
         ],
         "stubs/App/views/showroom/_gsap-specials.php": [
             "sha256:1590383cd10966885a88df559c3355170a403e381d278c2615277fb2b5f87e4a",
@@ -3101,7 +3162,8 @@
         "stubs/App/views/showroom/_media.php": [
             "sha256:01726baf1d7ba4ec2b0c5f56888587425593074cecbfb68c3c27b81564fbf058",
             "sha256:731f6723244c0e093322c90785dc73ac9868a13b5c8d3cd06bbe36a98d2cd5b4",
-            "sha256:9a47095a98c01f08791411db04a0965d438a9e4a722639a783bbd067faeeb86f"
+            "sha256:9a47095a98c01f08791411db04a0965d438a9e4a722639a783bbd067faeeb86f",
+            "sha256:e817fe96b864fd565113c39a938d211715e4541a080fc79e5533cea0fdb2f2b5"
         ],
         "stubs/App/views/showroom/_modules-sections.php": [
             "sha256:0e214a960e6be0e2374b0555a0fffac5c9e44685073d90b8a77f62b3b641c16d",
@@ -3109,6 +3171,7 @@
             "sha256:c6bba5e5a36efc9a74f9170fdcb1e0b56d629573a4d7e20776e9e8d038085abf"
         ],
         "stubs/App/views/showroom/_particles.php": [
+            "sha256:176ad485b6b7efd4cb57084cb8354f2f1e0c083719ed413b280910e9993c5e33",
             "sha256:4b1cf06c796a557aec7e0fe515e69e52ff5e1e7beb181f797b3423a68d1d3ca8",
             "sha256:dded4529175abdd253bb75701f3054001ed9ad9f2ab3ac415a3dc645e0523e0e"
         ],

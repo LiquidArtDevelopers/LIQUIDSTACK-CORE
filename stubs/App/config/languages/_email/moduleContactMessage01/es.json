@@ -1,0 +1,9 @@
+{
+    "notification": "Nuevo mensaje de contacto",
+    "receipt": "Hemos recibido tu mensaje",
+    "confirmation": "Gracias por escribirnos. Hemos recibido tu mensaje a través del formulario de contacto.",
+    "name": "Nombre",
+    "email": "Correo electrónico",
+    "phone": "Teléfono",
+    "message": "Mensaje"
+}

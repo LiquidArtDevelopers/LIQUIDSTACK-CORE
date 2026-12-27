@@ -4,6 +4,31 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.45.0] - 2026-12-27
+
+### Añadido
+
+- Commerce incorpora la [cesta reactiva, la paginación y el enlace de privacidad](docs/commerce-basket.md).
+  `CommerceSelection` prepara el stock, los productos relacionados y la
+  galería a partir de las vistas públicas del módulo.
+- [artSlider01](docs/art-slider01-gallery.md) permite ampliar fotos, recorrerlas
+  sin hacer clic y volver al carrusel. Cada instancia tiene su propio estado.
+- [moduleContactMessage01](docs/module-contact-message-01.md) incluye soporte
+  PHP opcional, validación, consentimiento y teléfono configurable por instancia.
+- [sectionParticles02](docs/section-particles02.md) se incorpora al showroom con controles de pausa,
+  movimiento reducido y alternativa estática.
+- [SharedProductionHttp](docs/shared-production-http.md) permite consultar
+  las variantes públicas de Blog y Commerce desde el servidor local de PHP
+  y abrir el WebAdmin del alojamiento. La activación es explícita.
+
+### Actualización de consumidores
+
+Conserva los selectores de módulos, revisa el plan de sincronización y compara
+las copias de LAB antes de sustituirlas. Retira también sus inicializadores
+y demos duplicadas. Las rutas, los destinos de correo y el diseño de cada
+sitio siguen bajo su control. Las funciones nuevas son optativas. Esta
+versión no añade migraciones SQL ni exige cambios en el despliegue.
+
 ## [1.44.2] - 2026-12-27
 
 ### Corregido

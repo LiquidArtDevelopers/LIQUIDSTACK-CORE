@@ -1,0 +1,163 @@
+@use '../config' as c;
+
+.moduleContactMessage01 {
+    width: c.$anchoFull;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.25rem, 2vw, 1.75rem);
+    font-family: c.$fuente02;
+    color: c.$color01;
+    background: c.$color00;
+    overflow-wrap: anywhere;
+    &, :is(input, textarea, button, p[tabindex]) {
+        scroll-margin-top: calc(var(--site-navigation-height, 6rem) + 1rem);
+    }
+
+    p[hidden] { display: none; }
+
+    &[data-contact-preview] {
+        width: min(92%, 52rem);
+        margin: 3rem auto;
+    }
+
+    @media (min-width: c.$tablet) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    > div:first-child {
+        grid-column: 1 / -1;
+        display: grid;
+        gap: inherit;
+
+        > :is(h2, h3, h4, h5, h6) {
+            margin: 0;
+            color: c.$color01;
+            font: 400 clamp(1.75rem, 2.4vw, 2.75rem) / 1.1 c.$fuente01;
+            text-wrap: balance;
+        }
+    }
+
+    p {
+        grid-column: 1 / -1;
+        color: c.$color02;
+        font-weight: 600;
+        line-height: 1.45;
+    }
+
+    > div {
+        min-width: 0;
+
+        > label {
+            display: block;
+            color: c.$color01;
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        > input:not([type='checkbox']), > textarea {
+            display: block;
+            width: c.$anchoFull;
+            min-height: 2.875rem;
+            margin-top: .35rem;
+            border: 0;
+            border-bottom: 1.5px solid c.$color01;
+            border-radius: 0;
+            padding: .6rem .125rem;
+            background: c.$color00;
+            color: c.$color01;
+            font: 400 1rem / 1.5 c.$fuente02;
+
+            &:focus { border-color: c.$color02; }
+        }
+
+        &:has(> input[type='tel']), &:has(> textarea) {
+            grid-column: 1 / -1;
+
+            > textarea {
+                resize: vertical;
+                border: 1.5px solid;
+                padding: .75rem;
+                min-height: 9rem;
+            }
+        }
+
+        &:has(> input[type='checkbox']) {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: .45rem .7rem;
+            align-items: start;
+
+            > input {
+                width: 1.25rem;
+                height: 1.25rem;
+                margin-top: .1rem;
+                accent-color: c.$color02;
+                cursor: pointer;
+            }
+
+            > label {
+                &, > span, > a {
+                    font: 400 .9375rem / 1.5 c.$fuente02;
+                    color: inherit;
+                    cursor: pointer;
+                }
+
+                > a {
+                    text-decoration: underline;
+                    text-underline-offset: .18em;
+                    @media (prefers-reduced-motion: no-preference) {
+                        transition: color .5s ease-in-out;
+                    }
+
+                    &:hover { color: c.$color02; }
+                }
+            }
+        }
+
+        > p[data-contact-error] {
+            margin-top: .4rem;
+            font-size: .9rem;
+        }
+    }
+
+    > button {
+        position: relative;
+        grid-column: 1 / -1;
+        justify-self: start;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 1.2rem;
+        padding: .95rem c.$padMin;
+        min-height: 3rem;
+        border: 0;
+        border-radius: 0;
+        background: c.$color01;
+        color: c.$color00;
+        font: 700 1.0625rem / 1.25 c.$fuente02;
+        cursor: pointer;
+
+        @media (prefers-reduced-motion: no-preference) {
+            transition: background-color .5s ease-in-out;
+        }
+
+        > span {
+            color: inherit;
+            font: inherit;
+
+            // El gesto del editor debe llegar al texto también sobre la flecha.
+            &::after { content: ''; position: absolute; inset: 0; }
+        }
+
+        > svg { flex: none; pointer-events: none; }
+        &:hover { background: c.$color02; }
+        &:disabled { cursor: progress; background: c.$color01; }
+    }
+
+    :is(a, input, textarea, button):focus-visible {
+        outline: 2px solid c.$color02;
+        outline-offset: 4px;
+    }
+}

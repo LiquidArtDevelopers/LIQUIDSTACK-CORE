@@ -1,0 +1,37 @@
+<form class="moduleContactMessage01" id="{id}" {submission} aria-labelledby="{id}-heading">
+    <div{inline-group}>
+        <h{level} id="{id}-heading" data-lang="{form-dl}" data-lang-format="text">{form}</h{level}>
+        {status}
+    </div>
+    {credentials}
+    <div{inline-group}>
+        <label for="{id}-name" data-lang="{name-dl}" data-lang-format="text">{name}</label>
+        <input id="{id}-name" name="name" type="text" autocomplete="name" value="{name-value}" maxlength="100" required{name-aria}>
+        {name-error}
+    </div>
+    <div{inline-group}>
+        <label for="{id}-email" data-lang="{email-dl}" data-lang-format="text">{email}</label>
+        <input id="{id}-email" name="email" type="email" autocomplete="email" value="{email-value}" maxlength="254" required{email-aria}>
+        {email-error}
+    </div>
+    {phone-field}
+    <div{inline-group}>
+        <label for="{id}-message" data-lang="{message-dl}" data-lang-format="text">{message}</label>
+        <textarea id="{id}-message" name="message" rows="5" maxlength="2000" required{message-aria}>{message-value}</textarea>
+        {message-error}
+    </div>
+    <div{inline-group}>
+        <input type="checkbox" id="{id}-privacy" name="privacy" value="1" required{privacy-aria}>
+        <label for="{id}-privacy">
+            <span data-lang="{privacy_before-dl}" data-lang-format="text">{privacy_before}</span>
+            <a data-lang="{privacy-dl}" data-lang-format="text" href="{privacy-href}">{privacy}</a>{separator}<span data-lang="{privacy_after-dl}" data-lang-format="text">{privacy_after}</span>
+        </label>
+        {privacy-error}
+    </div>
+    <button type="submit">
+        <span data-lang="{submit-dl}" data-lang-format="text">{submit}</span>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M1 10h17M11 3l7 7-7 7"/>
+        </svg>
+    </button>
+</form>
