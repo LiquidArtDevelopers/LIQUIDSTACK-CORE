@@ -63,10 +63,12 @@ final class ImagickAvifImageProcessor implements MediaImageProcessorInterface
             $probe->clear();
             $probe->destroy();
             if (
-                $decoderFormat !== self::MIME_FORMATS[$mime]
-                || $width < 1 || $width > 12_000
+                $width < 1 || $width > 12_000
                 || $height < 1 || $height > 12_000
                 || ($width * $height) > 40_000_000
+                || ($mime === 'image/avif'
+                    ? !AvifDecoderFormat::matches($decoderFormat, $mime, $width, $height, path: $path)
+                    : $decoderFormat !== self::MIME_FORMATS[$mime])
             ) {
                 throw new MediaException('webadmin.media.source_contract_rejected');
             }
@@ -222,7 +224,9 @@ final class ImagickAvifImageProcessor implements MediaImageProcessorInterface
                     $avifRoundTrip = is_string($blob) && $blob !== ''
                         && $mime === 'image/avif'
                         && $decoded->getNumberImages() === 1
-                        && strtoupper($decoded->getImageFormat()) === 'AVIF'
+                        && AvifDecoderFormat::matches(
+                            $decoded->getImageFormat(), $mime, 16, 16, blob: $blob
+                        )
                         && $decoded->getImageWidth() === 16
                         && $decoded->getImageHeight() === 16;
                 } finally {
@@ -267,9 +271,11 @@ final class ImagickAvifImageProcessor implements MediaImageProcessorInterface
             $image->getImageProperties('comment', false)
         );
         $valid = $image->getNumberImages() === 1
-            && strtoupper($image->getImageFormat()) === 'AVIF'
             && $image->getImageWidth() === $expectedWidth
             && $image->getImageHeight() === $expectedHeight
+            && AvifDecoderFormat::matches(
+                $image->getImageFormat(), $mime, $expectedWidth, $expectedHeight, path: $path
+            )
             && $profiles === []
             && $sensitiveProperties === [];
         $image->clear();

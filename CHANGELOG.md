@@ -40,6 +40,18 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
   proyecto sin introducir proveedores predeterminados ni modificar el
   consentimiento. No se requieren migraciones para este cambio.
 
+## [1.43.2] - 2026-12-27
+
+### Corregido
+
+- WebAdmin admite AVIF en instalaciones donde ImageMagick informa del
+  decodificador HEIC al leer un AVIF. En ese caso comprueba también el tipo
+  y las dimensiones con PHP 8.2 o posterior, tanto en el diagnóstico como en
+  la subida y las variantes. Se mantienen los controles de MIME, contenedor
+  y metadatos. La ruta nativa AVIF no cambia.
+  Actualizar con `composer update liquidstack/core` y comprobar
+  Medios en el PHP que sirve WebAdmin. No requiere migraciones.
+
 ## [1.43.1] - 2026-12-27
 
 ### Corregido
