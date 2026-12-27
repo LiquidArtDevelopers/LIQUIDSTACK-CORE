@@ -8,6 +8,14 @@ independientes.
 
 ## Selección desde un proyecto
 
+La pantalla [Redes sociales](webadmin-social.md) sigue el patrón de Tarifas
+como proveedor optativo de WebAdmin. El manifiesto de WebAdmin registra
+`WebAdminSocialProvider` para rutas y navegación. Sin selector activo o sin
+configuración válida del consumidor queda inactivo. La vista pública recibe
+una lista de enlaces, sin acoplar la galería a la sesión privada. No hay un
+selector de Composer independiente, migraciones SQL ni un endpoint público
+de datos. La autorización de Instagram no modifica los permisos del visitante.
+
 La selección se obtiene únicamente de las dependencias directas de producción
 del `composer.json` raíz:
 

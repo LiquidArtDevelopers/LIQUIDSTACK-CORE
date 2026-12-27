@@ -365,6 +365,72 @@ composer liquidstack:migrate --apply --yes --format=json `
 composer liquidstack:migrate --dry-run --format=json
 ```
 
+## Acceso por invitación y documentos escolares
+
+En un proyecto con Accounts y WebAdmin, `registration_mode=invitation` en
+`App/config/modules/accounts.php` reserva el alta al personal autorizado.
+Configura las rutas públicas por idioma, el proveedor de correo, los permisos
+iniciales y, si el proyecto requiere aceptación versionada, `acceptance_version`
+y los textos de `acceptance`. La ficha de usuario permite mantener un alias
+interno y comprobar la activación y el último inicio de sesión.
+
+Al actualizar Accounts comprueba el plan de migraciones, incluida
+`0003_accounts_activation`, en el entorno de destino. Verifica el respaldo,
+aplica únicamente los cambios revisados y vuelve a comprobar el plan antes
+de habilitar la nueva interfaz. Las invitaciones de usuarios web se gestionan
+por separado de las de operadores del panel.
+
+Para activar Documentos escolares configura `App/config/modules/school-documents.php`
+y un directorio persistente de escritura fuera de la raíz pública mediante
+`LIQUIDSTACK_WEBADMIN_SCHOOL_DOCUMENTS_ROOT`. El calendario se puede publicar
+por curso. Los horarios y documentos reservados requieren un permiso de
+Accounts en cada petición. Verifica con y sin sesión las descargas y la
+revocación. Consulta `vendor/liquidstack/core/docs/webadmin-school-documents.md`
+y `vendor/liquidstack/core/docs/accounts-roles-profiles.md`.
+
+## Scripts del head público
+
+En Blog y Calendar reutiliza el nonce generado en cada respuesta. Calcula
+`$headScriptNonceAttribute` antes de usarlo en las etiquetas externas e inline.
+Los proyectos con un mismo head y los mismos servicios pueden mantener sus
+orígenes HTTPS en `App/config/public-security-sources.php` y requerir ese mapa
+como `security_sources` en `blog-public.php` y `calendar.php` bajo
+`App/config/modules`. Un proveedor propio `security_policy` de Blog sigue
+gestionando su propia lista. Revisa los avisos de `liquidstack:doctor` y la
+consola del navegador. Mantén separados el consentimiento, los permisos de
+carga de recursos y las pantallas privadas del panel.
+
+## Instagram en WebAdmin
+
+Con WebAdmin activo puedes habilitar «Redes sociales» bajo el prefijo del
+panel, por defecto `/admin/social`. El proyecto crea `App/config/modules/social.php`.
+
+```php
+<?php
+return [
+    'enabled' => true,
+    'instagram' => [
+        'username' => 'perfil_del_centro',
+        'profile' => true,
+        'mode' => 'manual',
+        'posts' => [],
+    ],
+];
+```
+
+Sustituye el usuario por el identificador real en minúsculas, sin arroba.
+Para una cuenta pública personal basta el modo manual. Activa el perfil para
+reservar un marco y pega hasta dos enlaces de publicaciones. Al desactivarlo
+caben tres enlaces. Comprueba con la persona responsable que puedan insertarse
+y mostrarse en la web. El panel no descarga contenido para validar enlaces.
+
+El estado privado vive en `storage/webadmin/social`. Si cada despliegue crea
+una carpeta de versión, fija `LIQUIDSTACK_SOCIAL_STORAGE` a una ruta absoluta
+privada y persistente por proyecto. Inclúyela en las copias de seguridad.
+La galería pública se integra en la vista mediante `moduleInstagram01`. El panel
+por sí solo no inserta bloques en la web. Consulta la [guía del proveedor](vendor/liquidstack/core/docs/webadmin-social.md)
+para configurar la vista, el consentimiento y la sincronización opcional de cuentas profesionales.
+
 ## Primera activación de WebAdmin
 
 Con las migraciones a cero, inicializa Media una sola vez en el servidor

@@ -585,6 +585,12 @@
         "modules/webadmin/published/assets/webadmin-school-documents.css": [
             "sha256:4cc035e8e652b96ceaae0549899076da26d55ad40b1526ea1612710559f0d77a"
         ],
+        "modules/webadmin/published/assets/webadmin-social.css": [
+            "sha256:97f3a6d3db2a2c3a9e4355dd71aafba13113e88051d5f3163b12f4c2a90d302f"
+        ],
+        "modules/webadmin/published/assets/webadmin-social.js": [
+            "sha256:1dce358f890eb19029b2e7f325c9c577b0797359b01707aed044666882e5ae21"
+        ],
         "modules/webadmin/published/assets/webadmin.css": [
             "sha256:1c6938f47c4236d7867ac1a164dc3fd127eed9592320b48fb2f401bf696c4656",
             "sha256:3e014255c2b3eeec4889be0ab7c47fa6def1218bb26734d7fead5c94a15dbd48",
@@ -1199,6 +1205,9 @@
         "resources/js/_languageStructure.mjs": [
             "sha256:539cafdce2eaac59391139b633160e3797debcc0ff92d2ce5827b9fe150945de"
         ],
+        "resources/js/_mediaConsent.js": [
+            "sha256:c7260102a218affccc3c255993ed9758bcd5ed3779653bf6edb4861c89a3dd40"
+        ],
         "resources/js/_moduleBirthCategory01.js": [
             "sha256:7b5eb8a8e6daef8cac122e668ce0dbee7a5de4ea661f0312ea57dfba3a88783f"
         ],
@@ -1232,12 +1241,16 @@
         "resources/js/_moduleImageGrid01.js": [
             "sha256:26391c4a56e60bfc302b57b210925e34efc791cbcbc52070bbfc16184ebcaa48"
         ],
+        "resources/js/_moduleInstagram01.js": [
+            "sha256:6ee600a055e218a06efee4163be89b1ad2a3ae8a58a02ce4f30eedfc0c382a46"
+        ],
         "resources/js/_moduleReleaseNotice01.js": [
             "sha256:211db7f7c0c0661c7a893fde4bab8079c7e127f1022fe2f77a57bff84c557f80"
         ],
         "resources/js/_moduleVideo01.js": [
             "sha256:17f22d6dec556c68895ae41f4d44f00c9412269129a05ca8d4b525a9089a1178",
-            "sha256:18aca5f6e5b3c784da00bbb8153f998ce121fa6cb3158156e591466e2bda15d9"
+            "sha256:18aca5f6e5b3c784da00bbb8153f998ce121fa6cb3158156e591466e2bda15d9",
+            "sha256:ae607789abe21a4dceb6bacfefa78c2132a9aff656e99ed90d1f4519788b550f"
         ],
         "resources/js/_navInline01.js": [
             "sha256:1d7ca96af995e0921fc382894b1f71ebf574f54fc9ee8623997d464daffadfb4"
@@ -1783,6 +1796,9 @@
             "sha256:e69b9d1872b30044085a7652c2a38a7eac6ab2a81316f52cfb1072fe866e04d8",
             "sha256:f58b49af3c8567b998586ce7dbba13061540817e8d8b3db01f8d4962088a5df8"
         ],
+        "resources/scss/_moduleInstagram01.scss": [
+            "sha256:269157e58071eb8abdbaff2ee0948a32241946f9c3b487f5d06c90ac45b1af17"
+        ],
         "resources/scss/_moduleLiquidCaptcha.scss": [
             "sha256:89815130efcdb8b589c93f223eae2299185207d85c6b192b9aedeedf7deae897",
             "sha256:bb5d3552bf610cf542f365757c50653933dfdf36ee08cdbec685ad30e5a8f126"
@@ -1962,7 +1978,8 @@
             "sha256:edf8ee6893cb336698ec5e9e89948566acaf0546d93c59ba864339b70abe3fe8"
         ],
         "src/js/showroom/media.js": [
-            "sha256:a075f1a5f08b0ef24a3febb1f6ef59b141f7775422dc4a19f0632ea787cddc76"
+            "sha256:a075f1a5f08b0ef24a3febb1f6ef59b141f7775422dc4a19f0632ea787cddc76",
+            "sha256:d6afe78f7e4dcd62fcec36af4b123bbbbea0615131efd0cfb05697f8c1ea39b1"
         ],
         "src/js/showroom/modules-sections.js": [
             "sha256:1798101be98ee71c1832c179dddcf786d07a3b5f203140271a53b05210f195a0",
@@ -2016,6 +2033,7 @@
             "sha256:4e7b6ca8b41ef0d3ca1e351262e65c65cc3a1f3ff6bcca3571ca26da7eafe036"
         ],
         "src/scss/showroom/media.scss": [
+            "sha256:1c12d868c66a9de79da1b83de8c3c21f3af189dd7f08d86ad9aa01c07731c2c8",
             "sha256:b3b502148599e031d97a5cd876b1d88693ea6b922ac55ba80e7a960391f5739c"
         ],
         "src/scss/showroom/modules-sections.scss": [
@@ -2439,6 +2457,9 @@
             "sha256:7d2aac0ebfda56821f5d8aef457d7029c6364983448dbaf133c0f7b104256f3b",
             "sha256:c55f3e5e3b8d922a530d63bd5182ac72ae52efe623c315e8736a02853e3182ab"
         ],
+        "stubs/App/controllers/moduleInstagram01.php": [
+            "sha256:706a969644e8b15016af2fba3558a6164da3ff0c654e3612eeeab264c229753c"
+        ],
         "stubs/App/controllers/moduleList01.php": [
             "sha256:420558fbe6efca249a8911aecd580bbd30707ff41a95b03d5a2201907ec88b2c",
             "sha256:92b35512e22bb39cc05738fa729ff7195a38878a732bdb4bafc57af8643d6d09"
@@ -2469,6 +2490,7 @@
         ],
         "stubs/App/controllers/moduleVideo01.php": [
             "sha256:09c66d5fe87f7a3fc7d637e8774a06ed71677bc9b6c9595b69d98abfa8a0b071",
+            "sha256:70b865349dfec73c65d2116c140d7421f1e54779be69c241d07c8f92f4fd2c95",
             "sha256:7f7851523750926c107ad0e79bea5cbc3174cf440254700ea6fb0d82bf3be183"
         ],
         "stubs/App/controllers/navInline01.php": [
@@ -2868,6 +2890,15 @@
             "sha256:f0ab99c860e24c80dab5c8ff5c330ee6844f4d91c5af939dc7b9d6ce2a14b168",
             "sha256:fb6a2437115fb96496ebc265b390e38f625054225b6204dccfff862ce67cf511"
         ],
+        "stubs/App/templates/_moduleInstagram01.html": [
+            "sha256:5ea177b1992a255d371e0b74d1e7dba45b7e3f951ea2e3e15122cd95aa3088fb"
+        ],
+        "stubs/App/templates/_moduleInstagram01Consent.html": [
+            "sha256:ae029411dcf1538dffa31f3ed92f16bd226015928ee9577e4ea7c39209c05b16"
+        ],
+        "stubs/App/templates/_moduleInstagram01Item.html": [
+            "sha256:e8a9f091a6a1da91e37b7d6e090d713770cbf53277895b3d1f11cc8007fcc620"
+        ],
         "stubs/App/templates/_moduleList01.html": [
             "sha256:9519f349c9dec3ac726147717b30ac3027e78dcd69faeed825b1e84215dacf0d",
             "sha256:ebeef57f0d8798cfc2fc9e56eb293c778d6aefcaf2913ca80e3796f667c44b67"
@@ -3061,6 +3092,7 @@
             "sha256:f9e36a929679a224d99722aa8d73d63d2e709fc9ba34d1f00140ef4384202754"
         ],
         "stubs/App/views/showroom/_media.php": [
+            "sha256:01726baf1d7ba4ec2b0c5f56888587425593074cecbfb68c3c27b81564fbf058",
             "sha256:731f6723244c0e093322c90785dc73ac9868a13b5c8d3cd06bbe36a98d2cd5b4",
             "sha256:9a47095a98c01f08791411db04a0965d438a9e4a722639a783bbd067faeeb86f"
         ],
@@ -3076,6 +3108,7 @@
         "stubs/README.LIQUIDSTACK.md": [
             "sha256:05ecff0eb94bed86b3faa6ce46c22b531ea1082040ad3ba7cbc0f55526343554",
             "sha256:0f21f0df82cdc9c1c3a19cc996c0794f979708fc4bd82213c4d1610da474c634",
+            "sha256:097b2974694eded16ce939b686a26269631568a72028b90be1624b02ca0df6f7",
             "sha256:1644692a82e12c328170a58c6a19272ed9854dce590c7f178f2f1361c35a16fd",
             "sha256:2b7b6a0f355a768c29e0c4390199b9230646dcaa2b17cafd68f64b89b7e39f31",
             "sha256:36fd730a85544d0fe49d9cc5130e26280225b590f9f254f14caac863b9033d71",

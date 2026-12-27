@@ -78,6 +78,20 @@ final class VideoResourceContractTest extends TestCase
         $this->filesystem->remove($this->fixtureRoot);
     }
 
+    public function testExtraMarketingConsentIsOptInPerYoutubeInstance(): void
+    {
+        $options = ['type' => 'youtube', 'consent_policy' => 'social_and_marketing'];
+        $strict = $this->renderResource('moduleVideo01', 0, $options);
+        $xpath = $this->createXpath($strict);
+        self::assertCount(1, $xpath->query('//*[@data-module-video-youtube and @data-video-consent-policy="social_and_marketing"]'));
+        self::assertCount(0, $xpath->query('//iframe | //*[@data-module-video-thumbnail and @src]'));
+        self::assertStringNotContainsString('data-video-consent-policy', $this->renderResource('moduleVideo01', 0));
+        $_ENV['DEV_MODE'] = 'false';
+        $local = $this->renderResource('moduleVideo01', 1, ['type' => 'local'] + $options);
+        self::assertStringContainsString('data-module-video-local', $local);
+        self::assertStringNotContainsString('data-video-consent-policy', $local);
+    }
+
     public function testFilesAndArticleSemanticsFollowTheResourceContract(): void
     {
         foreach ([

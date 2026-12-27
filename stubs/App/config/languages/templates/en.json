@@ -1,4 +1,22 @@
 {
+    "moduleH2Type01_11_h2_text": {
+        "text": "moduleInstagram01 · Instagram gallery"
+    },
+    "moduleInstagram01_00_consent": {
+        "text": "Enable social media and marketing cookies to see these Instagram posts."
+    },
+    "moduleInstagram01_00_action": {
+        "text": "Cookie settings"
+    },
+    "moduleInstagram01_00_a_title": {
+        "text": "Instagram profile"
+    },
+    "moduleInstagram01_00_b_title": {
+        "text": "Second post"
+    },
+    "moduleInstagram01_00_c_title": {
+        "text": "Third post"
+    },
 
     "example": {
         "alt": "z",

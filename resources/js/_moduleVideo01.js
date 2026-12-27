@@ -1,3 +1,5 @@
+import { mediaAllowed } from './_mediaConsent.js';
+
 const ROOT_SELECTOR = '.moduleVideo01';
 const SLOT_SELECTOR = '[data-module-video-youtube]';
 const LOCAL_SELECTOR = '[data-module-video-local]';
@@ -33,7 +35,8 @@ function readCookie(name) {
   return decodeURIComponent(cookie.slice(prefix.length));
 }
 
-function hasSocialConsent() {
+function hasSocialConsent(slot) {
+  if (slot?.dataset.videoConsentPolicy === 'social_and_marketing') return mediaAllowed();
   return readCookie('cookie_social') === 'true';
 }
 
@@ -217,7 +220,7 @@ function syncInstance(instance) {
   const src = normalizeYoutubeUrl(slot.dataset.videoSrc || '');
   const title = String(slot.getAttribute('title') || '').trim();
   const playLabel = String(slot.dataset.videoPlayLabel || '').trim();
-  const canPreview = hasSocialConsent()
+  const canPreview = hasSocialConsent(slot)
     && src !== ''
     && title !== ''
     && playLabel !== '';
@@ -277,7 +280,7 @@ function mountYoutubeIframe(instance) {
   if (
     !slot
     || root.dataset.videoType !== 'youtube'
-    || !hasSocialConsent()
+    || !hasSocialConsent(slot)
   ) {
     syncInstance(instance);
     return;
@@ -350,6 +353,7 @@ function initInstance(root) {
     attributeFilter: [
       'data-video-type',
       'data-video-src',
+      'data-video-consent-policy',
       'data-video-play-label',
       'title',
     ],
@@ -694,6 +698,10 @@ function ensureConsentListener() {
   const options = { signal: consentController.signal };
   document.addEventListener(CONSENT_EVENT, syncAllInstances, options);
   window.addEventListener(CONSENT_EVENT, syncAllInstances, options);
+  window.addEventListener('pageshow', syncAllInstances, options);
+  window.addEventListener('focus', syncAllInstances, options);
+  document.addEventListener('visibilitychange', syncAllInstances, options);
+  window.cookieStore?.addEventListener('change', syncAllInstances, options);
   window.addEventListener(LANGUAGE_EVENT, syncLanguage, options);
   document.addEventListener('liquidstack:inlineupdated', (event) => {
     activeInstances.forEach((instance) => {

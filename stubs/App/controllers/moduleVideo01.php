@@ -5,6 +5,8 @@
  * - Mensaje de consentimiento: 12-25 palabras y una instrucción comprensible.
  * - Pista local opcional: etiqueta breve de 1-3 palabras.
  * - YouTube usa fachada ligera; el iframe solo se crea al pulsar reproducir.
+ * - consent_policy: social (predeterminada) o social_and_marketing para
+ *   exigir también marketing y una decisión guardada. No afecta al vídeo local.
  * - Sin `type`, el proveedor se edita por idioma mediante la clave settings.
  * - Con `type => youtube|local`, PHP fija el proveedor y el editor no lo cambia.
  * - `presentation => background` fija vídeo local decorativo con poster y
@@ -13,6 +15,8 @@
 function controller_moduleVideo01(int $i = 0, array $params = []): string
 {
     $pad = sprintf('%02d', $i);
+    $strictConsent = ($params['consent_policy'] ?? 'social') !== 'social';
+    unset($params['consent_policy']);
     $isBackground = ($params['presentation'] ?? '') === 'background';
     unset($params['presentation']);
     if ($isBackground) {
@@ -415,6 +419,7 @@ function controller_moduleVideo01(int $i = 0, array $params = []): string
 
     $youtubeHtml = '<div class="moduleVideo01-youtubeSlot"'
         . ' data-module-video-youtube'
+        . ($strictConsent ? ' data-video-consent-policy="social_and_marketing"' : '')
         . ' data-lang="' . $escapeAttr($youtubeKey) . '"'
         . ' data-video-src="' . $escapeAttr($youtubeUrl) . '"'
         . ' data-video-play-label="' . $escapeAttr($youtubePlayLabel) . '"'

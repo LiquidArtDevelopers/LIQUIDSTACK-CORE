@@ -1,0 +1,274 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Http\Request;
+use App\Core\Http\Response;
+use App\Core\Modules\ModuleRegistry;
+use App\Core\Modules\WebAdmin\WebAdminSocialProvider;
+use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
+use App\Core\WebAdmin\Social\SocialController;
+use App\Core\WebAdmin\Social\SocialChallenge;
+use App\Core\WebAdmin\Social\SocialStore;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/SocialAdminFixture.php';
+
+final class SocialAdminTest extends TestCase
+{
+    private string $root;
+    private SocialAdminFixture $admin;
+    private SocialStore $store;
+    private const LINK = 'https://www.instagram.com/reel/Valid_01/';
+
+    protected function setUp(): void
+    {
+        $this->root = str_replace('\\', '/', sys_get_temp_dir()) . '/webadmin-social-' . bin2hex(random_bytes(6));
+        mkdir($this->root . '/App/config/modules', 0700, true);
+        file_put_contents($this->root . '/composer.json', '{"require":{"liquidstack/webadmin":"*"}}');
+        file_put_contents($this->root . '/App/config/langs.php', "<?php return ['es','eu'];");
+        $this->config(['enabled' => true, 'instagram' => ['username' => 'public_school']]);
+        $this->admin = new SocialAdminFixture($this->root);
+        $this->store = new SocialStore($this->root);
+    }
+
+    private function config(array $values): void
+    {
+        file_put_contents($this->root . '/App/config/modules/social.php', '<?php return ' . var_export($values, true) . ';');
+    }
+
+    protected function tearDown(): void
+    {
+        $files = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->root, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($files as $item) {
+            $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+        }
+        rmdir($this->root);
+    }
+
+    private function dispatch(
+        string $method = 'GET',
+        string $suffix = '',
+        array $data = [],
+        bool $session = true,
+        string $origin = 'https://example.test'
+    ): Response {
+        $post = $method === 'POST';
+        $request = Request::fromInput(
+            ['REQUEST_METHOD' => $method, 'REQUEST_URI' => '/admin/social' . $suffix,
+                'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1'],
+            $post ? [] : $data, $post ? $data : [],
+            $session ? ['LS_WEBADMIN_SID' => $this->admin->f->sid] : [],
+            ['Host' => 'example.test', 'Origin' => $origin, 'Content-Type' => 'application/x-www-form-urlencoded']
+        );
+        return $this->admin->routes->dispatch($request);
+    }
+
+    public function testServerRenderedWithLivePermissionAndNoThirdPartyRequests(): void
+    {
+        $result = $this->dispatch();
+        self::assertSame(200, $result->status());
+        self::assertStringContainsString('no-store', $result->headers()['Cache-Control']);
+        self::assertStringContainsString('noindex', $result->headers()['X-Robots-Tag']);
+        $html = $result->body();
+        self::assertSame(1, substr_count($html, '<main '));
+        self::assertSame(1, substr_count($html, '<h1>Redes sociales</h1>'));
+        self::assertStringContainsString('/admin/social/save', $html);
+        self::assertStringContainsString('webadmin-social.css', $html);
+        self::assertStringContainsString('name="csrf"', $html);
+        self::assertStringContainsString('value="automatic" disabled', $html);
+        self::assertStringContainsString('href="/admin/social"', $html);
+        self::assertStringNotContainsString('action="/admin/social/connect"', $html);
+        self::assertStringNotContainsString('<iframe', $html);
+        self::assertStringNotContainsString('src="https:', $html);
+        self::assertSame(405, $this->dispatch('GET', '/save')->status());
+        self::assertSame(404, $this->dispatch('GET', '/unknown')->status());
+    }
+
+    public function testMissingOrInvalidConfigurationHidesFeature(): void
+    {
+        foreach ([['enabled' => false], ['enabled' => true, 'instagram' => ['username' => 'a/b']]] as $values) {
+            $this->config($values);
+            $this->admin = new SocialAdminFixture($this->root);
+            self::assertSame(404, $this->dispatch()->status());
+            self::assertNotContains('/social', array_map(static fn($item) => $item->suffix(), $this->admin->runtime->navigation()->items()));
+        }
+    }
+
+    public function testRegistrationRequiresBothWebAdminAndProjectOptIn(): void
+    {
+        foreach (['core' => false, 'webadmin' => true, 'blog' => true, 'commerce' => true] as $package => $active) {
+            file_put_contents($this->root . '/composer.json', json_encode(
+                ['require' => ['liquidstack/' . $package => '*']], JSON_THROW_ON_ERROR
+            ));
+            $registry = ModuleRegistry::forProject($this->root, dirname(__DIR__, 3));
+            self::assertSame($active, in_array(WebAdminSocialProvider::class, array_column($registry->routeProviders(), 'class'), true));
+            self::assertSame($active, in_array(WebAdminSocialProvider::class, array_column($registry->webAdminNavigationProviders(), 'class'), true));
+            self::assertNotContains(WebAdminSocialProvider::class, array_column($registry->publicRouteProviders(), 'class'));
+        }
+    }
+
+    private function selection(): array
+    {
+        return [
+            'csrf' => $this->admin->f->csrf, 'version' => $this->store->read()['version'],
+            'mode' => 'manual', 'profile' => '1', 'post1' => self::LINK . '?igsh=removed',
+            'post2' => '', 'post3' => '',
+        ];
+    }
+
+    public function testPublishReloadRemoveAndHandleConcurrentEditors(): void
+    {
+        $draft = $this->selection();
+        $result = $this->dispatch('POST', '/save', $draft);
+        self::assertSame(303, $result->status());
+        self::assertSame('/admin/social?done=saved', $result->headers()['Location']);
+        self::assertSame([['permalink' => 'https://www.instagram.com/public_school/'], ['permalink' => self::LINK]], $this->store->items());
+        $page = $this->dispatch('GET', '', ['done' => 'saved'])->body();
+        self::assertStringContainsString('Selección publicada', $page);
+        self::assertStringContainsString('href="' . self::LINK . '"', $page);
+        self::assertStringNotContainsString('?igsh=', $page);
+        $draft['post1'] = 'https://www.instagram.com/p/Other_1/';
+        $conflict = $this->dispatch('POST', '/save', $draft);
+        self::assertSame(409, $conflict->status());
+        self::assertStringContainsString($draft['post1'], $conflict->body());
+        self::assertSame([self::LINK], $this->store->read()['posts']);
+        $empty = $this->selection();
+        unset($empty['profile']);
+        $empty['post1'] = '';
+        self::assertSame(303, $this->dispatch('POST', '/save', $empty)->status());
+        self::assertSame([], $this->store->items());
+    }
+
+    public function testValidationEscapesSubmittedDraftAndDoesNotMutate(): void
+    {
+        $draft = $this->selection();
+        $version = $draft['version'];
+        $bad = '"><script>alert(1)</script>';
+        $error = $this->dispatch('POST', '/save', ['post2' => $bad] + $draft);
+        self::assertSame(422, $error->status());
+        self::assertStringNotContainsString($bad, $error->body());
+        self::assertStringContainsString('&lt;script&gt;', $error->body());
+        foreach ([['mode' => 'automatic'], ['mode' => 'mixed'], ['post2' => self::LINK],
+            ['post2' => 'https://instagram.com/p/Photo_1/', 'post3' => 'https://instagram.com/p/Photo_2/']] as $values) {
+            self::assertSame(422, $this->dispatch('POST', '/save', $values + $draft)->status());
+        }
+        self::assertSame($version, $this->store->read()['version']);
+    }
+
+    public function testPreflightPrivateGateAndCsrfProtectEveryMutation(): void
+    {
+        $data = $this->selection();
+        self::assertSame('/admin/login', $this->dispatch('GET', '', [], false)->headers()['Location']);
+        self::assertSame(400, $this->dispatch('POST', '/save', $data, true, 'https://other.invalid')->status());
+        self::assertSame(400, $this->dispatch('POST', '/save', ['post3' => str_repeat('x', 2049)] + $data)->status());
+        self::assertSame(400, $this->dispatch('POST', '/save', ['other' => 'value'] + $data)->status());
+        $incomplete = $data;
+        unset($incomplete['post3']);
+        self::assertSame(400, $this->dispatch('POST', '/save', $incomplete)->status());
+        self::assertSame(400, $this->dispatch('POST', '/disconnect', ['csrf' => $data['csrf']])->status());
+        foreach (['save' => $data, 'connect' => [], 'sync' => [], 'disconnect' => ['confirm' => '1'],
+            'callback' => ['state' => str_repeat('a', 64), 'code' => 'value']] as $action => $fields) {
+            self::assertSame(403, $this->dispatch('POST', '/' . $action, ['csrf' => str_repeat('Z', 43)] + $fields)->status(), $action);
+        }
+        $this->admin->f->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id IN (SELECT id FROM wa_capabilities WHERE code='webadmin.users.capabilities.manage')");
+        self::assertSame(403, $this->dispatch()->status());
+        self::assertSame(403, $this->dispatch('POST', '/save', $data)->status());
+        self::assertSame($data['version'], $this->store->read()['version']);
+    }
+
+    public function testOAuthBridgeRequiresLiveSessionAndExpiringSingleUseState(): void
+    {
+        $state = bin2hex(random_bytes(32));
+        $values = ['state' => $state, 'code' => 'temporary-code'];
+        self::assertSame(400, $this->dispatch('GET', '/callback', ['code' => 'missing-state'])->status());
+        $return = $this->dispatch('GET', '/callback', $values, false);
+        self::assertSame(200, $return->status());
+        self::assertStringContainsString('action="/admin/social/confirm"', $return->body());
+        self::assertStringNotContainsString($this->admin->f->csrf, $return->body());
+        self::assertStringNotContainsString('public_school', $return->body());
+        self::assertSame(303, $this->dispatch('POST', '/confirm', $values, false)->status());
+        self::assertSame(403, $this->dispatch('POST', '/confirm', $values)->status());
+        $dir = $this->store->sessionDirectory();
+        $current = new SocialChallenge($dir, '20000000-0000-4000-8000-000000000002');
+        $other = new SocialChallenge($dir, '20000000-0000-4000-8000-000000000003');
+        $session = ['instagram_oauth' => ['digest' => hash('sha256', $state), 'issued' => time()], 'actor' => 1, 'version' => $this->store->read()['version']];
+        $other->remember($session);
+        self::assertSame(403, $this->dispatch('POST', '/confirm', $values)->status());
+        $expired = $session;
+        $expired['instagram_oauth']['issued'] -= 700;
+        $current->remember($expired);
+        self::assertSame(403, $this->dispatch('POST', '/confirm', $values)->status());
+        $current->remember($session);
+        $confirm = $this->dispatch('POST', '/confirm', $values);
+        self::assertSame(200, $confirm->status());
+        self::assertStringContainsString('Confirmar conexión', $confirm->body());
+        self::assertStringContainsString($this->admin->f->csrf, $confirm->body());
+        $cancel = $values + ['csrf' => $this->admin->f->csrf, 'cancel' => '1'];
+        self::assertSame('/admin/social?done=cancelled', $this->dispatch('POST', '/callback', $cancel)->headers()['Location']);
+        self::assertSame(403, $this->dispatch('POST', '/callback', $cancel)->status());
+    }
+
+    public function testProfessionalAccountConnectionSyncAndSafeDisconnectionWithMockApi(): void
+    {
+        $profile = ['user_id' => '5522', 'username' => 'public_school', 'account_type' => 'BUSINESS'];
+        $replies = [
+            ['access_token' => 'fake-short', 'permissions' => 'instagram_business_basic'],
+            ['access_token' => 'fake-long', 'token_type' => 'bearer', 'expires_in' => 5183944],
+            $profile, $profile,
+            ['data' => [[
+                'username' => 'public_school', 'permalink' => 'https://www.instagram.com/p/Api_001/',
+                'timestamp' => '2025-01-02T03:04:05+0000',
+            ]]],
+        ];
+        $env = [
+            'RAIZ' => 'https://example.test', 'DEV_MODE' => '0',
+            'LIQUIDSTACK_SOCIAL_ENCRYPTION_KEY' => base64_encode(random_bytes(32)),
+            'LIQUIDSTACK_INSTAGRAM_APP_ID' => '112233',
+            'LIQUIDSTACK_INSTAGRAM_APP_SECRET' => 'fake-secret',
+        ];
+        $store = new SocialStore($this->root, $env, '/admin/social/callback', static function () use (&$replies): array {
+            return array_shift($replies);
+        });
+        $controller = new SocialController(
+            $this->admin->runtime, $store, new WebAdminHttpResponseFactory($this->admin->runtime->config())
+        );
+        $post = function (string $action, array $fields = []) use ($controller): Response {
+            $request = Request::fromInput(
+                ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/admin/social/' . $action,
+                    'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1'],
+                [], $fields + ['csrf' => $this->admin->f->csrf], [],
+                ['Host' => 'example.test', 'Origin' => 'https://example.test', 'Content-Type' => 'application/x-www-form-urlencoded']
+            );
+            return $controller->handle($action, $request, $this->admin->f->sid);
+        };
+        $start = $post('connect');
+        self::assertSame(200, $start->status());
+        self::assertStringNotContainsString('fake-secret', $start->body());
+        self::assertSame(1, preg_match('/state=([a-f0-9]{64})/', $start->body(), $matches));
+        $return = ['state' => $matches[1], 'code' => 'fake-code'];
+        self::assertSame(200, $post('confirm', $return)->status());
+        self::assertSame('/admin/social?done=connected', $post('callback', $return)->headers()['Location']);
+        self::assertSame(403, $post('callback', $return)->status());
+        self::assertTrue($store->read()['connected']);
+        self::assertSame('/admin/social?done=synced', $post('sync')->headers()['Location']);
+        $repeat = $post('sync');
+        self::assertSame(429, $repeat->status());
+        self::assertStringNotContainsString('fake-long', $repeat->body());
+        self::assertStringContainsString('15 minutos', $repeat->body());
+        $draft = $this->selection();
+        $draft['mode'] = 'automatic';
+        unset($draft['profile']);
+        self::assertSame(303, $post('save', $draft)->status());
+        self::assertSame([['permalink' => 'https://www.instagram.com/p/Api_001/']], $store->items());
+        self::assertSame(303, $post('disconnect', ['confirm' => '1'])->status());
+        self::assertFalse($store->read()['connected']);
+        self::assertSame([], $store->items());
+        self::assertTrue($store->read()['draft']);
+        self::assertStringContainsString('borrador', $this->dispatch()->body());
+        self::assertSame([], $replies);
+    }
+}

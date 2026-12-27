@@ -1,0 +1,57 @@
+.socialAdmin {
+    max-width: 72rem;
+    margin-inline: auto;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    --social-muted: #495c76;
+}
+.socialAdmin-bridge {
+    max-width: 39rem;
+    margin: 10vh auto;
+    padding: 2rem;
+    color: var(--ls-webadmin-text);
+    background-color: var(--ls-webadmin-surface);
+}
+.socialAdmin [hidden], .socialAdmin p:empty { display: none; }
+.socialAdmin :is(h1,h2,p,form,ol,fieldset,legend) { margin: 0; }
+.socialAdmin h1 { font-size: clamp(1.65rem, 3vw, 2.15rem); line-height: 1.25; letter-spacing: -.03em; margin-bottom: .35rem; }
+.webadminShell .socialAdmin :is(h2,legend) { font-size: 1.15rem; font-weight: 720; line-height: 1.35; padding: 0; }
+.socialAdmin > header p, .socialAdmin-help { color: var(--social-muted); }
+.socialAdmin .socialAdmin-help { font-size: .94rem; }
+.socialAdmin a { color: var(--ls-webadmin-accent-hover); text-underline-offset: .18em; }
+.socialAdmin-columns { display: grid; align-items: start; gap: 2rem; margin-block: 1.8rem; }
+@media (min-width: 76rem) {
+    .socialAdmin-columns { grid-template-columns: minmax(0, 1fr) minmax(16rem, 32%); gap: 3.25rem; }
+}
+.socialAdmin-editor, .socialAdmin-summary, .socialAdmin details form { display: grid; gap: 1.2rem; min-width: 0; }
+.socialAdmin-summary { align-content: start; gap: .85rem; padding: 1.4rem; background: var(--ls-webadmin-surface-subtle); }
+.socialAdmin-summary h2:not(:first-child) { margin-top: 1.25rem; }
+.socialAdmin-summary ol { padding-left: 1.4rem; }
+.socialAdmin-summary li+li { margin-top: .5rem; }
+.socialAdmin-summary summary { cursor: pointer; min-height: 2.75rem; padding-block: .6rem; color: var(--ls-webadmin-accent-hover); }
+.socialAdmin :is(input,summary,button,a):focus-visible { outline: 3px solid var(--ls-webadmin-focus); outline-offset: 3px; }
+.socialAdmin fieldset { min-width: 0; border: 0; padding: .8rem 0 0; display: grid; gap: .8rem; }
+.webadminShell .socialAdmin .socialAdmin-choice { display: flex; align-items: flex-start; gap: .75rem; margin: 0; font-size: .96rem; font-weight: 400; }
+.socialAdmin-choice strong { display: block; font-size: 1rem; font-weight: 700; }
+.socialAdmin .socialAdmin-choice:has(:disabled) { color: var(--social-muted); }
+.socialAdmin .socialAdmin-choice :is([type="checkbox"],[type="radio"]) {
+    width: 1.18rem; height: 1.18rem; min-height: 1.18rem; margin: .17rem 0 0; flex: 0 0 auto; accent-color: var(--ls-webadmin-accent);
+}
+.socialAdmin-row { display: grid; gap: .35rem; min-width: 0; }
+.socialAdmin-row label { font-weight: 650; }
+.socialAdmin-row > div { display: flex; gap: .5rem; min-width: 0; align-items: center; }
+.socialAdmin-row input { flex: 1 1 auto; min-width: 0; font: inherit; border: 1px solid #8797ae; border-radius: .5rem; padding: .65rem .75rem; }
+.socialAdmin .socialAdmin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.socialAdmin > .socialAdmin-actions { margin-top: 1.4rem; }
+.socialAdmin button { font: inherit; font-weight: 650; cursor: pointer; color: var(--ls-webadmin-accent-hover); background: var(--ls-webadmin-accent-soft); border: 0; border-radius: .5rem; padding: .6rem .85rem; min-height: 2.75rem; }
+.socialAdmin button.socialAdmin-primary { background: var(--ls-webadmin-accent); color: white; }
+.socialAdmin button:enabled:hover { background: var(--ls-webadmin-accent-hover); color: white; }
+.socialAdmin button:disabled { opacity: .55; cursor: default; }
+.socialAdmin button.socialAdmin-up { white-space: nowrap; }
+.socialAdmin .socialAdmin-note { margin-top: 1.2rem; padding: .9rem 1rem; color: var(--ls-webadmin-success); background: #e7f6ec; }
+.socialAdmin .socialAdmin-note[role="alert"] { color: var(--ls-webadmin-danger); background: #fff0ef; }
+@media (max-width: 35rem) {
+    .socialAdmin-row > div { flex-wrap: wrap; }
+    .socialAdmin-row input { flex-basis: 100%; }
+    .socialAdmin .socialAdmin-summary { padding: .9rem; }
+}

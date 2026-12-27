@@ -293,7 +293,12 @@ necesita comandos manuales, debe declararlos expresamente en el
 ## WebAdmin, Blog y Commerce como módulos internos
 
 En centros educativos se puede activar [Documentos escolares](docs/webadmin-school-documents.md)
-para publicar el calendario y los horarios en PDF por curso, desde WebAdmin.
+para gestionar el calendario p?blico y los horarios privados en PDF por curso desde WebAdmin.
+
+La [integración de Instagram](docs/webadmin-social.md) es opcional dentro de
+WebAdmin. El [recurso de galería](docs/module-instagram01.md) funciona también
+con enlaces de la vista, incluso sin WebAdmin. La [matriz de pruebas](docs/webadmin-social-qa.md)
+cubre el acceso privado, la edición y la conexión simulada.
 
 CORE es el único paquete físico. `liquidstack/webadmin`, `liquidstack/blog` y
 `liquidstack/commerce` son selectores lógicos declarados por el proyecto
