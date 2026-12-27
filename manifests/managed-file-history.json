@@ -3,9 +3,11 @@
     "algorithm": "sha256-eol-lf-v1",
     "files": {
         "modules/accounts/published/admin/accounts-admin.css": [
-            "sha256:e4ef6819e16be369bb5a84d55f14893328e85d90b7e4e3c13b722af679ff7651"
+            "sha256:e4ef6819e16be369bb5a84d55f14893328e85d90b7e4e3c13b722af679ff7651",
+            "sha256:f10adbf7bd16ba745a419c0a9bbedda84f75f81c0bdfe54d3856a16d92537d66"
         ],
         "modules/accounts/published/admin/accounts-admin.js": [
+            "sha256:58f673561ecb4d5422de5bab6c2b440e884674218a00258f7c121ce07f5f43a9",
             "sha256:5e5b0cccbf4540157c79be2d941a3edbad477857d64dda8ba58e1dbc7bebe623",
             "sha256:fba14615b79ba12491331a3b28463160fe37a28a456383ab8fdd496e57a9ec31"
         ],
@@ -3108,14 +3110,14 @@
         "stubs/README.LIQUIDSTACK.md": [
             "sha256:05ecff0eb94bed86b3faa6ce46c22b531ea1082040ad3ba7cbc0f55526343554",
             "sha256:0f21f0df82cdc9c1c3a19cc996c0794f979708fc4bd82213c4d1610da474c634",
-            "sha256:097b2974694eded16ce939b686a26269631568a72028b90be1624b02ca0df6f7",
             "sha256:1644692a82e12c328170a58c6a19272ed9854dce590c7f178f2f1361c35a16fd",
             "sha256:2b7b6a0f355a768c29e0c4390199b9230646dcaa2b17cafd68f64b89b7e39f31",
             "sha256:36fd730a85544d0fe49d9cc5130e26280225b590f9f254f14caac863b9033d71",
             "sha256:9dd4ee06642f52e67d7f80c425fcec450f190458dc4093822a93d77f6188d7d8",
             "sha256:c8968b5e4689886f344f46fadca2b93076df78c644d3dcbfb5ccabec2fe91428",
             "sha256:dd55ef68664d342b29366c78a9bd78076652d96e2295f17e35a753a565e99190",
-            "sha256:e41077713a21057d5b548d403a071aef57d5f773a2124bd228e9da3930fe61b1"
+            "sha256:e41077713a21057d5b548d403a071aef57d5f773a2124bd228e9da3930fe61b1",
+            "sha256:f8b68ad4acb46a7efde4754b435880bf4b81f5b559fb721e8021ea668b647562"
         ],
         "stubs/public/index.php": [
             "sha256:908fe3651ac273a7a80c68f2f01066304541b78df05b0365464f7b34fbd048aa",
