@@ -5,17 +5,21 @@ use App\Core\WebAdmin\Http\WebAdminShellRenderer;
 final class AccountsAdminHtmlRenderer
 {
     public function __construct(private readonly WebAdminShellRenderer $shell = new WebAdminShellRenderer()) {}
-    public function index(AccountsAdminRuntime $runtime, AccountsAdminActor $actor, array $items, int $total, int $page, int $perPage, string $search, string $status): string
+    public function index(AccountsAdminRuntime $runtime, AccountsAdminActor $actor, array $items, int $total, int $page, int $perPage, string $search, string $status, array $input = [], string $message = ''): string
     {
         $base = $runtime->basePath();
         $html = $this->heading($base, 'Usuarios web') . '<p>Gestiona el acceso a las zonas privadas de la web. Estas cuentas son independientes de los usuarios que administran LiquidStack.</p>'
+            . $this->feedback($message, false) . $this->invitation($runtime, $actor, $input)
             . '<form class="accountsAdmin-search" action="' . $this->e($base) . '" method="get"><label>Buscar por nombre o correo<input type="search" name="q" maxlength="200" value="' . $this->e($search) . '"></label><label>Estado<select name="status">';
         foreach (['' => 'Todos', 'active' => 'Activo', 'pending' => 'Pendiente de activación', 'suspended' => 'Suspendido'] as $value => $label) $html .= '<option value="' . $value . '"' . ($value === $status ? ' selected' : '') . '>' . $label . '</option>';
         $html .= '</select></label><button class="webadminAction" type="submit">Buscar</button><a href="' . $this->e($base) . '">Limpiar filtros</a></form><p role="status">' . $total . ($total === 1 ? ' cuenta encontrada.' : ' cuentas encontradas.') . '</p>';
         if ($items === []) $html .= '<p>No hay cuentas para estos filtros.</p>';
         else {
             $html .= '<div class="accountsAdmin-tableScroll" role="region" aria-label="Cuentas web" tabindex="0"><table><thead><tr><th scope="col">Cuenta</th><th scope="col">Estado</th><th scope="col">Roles</th><th scope="col">Gestión</th></tr></thead><tbody>';
-            foreach ($items as $item) $html .= '<tr><td><strong>' . $this->e($item['display_name']) . '</strong><br>' . $this->e($item['email']) . '</td><td>' . $this->status($item['status']) . '</td><td>' . $this->e(implode(', ', $item['roles'])) . ($item['roles'] === [] ? 'Sin roles' : '') . '</td><td><a href="' . $this->e($base . '/user?' . http_build_query(['id' => $item['id']])) . '">Gestionar<span class="webadminShell-visuallyHidden"> ' . $this->e($item['email']) . '</span></a></td></tr>';
+            foreach ($items as $item) {
+                $name = $item['display_name'] === '' ? '' : '<strong>' . $this->e($item['display_name']) . '</strong><br>';
+                $html .= '<tr><td>' . $name . $this->e($item['email']) . '</td><td>' . $this->status($item['status']) . '</td><td>' . $this->e(implode(', ', $item['roles'])) . ($item['roles'] === [] ? 'Sin roles' : '') . '</td><td><a href="' . $this->e($base . '/user?' . http_build_query(['id' => $item['id']])) . '">Gestionar<span class="webadminShell-visuallyHidden"> ' . $this->e($item['email']) . '</span></a></td></tr>';
+            }
             $html .= '</tbody></table></div>';
         }
         $html .= '<nav class="accountsAdmin-pagination" aria-label="Páginas de usuarios">';
@@ -30,7 +34,9 @@ final class AccountsAdminHtmlRenderer
         $version = (string)($input['version'] ?? $state['version']);
         $selected = $input['roles'] ?? $state['roles'];
         $direct = $input['permissions'] ?? $state['direct_permissions'];
-        $html = $this->heading($base, 'Gestionar cuenta web') . '<dl class="accountsAdmin-account"><dt>Nombre</dt><dd>' . $this->e($account['display_name']) . '</dd><dt>Correo</dt><dd>' . $this->e($account['email']) . '</dd><dt>Estado</dt><dd>' . $this->status($account['status']) . '</dd></dl>' . $this->feedback($message, $success, $conflict ? $base . '/user?' . http_build_query(['id' => $id]) : null);
+        $name = $account['display_name'] === '' ? '' : '<dt>Nombre</dt><dd>' . $this->e($account['display_name']) . '</dd>';
+        $html = $this->heading($base, 'Gestionar cuenta web') . '<dl class="accountsAdmin-account">' . $name . '<dt>Correo</dt><dd>' . $this->e($account['email']) . '</dd><dt>Estado</dt><dd>' . $this->status($account['status']) . '</dd></dl>' . $this->feedback($message, $success, $conflict ? $base . '/user?' . http_build_query(['id' => $id]) : null);
+        if ($account['status'] === 'pending') $html .= $this->invitation($runtime, $actor, ['email' => $account['email']], true);
         $html .= '<form class="accountsAdmin-form" data-accounts-admin-form action="' . $this->e($base . '/users/roles') . '" method="post">' . $this->identity($actor, $id, $version) . '<fieldset><legend>Roles de la cuenta</legend><p>Los roles reúnen accesos que se pueden reutilizar en diferentes cuentas.</p>';
         if ($roles === []) $html .= '<p>No hay roles disponibles. <a href="' . $this->e($base . '/roles') . '">Crear un rol</a>.</p>';
         foreach ($roles as $role) $html .= '<label class="accountsAdmin-check"><input type="checkbox" name="roles[]" value="' . $this->e($role['code']) . '"' . (in_array($role['code'], $selected, true) ? ' checked' : '') . '><span><strong>' . $this->e($role['label']) . '</strong><small>' . $this->e($role['code']) . '</small></span></label>';
@@ -39,6 +45,9 @@ final class AccountsAdminHtmlRenderer
         $html .= '<form class="accountsAdmin-form" data-accounts-admin-form action="' . $this->e($base . '/users/permissions') . '" method="post">' . $this->identity($actor, $id, $version) . '<fieldset><legend>Accesos individuales</legend><p>Se añaden a los roles. Usa esta opción para excepciones de una cuenta concreta.</p>' . $this->permissionChecklist($runtime->catalog, $direct) . '</fieldset><button class="webadminAction" type="submit">Guardar accesos individuales</button>' . $this->formFeedback() . '</form>';
         if ($canSuspend) {
             $suspended = $account['status'] === 'suspended';
+            if ($account['status'] === 'pending' && $runtime->invitationLocales() !== []) {
+                $html .= '<p>Al suspender esta cuenta también se anulará la invitación pendiente.</p>';
+            }
             $html .= '<section><h2>' . ($suspended ? 'Reactivar cuenta' : 'Suspender cuenta') . '</h2><p>' . ($suspended ? 'La cuenta recuperará su estado de acceso. Si no tiene credencial local, seguirá pendiente de activación.' : 'La suspensión impide el acceso y cierra las sesiones de esta cuenta. Sus roles se conservan.') . '</p><form class="accountsAdmin-form" data-accounts-admin-form action="' . $this->e($base . ($suspended ? '/users/resume' : '/users/suspend')) . '" method="post">' . $this->identity($actor, $id, $version) . '<button class="webadminAction" type="submit">' . ($suspended ? 'Reactivar cuenta' : 'Suspender cuenta') . '</button>' . $this->formFeedback() . '</form></section>';
         }
         return $this->document($runtime, $actor, 'Gestionar cuenta web', $html);
@@ -67,6 +76,27 @@ final class AccountsAdminHtmlRenderer
     {
         return $this->document($runtime, $actor, 'Gestión de cuentas', $this->heading($runtime->basePath(), 'Gestión de cuentas') . '<p role="alert">' . $this->e($message) . '</p><p><a href="' . $this->e($runtime->basePath()) . '">Volver a las cuentas web</a></p>');
     }
+    private function invitation(AccountsAdminRuntime $runtime, AccountsAdminActor $actor, array $input, bool $resend = false): string
+    {
+        $locales = $runtime->invitationLocales();
+        if (!$locales) return '';
+        $options = '';
+        foreach ($locales as $locale) {
+            $label = match ($locale) { 'eu' => 'Euskara', 'es' => 'Castellano', default => strtoupper($locale) };
+            $options .= '<option value="' . $this->e($locale) . '"' . (($input['locale'] ?? null) === $locale ? ' selected' : '') . '>' . $this->e($label) . '</option>';
+        }
+        $grants = array_map(fn(string $code): string => $runtime->catalog->entries()[$code]['label'], $runtime->catalog->invitationPermissions());
+        $detail = $resend ? 'El enlace anterior dejará de funcionar. Los permisos se conservarán.'
+            : 'La persona recibirá un enlace para elegir su contraseña.</p><p><strong>Acceso inicial</strong> · ' . $this->e(implode(', ', $grants));
+        return '<section><h2>' . ($resend ? 'Invitación pendiente' : 'Invitar a la zona privada') . '</h2><p>' . $detail . '</p>'
+            . '<form class="accountsAdmin-search" data-accounts-admin-form method="post" action="' . $this->e($runtime->basePath() . '/users/invite') . '">'
+            . $this->hidden('csrf', $actor->csrfToken())
+            . '<label>Correo electrónico<input type="email" name="email" required maxlength="254" autocomplete="off" value="' . $this->e($input['email'] ?? '') . '"' . ($resend ? ' readonly' : '') . '></label>'
+            . '<label>Idioma del correo<select name="locale" required>' . $options . '</select></label>'
+            . '<button type="submit" class="webadminAction webadminAction--primary">' . ($resend ? 'Reenviar invitación' : 'Enviar invitación') . '</button>'
+            . $this->formFeedback() . '</form></section>';
+    }
+
     private function permissionChecklist(AccountsAccessCatalog $catalog, array $selected): string
     {
         if ($catalog->entries() === []) return '<p>No hay accesos declarados para esta instalación.</p>';

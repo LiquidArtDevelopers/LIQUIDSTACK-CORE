@@ -87,6 +87,70 @@ final class AccountsServiceTest extends TestCase
         $pre=$this->pre();$session=$this->service->login($pre->token(),$pre->csrfToken(),'member@example.invalid','ValidPassword!42','peer');
         self::assertFalse($session->principal()->hasPermission('portal'));
     }
+    public function testManualInvitationUsesTheExistingActivationFlowWithoutAdmittingStrangers(): void
+    {
+        $email = 'family@example.invalid';
+        $pre = $this->pre();
+        $this->service->requestPasswordReset($pre->token(), $pre->csrfToken(), $email, 'peer', 'eu');
+        self::assertNull($this->repo->credentialByEmail($email));
+        self::assertSame([], $this->mail->messages);
+        $guard = fn() => $this->pdo->inTransaction();
+        $id = $this->service->invite(' Family@Example.invalid ', 'eu', ['portal'], $guard);
+        $first = $this->mail->messages[0];
+        self::assertSame('eu', $first->locale());
+        self::assertTrue($first->isInvitation());
+        self::assertSame($email, $first->email());
+        self::assertSame('pending', $this->repo->account($id)['status']);
+        self::assertNull($this->repo->credentialByEmail($email)['password_hash']);
+        self::assertTrue($this->service->resetTokenIsValid($first->token()));
+        self::assertStringNotContainsString($first->token(), $this->snapshot());
+        self::assertSame($id, $this->service->invite($email, 'es', ['portal', 'extra.read'], $guard));
+        $second = $this->mail->messages[1];
+        self::assertSame('es', $second->locale());
+        self::assertFalse($this->service->resetTokenIsValid($first->token()));
+        self::assertSame(['portal'], $this->repo->permissions($id));
+        $this->reset($second->token());
+        self::assertFalse($this->service->resetTokenIsValid($second->token()));
+        self::assertSame('active', $this->repo->account($id)['status']);
+        $pre = $this->pre();
+        $session = $this->service->login($pre->token(), $pre->csrfToken(), $email, 'ChangedPassword!42', 'peer');
+        self::assertTrue($session->principal()->hasPermission('portal'));
+        try {
+            $this->service->invite($email, 'eu', ['portal'], $guard);
+            self::fail('An active account must not receive an invitation.');
+        } catch (\App\Core\Accounts\Domain\AdmissionConflict) {}
+        self::assertCount(2, $this->mail->messages);
+        $recovery = $this->recover($email);
+        self::assertFalse($this->mail->messages[2]->isInvitation());
+        self::assertSame(1, $this->admission->calls);
+        $roles = new \App\Core\Accounts\AccountsRoleService(new \App\Core\Accounts\Persistence\AccountsRoleRepository($this->pdo), ['portal']);
+        $roles->suspendAccount($id, $roles->accountRoles($id)->authVersion(), $guard);
+        self::assertFalse($this->service->resetTokenIsValid($recovery));
+        self::assertNull($this->service->sessionReadonly($session->token()));
+    }
+
+    public function testUndeliveredInvitationsAreRevokedAndResendsAreLimited(): void
+    {
+        $email = 'pending@example.invalid';
+        $guard = fn() => $this->pdo->inTransaction();
+        $this->mail->fail = true;
+        try {
+            $this->service->invite($email, 'eu', ['portal'], $guard);
+            self::fail('Transport error was not reported.');
+        } catch (MailDeliveryFailed) {}
+        self::assertSame('pending', $this->repo->credentialByEmail($email)['status']);
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ls_accounts_action_tokens WHERE consumed_at IS NULL')->fetchColumn());
+        $this->mail->fail = false;
+        for ($i = 0; $i < 4; $i++) $this->service->invite($email, 'es', ['portal'], $guard);
+        try {
+            $this->service->invite($email, 'es', ['portal'], $guard);
+            self::fail('Rate limit was ignored.');
+        } catch (RateLimitExceeded) {}
+        self::assertCount(4, $this->mail->messages);
+        self::assertTrue($this->service->resetTokenIsValid($this->mail->messages[3]->token()));
+        $this->clock->timestamp += 120;
+        self::assertFalse($this->service->resetTokenIsValid($this->mail->messages[3]->token()));
+    }
     public function testPostRejectsExpiredTokenWithoutChangingPasswordOrConsumingIt():void
     {
         $this->provision();$token=$this->recover();$before=$this->repo->credentialByEmail('member@example.invalid')['password_hash'];

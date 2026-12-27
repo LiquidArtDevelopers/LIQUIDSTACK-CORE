@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Añadido
+
+- Accounts permite invitar manualmente a un usuario web y reenviarle el
+  enlace mientras su cuenta siga pendiente. La función es opcional, usa
+  el restablecimiento de contraseña y conserva el esquema existente.
+  Consulta la [configuración de invitaciones](docs/accounts-roles-profiles.md#invitaciones-manuales).
+
 ## [1.43.0] - 2026-12-27
 
 ### Añadido

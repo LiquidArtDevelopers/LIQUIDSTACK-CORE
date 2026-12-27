@@ -37,6 +37,13 @@ final class AccountsService
     private function date(int $time):DateTimeImmutable{return (new DateTimeImmutable('@'.$time))->setTimezone(new \DateTimeZone('UTC'));}
     private function digest(string $type,#[\SensitiveParameter]string $value):string{return $this->policy->digest($type,$value);}
     private function token():string{return rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'=');}
+    private function newAccountId(): string
+    {
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 15) | 64);
+        $bytes[8] = chr((ord($bytes[8]) & 63) | 128);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
+    }
     private function tokenShape(?string $token):bool{return is_string($token)&&preg_match('/\A[A-Za-z0-9_-]{43}\z/',$token)===1;}
     private function csrf(#[\SensitiveParameter]string $token):string{return $this->digest('csrf',$token);}
     public static function canonicalEmail(string $email):?string
@@ -138,15 +145,37 @@ final class AccountsService
         if($account===null){
             $grant=$this->admission->admit($canonical);
             if($grant===null){return;}
-            $bytes=random_bytes(16);$bytes[6]=chr((ord($bytes[6])&15)|64);$bytes[8]=chr((ord($bytes[8])&63)|128);
-            $hex=bin2hex($bytes);$id=substr($hex,0,8).'-'.substr($hex,8,4).'-'.substr($hex,12,4).'-'.substr($hex,16,4).'-'.substr($hex,20);
-            $account=$this->repository->provision($id,$canonical,$grant->displayName(),null,$grant->permissions(),$this->now(),$grant);
+            $account=$this->repository->provision($this->newAccountId(),$canonical,$grant->displayName(),null,$grant->permissions(),$this->now(),$grant);
         }
         if($account['status']==='suspended'){return;}
         if(preg_match('/\A[a-z]{2}(?:-[a-zA-Z]{2})?\z/',$locale)!==1){$locale='es';}
         $token=$this->token();$now=$this->now();$expires=$now+$this->policy->actionTtlSeconds;$hash=$this->digest('action',$token);
         if(!$this->repository->issueReset($account['id'],$hash,$now,$expires)){return;}
-        try{$this->mail->deliver(new ResetMessage($canonical,$account['display_name'],$token,$this->date($expires),$locale));}
+        $this->deliverAction($account, $token, $hash, $expires, $locale, false);
+    }
+
+    /** Trusted operator port. The project's access catalogue supplies the initial permissions. */
+    public function invite(string $email, string $locale, array $permissions, callable $guard): string
+    {
+        $canonical = self::canonicalEmail($email);
+        if ($canonical === null || $permissions === [] || !array_is_list($permissions)
+            || preg_match('/\A[a-z]{2}(?:-[a-z]{2})?\z/', $locale) !== 1) {
+            throw new \InvalidArgumentException('accounts.invalid_invitation');
+        }
+        $token = $this->token();
+        $hash = $this->digest('action', $token);
+        $now = $this->now();
+        $expires = $now + $this->policy->actionTtlSeconds;
+        $account = $this->repository->issueInvitation($this->newAccountId(), $canonical, $permissions,
+            $this->digest('rate:invite-email', $canonical), $hash, $now, $expires, $guard);
+        $this->deliverAction($account, $token, $hash, $expires, $locale, true);
+        return $account['id'];
+    }
+
+    /** Delivery always happens after commit. A failed send revokes only its own capability. */
+    private function deliverAction(array $account, #[\SensitiveParameter] string $token, string $hash, int $expires, string $locale, bool $invitation): void
+    {
+        try{$this->mail->deliver(new ResetMessage($account['email_canonical'],$account['display_name'],$token,$this->date($expires),$locale,$invitation));}
         catch(Throwable){$this->repository->revokeAction($hash,$this->now());throw new MailDeliveryFailed();}
     }
     public function resetTokenIsValid(#[\SensitiveParameter]string $token):bool

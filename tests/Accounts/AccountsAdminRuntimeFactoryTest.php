@@ -70,6 +70,43 @@ final class AccountsAdminRuntimeFactoryTest extends TestCase
         catch (\RuntimeException $error) { self::assertSame('accounts.admin.runtime_unavailable', $error->getMessage()); }
         self::assertSame(1, $this->reads('accounts')); self::assertSame(1, $this->reads('roles'));
     }
+    public function testOptInResolvesTheProjectMailerLazilyOnTheOperatorConnection(): void
+    {
+        mkdir($this->root . '/App/config/modules');
+        mkdir($this->root . '/App/app');
+        $paths = [];
+        foreach (['eu', 'es'] as $locale) {
+            foreach (\App\Core\Accounts\Configuration\AccountsConfig::PUBLIC_PATH_NAMES as $name) {
+                $paths[$locale][$name] = "/$locale/area/$name/";
+            }
+        }
+        file_put_contents($this->root . '/App/config/modules/accounts.php', '<?php return ' . var_export(['public_paths' => $paths], true) . ';');
+        file_put_contents($this->root . '/App/config/accounts-access.php', "<?php return ['permissions' => ['portal' => ['label' => 'Portal']], 'invitations' => ['permissions' => ['portal']]];");
+        $environment = $this->context->environment();
+        $environment['LIQUIDSTACK_ACCOUNTS_SECURITY_KEY'] = rtrim(strtr(base64_encode(str_repeat('A', 32)), '+/', '-_'), '=');
+        $runtime = $this->factory()->create(new ModuleRuntimeContext($this->root, $environment), WebAdminConfig::defaults());
+        self::assertSame(['eu', 'es'], $runtime->invitationLocales());
+        // Listing accounts doesn't load the provider. Install it only now.
+        file_put_contents($this->root . '/App/app/accounts-providers.php', <<<'PHP'
+<?php
+use App\Core\Accounts\Http\{AccountsProviderContext,AccountsProviderFactory,AccountsProviderSet};
+use App\Core\Accounts\Domain\{Admission,AdmissionProvider,MailDelivery,ResetMessage};
+return new class implements AccountsProviderFactory, AdmissionProvider, MailDelivery {
+    public function create(AccountsProviderContext $context): AccountsProviderSet { return new AccountsProviderSet($this, $this); }
+    public function admit(string $canonicalEmail): ?Admission { throw new LogicException(); }
+    public function deliver(ResetMessage $message): void
+    {
+        if (!$message->isInvitation() || $message->locale() !== 'eu') throw new LogicException();
+    }
+};
+PHP);
+        $service = ($runtime->invitationService)();
+        $id = $service->invite('family@example.invalid', 'eu', $runtime->catalog->invitationPermissions(), fn() => $this->pdo->inTransaction());
+        self::assertSame('pending', $runtime->roles->account($id)['status']);
+        self::assertSame(['portal'], $runtime->roles->accountRoles($id)->effectivePermissions());
+        self::assertSame(1, $this->reads('accounts'));
+        self::assertFalse($this->pdo->inTransaction());
+    }
     public function testPartialRolesExtensionFailsClosedWithoutRepeatingTheBaseGate(): void
     {
         $this->pdo->exec('DROP TABLE ls_accounts_role_permissions'); $this->pdo->metadata = [];
