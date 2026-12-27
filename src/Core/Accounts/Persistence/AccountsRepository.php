@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace App\Core\Accounts\Persistence;
 
 use App\Core\Accounts\Domain\Admission;
+use App\Core\Accounts\Domain\AcceptanceRequired;
 use App\Core\Accounts\Domain\AdmissionConflict;
 use App\Core\Accounts\Domain\AccountsStorageException;
 use App\Core\Accounts\Domain\InvalidActionToken;
@@ -21,16 +22,24 @@ use Throwable;
 final class AccountsRepository
 {
     private AccountsTableNames $tables;
+    private AccountsActivation $activation;
     private bool $rolesReady = false;
     public function __construct(private readonly PDO $pdo, string $prefix = 'ls_accounts_')
     {
         $this->tables = new AccountsTableNames($pdo, $prefix);
+        $this->activation = new AccountsActivation($pdo, $this->tables);
         if ($pdo->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION
             || ($this->tables->driver() === 'mysql' && $pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES))
             || ($this->tables->driver() === 'sqlite' && (int)$pdo->query('PRAGMA foreign_keys')->fetchColumn() !== 1)) {
             throw new AccountsStorageException();
         }
     }
+    /** Opt-in startup gate, reused only by this repository for this request. */
+    public function requireActivationSchema(): void
+    {
+        $this->activation->requireSchema();
+    }
+
     /** Require 0002 at startup and reuse only its schema verdict in this request. */
     public static function withRoles(PDO $pdo, string $prefix = 'ls_accounts_'): self
     {
@@ -176,11 +185,11 @@ final class AccountsRepository
      * explicit subject link, checked again under the account lock. A linked
      * pending identity may activate after that proof; no permission is added.
      */
-    public function establishAuthenticatedSession(string $accountId,int $expectedAuthVersion,string $preauthHash,array $session,int $now,?string $expectedHash=null,?string $rehash=null,?array $externalBinding=null):void
+    public function establishAuthenticatedSession(string $accountId,int $expectedAuthVersion,string $preauthHash,array $session,int $now,?string $expectedHash=null,?string $rehash=null,?array $externalBinding=null,bool $trackActivation=false):void
     {
-        $this->transaction(function()use($accountId,$expectedAuthVersion,$expectedHash,$preauthHash,$rehash,$session,$now,$externalBinding){
+        $this->transaction(function()use($accountId,$expectedAuthVersion,$expectedHash,$preauthHash,$rehash,$session,$now,$externalBinding,$trackActivation){
             $account=$this->query('SELECT * FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(),[$accountId])->fetch(PDO::FETCH_ASSOC);
-            if(!$account||$account['status']==='suspended'||(int)$account['auth_version']!==$expectedAuthVersion
+            if(!$account||$account['status']==='suspended'||($trackActivation && $account['status'] !== 'active')||(int)$account['auth_version']!==$expectedAuthVersion
                 ||$session['account_id']!==$accountId||(int)$session['auth_version']!==$expectedAuthVersion){throw new InvalidCredentials();}
             if($externalBinding!==null){
                 if($expectedHash!==null||$rehash!==null||!is_string($externalBinding['provider']??null)||!is_string($externalBinding['subject']??null)){throw new InvalidCredentials();}
@@ -192,11 +201,13 @@ final class AccountsRepository
             }
             $changed=$this->query('UPDATE '.$this->t('sessions').' SET revoked_at=? WHERE token_hash=? AND account_id IS NULL AND revoked_at IS NULL AND idle_expires_at>? AND absolute_expires_at>?',[$now,$preauthHash,$now,$now])->rowCount();
             if($changed!==1){throw new InvalidCredentials();}
-            if($rehash!==null&&$this->query('UPDATE '.$this->t('credentials').' SET password_hash=?,legacy_bcrypt=0,password_set_at=? WHERE account_id=?',[$rehash,$now,$accountId])->rowCount()!==1){throw new InvalidCredentials();}
+            // An automatic cost upgrade is not a user password change.
+            if($rehash!==null&&$this->query('UPDATE '.$this->t('credentials').' SET password_hash=?,legacy_bcrypt=0 WHERE account_id=?',[$rehash,$accountId])->rowCount()!==1){throw new InvalidCredentials();}
             if($externalBinding!==null&&$account['status']==='pending'){
                 $this->query("UPDATE ".$this->t('accounts')." SET status='active',updated_at=? WHERE id=?",[$now,$accountId]);
             }
             $this->insertSession($session);
+            if ($trackActivation) $this->activation->recordLogin($accountId, $now);
         });
     }
     public function issueReset(string $accountId,string $hash,int $now,int $expires): bool
@@ -209,13 +220,15 @@ final class AccountsRepository
         });
     }
     /** Inviting an existing pending account never adds or replaces its grants. */
-    public function issueInvitation(string $newId, string $email, array $permissions, string $bucket, string $hash, int $now, int $expires, callable $guard): array
+    public function issueInvitation(string $newId, string $email, array $permissions, string $bucket, string $hash, int $now, int $expires, callable $guard, string $alias = '', bool $trackActivation = false): array
     {
         $transaction = new AccountsTransaction($this->pdo, $this->tables->prefix());
-        return $transaction->run(function () use ($newId, $email, $permissions, $bucket, $hash, $now, $expires) {
+        return $transaction->run(function () use ($newId, $email, $permissions, $bucket, $hash, $now, $expires, $alias, $trackActivation) {
+            if ($trackActivation) $this->activation->requireSchema();
             if (!$this->reserveAttemptRow($bucket, 5, 3600, $now)) throw new RateLimitExceeded();
             $account = $this->provisionRow($newId, $email, '', null, $permissions, $now, null, false);
             if ($account['status'] !== 'pending') throw new AdmissionConflict();
+            if ($account['id'] === $newId && $alias !== '') $this->activation->setAlias($newId, $alias);
             $this->replaceAction($account, $hash, $now, $expires);
             return $account;
         }, $guard);
@@ -266,15 +279,19 @@ final class AccountsRepository
         });
     }
 
-    public function completeReset(string $hash,string $passwordHash,int $now):void
+    public function completeReset(string $hash,string $passwordHash,int $now,?string $requiredVersion=null,?string $acceptedVersion=null):void
     {
-        $this->transaction(function()use($hash,$passwordHash,$now){
+        $this->transaction(function()use($hash,$passwordHash,$now,$requiredVersion,$acceptedVersion){
             // Account first, then tokens/sessions: the same lock order as login.
             $candidate=$this->query('SELECT account_id FROM '.$this->t('action_tokens').' WHERE token_hash=?',[$hash])->fetchColumn();
             if(!is_string($candidate)){throw new InvalidActionToken();}
             $account=$this->query('SELECT * FROM '.$this->t('accounts').' WHERE id=?'.$this->lock(),[$candidate])->fetch(PDO::FETCH_ASSOC);
             $token=$this->query('SELECT * FROM '.$this->t('action_tokens').' WHERE token_hash=?'.$this->lock(),[$hash])->fetch(PDO::FETCH_ASSOC);
             if(!$account||!$token||$account['status']==='suspended'||$token['consumed_at']!==null||(int)$token['expires_at']<=$now||(int)$token['auth_version']!==(int)$account['auth_version']){throw new InvalidActionToken();}
+            if ($account['status'] === 'pending' && $requiredVersion !== null) {
+                if ($acceptedVersion !== $requiredVersion) throw new AcceptanceRequired();
+                $this->activation->recordAcceptance($candidate, $now, $requiredVersion);
+            }
             if($this->query('UPDATE '.$this->t('action_tokens').' SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL AND expires_at>?',[$now,$hash,$now])->rowCount()!==1){throw new InvalidActionToken();}
             $this->replacePassword($candidate, $passwordHash, $now);
         });

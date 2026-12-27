@@ -11,11 +11,14 @@ final class AccountsPolicy
         public readonly int $idleTtlSeconds = 2592000,
         public readonly int $absoluteTtlSeconds = 2592000,
         public readonly int $preauthTtlSeconds = 1800,
-        public readonly int $actionTtlSeconds = 172800
+        public readonly int $actionTtlSeconds = 172800,
+        public readonly ?string $acceptanceVersion = null,
+        public readonly bool $invitationOnly = false
     ) {
         if (strlen($securityKey) !== 32 || $idleTtlSeconds < 60 || $absoluteTtlSeconds < $idleTtlSeconds
             || $absoluteTtlSeconds > 2592000 || $preauthTtlSeconds < 60 || $preauthTtlSeconds > 3600
-            || $actionTtlSeconds < 60 || $actionTtlSeconds > 172800) {
+            || $actionTtlSeconds < 60 || $actionTtlSeconds > 172800
+            || ($acceptanceVersion !== null && preg_match('/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/', $acceptanceVersion) !== 1)) {
             throw new InvalidArgumentException('Invalid Accounts security policy.');
         }
         $this->key=OpaqueSecret::fromString($securityKey);

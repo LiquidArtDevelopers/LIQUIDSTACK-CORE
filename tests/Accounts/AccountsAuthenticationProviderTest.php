@@ -53,6 +53,18 @@ final class AccountsAuthenticationProviderTest extends TestCase
         return $this->service->authenticate($pre->token(),$pre->csrfToken(),new FixtureAuthenticationProof(),'peer');
     }
     private function authenticatedCount():int{return (int)$this->pdo->query('SELECT COUNT(*) FROM ls_accounts_sessions WHERE account_id IS NOT NULL')->fetchColumn();}
+    public function testExternalProofCannotSkipInformedActivation(): void
+    {
+        $this->linked();
+        $policy = new AccountsPolicy(str_repeat('k', 32), acceptanceVersion: '2027.1');
+        $this->service = new AccountsService($this->repo, $this->credentials, $this->admission, $this->mail, $policy, $this->clock, $this->provider);
+        try {
+            $this->authenticate();
+            self::fail('The provider must not bypass acceptance.');
+        } catch (InvalidCredentials) {}
+        self::assertSame('pending', $this->repo->account(self::ID)['status']);
+        self::assertSame(0, $this->authenticatedCount());
+    }
     public function testLinkedExternalProofActivatesPendingAccountWithoutLocalHashOrPortalGrant():void
     {
         $this->linked();self::assertSame('pending',$this->repo->account(self::ID)['status']);

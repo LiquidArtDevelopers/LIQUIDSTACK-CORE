@@ -12,11 +12,13 @@ final class AccountsSchemaInspector
     private const COLUMNS=['accounts'=>['id'=>['text',false],'email_canonical'=>['text',false],'display_name'=>['text',false],'status'=>['text',false],'auth_version'=>['integer',false],'created_at'=>['integer',false],'updated_at'=>['integer',false]],'credentials'=>['account_id'=>['text',false],'password_hash'=>['text',true],'legacy_bcrypt'=>['integer',false],'password_set_at'=>['integer',true]],'external_links'=>['account_id'=>['text',false],'provider'=>['text',false],'external_id'=>['text',false],'source_fingerprint'=>['text',true],'admitted_at'=>['integer',false]],'permissions'=>['account_id'=>['text',false],'permission'=>['text',false]],'action_tokens'=>['token_hash'=>['text',false],'account_id'=>['text',false],'auth_version'=>['integer',false],'created_at'=>['integer',false],'expires_at'=>['integer',false],'consumed_at'=>['integer',true]],'sessions'=>['token_hash'=>['text',false],'account_id'=>['text',true],'csrf_hash'=>['text',false],'auth_version'=>['integer',true],'created_at'=>['integer',false],'last_seen_at'=>['integer',false],'idle_expires_at'=>['integer',false],'absolute_expires_at'=>['integer',false],'revoked_at'=>['integer',true]],'rate_limits'=>['bucket_hash'=>['text',false],'window_start'=>['integer',false],'attempts'=>['integer',false]]];
     private const MYSQL_COLUMNS=['accounts'=>['id'=>'char(36)','email_canonical'=>'varchar(254)','display_name'=>'varchar(240)','status'=>'varchar(16)','auth_version'=>'bigint unsigned','created_at'=>'bigint unsigned','updated_at'=>'bigint unsigned',],'credentials'=>['account_id'=>'char(36)','password_hash'=>'varchar(255)','legacy_bcrypt'=>'tinyint unsigned','password_set_at'=>'bigint unsigned',],'external_links'=>['account_id'=>'char(36)','provider'=>'varchar(64)','external_id'=>'varchar(190)','source_fingerprint'=>'char(64)','admitted_at'=>'bigint unsigned',],'permissions'=>['account_id'=>'char(36)','permission'=>'varchar(64)',],'action_tokens'=>['token_hash'=>'char(64)','account_id'=>'char(36)','auth_version'=>'bigint unsigned','created_at'=>'bigint unsigned','expires_at'=>'bigint unsigned','consumed_at'=>'bigint unsigned',],'sessions'=>['token_hash'=>'char(64)','account_id'=>'char(36)','csrf_hash'=>'char(64)','auth_version'=>'bigint unsigned','created_at'=>'bigint unsigned','last_seen_at'=>'bigint unsigned','idle_expires_at'=>'bigint unsigned','absolute_expires_at'=>'bigint unsigned','revoked_at'=>'bigint unsigned',],'rate_limits'=>['bucket_hash'=>'char(64)','window_start'=>'bigint unsigned','attempts'=>'int unsigned',],];
     private const PRIMARY=[
+        'activation'=>['account_id'],
         'accounts'=>['id'],'credentials'=>['account_id'],'external_links'=>['provider','external_id'],
         'permissions'=>['account_id','permission'],'action_tokens'=>['token_hash'],'sessions'=>['token_hash'],'rate_limits'=>['bucket_hash']
     ];
     private const UNIQUE=['accounts'=>[['email_canonical']],'external_links'=>[['account_id','provider']]];
     private const CHECKS=[
+        'activation'=>['c_acceptance'=>'(accepted_at IS NULL AND accepted_version IS NULL) OR (accepted_at IS NOT NULL AND accepted_version IS NOT NULL AND LENGTH(accepted_version) BETWEEN 1 AND 64)'],
         'external_links'=>['c_link_fingerprint'=>'source_fingerprint IS NULL OR LENGTH(source_fingerprint)=64'],
         'accounts'=>['c_account_status'=>"status IN ('pending','active','suspended')",'c_account_version'=>'auth_version > 0','c_account_uuid'=>'LENGTH(id) = 36','c_account_email'=>'email_canonical = LOWER(email_canonical)'],
         'credentials'=>['c_cred_legacy'=>'legacy_bcrypt IN (0,1)','c_cred_pair'=>'(password_hash IS NULL AND password_set_at IS NULL AND legacy_bcrypt=0) OR (password_hash IS NOT NULL AND password_set_at IS NOT NULL)'],
@@ -24,6 +26,37 @@ final class AccountsSchemaInspector
         'sessions'=>['c_session_expiry'=>'idle_expires_at > created_at AND absolute_expires_at >= idle_expires_at','c_session_hash'=>'LENGTH(token_hash)=64 AND LENGTH(csrf_hash)=64','c_session_shape'=>'(account_id IS NULL AND auth_version IS NULL) OR (account_id IS NOT NULL AND auth_version IS NOT NULL AND auth_version > 0)'],
         'rate_limits'=>['c_rate_attempts'=>'attempts >= 0','c_rate_hash'=>'LENGTH(bucket_hash)=64']
     ];
+    private const ACTIVATION_COLUMNS = [
+        'account_id' => ['text', false], 'admin_alias' => ['text', false],
+        'accepted_at' => ['integer', true], 'accepted_version' => ['text', true], 'last_login_at' => ['integer', true]
+    ];
+    private const MYSQL_ACTIVATION_COLUMNS = [
+        'account_id' => 'char(36)', 'admin_alias' => 'varchar(120)', 'accepted_at' => 'bigint unsigned',
+        'accepted_version' => 'varchar(64)', 'last_login_at' => 'bigint unsigned'
+    ];
+
+    /** 0003 is independent of the legacy 0001 and 0002 postconditions. */
+    public function isActivationReady(PDO $pdo, string $prefix = 'ls_accounts_'): bool
+    {
+        try {
+            $names = new AccountsTableNames($pdo, $prefix);
+            if ($pdo->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION) return false;
+            if ($names->driver() === 'sqlite') {
+                if ((int) $pdo->query('PRAGMA foreign_keys')->fetchColumn() !== 1
+                    || (int) $pdo->query('PRAGMA ignore_check_constraints')->fetchColumn() !== 0) return false;
+                $stmt = $pdo->prepare('SELECT COUNT(*) FROM sqlite_temp_master WHERE name=? OR tbl_name=?');
+                $stmt->execute([$prefix.'activation', $prefix.'activation']);
+                if ((int) $stmt->fetchColumn() !== 0) return false;
+                $metadata = [];
+            } else {
+                $metadata = MySqlSchemaMetadata::readActivation($pdo, $names);
+            }
+            return $this->tableReady($pdo, $names, 'activation', self::ACTIVATION_COLUMNS, $metadata[$prefix.'activation'] ?? []);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     public function isReady(PDO $pdo,string $prefix='ls_accounts_'):bool
     {
         try {
@@ -84,9 +117,11 @@ final class AccountsSchemaInspector
                 $type=in_array(strtolower($row['DATA_TYPE']),['bigint','int','tinyint'],true)?'integer':'text';
                 $columns[$row['COLUMN_NAME']]=[$type,$row['IS_NULLABLE']==='YES'];
                 $physical=preg_replace('/\b(bigint|int|tinyint)\([0-9]+\)/','$1',strtolower($row['COLUMN_TYPE']));
-                if($physical!==(self::MYSQL_COLUMNS[$table][$row['COLUMN_NAME']]??null)){return false;}
-                if($row['COLUMN_NAME']==='display_name'&&$row['CHARACTER_SET_NAME']!=='utf8mb4'){return false;}
-                if($type==='text'&&$row['COLUMN_NAME']!=='display_name'
+                $physicalColumns = $table === 'activation' ? self::MYSQL_ACTIVATION_COLUMNS : self::MYSQL_COLUMNS[$table];
+                if($physical!==($physicalColumns[$row['COLUMN_NAME']]??null)){return false;}
+                $wide = in_array($row['COLUMN_NAME'], ['display_name', 'admin_alias'], true);
+                if($wide&&$row['CHARACTER_SET_NAME']!=='utf8mb4'){return false;}
+                if($type==='text'&&!$wide
                     &&($row['CHARACTER_SET_NAME']!=='ascii'||$row['COLLATION_NAME']!=='ascii_bin')){return false;}
             }
             $primary = $metadata['primary'];
