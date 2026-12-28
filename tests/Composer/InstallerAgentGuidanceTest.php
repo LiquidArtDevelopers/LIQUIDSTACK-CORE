@@ -84,13 +84,7 @@ final class InstallerAgentGuidanceTest extends TestCase
             $this->projectRoot
                 . '/.codex/skills/liquidstack-module-operations/SKILL.md'
         );
-        self::assertFileEquals(
-            dirname(__DIR__, 2)
-                . '/.codex/skills/liquidstack-module-operations/references/production-db-media-promotion.md',
-            $this->projectRoot
-                . '/.codex/skills/liquidstack-module-operations/references/production-db-media-promotion.md'
-        );
-        $this->assertSharedProductionGuideInstalled();
+        $this->assertHostingGuidanceInstalled();
         self::assertFileEquals(
             dirname(__DIR__, 2)
                 . '/.codex/skills/liquidstack-github-actions/SKILL.md',
@@ -199,7 +193,7 @@ final class InstallerAgentGuidanceTest extends TestCase
 
         self::assertSame($customConfig, file_get_contents($configPath));
         self::assertSame($customSkill, file_get_contents($localSkill));
-        $this->assertSharedProductionGuideInstalled();
+        $this->assertHostingGuidanceInstalled();
         self::assertFileEquals(
             dirname(__DIR__, 2) . '/.codex/skills/dev-stack/SKILL.md',
             $this->projectRoot . '/.codex/skills/dev-stack/SKILL.md'
@@ -227,10 +221,26 @@ final class InstallerAgentGuidanceTest extends TestCase
         );
     }
 
-    private function assertSharedProductionGuideInstalled(): void
+    private function assertHostingGuidanceInstalled(): void
     {
-        $guide = '/.codex/skills/liquidstack-module-operations/references/shared-production.md';
-        self::assertFileEquals(dirname(__DIR__, 2) . $guide, $this->projectRoot . $guide);
+        $skills = '/.codex/skills/';
+        $references = 'liquidstack-module-operations/references/';
+        $entries = [
+            'dev-stack',
+            'liquidstack-module-operations',
+            'liquidstack-deployment',
+            'liquidstack-github-actions',
+        ];
+        foreach (['production-db-media-promotion.md', 'shared-production.md'] as $name) {
+            $guide = $skills . $references . $name;
+            self::assertFileEquals(dirname(__DIR__, 2) . $guide, $this->projectRoot . $guide);
+            foreach ($entries as $skill) {
+                $entry = $this->projectRoot . $skills . $skill . '/SKILL.md';
+                $pattern = '~\]\(([^)]*' . preg_quote($name, '~') . ')\)~';
+                self::assertSame(1, preg_match($pattern, (string) file_get_contents($entry), $link), $entry);
+                self::assertSame(realpath($this->projectRoot . $guide), realpath(dirname($entry) . '/' . $link[1]));
+            }
+        }
     }
 
     public function testExistingAgentsSkillsRemainLocalWhileCoreUsesCodex(): void

@@ -25,44 +25,46 @@ de las diferencias y conserva el código, el registro y el contenedor.
    y que `domain` coincida con ese origen sin barra final. Un HTTP 200 o la
    excepción de localhost no acredita el dominio. Si no puedes validar la
    clave, identifica qué falta. Nunca reutilices la de otra web.
-3. Identifica el color primario en la configuración de marca del consumidor
-   (por ejemplo `src/scss/_config.scss`). Usa seis dígitos hexadecimales sin
-   `#`. Inserta una vez el loader oficial `defer` que indica el README de
-   CookieLAD, con los parámetros `key` y `color`. Si el head ya lo incluye,
-   reutilízalo y comprueba sus valores efectivos (`COOKIE_LAD_KEY` y
-   `COOKIE_LAD_COLOR` en BASE) en el servidor y en desarrollo.
-   Mantén las claves y los colores de clientes fuera de CORE y de BASE.
-4. El loader debe poder arrancar en **todas** las páginas del head público
-   configurado, también en la primera visita. No añadas filtros por entorno,
-   ruta, host, cookies, aceptación o GTM. CookieLAD gestiona el aviso, el idioma del widget y
-   las preferencias. Conserva el contrato de `cookie_custom` para recordar
-   preferencias opcionales y la independencia de la sesión necesaria.
+3. Configura `COOKIE_LAD_KEY` en el entorno privado de cada destino.
+   Conserva el color del sitio en `COOKIE_LAD_COLOR` con seis dígitos
+   hexadecimales sin almohadilla. El color de reserva es `000000`.
+   Con la clave vacía la web funciona sin el widget. Para comprobar un
+   banner en localhost el proveedor también exige una clave válida.
+   Nunca uses una clave de otro proyecto.
+4. Mantén el idioma y las preferencias en CookieLAD. La persistencia
+   opcional de preferencias depende de `cookie_custom`. La sesión necesaria
+   de autenticación sigue siendo independiente.
 
-## Fragmento de Google Tag Manager
+## Google Tag Manager y head público
 
-- Espera al código que entregue el usuario. Copia el bloque **literalmente**
-  una sola vez en el head global, con sus identificadores, atributos, orden,
-  inicialización y llamadas. Elimina solo los escapes de presentación del
-  chat. Si ya está, compara el resultado y evita otra inserción.
-  Si encuentras otro ID o dos bloques, identifica el origen antes de sustituir
-  o eliminar nada. No apiles contenedores.
-- No sustituyas el fragmento por otro ejemplo ni conviertas el identificador
-  en una variable. No añadas condiciones por dominio, entorno, ruta,
-  consentimiento o cookies. Tampoco añadas eventos, `noscript`, otro
-  inicializador, Analytics directo, listeners ni una segunda implementación
-  de Consent Mode. El responsable del contenedor configura allí el disparo
-  condicional de etiquetas y Google Analytics.
-- La única adaptación prevista para GTM es la seguridad del Blog cuando su
-  política lo requiera. Tras preparar `$headScriptNonceAttribute`, añade en
-  listado y artículo el nonce de **esa respuesta** a las etiquetas externas
-  e inline del bloque. Limita la diferencia al atributo. En las otras vistas
-  conserva el fragmento recibido. Si el encargo exige literalidad sin
-  excepciones, confirma antes la adaptación.
-- Aplica también el nonce al loader de CookieLAD cuando la CSP lo requiera.
-  Revisa la consola y las familias de orígenes efectivamente bloqueadas según
-  «CSP de las páginas públicas» en `liquidstack-module-operations`. Usa los
-  permisos mínimos de la integración aprobada. Conserva `strict-dynamic`,
-  evita comodines y nonces fijos. No amplíes la política de páginas privadas.
+- Configura únicamente el identificador de contenedor `GTM-…` en `GTM_ID`.
+  Usa el ID confirmado del proyecto. Vacío o inválido omite ambos scripts.
+  Conserva las tres variables en `.env.example` sin valores de clientes.
+  Para un proyecto existente verifica los valores del head desplegado,
+  del entorno local y del entorno persistente del servidor antes del cambio.
+  Un despliegue que conserve un `.env` antiguo puede desactivar una etiqueta.
+- BASE ya incluye las llamadas siguientes en `App/includes/_globalHead.php`.
+  En consumidores anteriores, sustituye los bloques previos en sus mismas
+  posiciones y conserva los límites de los heads públicos y privados.
+
+```php
+<?= \App\Core\Http\PublicHeadTags::gtm($_ENV, $cspNonce ?? null) ?>
+<?= \App\Core\Http\PublicHeadTags::cookieLad($_ENV, $cspNonce ?? null) ?>
+```
+
+- El helper de CORE mantiene el fragmento acordado con el ID del entorno,
+  el inicializador de `dataLayer` y el loader oficial de CookieLAD.
+  Los dos se activan de manera independiente. Evita duplicar scripts,
+  añadir eventos, Analytics directo, listeners o condiciones adicionales
+  por entorno, ruta, cookies o consentimiento. La configuración de disparo
+  se realiza en el contenedor. Comprueba los controles de consentimiento
+  ya existentes antes de migrar una implementación distinta.
+- El segundo argumento es el nonce de la respuesta en bruto. CORE lo valida
+  y añade a los scripts externos e inline. Las políticas públicas por defecto
+  de Blog y Calendar incorporan los orígenes para las integraciones activas.
+  Conserva `strict-dynamic`, los permisos específicos de cada proyecto y
+  las restricciones del panel y áreas privadas. Verifica las políticas propias
+  de los proyectos que sustituyen las predeterminadas.
 
 ## Comprobar el resultado
 

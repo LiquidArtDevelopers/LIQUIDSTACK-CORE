@@ -18,16 +18,16 @@ description: Activación, diagnóstico, actualización, desarrollo y cierre func
 
 ## Destino del trabajo editorial
 
-- Al habilitar el hosting o actualizar un consumidor con Blog, Calendar o
-  Commerce, [configurar y comprobar el acceso compartido](references/shared-production.md).
-  Usar por defecto la base de producción y la biblioteca Media persistente
-  del servidor. Abrir WebAdmin en el dominio oficial por HTTPS para crear,
-  editar y publicar con o sin imágenes.
-- Solo antes de disponer de acceso al hosting puede existir contenido real
-  temporal en DB y Media locales. Al obtener acceso, hacer copias verificadas,
-  [migrar ambos una sola vez](references/production-db-media-promotion.md)
-  y retirar ese destino de la edición. Si se pierde la conexión, interrumpir
-  la operación con un aviso. No volver silenciosamente a una copia local.
+- Sin hosting, operar los módulos instalados en local con su base, biblioteca
+  Media, gestor y accesos locales. Separar el contenido que se quiere conservar
+  de los ejemplos y datos de prueba.
+- Para el primer despliegue con migración autorizada, [trasladar una sola vez
+  la base y Media](references/production-db-media-promotion.md). Distinguir
+  un destino vacío de una instalación que ya ha recibido escrituras.
+- Con producción operativa, [verificar la consulta y el acceso compartido](references/shared-production.md)
+  para Blog, Calendar, Commerce y Accounts según proceda. El gestor del servidor
+  realiza las altas, ediciones y subidas. Al actualizar, conservar el destino
+  real. Si falla la conexión, interrumpir la operación y avisar.
 - Aislar las pruebas, demos y datos de ejemplo en otra DB y otra raíz Media.
   Desactivar fixtures contra la DB compartida. Las escrituras desde localhost
   en esa DB son reales, incluidas las colas que puede procesar el servidor.

@@ -20,6 +20,23 @@ description: "Configuración, revisión y validación de CI/CD y despliegues de 
 4. Separar release de CORE, build del consumidor y despliegue: una etiqueta de
    `liquidstack/core` no publica por sí sola ninguna web consumidora.
 
+## Primer despliegue de un proyecto local
+
+1. Identificar si se trata de la primera instalación, una instalación ya
+   operativa o un entorno previo de pruebas. Confirmar el dominio y el
+   destino reales. Conservar el trabajo íntegramente local mientras falte
+   hosting. Distinguir la publicación de código del traslado de contenido.
+2. Si el primer despliegue incluye llevar datos a producción, seguir la
+   [guía de promoción de la base y Media](../liquidstack-module-operations/references/production-db-media-promotion.md).
+   Coordinar el respaldo, la instalación y las comprobaciones con
+   [GitHub Actions](../liquidstack-github-actions/SKILL.md). Mantener
+   separados el traslado inicial y las entregas recurrentes de código.
+3. Antes de abrir el dominio, verificar los datos y la biblioteca en el
+   servidor, la protección de documentos y los permisos. Después, comprobar
+   por HTTPS la revisión desplegada, las rutas de cada idioma y los accesos
+   activos. [Pasar el desarrollo a consulta de producción](../liquidstack-module-operations/references/shared-production.md)
+   y comprobar WebAdmin y el acceso público a cuentas en el dominio real.
+
 ## Integridad del artefacto
 
 - Conservar el paquete de Composer completo. WebAdmin lee las plantillas

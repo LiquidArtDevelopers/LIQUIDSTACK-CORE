@@ -5,33 +5,23 @@ trasladar contenido creado en local o cambiar de servidor. Es un procedimiento
 manual y project-owned: CORE no dispone todavía de un comando universal de
 exportación/importación.
 
-## Un único destino para el contenido real
+## Determinar si procede el traslado
 
-En cuanto el hosting sea utilizable, tanto desarrollo como producción deben
-leer y guardar el contenido real en la DB de producción y usar la biblioteca
-Media persistente de ese servidor. La DB y los archivos locales solo son una
-solución temporal antes de obtener acceso al hosting. En ese caso, respaldar
-y trasladar ambos una sola vez. Si el destino ya está operativo, comprobar
-el acceso compartido sin repetir la promoción.
-
-1. Conservar un `.env` privado por runtime. En desarrollo mantener el modo y
-   origen locales. Conectar por una vía autorizada y segura al mismo esquema
-   productivo. Verificar servidor, base seleccionada y registro de migraciones.
-   Si se interrumpe el acceso, avisar y detener las operaciones afectadas.
-   No cambiar automáticamente a una DB o una biblioteca local.
-2. Comprobar por separado quién procesa las subidas y dónde escribe. Cuando
-   PHP local no acceda a la biblioteca productiva con garantías de permisos,
-   integridad y bloqueo, abrir el WebAdmin del servidor por HTTPS desde el
-   equipo local y deshabilitar la edición local paralela. Resolver las imágenes
-   públicas desde el servidor sin exponer los originales privados.
-3. Al guardar desde desarrollo, el artículo y las referencias de su imagen
-   destacada y sus imágenes interiores quedan en la DB de producción. Los
-   archivos y sus variantes quedan en Media de producción. Aplicar el mismo
-   criterio a productos y galerías. El estado editorial controla la visibilidad.
-   Ninguna de estas operaciones espera al siguiente push.
-4. Mantener las pruebas automatizadas y las demos en una DB y un almacenamiento
-   aislados, sin acceso a las colas reales. Desactivar los datos de ejemplo en
-   el perfil de desarrollo que consume producción.
+- **Sin hosting.** Desarrollar y gestionar contenido íntegramente en local.
+  Conservar la base y su biblioteca vinculada. Usar cuentas y correo de
+  pruebas en un entorno aislado para que las demos, sesiones, invitaciones
+  y colas de ensayo queden fuera del conjunto que se vaya a publicar.
+- **Primer despliegue con traslado autorizado.** Identificar qué contenido
+  se va a conservar y comprobar el estado del destino. Si hay datos de
+  ensayo mezclados, preparar y verificar una copia de trabajo aislada antes
+  del traslado. Coordinar el [primer despliegue](../../liquidstack-deployment/SKILL.md)
+  con el [workflow de código](../../liquidstack-github-actions/SKILL.md).
+  Obtener hosting por sí solo no autoriza una importación.
+- **Producción operativa.** Para el trabajo diario pasar directamente a
+  [comprobar la consulta y el acceso por el dominio real](shared-production.md).
+  La publicación de código, una actualización de CORE y la edición de un
+  artículo o evento no requieren repetir el traslado. Un cambio de servidor
+  o de ubicación de Media requiere su propio plan.
 
 ## Elegir el caso correcto
 
@@ -142,8 +132,10 @@ credenciales en la salida compartida.
    escrituras. El orden técnico puede adaptarse al proveedor, pero el corte no
    se considera completo mientras falte una de las dos partes.
 5. Corregir ownership y permisos mínimos sin hacer los ficheros públicos.
-6. Configurar los secretos productivos en el servidor o GitHub Environment,
-   nunca copiando el `.env` local completo.
+6. Configurar los secretos propios de producción en el servidor y reservar
+   los secretos de despliegue para el entorno de GitHub correspondiente.
+   Mantener claves y sesiones separadas. Evitar trasladar el `.env` local
+   o copiar claves entre equipos, instalaciones o entornos.
 
 La copia de una raíz ya inicializada conserva su marker. No ejecutar
 `media:init --adopt-existing`: esa opción existe solo para layouts legacy que
@@ -163,10 +155,9 @@ exportación/importación de DB, no sus backups, freeze, inventario ni QA.
    usuario PHP.
 3. Probar login, `/admin/media`, catálogo, imágenes de posts publicadas,
    variantes responsive, Blog y sitemap dinámico.
-4. Comprobar antes de un push que los dos entornos consultan los mismos
-   registros y que las imágenes destacadas, interiores y galerías cargan
-   desde el hosting. Usar material existente o una edición autorizada y
-   limitar la revisión de borradores al gestor autenticado.
+4. Verificar en el servidor el contenido conservado, las variantes de Media
+   y los permisos de acceso antes de permitir nuevas escrituras. Revisar
+   borradores y datos privados únicamente en el gestor autenticado.
 5. Ejecutar un despliegue de ensayo de código y demostrar que el inventario
    Media no cambia. Verificar también que el artefacto no contiene la DB,
    el storage ni los secretos.
@@ -178,8 +169,11 @@ exportación/importación de DB, no sus backups, freeze, inventario ni QA.
 - Si falla la aplicación pero los datos no cambiaron, revertir solo el código
   puede ser válido; si hubo escrituras o cambios de esquema, decidir el rollback
   como una operación de datos coordinada.
-- Tras abrir producción, considerarla fuente de verdad. No volver a sincronizar
-  la biblioteca local sobre ella.
+- Tras activar y comprobar el dominio, [configurar y verificar el equipo de
+  desarrollo](shared-production.md). Retirar la edición sobre la base y
+  Media locales. Conservar el respaldo acordado para recuperación, fuera del
+  trabajo diario. Evitar una segunda base editorial y cualquier importación
+  recurrente desde desarrollo.
 - Respaldar DB y Media juntos y mantener el workflow de código sin permisos
   para limpiar, reemplazar o publicar la raíz privada.
 - Registrar como mínimo fecha, versión, inventarios, backups verificados,

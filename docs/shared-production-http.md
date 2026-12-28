@@ -40,3 +40,33 @@ localizados, pasa su lista explícita en `commerceAliases`.
 - Verifica la redirección y compara el contenido de una foto de Blog y una
   de Commerce en local y en el dominio. Comprueba también un borrador real
   autorizado desde WebAdmin y el estado de la publicación en ambos orígenes.
+
+## Acceso a cuentas públicas
+
+Si el consumidor tiene activo el módulo Accounts, el mismo punto de entrada
+lee la configuración de rutas de cada idioma en
+`App/config/modules/accounts.php`. Los GET de `home`, `login`, `recover`,
+`documents` y `communications` abren la ruta exacta en producción. Se
+descartan los parámetros y se omite el referente. La sesión se establece
+en el dominio real. Los formularios de acceso y recuperación deben enviarse
+allí.
+
+Las páginas de registro específicas de un proyecto se declaran de forma
+explícita. El siguiente ejemplo reserva también el destino POST local para
+impedir que se procese un formulario antiguo.
+
+```php
+(new SharedProductionHttp(
+    'https://shop.example',
+    accountRegistrationPaths: ['/es/cuenta/registro', '/eu/kontua/erregistroa', '/en/account/register'],
+    accountRegistrationAction: '/cuenta/registro',
+))->handle(dirname(__DIR__));
+```
+
+Con altas solo por invitación se omiten las páginas de registro. Las
+acciones privadas, los ficheros y la página `reset` devuelven 404. Abre
+el enlace original del correo directamente en producción. Las peticiones
+distintas de GET a las rutas de cuenta devuelven 405. Para el menú local,
+el endpoint `context` devuelve el estado anónimo sin iniciar una sesión.
+La comprobación de las rutas no necesita cookies, claves de usuario ni
+conexión a la base de datos.

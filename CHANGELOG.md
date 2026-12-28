@@ -4,6 +4,29 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.49.0] - 2026-12-28
+
+### Añadido
+
+- `App\Core\Http\PublicHeadTags` genera los scripts de GTM y CookieLAD con
+  la configuración del proyecto y el nonce de cada respuesta. Las políticas
+  públicas predeterminadas de Blog y Calendar reconocen esas integraciones.
+- `SharedProductionHttp` incorpora las rutas de cuentas web para abrir el
+  acceso desde desarrollo en el dominio de producción. Admite rutas propias
+  de registro y mantiene en el destino las sesiones, formularios y enlaces
+  privados de activación o recuperación.
+- Las guías de instalación, operación y despliegue coordinan el desarrollo
+  local sin hosting, la primera migración y el trabajo con datos de producción.
+
+### Actualización
+
+- Actualiza CORE con Composer. Revisa `liquidstack-cookielad-gtm` antes de
+  sustituir etiquetas propias por los helpers. Configura `GTM_ID`,
+  `COOKIE_LAD_KEY` y `COOKIE_LAD_COLOR` en los entornos correspondientes.
+  El instalador conserva el head y el entorno de cada proyecto.
+- Consulta `docs/shared-production-http.md` para activar el acceso al servidor
+  cuando esté operativo y verificar las rutas públicas de cuentas.
+
 ## [1.48.1] - 2026-12-28
 
 ### Documentación

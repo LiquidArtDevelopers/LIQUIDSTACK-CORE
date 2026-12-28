@@ -7,6 +7,7 @@ namespace App\Core\Blog\PublicShell;
 use App\Core\Blog\StructuredContent\Document\BlogSafeIframePolicy;
 use App\Core\Environment\DevelopmentServerOrigin;
 use App\Core\Environment\ProjectRuntimeProfile;
+use App\Core\Http\PublicHeadTags;
 use InvalidArgumentException;
 use Throwable;
 
@@ -79,6 +80,14 @@ class BlogPublicShellDefaultSecurityPolicy implements
         array $environment,
         bool $environmentUsable = true
     ): static {
+        $policy = static::runtimePolicy($environment, $environmentUsable);
+        $sources = $environmentUsable ? PublicHeadTags::sources($environment) : [];
+
+        return $sources === [] ? $policy : $policy->withAdditionalSources($sources);
+    }
+
+    private static function runtimePolicy(array $environment, bool $environmentUsable): static
+    {
         $development = false;
         if (
             $environmentUsable

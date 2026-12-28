@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Core\Development;
 
+use App\Core\Accounts\Configuration\AccountsConfig;
+use App\Core\Accounts\Configuration\AccountsConfigLoader;
 use App\Core\Blog\PublicDelivery\BlogPublicMediaRoute;
 use App\Core\Commerce\Http\CommercePublicMediaRoute;
 use App\Core\Environment\ProjectEnvironmentLoader;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
+use App\Core\Modules\ModuleRegistry;
 
 /**
  * Solo para el desarrollo contra el catálogo compartido. El panel gestiona
@@ -26,11 +29,16 @@ final class SharedProductionHttp
         'X-Robots-Tag' => 'noindex, nofollow',
     ];
 
-    /** @param list<string> $commerceAliases Trusted legacy prefixes defined in project code. */
+    /**
+     * @param list<string> $commerceAliases Trusted legacy prefixes defined in project code.
+     * @param list<string> $accountRegistrationPaths Additional public registration pages owned by the project.
+     */
     public function __construct(
         private readonly string $origin,
         private readonly string $switch = 'LIQUIDSTACK_SHARED_PRODUCTION',
-        private readonly array $commerceAliases = []
+        private readonly array $commerceAliases = [],
+        private readonly array $accountRegistrationPaths = [],
+        private readonly ?string $accountRegistrationAction = null
     ) {
         if (!preg_match('~\Ahttps://[a-z0-9.-]+\z~D', $origin)
             || !filter_var(substr($origin, 8), FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
@@ -43,6 +51,14 @@ final class SharedProductionHttp
                 throw new \InvalidArgumentException('Invalid public media prefix');
             }
         }
+        foreach ($accountRegistrationPaths as $path) {
+            if (!AccountsConfig::isPublicPath($path)) {
+                throw new \InvalidArgumentException('Invalid registration page');
+            }
+        }
+        if ($accountRegistrationAction !== null && !AccountsConfig::isPublicPath($accountRegistrationAction)) {
+            throw new \InvalidArgumentException('Invalid registration action');
+        }
     }
 
     public function handle(string $projectRoot): void
@@ -51,18 +67,34 @@ final class SharedProductionHttp
             return;
         }
         // No leer el cuerpo, los parámetros ni las cookies de la petición.
-        $request = Request::fromServer([
-            'REQUEST_METHOD' => $_SERVER['REQUEST_METHOD'] ?? '',
-            'REQUEST_URI' => $_SERVER['REQUEST_URI'] ?? '/',
-        ]);
-        if (!self::admin($request->path()) && !str_ends_with($request->path(), '.avif')) {
+        $request = Request::fromServer(array_intersect_key($_SERVER, [
+            'REQUEST_METHOD' => true, 'REQUEST_URI' => true,
+            'CONTENT_LENGTH' => true, 'HTTP_TRANSFER_ENCODING' => true,
+        ]));
+        $checkAccounts = !self::admin($request->path()) && !str_ends_with($request->path(), '.avif');
+        if ($checkAccounts && !file_exists($projectRoot . '/' . AccountsConfig::PROJECT_CONFIG_PATH)
+            && !str_starts_with($request->path(), AccountsConfig::DEFAULT_BASE_PATH)
+            && !$this->accountRegistrationPaths && $this->accountRegistrationAction === null) {
             return;
         }
         $environment = (new ProjectEnvironmentLoader())->load($projectRoot);
         if (!$environment->isUsable()) {
             return;
         }
-        $response = $this->response($request, $environment->values(), self::fetch(...));
+        $values = $environment->values();
+        $accounts = null;
+        if ($checkAccounts && ($values[$this->switch] ?? '') === '1' && ($values['DEV_MODE'] ?? '') === '1') {
+            try {
+                if (!ModuleRegistry::forProject($projectRoot)->isEnabled('accounts')) {
+                    return;
+                }
+                $accounts = (new AccountsConfigLoader())->load($projectRoot);
+            } catch (\Throwable) {
+                (new Response(503, '', ['Cache-Control' => 'no-store'] + self::HEADERS))->emit();
+                exit;
+            }
+        }
+        $response = $this->response($request, $values, self::fetch(...), $accounts);
         if ($response !== null) {
             $response->emit();
             exit;
@@ -75,8 +107,9 @@ final class SharedProductionHttp
      */
     public function response(
         Request $request,
-        #[SensitiveParameter] array $environment,
-        callable $read
+        #[\SensitiveParameter] array $environment,
+        callable $read,
+        ?AccountsConfig $accounts = null
     ): ?Response {
         if (($environment[$this->switch] ?? null) !== '1'
             || ($environment['DEV_MODE'] ?? null) !== '1') {
@@ -86,9 +119,16 @@ final class SharedProductionHttp
         // Solo aceptar el origen efectivo que ha reservado para este proceso.
         $origin = $environment['RAIZ'] ?? '';
         $runtime = $environment['LIQUIDSTACK_DEV_APP_ORIGIN'] ?? 'http://localhost:1311';
-        if (!is_string($origin) || $origin !== $runtime
-            || !preg_match('~^http://localhost:([1-9][0-9]{0,4})$~D', $origin, $parts)
-            || (int) $parts[1] > 65535) {
+        $validOrigin = is_string($origin) && $origin === $runtime
+            && preg_match('~^http://localhost:([1-9][0-9]{0,4})$~D', $origin, $parts)
+            && (int) $parts[1] <= 65535;
+        if ($accounts !== null) {
+            $account = $this->accountResponse($request, $accounts, $validOrigin);
+            if ($account !== null) {
+                return $account;
+            }
+        }
+        if (!$validOrigin) {
             return self::admin($request->path())
                 ? new Response(503, '', ['Cache-Control' => 'no-store'] + self::HEADERS)
                 : null;
@@ -136,6 +176,48 @@ final class SharedProductionHttp
             $image['Content-Length'] = (string) $length;
         }
         return new Response(200, $body, $image + self::HEADERS);
+    }
+
+    private function accountResponse(Request $request, AccountsConfig $config, bool $validOrigin): ?Response
+    {
+        $path = $request->path();
+        $base = $config->backendPath();
+        $redirect = false;
+        if ($path !== $base && !str_starts_with($path, $base . '/') && $path !== $this->accountRegistrationAction) {
+            $registration = in_array($path, $this->accountRegistrationPaths, true);
+            $page = false;
+            foreach ($config->locales() as $locale) {
+                $page = array_search($path, $config->publicPaths($locale), true);
+                if ($page !== false) break;
+            }
+            if ($page === false && !$registration) {
+                return null;
+            }
+            $redirect = $page === false
+                ? $config->registrationMode() !== 'invitation'
+                : in_array($page, ['home', 'login', 'recover', 'documents', 'communications'], true);
+        }
+        $headers = ['Cache-Control' => 'no-store'] + self::HEADERS;
+        if (!$validOrigin) {
+            return new Response(503, '', $headers);
+        }
+        if ($request->method() !== 'GET' || !$request->hasValidMethod()) {
+            return new Response(405, '', ['Allow' => 'GET'] + $headers);
+        }
+        if (!$request->hasValidPath() || !$request->hasValidBody() || !$request->hasValidHeaders()
+            || $request->bodySize() !== 0 || $request->formParams() !== []
+            || $request->header('content-length', '0') !== '0' || $request->header('transfer-encoding') !== null) {
+            return new Response(404, '', $headers);
+        }
+        // The local menu must not open a session or contact the remote Accounts backend.
+        if ($path === $base . '/context') {
+            return new Response(200, '{"authenticated":false,"permissions":[]}',
+                ['Content-Type' => 'application/json; charset=UTF-8'] + $headers);
+        }
+        if (!$redirect) {
+            return new Response(404, '', $headers);
+        }
+        return new Response(302, '', ['Location' => $this->origin . $path] + $headers);
     }
 
     private static function admin(string $path): bool

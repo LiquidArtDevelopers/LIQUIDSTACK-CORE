@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Development;
 
+use App\Core\Accounts\Configuration\AccountsConfig;
 use App\Core\Development\SharedProductionHttp;
 use App\Core\Http\Request;
 use PHPUnit\Framework\TestCase;
@@ -112,6 +113,98 @@ final class SharedProductionHttpTest extends TestCase
                 self::assertSame([], $response->headerValues('Location'));
             }
         }
+    }
+
+    private function accounts(?string $mode = null): AccountsConfig
+    {
+        return new AccountsConfig(publicPaths: [
+            'es' => [
+                'home' => '/es/cuenta', 'login' => '/es/cuenta/acceder', 'recover' => '/es/cuenta/recuperar',
+                'reset' => '/es/cuenta/restablecer', 'documents' => '/es/cuenta/documentos',
+                'communications' => '/es/cuenta/avisos',
+            ],
+            'eu' => [
+                'home' => '/gunea/', 'login' => '/gunea/sartu/', 'recover' => '/gunea/berreskuratu/',
+                'reset' => '/gunea/pasahitza/', 'documents' => '/gunea/agiriak/',
+                'communications' => '/gunea/oharrak/',
+            ],
+        ], registrationMode: $mode);
+    }
+
+    public function testOnlyConfiguredAccountPagesNavigateAndNoCredentialsAreForwarded(): void
+    {
+        $accounts = $this->accounts();
+        $register = ['/es/cuenta/registro', '/gunea/erregistroa/'];
+        $bridge = new SharedProductionHttp('https://shop.example.test', accountRegistrationPaths: $register);
+        $paths = $register;
+        foreach ($accounts->locales() as $locale) {
+            foreach (['home', 'login', 'recover', 'documents', 'communications'] as $name) {
+                $paths[] = $accounts->publicPath($locale, $name);
+            }
+        }
+        foreach ($paths as $path) {
+            $request = self::request($path . '?token=test&return=//example.test#ignored');
+            $response = $bridge->response($request, self::LOCAL, self::unexpectedRead(...), $accounts);
+            self::assertSame(302, $response->status());
+            self::assertSame(['https://shop.example.test' . $path], $response->headerValues('Location'));
+            self::assertSame(['no-referrer'], $response->headerValues('Referrer-Policy'));
+            self::assertSame(['no-store'], $response->headerValues('Cache-Control'));
+            self::assertSame([], $response->headerValues('Set-Cookie'));
+            self::assertSame([], $response->headerValues('Authorization'));
+            self::assertSame('', $response->body());
+            self::assertNull($bridge->response($request, self::LOCAL, self::unexpectedRead(...)));
+            self::assertNull($bridge->response($request, [], self::unexpectedRead(...), $accounts));
+            self::assertSame(503, $bridge->response($request, ['RAIZ' => 'https://other.example'] + self::LOCAL,
+                self::unexpectedRead(...), $accounts)->status());
+        }
+        foreach (['/catalogue', '/es/cuenta/otra', '/gunea/sartu/unknown', '/gunea/sartu'] as $path) {
+            self::assertNull($bridge->response(self::request($path), self::LOCAL, self::unexpectedRead(...), $accounts));
+        }
+    }
+
+    public function testAccountActionsAndTokenLinksNeverRedirectOrReachTheRemoteReader(): void
+    {
+        $bridge = new SharedProductionHttp('https://shop.example.test',
+            accountRegistrationPaths: ['/es/cuenta/registro'], accountRegistrationAction: '/cuenta/registro');
+        $accounts = $this->accounts('invitation');
+        $base = $accounts->backendPath();
+        foreach ([
+            '/es/cuenta/registro', '/cuenta/registro', '/es/cuenta/restablecer?token=private',
+            '/gunea/pasahitza/', $base, $base . '/action?token=private', $base . '/file?id=private',
+            $base . '/login', $base . '/logout', $base . '/password/change',
+        ] as $path) {
+            $response = $bridge->response(self::request($path), self::LOCAL, self::unexpectedRead(...), $accounts);
+            self::assertSame(404, $response->status());
+            self::assertSame([], $response->headerValues('Location'));
+        }
+        foreach (['/es/cuenta', '/es/cuenta/registro', '/cuenta/registro', $base . '/login', $base . '/context'] as $path) {
+            foreach (['POST', 'HEAD', 'DELETE', 'PUT'] as $method) {
+                $response = $bridge->response(self::request($path, $method), self::LOCAL, self::unexpectedRead(...), $accounts);
+                self::assertSame(405, $response->status());
+                self::assertSame([], $response->headerValues('Location'));
+            }
+        }
+        $get = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/es/cuenta'];
+        foreach ([
+            Request::fromInput($get, body: 'private'),
+            Request::fromInput($get, form: ['password' => 'private']),
+            Request::fromServer($get + ['CONTENT_LENGTH' => '12']),
+            Request::fromServer($get + ['HTTP_TRANSFER_ENCODING' => 'chunked']),
+            self::request('https://other.example/es/cuenta'),
+        ] as $request) {
+            self::assertSame(404, $bridge->response($request, self::LOCAL, self::unexpectedRead(...), $accounts)->status());
+        }
+        $context = $bridge->response(self::request($base . '/context'), self::LOCAL, self::unexpectedRead(...), $accounts);
+        self::assertSame(200, $context->status());
+        self::assertSame('{"authenticated":false,"permissions":[]}', $context->body());
+        self::assertSame([], $context->headerValues('Location'));
+        self::assertSame([], $context->headerValues('Set-Cookie'));
+    }
+
+    public function testRegistrationCannotIntroduceAnExternalAddress(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new SharedProductionHttp('https://shop.example.test', accountRegistrationPaths: ['//other.example/join']);
     }
 
     public function testOnlyPublicPhotoRoutesAreEligible(): void

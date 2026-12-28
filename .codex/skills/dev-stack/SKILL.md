@@ -8,9 +8,10 @@ description: "Desarrollo y mantenimiento de proyectos LiquidStack PHP/Vite: arra
 ## Fragmentos entregados para el head público
 
 Para instalar o verificar CookieLAD y Google Tag Manager, aplicar
-`liquidstack-cookielad-gtm`. Mantener literal el fragmento entregado y
-limitar su adaptación al nonce del Blog cuando proceda. El responsable
-del contenedor gestiona las condiciones de Analytics en GTM.
+`liquidstack-cookielad-gtm`. Usar `PublicHeadTags` con `GTM_ID`,
+`COOKIE_LAD_KEY` y `COOKIE_LAD_COLOR` en el entorno privado. Los proyectos
+nuevos empiezan con las integraciones desactivadas. El responsable del
+contenedor gestiona las condiciones de Analytics en GTM.
 
 Cuando el cliente entregue un fragmento literal, conservar los atributos,
 identificadores y llamadas. Comprobar duplicados y localizar el head común
@@ -67,17 +68,19 @@ de empezar a maquetar. Repite esta lectura al cambiar de versión de CORE.
    Si requieren otros permisos o un ciclo de vida independiente, considerar
    otra base. Validar destino, copia y plan antes de modificar producción.
 
-## Desarrollo con contenido real
+## Desarrollo antes y después del primer despliegue
 
-- En proyectos con Blog, Calendar o Commerce y hosting operativo, aplicar
-  al instalar o actualizar [el acceso compartido a producción](../liquidstack-module-operations/references/shared-production.md).
-  Mantener el origen de desarrollo y HMR. Verificar la base productiva,
-  el acceso por HTTPS al gestor del servidor y los medios publicados.
-  Los cambios editoriales respetan el estado de publicación y no requieren push.
-- Usar una DB y Media locales para contenido real solo mientras falte acceso
-  inicial al hosting. Al obtenerlo, hacer copia y trasladar ambas una vez según
-  [la guía de promoción](../liquidstack-module-operations/references/production-db-media-promotion.md).
-  Ejecutar las pruebas con datos y almacenamiento aislados de producción.
+1. **Proyecto sin hosting.** Trabajar íntegramente en local. Usar la base,
+   Media, WebAdmin y las rutas de cuentas del proyecto local según los módulos
+   activos. Mantener el correo de prueba aislado y el acceso compartido
+   desactivado. Se puede maquetar y preparar contenido sin un dominio activo.
+2. **Primer despliegue solicitado.** Si el encargo incluye el traslado de
+   contenido, seguir [la promoción coordinada de la base y Media](../liquidstack-module-operations/references/production-db-media-promotion.md).
+   Coordinar el código con las guías de despliegue y GitHub Actions.
+3. **Producción operativa.** Mantener código, Vite y HMR locales. Configurar
+   [la consulta de producción y el acceso al dominio real](../liquidstack-module-operations/references/shared-production.md).
+   Reservar las pruebas con escrituras para datos y almacenamiento aislados.
+   Los cambios editoriales respetan el estado de publicación y no requieren push.
 
 ## Orden de decisión obligatorio para cada componente
 

@@ -14,14 +14,10 @@ description: Crear, revisar y endurecer workflows de GitHub Actions para constru
   reconstruirlos desde Git.
 - Tratar la biblioteca Media de WebAdmin y, cuando esté activa, la caché LKG
   del sitemap Blog como storage privado persistente. No son assets del build.
-- Desde que el hosting sea utilizable, desarrollo y producción trabajan con
-  la misma DB editorial y la misma biblioteca Media de producción. Guardar un
-  artículo desde desarrollo escribe en el servidor, con su imagen destacada
-  y sus imágenes interiores. Esto también rige para los productos y sus
-  galerías. La edición y la publicación de contenido no dependen de un push.
-- Si se empezó sin hosting, coordinar una única migración de la DB local y
-  Media con copias verificadas al obtener acceso. Si después falla el acceso,
-  detener la edición y avisar. Nunca activar una copia local de forma automática.
+- Mientras el proyecto esté íntegramente en local, mantener las pruebas y
+  el build de CI aislados de cualquier destino real. Preparar la entrega
+  cuando se conozca el hosting. El workflow entrega código y protege la
+  base y Media tanto al publicar por primera vez como en entregas posteriores.
 - Recordar que `.gitignore` solo evita el tracking de Git. No protege frente a
   `rsync --delete`, `--delete-excluded`, una extracción que sobrescriba el
   destino, `git clean`, la limpieza de releases o un panel que vacíe la raíz.
@@ -34,11 +30,10 @@ description: Crear, revisar y endurecer workflows de GitHub Actions para constru
 - Para crear o auditar un workflow real, leer
   [topologías de despliegue](references/deployment-topologies.md) después de
   identificar la topología concreta.
-- Si la tarea incluye crear la DB de producción, trasladar contenido local o
-  mover Media, usar también `liquidstack-module-operations` y leer
-  `../liquidstack-module-operations/references/production-db-media-promotion.md`.
-  Esta skill protege esos datos durante los despliegues posteriores; no los
-  migra.
+- Para el [primer despliegue](../liquidstack-deployment/SKILL.md), separar
+  la entrega del artefacto de la [promoción de la base y Media](../liquidstack-module-operations/references/production-db-media-promotion.md).
+  Ejecutar el traslado autorizado una sola vez fuera del workflow. Mantener
+  las claves del servidor fuera del entorno local y de los artefactos.
 - Un despliegue solo de código no debe convertirse implícitamente en un
   onboarding, una migración o una promoción de datos.
 
@@ -206,6 +201,10 @@ solo alcanza código y el rollback ha sido ensayado.
   del artefacto y comprobar una referencia real a un asset generado. Cuando
   exista un marcador de actualización, exigir su revalidación en caché.
   Probar también el acceso privado sin sesión y las rutas de descubrimiento.
+- Cuando el dominio entre en servicio, [verificar desde desarrollo la consulta
+  de producción y los accesos al servidor](../liquidstack-module-operations/references/shared-production.md).
+  Conservar ese destino en entregas posteriores. El contenido se publica en
+  el gestor del servidor sin requerir un push ni sincronizaciones periódicas.
 - Ensayar una segunda entrega con identificador distinto. Verificar que la
   aplicación y los estáticos cambian juntos a través del proxy. Ante una
   inconsistencia, acotar los reintentos, recuperar la release válida y comprobar
