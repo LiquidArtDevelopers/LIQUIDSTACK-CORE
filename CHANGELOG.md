@@ -4,6 +4,17 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Correo transaccional
+
+- WebAdmin, Accounts, contacto y avisos que usan `TransactionalEmail` comparten
+  una cabecera oscura con el imagotipo L17s, una columna de hasta 600 píxeles
+  y un botón redondeado y centrado. Outlook clásico recibe la forma en VML
+  con el mismo enlace de acción.
+- Los consumidores pueden incorporar un segundo logo mediante
+  `App/config/transactional-email.php` y un PNG propio en `public/assets/mail/`.
+  La marca de texto sigue disponible sin configuración. Consulta la
+  [instalación y verificación](docs/transactional-email.md).
+
 ## [1.51.0] - 2026-12-28
 
 ### WebAdmin
