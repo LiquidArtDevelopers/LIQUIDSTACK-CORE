@@ -21,7 +21,7 @@ final class SitemapEndpoint
         if (!$request->hasValidPath() || !str_ends_with($path, '.xml')) return null;
         try {
             $settings = SitemapPlan::settings($ctx->projectRoot());
-            if (($settings['mode'] ?? null) !== 'auto') return null;
+            if (!array_key_exists('mode', $settings)) return null;
             $plan = SitemapPlan::create($ctx, $settings, $coreRoot);
             $target = $plan->aliases[$path] ?? $path;
             $index = $target === $plan->index;

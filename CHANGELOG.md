@@ -22,6 +22,20 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 - Actualizar el paquete y sincronizar los archivos gestionados. Sin cambios
   de esquema ni de permisos. Véase [WebAdmin](docs/webadmin-identidad.md).
 
+## [1.50.1] - 2026-12-28
+
+### Corregido
+
+- En modo automático, el build detiene las claves de traducción repetidas en
+  un mismo idioma antes de sobrescribir una URL. Permite publicar colecciones
+  dinámicas aunque no haya páginas estáticas indexables.
+- Se rechaza una configuración nula. La desactivación de publicación prevalece
+  también para los módulos excluidos del índice que tengan URL propia.
+- El verificador de despliegue acepta índices sin páginas estáticas. Usar
+  `--require /sitemap.xml` si esa sección debe estar presente y `--baseline`
+  para detectar pérdidas. Actualizar el paquete y sincronizar las herramientas
+  gestionadas de Composer antes de compilar el proyecto.
+
 ## [1.50.0] - 2026-12-28
 
 ### Añadido

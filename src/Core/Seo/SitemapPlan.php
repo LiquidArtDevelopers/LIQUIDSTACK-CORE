@@ -9,6 +9,7 @@ use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\WebAdmin\Calendar\Public\CalendarPublicConfigLoader;
 use RuntimeException;
+use function App\Core\Support\shouldExcludeFromSitemap;
 
 /** Shared discovery for CLI and HTTP. Never reads the content databases. */
 final class SitemapPlan
@@ -37,7 +38,7 @@ final class SitemapPlan
     public static function create(ModuleRuntimeContext $ctx, array $settings, ?string $coreRoot = null): self
     {
         $keys = ['mode','index_path','additional_paths','providers','aliases','exclude','disabled','omit_paths','publish','snapshot'];
-        if (array_diff(array_keys($settings), $keys) || ($settings['mode'] ?? null) !== 'auto'
+        if (array_diff(array_keys($settings), $keys) || in_array(null, $settings, true) || ($settings['mode'] ?? null) !== 'auto'
             || !is_bool($settings['publish'] ?? true) || !is_bool($settings['snapshot'] ?? false)) {
             throw new RuntimeException('sitemap.config_invalid');
         }
@@ -50,6 +51,7 @@ final class SitemapPlan
         $aliases = $settings['aliases'] ?? [];
         $exclude = $settings['exclude'] ?? [];
         $disabled = $settings['disabled'] ?? [];
+        $publish = $settings['publish'] ?? true;
         foreach (array_merge($exclude, $disabled) as $module) {
             if (!in_array($module, ['calendar','blog','commerce'], true)) throw new RuntimeException('sitemap.invalid_module');
         }
@@ -79,8 +81,10 @@ final class SitemapPlan
         $paths = ['/sitemap.xml' => 'static'];
         $blocked = [];
         foreach ($modules as $module => $path) {
-            if (in_array($module, $disabled, true)) $blocked[] = $path;
-            elseif (!in_array($module, $exclude, true)) $paths[$path] = $module;
+            // An excluded module normally keeps its own endpoint. On a preview site,
+            // publish=false must also stop that endpoint before module dispatch.
+            if (!$publish || in_array($module, $disabled, true)) $blocked[] = $path;
+            if (!in_array($module, $disabled, true) && !in_array($module, $exclude, true)) $paths[$path] = $module;
         }
         foreach ($providers as $path => $provider) {
             if (!is_callable($provider)) throw new RuntimeException('sitemap.invalid_provider');
@@ -96,7 +100,7 @@ final class SitemapPlan
         foreach ($omit as $path) {
             if (!is_string($path) || !str_starts_with($path, '/')) throw new RuntimeException('sitemap.invalid_omission');
         }
-        return new self($index, $paths, $aliases, $providers, $blocked, $omit, $settings['snapshot'] ?? false, $settings['publish'] ?? true);
+        return new self($index, $paths, $aliases, $providers, $blocked, $omit, $settings['snapshot'] ?? false, $publish);
     }
 
     public function dynamic(): bool
@@ -137,5 +141,26 @@ final class SitemapPlan
             }
         }
         return $routes;
+    }
+
+    /** Check the filtered build input before the legacy generator groups translations by key. */
+    public function hasStaticPages(array $routes): bool
+    {
+        $pages = [];
+        foreach ($routes as $locale => $table) {
+            foreach ($table as $url => $meta) {
+                if (!is_array($meta) || shouldExcludeFromSitemap($url, $meta)) continue;
+                $key = $meta['translation_key'] ?? $meta['content'] ?? null;
+                if (!$key) continue;
+                if (isset($pages[$locale][$key])) {
+                    throw new RuntimeException(sprintf(
+                        'sitemap.duplicate_translation_key: %s %s and %s (set distinct translation_key values)',
+                        $locale, $pages[$locale][$key], $url
+                    ));
+                }
+                $pages[$locale][$key] = $url;
+            }
+        }
+        return $pages !== [];
     }
 }

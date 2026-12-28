@@ -1,6 +1,9 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Blog\Configuration\BlogConfig;
+use App\Core\Blog\Configuration\BlogPublicOrigin;
+use App\Core\Blog\Http\BlogSitemapRenderer;
 use App\Core\Http\Request;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Routing\ModulePublicRouteDispatcher;
@@ -41,11 +44,18 @@ PHP);
         $this->fs->remove($this->root);
     }
 
-    private function build(string $config): void
+    private function build(string $config, ?string $expectedError = null): void
     {
         $this->fs->dumpFile($this->root.'/App/config/sitemaps.php', '<?php return ["mode"=>"auto",'.$config.'];');
         $process = new Process([PHP_BINARY, $this->root.'/App/tools/build-sitemap.php'], $this->root);
-        self::assertSame(0, $process->run(), $process->getErrorOutput());
+        $status = $process->run();
+        $output = $process->getErrorOutput() . $process->getOutput();
+        if ($expectedError === null) {
+            self::assertSame(0, $status, $output);
+        } else {
+            self::assertNotSame(0, $status, $output);
+            self::assertStringContainsString($expectedError, $output);
+        }
         clearstatcache();
     }
 
@@ -106,6 +116,106 @@ PHP;
         self::assertSame(503,$response->status());
         self::assertSame('no-store',$response->headers()['Cache-Control']);
         self::assertSame('',$response->body());
+    }
+
+    public function testInvalidSettingsNeverPublishOrReplaceThePreviousBuild(): void
+    {
+        $this->build('');
+        $before = file_get_contents($this->root.'/public/sitemap.xml');
+        foreach (['publish','snapshot','index_path','providers','aliases','disabled','exclude','omit_paths','additional_paths'] as $key) {
+            $this->build("'$key'=>null", 'sitemap.config_invalid');
+            self::assertSame($before, file_get_contents($this->root.'/public/sitemap.xml'));
+            self::assertSame(503, $this->request('/sitemap_index.xml')->status());
+        }
+        $this->fs->dumpFile($this->root.'/App/config/sitemaps.php', '<?php return ["mode"=>"autoo"];');
+        self::assertSame(503, $this->request('/sitemap_index.xml')->status());
+        $this->fs->dumpFile($this->root.'/App/config/sitemaps.php', '<?php return ["index_path"=>"/index.xml"];');
+        self::assertNull($this->request('/index.xml'));
+    }
+
+    public function testPublicationOffOverridesAnExcludedModule(): void
+    {
+        $this->fs->dumpFile($this->root.'/App/config/langs.php', "<?php return ['es'];");
+        $this->fs->dumpFile($this->root.'/composer.json',
+            '{"name":"test/app","require":{"liquidstack/core":"*","liquidstack/blog":"*"}}');
+        $this->fs->dumpFile($this->root.'/App/config/modules/blog.php',
+            "<?php return ['public_paths'=>['es'=>'/es/noticias'],'sitemap_path'=>'/blog-sitemap.xml'];");
+        $this->build("'exclude'=>['blog']");
+        self::assertNull($this->request('/blog-sitemap.xml'));
+        foreach (["'exclude'=>['blog']", "'aliases'=>['/old.xml'=>'/blog-sitemap.xml']"] as $config) {
+            $this->build("'publish'=>false,".$config);
+            foreach (['/sitemap_index.xml','/blog-sitemap.xml','/sitemap.xml'] as $path) {
+                foreach (['GET','HEAD'] as $method) {
+                    $response = $this->request($path, $method);
+                    self::assertSame(404, $response->status());
+                    self::assertSame('no-store', $response->headers()['Cache-Control']);
+                }
+            }
+        }
+        self::assertSame(404, $this->request('/old.xml')->status());
+        self::assertStringNotContainsString('Sitemap:', file_get_contents($this->root.'/public/robots.txt'));
+        self::assertFileDoesNotExist($this->root.'/public/sitemap_index.xml');
+        self::assertSame([], Maps::locations(self::HOST, file_get_contents($this->root.'/public/sitemap.xml')));
+    }
+
+    public function testEmptyBlogKeepsActiveChildrenAndCannotProduceAnEmptyIndex(): void
+    {
+        $empty = (new BlogSitemapRenderer())->render(
+            [], BlogConfig::defaults(['es']), BlogPublicOrigin::fromEnvironment(['RAIZ'=>self::HOST])
+        );
+        $blog = ['/blog-sitemap.xml'=>static fn() => $empty];
+        $pages = ['/sitemap.xml'=>static fn() => Maps::collection(self::HOST, [['path'=>'/']])];
+        $index = Maps::index(self::HOST, '/sitemap_index.xml', $blog + $pages);
+        self::assertStringContainsString(self::HOST.'/sitemap.xml', $index);
+        self::assertStringNotContainsString('/blog-sitemap.xml', $index);
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('sitemap.no_publishable_routes');
+        Maps::index(self::HOST, '/sitemap_index.xml', $blog);
+    }
+
+    public function testDistinctRoutesNeverSilentlyOverwriteEachOther(): void
+    {
+        $this->build('');
+        $before = file_get_contents($this->root.'/public/sitemap.xml');
+        $this->fs->dumpFile($this->root.'/App/config/routes/get.php', <<<'PHP'
+<?php return ['es'=>['/uno'=>['content'=>'page'],'/dos'=>['content'=>'page']]];
+PHP);
+        $this->build('', 'sitemap.duplicate_translation_key: es /uno and /dos');
+        self::assertSame($before, file_get_contents($this->root.'/public/sitemap.xml'));
+        $this->fs->dumpFile($this->root.'/App/config/routes/get.php', <<<'PHP'
+<?php return ['es'=>['/uno'=>['content'=>'page'],'/dos'=>['content'=>'page','translation_key'=>'second'],
+    '/omit'=>['content'=>'page','sitemap'=>false],'/hidden'=>['content'=>'page','noindex'=>true],
+    '/admin'=>['content'=>'page','private'=>true], '/blog/{slug}'=>['content'=>'page']],
+    'eu'=>['/eu/bat'=>['content'=>'page']]];
+PHP);
+        $this->build('');
+        self::assertSame([self::HOST.'/uno',self::HOST.'/eu/bat',self::HOST.'/dos'],
+            Maps::locations(self::HOST, file_get_contents($this->root.'/public/sitemap.xml')));
+    }
+
+    public function testDynamicOnlySitePublishesWithoutAStaticChildAndFailsClosedWhenEmpty(): void
+    {
+        $this->fs->dumpFile($this->root.'/App/config/routes/get.php', <<<'PHP'
+<?php return ['es'=>['/admin'=>['content'=>'page','private'=>true],'/'=>['content'=>'hidden']]];
+PHP);
+        $this->build('', 'sitemap.no_publishable_routes');
+        $provider = "'providers'=>['/dynamic.xml'=>static fn()=>[['path'=>'/public']]]";
+        $this->build($provider.",'snapshot'=>true");
+        $snapshot = file_get_contents($this->root.'/public/sitemap_index.xml');
+        self::assertStringContainsString('/dynamic.xml', $snapshot);
+        self::assertStringNotContainsString('/sitemap.xml', $snapshot);
+        $this->build($provider);
+        self::assertFileDoesNotExist($this->root.'/public/sitemap_index.xml');
+        self::assertSame([], Maps::locations(self::HOST, file_get_contents($this->root.'/public/sitemap.xml')));
+        $index = $this->request('/sitemap_index.xml');
+        self::assertSame(200, $index->status());
+        self::assertSame($snapshot, $index->body());
+        self::assertSame([self::HOST.'/public'], Maps::locations(self::HOST, $this->request('/dynamic.xml')->body()));
+        $this->build("'providers'=>['/dynamic.xml'=>static fn()=>[]]");
+        $empty = $this->request('/sitemap_index.xml');
+        self::assertSame(503, $empty->status());
+        self::assertSame('300', $empty->headers()['Retry-After']);
+        self::assertSame('no-store', $empty->headers()['Cache-Control']);
     }
 
     public function testCrossOriginNestedInvalidDuplicateAndAliasesAreRejected(): void

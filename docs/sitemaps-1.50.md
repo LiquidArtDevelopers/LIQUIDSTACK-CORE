@@ -29,3 +29,13 @@ Omitir los proveedores y alias que no se usen. Cada fuente devuelve rutas públi
 - El índice es físico si solo hay fuentes de fichero. En los demás casos se sirve mediante Application antes de las sesiones. `snapshot => true` permite conservar una copia de compilación para receptores antiguos que la exigen. En ese caso redirigir internamente el índice al controlador **antes** de servir ficheros físicos y comprobar en HTTP que se obtiene el XML actualizado. Un índice gestionado antiguo en el servidor puede tapar el nuevo controlador incluso si no está en el paquete.
 - La migración de índices particulares requiere retirar rutas y controladores redundantes, reglas de redirección y validaciones obsoletas de CI. No borrar archivos ajenos. Los alias de transición sirven el cuerpo XML de destino y nunca se anuncian. Los subsitios con otro origen mantienen su índice separado.
 - Ejecutar dos veces el build en una copia limpia, revisar robots e inventario, y tras la entrega ejecutar `python vendor/liquidstack/core/tools/check-sitemaps.py https://example.com --baseline urls.txt`. El origen debe ser literal y de confianza. El fichero opcional contiene una URL por línea. Verificar aparte canónicas, idiomas y directivas HTML. Recuperar la versión anterior si faltan páginas públicas sin justificación.
+
+## Validación de publicación desde 1.50.1
+
+En modo automático, omitir las opciones que deban conservar su valor por defecto. Un valor explícito `null` es un error de configuración. Con `publish => false`, los mapas de los módulos devuelven 404 incluso si están en `exclude`. Los ficheros adicionales de `public` pueden ser servidos directamente por el servidor web. No colocar contenido privado en ellos.
+
+Cuando dos rutas indexables del mismo idioma reutilizan `content`, asignar a cada página un `translation_key` diferente y reutilizar esa clave solo en sus traducciones. El build automático señala las rutas en conflicto antes de sobrescribir el mapa. Las rutas privadas, técnicas o excluidas no compiten por esa clave.
+
+Si hay proveedores o módulos publicados, puede no haber páginas estáticas indexables. En ese caso el build escribe un `urlset` vacío en `/sitemap.xml` y el índice omite ese hijo. Si todas las fuentes quedan vacías, el controlador responde 503 y permite reintentar. Un proyecto exclusivamente estático sin ninguna página publicable sigue deteniendo el build.
+
+El verificador recorre todos los hijos anunciados y comprueba el inventario de referencia. Para exigir además un mapa concreto, añadir `--require /sitemap.xml` o `--require /blog-sitemap.xml`. Se puede repetir `--require` para cada hijo obligatorio.

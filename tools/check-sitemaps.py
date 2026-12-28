@@ -72,7 +72,8 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("origin")
     cli.add_argument("--index", default="/sitemap_index.xml")
-    cli.add_argument("--require", action="append", default=["/sitemap.xml"])
+    cli.add_argument("--require", action="append", default=[],
+                     help="Require a specific child, e.g. --require /sitemap.xml. Repeat as needed.")
     cli.add_argument("--baseline", help="UTF-8 file, one expected public URL per line")
     args = cli.parse_args()
     verify(args.origin, args.index, args.require, args.baseline)

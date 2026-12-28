@@ -50,7 +50,11 @@ if (($settings['mode'] ?? null) === 'auto') {
     }
     if (is_link($robots)) throw new RuntimeException('sitemap.unsafe_robots');
     $text = $plan->robots(is_file($robots) ? file_get_contents($robots) : '', $productionHost);
-    if ($plan->publish) {
+    $hasPages = $plan->publish && $plan->hasStaticPages($routes);
+    if (!$hasPages && $plan->publish && !$plan->dynamic()) {
+        throw new RuntimeException('sitemap.no_publishable_routes');
+    }
+    if ($hasPages) {
         generarSitemapMultilingue($routes, $publicPath);
     } else {
         $empty = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>';
@@ -62,7 +66,9 @@ if (($settings['mode'] ?? null) === 'auto') {
         // Only a previously managed build may be retired. Never shadow the HTTP controller.
         if (is_file($index) && !unlink($index)) throw new RuntimeException('sitemap.index_retire_failed');
     } else {
-        $xml = SitemapIndex::render($productionHost, $plan->index, array_keys($plan->paths));
+        $children = $plan->paths;
+        if (!$hasPages) unset($children['/sitemap.xml']);
+        $xml = SitemapIndex::render($productionHost, $plan->index, array_keys($children));
         if (file_put_contents($index, $xml, LOCK_EX) !== strlen($xml)) throw new RuntimeException('sitemap.index_write_failed');
     }
     if (file_put_contents($robots, $text, LOCK_EX) !== strlen($text)) throw new RuntimeException('sitemap.robots_write_failed');
