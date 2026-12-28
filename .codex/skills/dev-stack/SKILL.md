@@ -69,14 +69,10 @@ de empezar a maquetar. Repite esta lectura al cambiar de versión de CORE.
 
 ## Desarrollo con contenido real
 
-- En cuanto exista acceso al hosting, usar desde desarrollo la misma base de
-  datos y la misma biblioteca Media persistente de producción. Mantener el
-  `.env` local privado con perfil de desarrollo, origen local y HMR. Verificar
-  el destino al arrancar. Si falla el acceso, bloquear la edición y avisar.
-- Al crear un artículo desde el equipo local, guardarlo en el servidor junto
-  con la imagen destacada y las imágenes interiores. Aplicar lo mismo a las
-  fichas y galerías de Commerce. Si PHP local carece de acceso a esa biblioteca,
-  abrir el WebAdmin del servidor por HTTPS para editar y subir los archivos.
+- En proyectos con Blog, Calendar o Commerce y hosting operativo, aplicar
+  al instalar o actualizar [el acceso compartido a producción](../liquidstack-module-operations/references/shared-production.md).
+  Mantener el origen de desarrollo y HMR. Verificar la base productiva,
+  el acceso por HTTPS al gestor del servidor y los medios publicados.
   Los cambios editoriales respetan el estado de publicación y no requieren push.
 - Usar una DB y Media locales para contenido real solo mientras falte acceso
   inicial al hosting. Al obtenerlo, hacer copia y trasladar ambas una vez según

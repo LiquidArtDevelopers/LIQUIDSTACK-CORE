@@ -1,6 +1,6 @@
 ---
 name: liquidstack-module-operations
-description: Activación, diagnóstico, actualización, desarrollo y cierre funcional seguro de los módulos internos WebAdmin, Blog y Commerce de LiquidStack. Usar cuando Codex deba ejecutar o revisar composer require/remove/update de sus selectores, configurar App/config/modules, comprobar /admin o superficies públicas modulares, interpretar liquidstack:doctor, preparar migraciones, validar adopción en un stack consumidor, modificar manifiestos/providers modulares o planificar y ejecutar QA exploratoria adversarial de recorridos de usuario sobre herramientas funcionales.
+description: Activación, diagnóstico, actualización, desarrollo y cierre funcional seguro de WebAdmin, Blog, Calendar y Commerce de LiquidStack. Usar al conectar desarrollo con la base y Media de producción, ejecutar o revisar composer require/remove/update de selectores, configurar App/config/modules, comprobar /admin o superficies públicas modulares, interpretar liquidstack:doctor, preparar migraciones, validar adopción en un stack consumidor, modificar manifiestos/providers modulares o planificar y ejecutar QA exploratoria adversarial de recorridos de usuario sobre herramientas funcionales.
 ---
 
 # Operar módulos LiquidStack
@@ -18,17 +18,11 @@ description: Activación, diagnóstico, actualización, desarrollo y cierre func
 
 ## Destino del trabajo editorial
 
-- En cuanto el hosting sea utilizable, configurar WebAdmin, Blog y Commerce
-  para trabajar desde desarrollo y producción con una única DB de producción
-  y una única biblioteca Media privada y persistente en el servidor. Mantener
-  el `.env` privado local con `DEV_MODE=1` y su origen de desarrollo. Comprobar
-  la identidad de la DB y el destino efectivo de los archivos antes de editar.
-- Guardar directamente en el hosting el artículo, la imagen destacada y las
-  imágenes interiores, así como las fichas y galerías de Commerce. Respetar
-  borradores, permisos y publicación. No esperar al despliegue de código.
-  Cuando el proceso local no pueda operar sobre la biblioteca del servidor,
-  usar el gestor de producción por HTTPS desde el equipo de desarrollo para
-  todo el flujo editorial y servir las variantes públicas desde el hosting.
+- Al habilitar el hosting o actualizar un consumidor con Blog, Calendar o
+  Commerce, [configurar y comprobar el acceso compartido](references/shared-production.md).
+  Usar por defecto la base de producción y la biblioteca Media persistente
+  del servidor. Abrir WebAdmin en el dominio oficial por HTTPS para crear,
+  editar y publicar con o sin imágenes.
 - Solo antes de disponer de acceso al hosting puede existir contenido real
   temporal en DB y Media locales. Al obtener acceso, hacer copias verificadas,
   [migrar ambos una sola vez](references/production-db-media-promotion.md)

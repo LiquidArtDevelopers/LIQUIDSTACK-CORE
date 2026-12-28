@@ -4,6 +4,21 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.48.1] - 2026-12-28
+
+### Documentación
+
+- Las guías de desarrollo y operación indican cómo configurar y comprobar
+  el acceso a la base de producción y al WebAdmin del servidor por HTTPS
+  en proyectos con Blog, Calendar o Commerce. Detallan qué medios públicos
+  sirve `SharedProductionHttp` y cómo verificar Calendar por separado.
+
+### Actualización
+
+- Actualiza `liquidstack/core` con el plugin de Composer activo y revisa
+  `.codex/skills/liquidstack-module-operations/references/shared-production.md`.
+  La actualización conserva la configuración y los datos del proyecto.
+
 ## [1.48.0] - 2026-12-28
 
 ### Añadido

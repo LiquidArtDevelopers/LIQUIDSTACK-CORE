@@ -90,6 +90,7 @@ final class InstallerAgentGuidanceTest extends TestCase
             $this->projectRoot
                 . '/.codex/skills/liquidstack-module-operations/references/production-db-media-promotion.md'
         );
+        $this->assertSharedProductionGuideInstalled();
         self::assertFileEquals(
             dirname(__DIR__, 2)
                 . '/.codex/skills/liquidstack-github-actions/SKILL.md',
@@ -198,6 +199,7 @@ final class InstallerAgentGuidanceTest extends TestCase
 
         self::assertSame($customConfig, file_get_contents($configPath));
         self::assertSame($customSkill, file_get_contents($localSkill));
+        $this->assertSharedProductionGuideInstalled();
         self::assertFileEquals(
             dirname(__DIR__, 2) . '/.codex/skills/dev-stack/SKILL.md',
             $this->projectRoot . '/.codex/skills/dev-stack/SKILL.md'
@@ -223,6 +225,12 @@ final class InstallerAgentGuidanceTest extends TestCase
             ],
             $this->readManagedSkills($this->projectRoot . '/.codex/skills')
         );
+    }
+
+    private function assertSharedProductionGuideInstalled(): void
+    {
+        $guide = '/.codex/skills/liquidstack-module-operations/references/shared-production.md';
+        self::assertFileEquals(dirname(__DIR__, 2) . $guide, $this->projectRoot . $guide);
     }
 
     public function testExistingAgentsSkillsRemainLocalWhileCoreUsesCodex(): void
