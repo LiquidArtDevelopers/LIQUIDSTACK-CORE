@@ -32,9 +32,15 @@ final class CalendarHttpRuntimeFactoryTest extends TestCase
             $factory=new CalendarHttpRuntimeFactory($core,static fn(array $environment,string $profile):PdoConnectionFactoryInterface=>$connection);
             $environment=['RAIZ'=>'https://example.test','DEV_MODE'=>'0',WebAdminConfig::SECURITY_KEY_ENV=>rtrim(strtr(base64_encode(str_repeat('K',32)),'+/','-_'),'=')];
             $runtime=$factory->create(new ModuleRuntimeContext($root,$environment,true),(new WebAdminConfigLoader())->load($root,$environment));
+            self::assertTrue($runtime->daysReady);
+            self::assertSame(['' => 'Agenda general'], $runtime->service()->dayScopes());
             self::assertSame(1,$connection->calls);self::assertSame('wa_',$runtime->config()->tablePrefix());self::assertSame(['es','eu'],$runtime->languages());self::assertSame('UTC',$runtime->timezone());self::assertSame([],$runtime->repository()->listEvents());self::assertNull($runtime->previewUrl(['status'=>'published','localizations'=>['es'=>['slug'=>'evento']]],'es'));
             self::assertContains('/calendar',array_map(static fn($item):string=>$item->suffix(),$runtime->navigation()->items()));
             self::assertContains('/media',array_map(static fn($item):string=>$item->suffix(),$runtime->navigation()->items()));
+            $fs->dumpFile($root.'/App/config/calendar-collections.php', '<?php return ["unknown"=>[]];');
+            $unavailable = $factory->create(new ModuleRuntimeContext($root,$environment,true), $runtime->config());
+            self::assertFalse($unavailable->daysReady);
+            self::assertSame([], $unavailable->repository()->listEvents());
         } finally {ini_set('zend.exception_ignore_args',$previous);$fs->remove($root);}
     }
 }

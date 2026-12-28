@@ -586,13 +586,15 @@
             "sha256:177f2689c27d615ee893e418db1b12c4b94cd1bd0e3a9f011750a4682b3e1a87"
         ],
         "modules/webadmin/published/assets/webadmin-calendar.css": [
+            "sha256:13f4453d0471b236cc3b33761905e4fd56d0bbb5a272618c765dd35b74d71113",
             "sha256:700d480ee4eaa1ac1708e957480de5e3ae5bfd774a5800b8cfb11ad130031666",
             "sha256:d44feadaf4ff71e22750b09b89246345738eebad0c9965111b13fd8ca2cc4e29",
             "sha256:f8276ec4e009ae1fb3235375563c1b6668b11f73f4b4473e0696a3ee942b7bc4"
         ],
         "modules/webadmin/published/assets/webadmin-calendar.js": [
             "sha256:2e536e40567d8a2118d8f5f08128e2e8bb3c623dc1655247f30762ef7f90bdbb",
-            "sha256:53ad1b2b382ab8ec66dc37037b0c7fe021a6c5abc5c041f887561ab04c57cd77"
+            "sha256:53ad1b2b382ab8ec66dc37037b0c7fe021a6c5abc5c041f887561ab04c57cd77",
+            "sha256:61344014a36940fb93461a2fe373f3349e0bdb01fc990f1024de31f5b9b91f13"
         ],
         "modules/webadmin/published/assets/webadmin-dashboard.css": [
             "sha256:4e0ce8bfcb64e2b5e9fbaf211bad4e939d677ce17b2c87f6cb28e61534a55b9e",
@@ -669,6 +671,7 @@
             "sha256:e1b68b8b0bc770ddfa6d491b63b7650238069d691377a5ef4f4ca52ac51ed4bb"
         ],
         "modules/webadmin/resources/project/App/controllers/moduleCalendarGrid01.php": [
+            "sha256:3a7c7e16ee05b96d2058e58b4070aa9a755bd8e4975d76c5d76146e44f152860",
             "sha256:52aac18bb92dbc0d221fd3b0b0b983adfab29401678156fec9a59c381072e970",
             "sha256:6f5b55f860103a7b64de6bec6c4716535ea0dd57cf2f2224fcb3adeefecfaf64",
             "sha256:d5d9db0e9bc210d36c3df4e2502f944a5c593948efbba7ab0ae2e1b1fe6f39fd",
@@ -715,7 +718,8 @@
         ],
         "modules/webadmin/resources/project/src/js/resources/_moduleCalendarGrid01.js": [
             "sha256:527e58a315d19f3b9595e0ecd4f1254b5d435e11c81773eba9ef7af6023ac628",
-            "sha256:7c29942cf8aab1ea9baeb4e9f7dedcb6b8424aab3bbcd8bbeaeee7a31bf1c7f5"
+            "sha256:7c29942cf8aab1ea9baeb4e9f7dedcb6b8424aab3bbcd8bbeaeee7a31bf1c7f5",
+            "sha256:ca435ce6272bf3bd95f1171b7090f01e99bf7243092c3276a58c24aa2157b026"
         ],
         "modules/webadmin/resources/project/src/js/resources/_sectionCalendarSlider01.js": [
             "sha256:b585de564cf7e531f1f31fe1387df6e9a1f5327b0a6e6fdfba5305af63dbf44e"
@@ -729,6 +733,7 @@
         ],
         "modules/webadmin/resources/project/src/scss/resources/_moduleCalendarGrid01.scss": [
             "sha256:48b68ee5214a4344243331c331fd2cb1ce0b0d778259331d06e86d8385c538cb",
+            "sha256:7e4d750cc2b2ac95f17b91a35f02b95a35ef33efecf4fd6278050f885a21cb2e",
             "sha256:a98893ffcf9be610773c195e9da2a0f40f92e01cee964378450627818810c231",
             "sha256:cb7bb67705ae9fbd44d6ecd3411e000dbda1ce689c33bae49c607efd45265c87",
             "sha256:d1f91f61d58d94ad0998a96682506f798ba6726f6b49a25c38ad4187ec0200f1"

@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\Calendar;
 
 use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicCollectionRegistry;
 use App\Core\WebAdmin\Support\ClockInterface;
 use App\Core\WebAdmin\Support\SystemClock;
 use App\Core\WebAdmin\Support\UuidGeneratorInterface;
@@ -12,10 +13,60 @@ final class CalendarService
 {
     private readonly ClockInterface $clock;
     private readonly UuidGeneratorInterface $uuids;
-    public function __construct(private readonly PdoCalendarRepository $repository,private readonly WebAdminMutationActorGate $actorGate,?ClockInterface $clock=null,?UuidGeneratorInterface $uuids=null)
+    public function __construct(
+        private readonly PdoCalendarRepository $repository,
+        private readonly WebAdminMutationActorGate $actorGate,
+        ?ClockInterface $clock = null,
+        ?UuidGeneratorInterface $uuids = null,
+        private readonly ?CalendarPublicCollectionRegistry $collections = null,
+        private readonly ?array $dayLocales = null,
+    )
     {
         $this->clock=$clock??new SystemClock();$this->uuids=$uuids??new RandomUuidV4Generator();
     }
+    /** Empty scope is the standalone agenda. Collections never inherit its rules. */
+    public function dayScopes(?string $projectRoot = null): array
+    {
+        $scopes = ['' => 'Agenda general'];
+        $headings = [];
+        foreach ($this->collections?->all() ?? [] as $definition) {
+            $scopes[$definition->key] = ucfirst(str_replace('-', ' ', $definition->key));
+            if ($projectRoot === null) continue;
+            // Only the editor needs the public heading. An absent translation never changes scope.
+            foreach ($this->dayLocales ?? [] as $locale) {
+                if ($definition->path($locale) === null) continue;
+                try {
+                    $copy = $this->collections->copy($projectRoot, $definition, $locale);
+                    $label = trim($copy['heading']['text'] ?? '');
+                    if ($label === '' || strlen($label) > 240) continue;
+                    $headings[$definition->key] = $label;
+                    break;
+                } catch (\Throwable) {
+                    continue;
+                }
+            }
+        }
+        $counts = array_count_values($headings);
+        foreach ($headings as $key => $label) {
+            if ($counts[$label] === 1 && !in_array($label, $scopes, true)) $scopes[$key] = $label;
+        }
+        return $scopes;
+    }
+
+    public function saveDayPlan(array $input, #[\SensitiveParameter] string $sid, #[\SensitiveParameter] string $csrf): array
+    {
+        return $this->repository->transaction(function () use ($input, $sid, $csrf): array {
+            $actor = $this->actorGate->authorize($sid, $csrf, 'webadmin.calendar.manage');
+            if ($actor === null || $this->actorGate->authorize($sid, $csrf, 'webadmin.calendar.view') === null
+                || $this->actorGate->authorize($sid, $csrf, 'webadmin.calendar.publish') === null) {
+                throw new CalendarException('calendar.unauthorized');
+            }
+            $plan = CalendarDayPlan::normalize($input, $this->dayLocales);
+            if (!isset($this->dayScopes()[$plan['scope']])) throw new CalendarException('calendar.not_found');
+            return $this->repository->dayPlans()->save($plan, $actor, $this->clock->now(), $this->uuids->generateV4());
+        });
+    }
+
     public function saveEvent(array $input,#[\SensitiveParameter]string $sid,#[\SensitiveParameter]string $csrf): array
     {
         return $this->repository->transaction(function()use($input,$sid,$csrf):array{

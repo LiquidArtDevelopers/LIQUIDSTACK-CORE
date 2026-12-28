@@ -5,6 +5,7 @@ use App\Core\Database\SharedPdoConnectionFactory;
 use App\Core\Modules\Migrations\MigrationRegistry;
 use App\Core\Modules\WebAdmin\WebAdminInitialSchemaContract;
 use App\Core\WebAdmin\Calendar\CalendarMigrationVerifier;
+use App\Core\WebAdmin\Calendar\CalendarDayMigrationVerifier;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Forms\FormsMigrationVerifier;
 
@@ -153,6 +154,7 @@ final class MySqlTestDatabase
             'media_quarantines',
             'user_profiles',
             ...array_keys(CalendarMigrationVerifier::TABLES),
+            ...array_keys(CalendarDayMigrationVerifier::TABLES),
             ...array_keys(FormsMigrationVerifier::TABLES),
         ] as $suffix) {
             $tables[] = $prefix . $suffix;

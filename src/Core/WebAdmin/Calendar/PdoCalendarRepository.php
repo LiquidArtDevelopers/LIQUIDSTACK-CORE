@@ -19,6 +19,10 @@ final class PdoCalendarRepository implements MediaUsageProviderInterface
             || ($tables->driver()==='mysql' && !in_array($pdo->getAttribute(PDO::ATTR_EMULATE_PREPARES),[false,0,'0'],true))
             || ($tables->driver()==='sqlite' && !in_array($pdo->query('PRAGMA foreign_keys')->fetchColumn(),[1,'1'],true))) throw new CalendarException('calendar.storage');
     }
+    public function dayPlans(): PdoCalendarDayPlans
+    {
+        return new PdoCalendarDayPlans($this->pdo, $this->tables);
+    }
     public function transaction(callable $operation): mixed
     {
         if($this->pdo->inTransaction()) throw new CalendarException('calendar.storage');
@@ -287,8 +291,7 @@ final class PdoCalendarRepository implements MediaUsageProviderInterface
     private function exceptionRow(array $row): array { unset($row['id'],$row['fingerprint']);$row['lock_version']=(int)$row['lock_version'];return $row; }
     private function audit(WebAdminAuthorizedActor $actor,DateTimeImmutable $now,string $requestId,string $kind,string $id): void
     {
-        $this->execute('INSERT INTO '.$this->tables->table('audit_log').' (request_id,actor_user_id,actor_session_public_id,event_code,outcome,target_type,target_public_id,occurred_at) VALUES (:request,:actor,:session,:event,\'success\',:type,:target,:at)',[
-            'request'=>$requestId,'actor'=>$actor->userId(),'session'=>$actor->sessionPublicId(),'event'=>'webadmin.calendar.'.$kind.'.saved','type'=>'calendar_'.$kind,'target'=>$id,'at'=>$now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.u')]);
+        CalendarAudit::saved($this->pdo, $this->tables, $actor, $now, $requestId, $kind, $id);
     }
     private static function fingerprint(array $input): string { unset($input['public_id'],$input['lock_version']); return hash('sha256',self::json($input)); }
     private static function json(array $value): string { return json_encode($value,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES); }

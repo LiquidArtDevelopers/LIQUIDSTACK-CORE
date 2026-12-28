@@ -10,6 +10,8 @@ use App\Core\Modules\ModuleCatalog;
 use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleSelection;
 use App\Core\Modules\WebAdmin\WebAdminCalendarSchemaGate;
+use App\Core\Modules\WebAdmin\WebAdminCalendarDayMigrationProvider;
+use App\Core\WebAdmin\Calendar\CalendarDayMigrationVerifier;
 use App\Core\Modules\WebAdmin\WebAdminFormsSchemaGate;
 use App\Core\Modules\WebAdmin\WebAdminHttpSchemaGate;
 use App\Core\Modules\WebAdmin\WebAdminMediaHttpSchemaGate;
@@ -22,7 +24,7 @@ final class CalendarUpgradeRunnerTest extends TestCase
 {
     private string $oldCore;
     private const BASE_IDS=['0001_webadmin_identity_and_access','0002_webadmin_media_library','0003_webadmin_media_avif_source','0004_webadmin_profile_preferences','0005_webadmin_media_quarantine'];
-    private const FEATURE_IDS=['0006_webadmin_calendar','0007_webadmin_forms','0008_webadmin_calendar_end'];
+    private const FEATURE_IDS=['0006_webadmin_calendar','0007_webadmin_forms','0008_webadmin_calendar_end','0009_webadmin_calendar_days'];
     protected function setUp(): void
     {
         $this->oldCore=sys_get_temp_dir().'/ls-calendar-upgrade-'.bin2hex(random_bytes(8));
@@ -80,8 +82,8 @@ final class CalendarUpgradeRunnerTest extends TestCase
         $this->assertGates($pdo,$new,$scopes,false);
         $upgraded=$runner->apply($pdo,$catalog,$scopes,new MigrationApplyOptions(allowDestructive:true,backupConfirmed:true));
         self::assertSame(self::FEATURE_IDS,array_column($upgraded->applied(),'id'));
-        self::assertSame(['webadmin','webadmin','webadmin'],array_column($upgraded->applied(),'module'));
-        $after=$this->rows($pdo);self::assertSame($before,array_slice($after,0,count(self::BASE_IDS)),'Historical ledger rows and checksums must remain identical.');self::assertCount(8,$after);
+        self::assertSame(array_fill(0, count(self::FEATURE_IDS), 'webadmin'),array_column($upgraded->applied(),'module'));
+        $after=$this->rows($pdo);self::assertSame($before,array_slice($after,0,count(self::BASE_IDS)),'Historical ledger rows and checksums must remain identical.');self::assertCount(9,$after);
         $this->assertGates($pdo,$new,$scopes,true);
         $replayed=$runner->apply($pdo,$catalog,$scopes);self::assertSame([],$replayed->applied());self::assertFalse($replayed->changed());self::assertSame($after,$this->rows($pdo));
         self::assertFalse($new->isEnabled('blog'));self::assertFalse($new->isEnabled('commerce'));self::assertFalse($new->isEnabled('calendar'));
@@ -94,9 +96,47 @@ final class CalendarUpgradeRunnerTest extends TestCase
         $pdo=$this->database();$scopes=MigrationScopeCollection::fromTablePrefixes(['webadmin'=>$prefix]);
         $registry=$this->registry(dirname(__DIR__,3));$catalog=MigrationCatalog::fromRegistry($registry);
         $runner=new MigrationRunner();$result=$runner->apply($pdo,$catalog,$scopes,new MigrationApplyOptions(allowDestructive:true,backupConfirmed:true));
-        self::assertSame(array_merge(self::BASE_IDS,self::FEATURE_IDS),array_column($result->applied(),'id'));self::assertCount(8,$this->rows($pdo));$this->assertGates($pdo,$registry,$scopes,true);
+        self::assertSame(array_merge(self::BASE_IDS,self::FEATURE_IDS),array_column($result->applied(),'id'));self::assertCount(9,$this->rows($pdo));$this->assertGates($pdo,$registry,$scopes,true);
         self::assertFalse($runner->apply($pdo,$catalog,$scopes)->changed());
     }
+    public function testDayPlansUpgradeIsOptionalForEventsAndRequiresRecordedScopeAndColumns(): void
+    {
+        $path = $this->oldCore . '/modules/webadmin/module.json';
+        $manifest = json_decode(file_get_contents(dirname(__DIR__, 3) . '/modules/webadmin/module.json'), true, 32, JSON_THROW_ON_ERROR);
+        $manifest['providers']['migrations'] = array_values(array_diff(
+            $manifest['providers']['migrations'], [WebAdminCalendarDayMigrationProvider::class]
+        ));
+        file_put_contents($path, json_encode($manifest, JSON_THROW_ON_ERROR));
+        $pdo = $this->database();
+        $scopes = MigrationScopeCollection::fromTablePrefixes(['webadmin' => 'custom_']);
+        $runner = new MigrationRunner();
+        $runner->apply($pdo, MigrationCatalog::fromRegistry($this->registry($this->oldCore)), $scopes,
+            new MigrationApplyOptions(allowDestructive: true, backupConfirmed: true));
+        $before = $this->rows($pdo);
+        self::assertCount(8, $before);
+        $current = $this->registry(dirname(__DIR__, 3));
+        $gate = new WebAdminCalendarSchemaGate();
+        $catalog = MigrationCatalog::fromRegistry($current);
+        $planner = new App\Core\Modules\Migrations\MigrationDatabasePlanner();
+        $plan = $planner->plan($pdo, $catalog, $scopes);
+        self::assertSame([], $plan->blockers());
+        self::assertSame([WebAdminCalendarDayMigrationProvider::ID], array_column($plan->pendingEntries(), 'id'));
+        self::assertTrue($gate->isReady($pdo, $current, $scopes));
+        self::assertFalse($gate->dayPlansReady($pdo, $current, $scopes));
+        self::assertSame($before, $this->rows($pdo));
+        self::assertFalse((new CalendarDayMigrationVerifier())->verify($pdo, $scopes->get('webadmin')));
+        $applied = $runner->apply($pdo, $catalog, $scopes);
+        self::assertSame([WebAdminCalendarDayMigrationProvider::ID], array_column($applied->applied(), 'id'));
+        self::assertSame($before, array_slice($this->rows($pdo), 0, count($before)));
+        self::assertTrue($gate->dayPlansReady($pdo, $current, $scopes));
+        self::assertFalse($runner->apply($pdo, $catalog, $scopes)->changed());
+        $pdo->exec('ALTER TABLE custom_calendar_days RENAME COLUMN payload_json TO old_payload');
+        self::assertFalse($gate->dayPlansReady($pdo, $current, $scopes));
+        self::assertTrue($gate->isReady($pdo, $current, $scopes));
+        self::assertContains(['code' => 'migration.postcondition_drift', 'module' => 'webadmin',
+            'migration' => WebAdminCalendarDayMigrationProvider::ID], $planner->plan($pdo, $catalog, $scopes)->blockers());
+    }
+
     public function testPrefix47LimitationAlreadyExistsInLegacySqliteAvifMigration(): void
     {
         $pdo=$this->database();$old=$this->registry($this->oldCore);$catalog=MigrationCatalog::fromRegistry($old);
@@ -112,7 +152,7 @@ final class CalendarUpgradeRunnerTest extends TestCase
     {
         $sevenRoot=$this->oldCore.'/seven';mkdir($sevenRoot.'/modules/webadmin',0700,true);
         $manifest=json_decode(file_get_contents(dirname(__DIR__,3).'/modules/webadmin/module.json'),true,32,JSON_THROW_ON_ERROR);
-        $manifest['providers']['migrations']=array_values(array_filter($manifest['providers']['migrations'],static fn(string $class):bool=>!str_ends_with($class,'WebAdminCalendarEndMigrationProvider')));
+        $manifest['providers']['migrations']=array_values(array_filter($manifest['providers']['migrations'],static fn(string $class):bool=>!str_ends_with($class,'WebAdminCalendarEndMigrationProvider')&&!str_ends_with($class,'WebAdminCalendarDayMigrationProvider')));
         file_put_contents($sevenRoot.'/modules/webadmin/module.json',json_encode($manifest,JSON_THROW_ON_ERROR));
         $pdo=$this->database();$scopes=MigrationScopeCollection::fromTablePrefixes(['webadmin'=>'wa_']);$runner=new MigrationRunner();$options=new MigrationApplyOptions(allowDestructive:true,backupConfirmed:true);
         $runner->apply($pdo,MigrationCatalog::fromRegistry($this->registry($sevenRoot)),$scopes,$options);

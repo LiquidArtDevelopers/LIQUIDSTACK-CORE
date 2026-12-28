@@ -39,7 +39,8 @@
             "App\\Core\\Modules\\WebAdmin\\WebAdminMigrationProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarMigrationProvider",
             "App\\Core\\Modules\\WebAdmin\\WebAdminFormsMigrationProvider",
-            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarEndMigrationProvider"
+            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarEndMigrationProvider",
+            "App\\Core\\Modules\\WebAdmin\\WebAdminCalendarDayMigrationProvider"
         ],
         "sitemap": []
     },

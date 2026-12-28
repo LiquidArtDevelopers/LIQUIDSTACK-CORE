@@ -6,10 +6,12 @@ use App\Core\Database\ConfiguredPdoConnectionFactoryResolver;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\Modules\Migrations\ConfiguredMigrationScopeFactory;
+use App\Core\Modules\Migrations\MigrationScopeCollection;
 use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ConfiguredModuleDatabaseConnectionResolver;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Modules\WebAdmin\WebAdminCalendarSchemaGate;
+use App\Core\WebAdmin\Calendar\PdoCalendarDayPlans;
 use App\Core\WebAdmin\Calendar\PdoCalendarRepository;
 use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 use App\Core\WebAdmin\Media\PrivateMediaStorage;
@@ -22,9 +24,19 @@ final class CalendarPublicBootstrap
     public static function current(ModuleRuntimeContext $context,?CalendarPublicConfig $config=null):self
     {
         $config??=(new CalendarPublicConfigLoader())->load($context->projectRoot(),$context->languages(),$context->environment());
-        [$pdo, $tables] = self::storage($context, $config);
+        [$pdo, $tables, $registry, $scopes] = self::storage($context, $config);
         $reader=new CalendarPublicPdoReader(new PdoCalendarRepository($pdo,$tables),$config->contentFallbackLocale());$media=new CalendarPublicMediaDelivery($pdo,$tables,static fn()=>PrivateMediaStorage::forProject($context->projectRoot(),$context->environment()),$config);
-        return new self($config,new CalendarPublicPageBuilder($reader,$config,imageResolver:$media->image(...),inlineContext:CalendarPublicInlineContext::forProject($context)),$media,$context,CalendarPublicCollectionRegistry::forProject($context->projectRoot()));
+        // The extra migration is optional. Event detail, media and upcoming cards
+        // never need to probe its schema or load the plan.
+        $builder = new CalendarPublicPageBuilder(
+            $reader, $config, imageResolver: $media->image(...),
+            inlineContext: CalendarPublicInlineContext::forProject($context),
+            dayPlanResolver: static function (string $scope) use ($pdo, $tables, $registry, $scopes): ?array {
+                if (!(new WebAdminCalendarSchemaGate())->dayPlansReady($pdo, $registry, $scopes)) return null;
+                return (new PdoCalendarDayPlans($pdo, $tables))->find($scope);
+            },
+        );
+        return new self($config,$builder,$media,$context,CalendarPublicCollectionRegistry::forProject($context->projectRoot()));
     }
     /** Same schema, connection and visibility as the HTML endpoints. No media or view bootstrap. */
     public static function reader(ModuleRuntimeContext $context, CalendarPublicConfig $config): CalendarPublicPdoReader
@@ -33,7 +45,7 @@ final class CalendarPublicBootstrap
         return new CalendarPublicPdoReader(new PdoCalendarRepository($pdo, $tables), $config->contentFallbackLocale());
     }
 
-    /** @return array{0:\PDO,1:WebAdminTableNames} */
+    /** @return array{0:\PDO,1:WebAdminTableNames,2:ModuleRegistry,3:MigrationScopeCollection} */
     private static function storage(ModuleRuntimeContext $context, CalendarPublicConfig $config): array
     {
         if(!$config->enabled()||!$context->environmentIsUsable())throw new RuntimeException('calendar.public.unavailable');
@@ -43,7 +55,7 @@ final class CalendarPublicBootstrap
         if($databaseConnection!==$admin->databaseConnection())throw new RuntimeException('calendar.public.database_connection_mismatch');
         $pdo=(new ConfiguredPdoConnectionFactoryResolver())->resolve($databaseConnection,$context->environment())->connect();$scopes=(new ConfiguredMigrationScopeFactory())->create($registry,$context->projectRoot());
         if(!(new WebAdminCalendarSchemaGate())->isReady($pdo,$registry,$scopes))throw new RuntimeException('calendar.public.schema_not_ready');
-        return [$pdo, WebAdminTableNames::fromPdo($pdo, $admin->tablePrefix())];
+        return [$pdo, WebAdminTableNames::fromPdo($pdo, $admin->tablePrefix()), $registry, $scopes];
     }
 
     public function builder():CalendarPublicPageBuilder{return $this->builder;}

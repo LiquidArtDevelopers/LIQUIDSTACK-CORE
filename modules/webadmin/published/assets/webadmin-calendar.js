@@ -272,7 +272,345 @@
         update();
     }
 
+    function initializeDays(root) {
+        const save = root.querySelector('[data-days-save]');
+        if (!save || !window.fetch || !window.HTMLDialogElement) return;
+        const endpoint = sameOriginUrl(save.action);
+        if (!endpoint) return;
+        const options = {signal: runtime.signal};
+        const status = save.querySelector('[role=status]');
+        const submit = save.querySelector('button');
+        const compare = save.querySelector('[data-days-compare]');
+        const template = root.querySelector('[data-days-template]');
+        const pendingTemplate = () => template && !template.hidden;
+        const canSave = () => compare.hidden && (dirty || pendingTemplate());
+        const add = kind => root.querySelector('[data-days-add="' + kind + '"]');
+        const list = kind => root.querySelector('[data-days-list="' + kind + '"]');
+        const editor = kind => root.querySelector('[data-days-editor="' + kind + '"]');
+        const types = editor('types');
+        const ranges = editor('ranges');
+        const hours = types.querySelector('[data-days-hours]');
+        const addHour = types.querySelector('[data-days-hour-add]');
+        const inputs = types.querySelector('form').elements;
+        const labels = Array.from(types.querySelectorAll('[data-days-label]'));
+        const dates = ranges.querySelector('form').elements;
+        const days = Array.from(ranges.querySelectorAll('[name=weekday]'));
+        let plan = JSON.parse(save.elements.plan.value);
+        let baseline = JSON.stringify(plan);
+        let current = null;
+
+        function name(type) {
+            return type ? Object.values(type.labels).join(' · ') : 'Sin color';
+        }
+
+        function mark(svg, type) {
+            svg.dataset.calendarDaySymbol = type ? type.symbol : '';
+            svg.querySelector('rect').setAttribute('fill', type && /^#[0-9a-f]{6}$/i.test(type.color) ? type.color : 'none');
+        }
+
+        function action(label, command, context) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'webadminAction webadminAction--compact';
+            button.textContent = label;
+            button.dataset.daysAction = command;
+            button.setAttribute('aria-label', label + ' ' + context);
+            if (command === 'edit') button.setAttribute('aria-haspopup', 'dialog');
+            return button;
+        }
+
+        function row(kind, item, index) {
+            const isType = kind === 'types';
+            const type = isType ? item : plan.types.find(t => t.id === item.type);
+            const li = document.createElement('li');
+            const icon = types.querySelector('svg').cloneNode(true);
+            mark(icon, type);
+            const text = document.createElement('div');
+            const title = document.createElement('strong');
+            const detail = document.createElement('small');
+            const buttons = document.createElement('div');
+            buttons.className = 'calendarAdmin-actions';
+            const date = value => value.split('-').reverse().join('/');
+            if (isType) {
+                title.textContent = name(type);
+                detail.textContent = [...item.hours.map(pair => pair.join('–')), ...Object.values(item.notes)].join(' · ');
+            } else {
+                const end = item.end === item.start ? '' : ' – ' + date(item.end);
+                title.textContent = (index + 1) + '. ' + date(item.start) + end + ' · ' + name(type);
+                detail.textContent = !end ? 'Solo este día' : item.weekdays.length === 7 ? 'Todos los días'
+                    : item.weekdays.map(day => days[day - 1].parentNode.textContent).join(' · ');
+                if (index) buttons.append(action('Subir', 'up', 'regla ' + (index + 1)));
+                if (index < plan.ranges.length - 1) buttons.append(action('Bajar', 'down', 'regla ' + (index + 1)));
+            }
+            buttons.append(action('Editar', 'edit', title.textContent));
+            text.append(title, detail);
+            li.append(icon, text, buttons);
+            return li;
+        }
+
+        function refresh(message) {
+            for (const kind of ['types', 'ranges']) {
+                const button = add(kind);
+                const count = plan[kind].length;
+                button.hidden = false;
+                button.disabled = count >= Number(button.dataset.max);
+                button.title = button.disabled ? 'Máximo de ' + count + ' elementos' : '';
+                root.querySelector('[data-days-empty="' + kind + '"]').hidden = Boolean(count);
+                list(kind).replaceChildren(...plan[kind].map((item, index) => row(kind, item, index)));
+            }
+            dirty = JSON.stringify(plan) !== baseline;
+            submit.disabled = !canSave();
+            status.toggleAttribute('data-error', !compare.hidden);
+            announce(status, message || (!compare.hidden ? 'Hay una versión más reciente. Revisa los cambios.'
+                : dirty ? 'Cambios sin guardar' : pendingTemplate() ? 'Plantilla pendiente de revisión' : 'Sin cambios pendientes'));
+        }
+
+        function appendHour(pair) {
+            const block = types.querySelector('[data-days-hour]').content.firstElementChild.cloneNode(true);
+            const fields = block.querySelectorAll('input');
+            if (pair) [fields[0].value, fields[1].value] = pair;
+            hours.append(block);
+            addHour.disabled = hours.childElementCount >= Number(addHour.dataset.max);
+            if (!pair) fields[0].focus();
+        }
+
+        function preview() {
+            mark(types.querySelector('svg'), {symbol: inputs.symbol.value, color: inputs.color.value});
+        }
+
+        function snapshot() {
+            return JSON.stringify(Array.from(new FormData(current.form)));
+        }
+
+        function open(kind, index) {
+            const dialog = editor(kind);
+            const item = plan[kind][index];
+            const form = dialog.querySelector('form');
+            form.reset();
+            clearInvalid(dialog);
+            form.querySelector('[data-days-remove]').hidden = !item;
+            current = {kind, index, item, dialog, form};
+            if (kind === 'types') {
+                hours.replaceChildren();
+                addHour.disabled = false;
+                if (item) {
+                    for (const input of labels) {
+                        const locale = input.dataset.daysLabel;
+                        input.value = item.labels[locale] || '';
+                        inputs.namedItem('notes[' + locale + ']').value = item.notes[locale] || '';
+                    }
+                    inputs.color.value = item.color;
+                    inputs.symbol.value = item.symbol;
+                    item.hours.forEach(appendHour);
+                }
+                preview();
+            } else {
+                dates.type.replaceChildren(...plan.types.map(t => new Option(name(t), t.id)), new Option('Sin color (excepción)', ''));
+                if (item) {
+                    dates.type.value = item.type;
+                    dates.start.value = item.start;
+                    dates.end.value = item.start === item.end ? '' : item.end;
+                    days.forEach(day => { day.checked = item.weekdays.includes(Number(day.value)); });
+                }
+            }
+            current.before = snapshot();
+            openDialog(dialog);
+        }
+
+        function close(discard) {
+            const {kind, index, dialog} = current;
+            if (discard && snapshot() !== current.before && !window.confirm('¿Descartar los cambios de esta ficha?')) return;
+            closeDialog(dialog);
+            current = null;
+            refresh();
+            const entry = list(kind).children[index];
+            (entry ? entry.querySelector('[data-days-action=edit]') : add(kind)).focus();
+        }
+
+        function clearInvalid(dialog) {
+            dialog.querySelector('[role=alert]').hidden = true;
+            dialog.querySelectorAll('[aria-invalid]').forEach(node => {
+                node.removeAttribute('aria-invalid');
+                node.removeAttribute('aria-describedby');
+            });
+        }
+
+        function invalid(message, field) {
+            const alert = current.form.querySelector('[role=alert]');
+            alert.id = 'calendar-days-error-' + current.kind;
+            if (field) {
+                field.setAttribute('aria-invalid', 'true');
+                field.setAttribute('aria-describedby', alert.id);
+            }
+            alert.hidden = false;
+            announce(alert, message);
+            (field || alert).focus();
+        }
+
+        function newId(label) {
+            const slug = label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 56);
+            const base = /^[a-z]/.test(slug) ? slug : 'dia-' + (slug || 'tipo');
+            let id = base;
+            for (let i = 2; plan.types.some(type => type.id === id); i++) id = base + '-' + i;
+            return id;
+        }
+
+        function readType() {
+            const values = {}, notes = {}, slots = [];
+            for (const input of labels) {
+                const locale = input.dataset.daysLabel;
+                const note = inputs.namedItem('notes[' + locale + ']').value.trim();
+                if (input.value.trim()) values[locale] = input.value.trim();
+                if (note) notes[locale] = note;
+            }
+            const first = Object.values(values)[0];
+            if (!first) return invalid('Escribe el nombre en al menos un idioma.', labels[0]);
+            for (const block of hours.children) {
+                const [from, until] = block.querySelectorAll('input');
+                if (from.value >= until.value) return invalid('La hora de fin debe ser posterior al inicio.', until);
+                if (slots.length && from.value < slots[slots.length - 1][1]) {
+                    return invalid('Ordena las franjas de más temprano a más tarde, sin solaparlas.', from);
+                }
+                slots.push([from.value, until.value]);
+            }
+            return {id: current.item ? current.item.id : newId(first), labels: values,
+                color: inputs.color.value.toUpperCase(), symbol: inputs.symbol.value, hours: slots, notes};
+        }
+
+        function readRange() {
+            const start = dates.start.value, end = dates.end.value || start;
+            if (end < start) return invalid('El final no puede ser anterior al inicio.', dates.end);
+            const weekdays = days.filter(day => day.checked).map(day => Number(day.value));
+            if (!weekdays.length) return invalid('Selecciona al menos un día de la semana.', days[0]);
+            const day = new Date(start + 'T00:00:00Z').getUTCDay() || 7;
+            const span = (Date.parse(end) - Date.parse(start)) / 86400000;
+            if (!weekdays.some(value => (value - day + 7) % 7 <= span)) {
+                return invalid('Los días marcados no coinciden con las fechas elegidas.', days[day-1]);
+            }
+            return {start, end, weekdays, type: dates.type.value};
+        }
+
+        root.addEventListener('click', event => {
+            const button = event.target.closest('button');
+            if (!button || submitting) return;
+            if (button.dataset.daysAdd) {
+                const kind = button.dataset.daysAdd;
+                open(kind, plan[kind].length);
+            } else if (button.dataset.daysAction) {
+                const parent = button.closest('[data-days-list]');
+                const kind = parent.dataset.daysList;
+                const index = Array.from(parent.children).indexOf(button.closest('li'));
+                const command = button.dataset.daysAction;
+                if (command === 'edit') return open(kind, index);
+                const to = index + (command === 'up' ? -1 : 1);
+                const items = plan[kind];
+                [items[index], items[to]] = [items[to], items[index]];
+                refresh();
+                const moved = list(kind).children[to];
+                (moved.querySelector('[data-days-action="' + command + '"]') || moved.querySelector('[data-days-action=edit]')).focus();
+            } else if (button === addHour) {
+                appendHour();
+            } else if (button.hasAttribute('data-days-hour-remove')) {
+                button.parentElement.remove();
+                clearInvalid(types);
+                addHour.disabled = false;
+                addHour.focus();
+            } else if (button.hasAttribute('data-days-cancel')) {
+                close(true);
+            } else if (button.hasAttribute('data-days-remove')) {
+                if (current.kind === 'types' && plan.ranges.some(rule => rule.type === current.item.id)) {
+                    return invalid('Hay fechas con este tipo. Cambia o elimina primero esas reglas.');
+                }
+                if (!window.confirm(current.kind === 'types' ? '¿Eliminar este tipo de jornada?' : '¿Eliminar esta regla de fechas?')) return;
+                plan[current.kind].splice(current.index, 1);
+                close(false);
+            }
+        }, options);
+
+        for (const dialog of [types, ranges]) {
+            dialog.addEventListener('cancel', event => { event.preventDefault(); close(true); }, options);
+            dialog.addEventListener('input', () => {
+                clearInvalid(dialog);
+                if (dialog === types) preview();
+                dirty = snapshot() !== current.before || JSON.stringify(plan) !== baseline;
+            }, options);
+            dialog.addEventListener('submit', event => {
+                event.preventDefault();
+                if (current.item && snapshot() === current.before) return close(false);
+                const entry = dialog === types ? readType() : readRange();
+                if (!entry) return;
+                plan[current.kind][current.index] = entry;
+                close(false);
+            }, options);
+        }
+
+        save.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (submitting || current || !canSave()) return;
+            const controller = new AbortController();
+            requests.add(controller);
+            submitting = true;
+            submit.disabled = true;
+            const timeout = window.setTimeout(() => controller.abort(), 30000);
+            save.setAttribute('aria-busy', 'true');
+            const controls = Array.from(root.querySelectorAll('button:enabled, select:enabled')).filter(n => !n.closest('dialog'));
+            controls.forEach(n => { n.disabled = true; });
+            status.removeAttribute('data-error');
+            announce(status, 'Guardando jornadas…');
+            try {
+                const body = new URLSearchParams({csrf: save.elements.csrf.value, plan: JSON.stringify(plan)});
+                const response = await fetch(endpoint.href, {method: 'POST', credentials: 'same-origin',
+                    headers: {'Accept': 'application/json', 'X-LiquidStack-Calendar': 'async'},
+                    body, signal: controller.signal});
+                const payload = (response.headers.get('content-type') || '').includes('application/json') ? await response.json() : {};
+                if (runtime.signal.aborted) return;
+                if (response.status === 409) {
+                    compare.hidden = false;
+                    announce(status, 'Otra persona ha guardado cambios. Compara las versiones antes de recargar. Tus cambios siguen aquí.');
+                    return;
+                }
+                if (!response.ok || payload.ok !== true) {
+                    const key = Object.keys(payload.field_errors || {})[0] || '';
+                    const match = /^(types|ranges)\.(\d+)/.exec(key);
+                    const hint = match ? (match[1] === 'types' ? 'Tipo ' : 'Regla ') + (Number(match[2]) + 1) + '. ' : '';
+                    const message = response.status === 401 || response.status === 403
+                        ? 'Revisa tu sesión y tus permisos. Los cambios siguen aquí.'
+                        : 'No se pudo confirmar el guardado. Conservamos los cambios para que puedas reintentarlo.';
+                    announce(status, hint + (payload.message || message));
+                    return;
+                }
+                const saved = payload.plan;
+                if (!saved || saved.scope !== plan.scope || !Number.isInteger(saved.lock_version) ||
+                    saved.lock_version <= plan.lock_version || !Array.isArray(saved.types) || !Array.isArray(saved.ranges)) {
+                    throw new Error('invalid_plan');
+                }
+                plan = saved;
+                baseline = save.elements.plan.value = JSON.stringify(saved);
+                if (template) template.hidden = true;
+                refresh(payload.message || 'Jornadas guardadas.');
+            } catch (error) {
+                if (!runtime.signal.aborted) announce(status, error.name === 'AbortError'
+                    ? 'La petición ha tardado demasiado. Conservamos los cambios para que puedas reintentarlo.'
+                    : 'No se pudo confirmar el guardado. Revisa la conexión y vuelve a intentarlo.');
+            } finally {
+                window.clearTimeout(timeout);
+                requests.delete(controller);
+                submitting = false;
+                controls.forEach(n => { n.disabled = false; });
+                submit.disabled = !canSave();
+                status.toggleAttribute('data-error', Boolean(dirty || pendingTemplate()));
+                save.removeAttribute('aria-busy');
+                if (!runtime.signal.aborted) status.focus();
+            }
+        }, options);
+        refresh();
+        root.querySelector('[data-days-fallback]').hidden = true;
+        save.hidden = false;
+    }
+
     function initialize(root) {
+        root.querySelectorAll('[data-calendar-days]').forEach(initializeDays);
         root.querySelectorAll('[aria-invalid="true"]').forEach(revealField);
         root.addEventListener('invalid', function (event) { revealField(event.target); }, {capture: true, signal: runtime.signal});
         // Capture before progressive submit handlers. Retire only the previous

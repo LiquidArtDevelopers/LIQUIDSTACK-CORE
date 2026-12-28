@@ -12,6 +12,7 @@ use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarEndMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarDayMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminFormsMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMediaMigrationPostconditionVerifier;
 use App\Core\Modules\WebAdmin\WebAdminMediaQuarantineMigrationPostconditionVerifier;
@@ -70,7 +71,7 @@ final class WebAdminMigrationProviderTest extends TestCase
 
         // Calendar has its own provider; historical definitions stay intact.
         self::assertCount(5, iterator_to_array(WebAdminMigrationProvider::migrations()));
-        self::assertCount(8, $entries);
+        self::assertCount(9, $entries);
         $migrationsById = [];
         foreach ($entries as $entry) {
             self::assertSame('webadmin', $entry['module']);
@@ -79,6 +80,7 @@ final class WebAdminMigrationProviderTest extends TestCase
                     WebAdminCalendarMigrationProvider::ID => WebAdminCalendarMigrationProvider::class,
                     WebAdminFormsMigrationProvider::ID => WebAdminFormsMigrationProvider::class,
                     WebAdminCalendarEndMigrationProvider::ID => WebAdminCalendarEndMigrationProvider::class,
+                    WebAdminCalendarDayMigrationProvider::ID => WebAdminCalendarDayMigrationProvider::class,
                     default => WebAdminMigrationProvider::class,
                 },
                 $entry['provider']
@@ -94,6 +96,7 @@ final class WebAdminMigrationProviderTest extends TestCase
             '0006_webadmin_calendar',
             '0007_webadmin_forms',
             '0008_webadmin_calendar_end',
+            '0009_webadmin_calendar_days',
         ], array_keys($migrationsById));
 
         $migration = $migrationsById['0001_webadmin_identity_and_access'];
@@ -201,6 +204,7 @@ final class WebAdminMigrationProviderTest extends TestCase
                 'webadmin:0006_webadmin_calendar',
                 'webadmin:0007_webadmin_forms',
                 'webadmin:0008_webadmin_calendar_end',
+                'webadmin:0009_webadmin_calendar_days',
             ],
             array_map(
                 static fn (array $entry): string =>
@@ -221,7 +225,7 @@ final class WebAdminMigrationProviderTest extends TestCase
         self::assertContains('ls_webadmin_media_quarantines', $tables);
         self::assertContains('ls_webadmin_forms_defs', $tables);
         self::assertContains('ls_webadmin_forms_revs', $tables);
-        foreach (['events','locales','cats','orgs','venues','links','except'] as $suffix) {
+        foreach (['events','locales','cats','orgs','venues','links','except','days'] as $suffix) {
             self::assertContains('ls_webadmin_calendar_' . $suffix, $tables);
         }
         self::assertContains('ls_module_migrations', $tables);
@@ -553,7 +557,7 @@ final class WebAdminMigrationProviderTest extends TestCase
             "SELECT value_text FROM ls_webadmin_state "
             . "WHERE state_key = 'bootstrap.initial_accounts'"
         )->fetchColumn(), 'Retry-safe seeds must never reset bootstrap state.');
-        self::assertSame(8, (int) $pdo->query(
+        self::assertSame(9, (int) $pdo->query(
             'SELECT COUNT(*) FROM ls_module_migrations'
         )->fetchColumn());
     }

@@ -62,4 +62,66 @@
     .moduleCalendarGrid01-event { padding: .65rem; justify-items: start; }
   }
   &--week table { min-width:70rem; }
+
+  // The day plan and the event badges use independent color and shape keys.
+  [data-calendar-day-kind] {
+    --calendar-day-surface: color-mix(in srgb, var(--calendar-day-color, #{c.$color03}) 10%, white);
+    &[data-calendar-day-symbol='circle'] { --calendar-day-shape: circle(43%); }
+    &[data-calendar-day-symbol='triangle'] { --calendar-day-shape: polygon(4% 91%, 95% 5%, 95% 91%); }
+    &[data-calendar-day-symbol='diamond'] { --calendar-day-shape: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+    &[data-calendar-day-symbol='star'] { --calendar-day-shape: polygon(50% 0, 64% 34%, 100% 38%, 72% 61%, 81% 100%, 50% 79%, 18% 100%, 26% 62%, 0 37%, 36% 34%); }
+    &[data-calendar-day-symbol='cross'] { --calendar-day-shape: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }
+    &[data-calendar-day-symbol='bridge'] { --calendar-day-shape: polygon(0 90%, 0 31%, 50% 9%, 100% 31%, 100% 90%, 70% 90%, 70% 51%, 50% 43%, 30% 51%, 30% 90%); }
+    &[data-calendar-day-symbol='bow'] { --calendar-day-shape: polygon(0 7%, 50% 37%, 100% 7%, 100% 93%, 50% 63%, 0 93%); }
+    &[data-calendar-day-symbol='bar'] { --calendar-day-shape: inset(27% 0 round 3px); }
+  }
+  ul[data-calendar-day-legend] {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem .8rem;
+    margin: .25rem 0 0;
+    li {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .2rem .48rem;
+      padding: .38rem .72rem;
+      border-radius: .65rem;
+      background: color-mix(in srgb, var(--calendar-day-color, #{c.$color03}) 17%, white);
+      color: c.$color01;
+      font: 600 .92rem/1.35 c.$fuente02;
+      overflow-wrap: anywhere;
+    }
+    span, strong { color: inherit; font: inherit; }
+    strong { font-weight: 800; }
+  }
+  [data-calendar-day-legend] li::before, td[data-calendar-day-kind] time::after {
+    content: '';
+    display: inline-block;
+    width: .8rem;
+    aspect-ratio: 1;
+    flex: none;
+    background: var(--calendar-day-color, #{c.$color03});
+    // Keep very pale custom colors legible against their own tint.
+    @supports (color: oklch(from red l c h)) {
+      background: oklch(from var(--calendar-day-color, #{c.$color03}) min(l, .55) c h);
+    }
+    clip-path: var(--calendar-day-shape);
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+  }
+  td[data-calendar-day-kind] {
+    background: var(--calendar-day-surface);
+    time { display: flex; gap: .4rem; align-items: center; }
+    &[aria-current='date'] time::after { background: currentColor; }
+  }
+  &--year td[data-calendar-day-kind] time {
+    justify-content: center;
+    padding-inline: 0;
+    gap: .13rem;
+    &::after { width: .56rem; }
+  }
 }

@@ -17,10 +17,10 @@ final class CalendarHtmlRenderer
     private array $fieldErrors=[];
     public function __construct(private readonly WebAdminShellRenderer $shell = new WebAdminShellRenderer()) {}
 
-    public function index(string $base, string $csrf, array $events, array $directories, string $tab, string $search, int $page, bool $hasNext, bool $manage, WebAdminShellContext $shell, ?array $directory = null, array $errors = [], string $message = '', array $languages = ['es'], bool $saved = false): string
+    public function index(string $base, string $csrf, array $events, array $directories, string $tab, string $search, int $page, bool $hasNext, bool $manage, WebAdminShellContext $shell, ?array $directory = null, array $errors = [], string $message = '', array $languages = ['es'], bool $saved = false, bool $daysReady = false): string
     {
         $this->fieldErrors = $errors;
-        $html = $this->start($base, 'Calendario', $tab) . $this->message($message, $errors, $saved);
+        $html = $this->start($base, 'Calendario', $tab, $daysReady) . $this->message($message, $errors, $saved);
         if ($tab === 'events') {
             $html .= '<section class="calendarAdmin-panel calendarAdmin-events" aria-labelledby="calendar-events-title">'
                 . '<div class="calendarAdmin-sectionHeading"><div><h2 id="calendar-events-title">Eventos</h2>'
@@ -108,13 +108,20 @@ final class CalendarHtmlRenderer
         return $this->shell->render('Calendario', $html.'</div>', $shell);
     }
 
-    public function event(string $base, string $csrf, array $event, array $directories, array $languages, string $timezone, bool $manage, bool $publish, bool $mediaView, bool $mediaUpload, WebAdminShellContext $shell, array $errors = [], string $message = '', array $previews = [], array $exceptionInput = [], ?MediaPickerReference $featuredMedia = null, bool $saved = false): string
+    public function days(string $base, string $csrf, array $workspace, array $languages, WebAdminShellContext $shell): string
+    {
+        $html = $this->start($base, 'Calendario', 'days', true)
+            . (new CalendarDaysHtmlRenderer())->render($base, $csrf, $workspace, $languages);
+        return $this->shell->render('Jornadas del calendario', $html.'</div>', $shell);
+    }
+
+    public function event(string $base, string $csrf, array $event, array $directories, array $languages, string $timezone, bool $manage, bool $publish, bool $mediaView, bool $mediaUpload, WebAdminShellContext $shell, array $errors = [], string $message = '', array $previews = [], array $exceptionInput = [], ?MediaPickerReference $featuredMedia = null, bool $saved = false, bool $daysReady = false): string
     {
         $this->fieldErrors = $exceptionInput === [] ? $errors : [];
         $event = array_replace(['public_id'=>(new RandomUuidV4Generator())->generateV4(),'lock_version'=>0,'status'=>'draft','timezone'=>$timezone,'starts_local'=>'','ends_local'=>'','all_day'=>false,'category_ids'=>[],'localizations'=>[],'recurrence'=>['frequency'=>'none','interval'=>1,'weekdays'=>[],'until'=>null,'count'=>null]], $event);
         $publicationReadOnly = $manage && in_array($event['status'], ['published','cancelled'], true) && !$publish;
         if ($publicationReadOnly) $manage = false;
-        $html = $this->start($base, $event['lock_version'] ? ($manage?'Editar evento':'Consultar evento') : 'Nuevo evento') . $this->message($message, $errors, $saved);
+        $html = $this->start($base, $event['lock_version'] ? ($manage?'Editar evento':'Consultar evento') : 'Nuevo evento', 'events', $daysReady) . $this->message($message, $errors, $saved);
         if ($publicationReadOnly) $html .= '<p class="calendarAdmin-readOnly" role="status">Este evento está publicado o cancelado. Necesitas permiso de publicación para modificarlo; puedes consultar sus datos.</p>';
         $status = in_array($event['status'], ['draft','published','cancelled','archived'], true) ? $event['status'] : 'draft';
         $html .= '<div class="calendarAdmin-editorContext"><a class="webadminAction webadminAction--compact" href="'.$this->e($base.'/calendar').'">&larr; Volver a eventos</a>'
@@ -271,10 +278,11 @@ final class CalendarHtmlRenderer
         }
         return $html.'<p data-calendar-directory-status role="status" aria-live="polite"></p><button type="submit" class="webadminAction webadminAction--primary">Guardar '.self::ITEM[$kind].'</button></form>';
     }
-    private function start(string $base, string $title, string $activeTab = 'events'): string
+    private function start(string $base, string $title, string $activeTab, bool $daysReady): string
     {
         $html = '<div class="calendarAdmin" data-calendar-admin><header class="calendarAdmin-header"><p class="calendarAdmin-eyebrow">Contenido &middot; Calendario</p><h1>'.$this->e($title).'</h1><p class="calendarAdmin-intro">Organiza las fechas, los lugares y los contenidos que compartirás en la web.</p></header><nav class="calendarAdmin-tabs" aria-label="Gestión del calendario">';
         foreach (self::LABELS as $tab=>$label) $html .= '<a href="'.$this->e($base.'/calendar?tab='.$tab).'"'.($activeTab===$tab?' aria-current="page"':'').'>'.$label.'</a>';
+        if ($daysReady) $html .= '<a href="'.$this->e($base.'/calendar/days').'"'.($activeTab==='days'?' aria-current="page"':'').'>Jornadas</a>';
         return $html.'</nav>';
     }
     private function message(string $message, array $errors, bool $saved = false): string

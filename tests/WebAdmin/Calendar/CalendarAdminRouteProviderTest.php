@@ -34,6 +34,17 @@ final class CalendarAdminRouteProviderTest extends TestCase
             self::assertSame(400,$routes->dispatch($inline(['Origin'=>'null'],['LS_WEBADMIN_SID'=>$sid]))?->status());
             $guest=$routes->dispatch($inline());self::assertSame(401,$guest?->status());self::assertStringStartsWith('application/json',$guest->headers()['Content-Type']);
             $guestRead=Request::fromInput(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>'/admin/calendar/inline/context','HTTPS'=>'on'],['id'=>$copy['id'],'locale'=>'es'],[],[],['Host'=>'example.test']);
+            $days = static fn(array $form, array $headers = [], array $query = []) => Request::fromInput(
+                ['REQUEST_METHOD'=>'POST','REQUEST_URI'=>'/admin/calendar/days','HTTPS'=>'on'], $query,
+                $form + ['csrf'=>str_repeat('a',43),'plan'=>'{}'], [],
+                $headers + ['Host'=>'example.test','Content-Type'=>'application/x-www-form-urlencoded','Origin'=>'https://example.test']
+            );
+            self::assertSame(401, $routes->dispatch($days([]))?->status());
+            self::assertSame(400, $routes->dispatch($days([], ['Origin'=>'https://foreign.test']))?->status());
+            self::assertSame(400, $routes->dispatch($days([], ['Sec-Fetch-Site'=>'cross-site']))?->status());
+            self::assertSame(400, $routes->dispatch($days([], [], ['scope'=>'other']))?->status());
+            self::assertSame(400, $routes->dispatch($days(['plan'=>str_repeat('x', 262145)]))?->status());
+            self::assertSame(400, $routes->dispatch($days(['user_id'=>'1']))?->status());
             self::assertSame(401,$routes->dispatch($guestRead)?->status());
         } finally {$fs->remove($root);}
     }

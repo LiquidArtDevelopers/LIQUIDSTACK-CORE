@@ -350,3 +350,75 @@
 .calendarAdmin .calendarAdmin-exception > details > summary span:last-child { font-size: .85rem; text-decoration: underline; }
 .calendarAdmin .calendarAdmin-exception > details[open] > summary { margin-bottom: 1rem; }
 .calendarAdmin .calendarAdmin-locale > summary small { overflow-wrap: anywhere; }
+
+/* Civil-day plans in the same Calendar workspace. SVG fill keeps per-type colors CSP-safe. */
+.calendarAdmin [data-calendar-days] { grid-template-columns: minmax(0, 1fr); }
+.calendarAdmin [data-calendar-days] [hidden] { display: none; }
+.calendarAdmin [data-calendar-days] .calendarAdmin-toolbar > * { min-width: 0; max-width: 100%; }
+.calendarAdmin [data-calendar-days] :is(h2, strong, small) { overflow-wrap: anywhere; }
+.calendarAdmin [data-days-scope] label { min-width: 0; flex: 1 1 10rem; }
+.calendarAdmin .calendarAdmin-daysList {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.calendarAdmin .calendarAdmin-daysList[data-days-list=types] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.calendarAdmin .calendarAdmin-daysList li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem;
+    border: 1px solid var(--ls-webadmin-border, #dfe5ee);
+    border-radius: var(--ls-webadmin-radius-sm, .65rem);
+    scroll-margin-block: 6rem 10rem;
+}
+.calendarAdmin .calendarAdmin-daysList li > div:first-of-type { flex: 1 1 11rem; min-width: 0; font-size: .9rem; }
+.calendarAdmin .calendarAdmin-daysList small { display: block; font-size: .8rem; }
+.calendarAdmin .calendarAdmin-daysList .calendarAdmin-actions { margin-inline-start: auto; gap: .45rem; }
+.calendarAdmin [data-calendar-days] button:disabled { cursor: not-allowed; }
+.calendarAdmin [data-days-save][aria-busy=true] button { cursor: wait; }
+.calendarAdmin [data-days-save] [role=status] { padding: 0; background: transparent; color: inherit; overflow-wrap: anywhere; }
+.calendarAdmin [data-days-save] [role=status][data-error] { color: var(--ls-webadmin-danger, #a82626); }
+.calendarAdmin [data-days-save] a { font-size: .8rem; }
+.calendarAdmin [data-days-editor] h2 { font-size: 1.2rem; margin: 0; }
+.calendarAdmin [data-days-editor] label:not([data-calendar-weekdays] label) { display: grid; gap: .35rem; min-width: 0; }
+.calendarAdmin [data-days-editor] fieldset { padding: .8rem; }
+.calendarAdmin .calendarAdmin-dayHour, .calendarAdmin .calendarAdmin-dayStyle {
+    display: flex; flex-wrap: wrap; align-items: end; gap: .75rem;
+}
+.calendarAdmin .calendarAdmin-dayHour { margin-block-end: 1rem; }
+.calendarAdmin .calendarAdmin-dayHour label { flex: 1 1 8rem; }
+.calendarAdmin .calendarAdmin-dayStyle label:nth-child(2) { flex: 1 1 7rem; }
+.calendarAdmin .calendarAdmin-dayStyle input[type=color] { padding: .2rem; width: 4.5rem; height: 2.9rem; cursor: pointer; }
+.calendarAdmin .calendarAdmin-dayStyle .calendarAdmin-dayMark { margin-block: .8rem; }
+.calendarAdmin [data-days-editor] .calendarAdmin-actions { display: flex; justify-content: flex-end; gap: .75rem; }
+.calendarAdmin [data-days-editor] [data-days-remove] { color: var(--ls-webadmin-danger, #a82626); margin-inline-end: auto; }
+.calendarAdmin .calendarAdmin-dayMark { flex: none; width: 1.25rem; height: 1.25rem; }
+.calendarAdmin [data-calendar-day-symbol=circle] { clip-path: circle(43%); }
+.calendarAdmin [data-calendar-day-symbol=diamond] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.calendarAdmin [data-calendar-day-symbol=triangle] { clip-path: polygon(4% 91%, 95% 5%, 95% 91%); }
+.calendarAdmin [data-calendar-day-symbol=star] { clip-path: polygon(50% 0, 64% 34%, 100% 38%, 72% 61%, 81% 100%, 50% 79%, 18% 100%, 26% 62%, 0 37%, 36% 34%); }
+.calendarAdmin [data-calendar-day-symbol=cross] { clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%); }
+.calendarAdmin [data-calendar-day-symbol=bridge] { clip-path: polygon(0 90%, 0 31%, 50% 9%, 100% 31%, 100% 90%, 70% 90%, 70% 51%, 50% 43%, 30% 51%, 30% 90%); }
+.calendarAdmin [data-calendar-day-symbol=bar] { clip-path: inset(27% 0 round 3px); }
+.calendarAdmin [data-calendar-day-symbol=bow] { clip-path: polygon(0 7%, 50% 37%, 100% 7%, 100% 93%, 50% 63%, 0 93%); }
+@container calendarAdmin (max-width: 36rem) {
+    .calendarAdmin .calendarAdmin-tabs a[href$="/calendar/days"] { grid-column: 1 / -1; }
+    .calendarAdmin [data-days-save] { bottom: .25rem; }
+    .calendarAdmin [data-days-save] button { width: 100%; }
+    .calendarAdmin .calendarAdmin-daysList .calendarAdmin-actions { margin: 0; }
+    .calendarAdmin [data-days-scope] { width: 100%; }
+}
+@media (max-width: 29rem) {
+    .calendarAdmin .calendarAdmin-dayHour { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .calendarAdmin [data-days-editor] .calendarAdmin-actions { gap: .5rem; }
+}
+@media (max-height: 34rem) {
+    .calendarAdmin [data-days-save] { position: static; }
+}

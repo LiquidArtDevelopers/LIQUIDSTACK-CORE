@@ -4,6 +4,8 @@ namespace App\Core\WebAdmin\Calendar\Http;
 
 use App\Core\Http\Request;
 use App\Core\Http\Response;
+use App\Core\WebAdmin\Calendar\CalendarDayPlan;
+use App\Core\WebAdmin\Calendar\CalendarDayPlanTemplate;
 use App\Core\WebAdmin\Calendar\CalendarException;
 use App\Core\WebAdmin\Calendar\CalendarInlineCopyInput;
 use App\Core\WebAdmin\Calendar\Public\CalendarPublicText;
@@ -35,15 +37,72 @@ final class CalendarHttpController
                 foreach ($directories[$tab] as $candidate) if ($candidate['public_id']===$request->query('id')) $directory=$candidate;
                 if ($directory===null) return $this->responses->plain(404,'Not found');
             }
-            return $this->responses->html(200,$this->renderer->index($this->base(),$context['csrf'],array_slice($events,0,50),$directories,$tab,$q,$page,count($events)>50,$this->can($context,'manage'),$this->shell($context),$directory,[], $request->query('saved')==='1'?'Cambios guardados.':'',$this->runtime->languages(),$request->query('saved')==='1'));
+            return $this->responses->html(200,$this->renderer->index($this->base(),$context['csrf'],array_slice($events,0,50),$directories,$tab,$q,$page,count($events)>50,$this->can($context,'manage'),$this->shell($context),$directory,[], $request->query('saved')==='1'?'Cambios guardados.':'',$this->runtime->languages(),$request->query('saved')==='1', daysReady: $this->runtime->daysReady));
         } catch (Throwable) { return $this->responses->plain(503,'El calendario no está disponible temporalmente.'); }
     }
+    public function days(Request $request): Response
+    {
+        if (!$this->policy->accepts('days', $request)) return $this->responses->plain(400, 'Bad request');
+        $context = $this->context($request);
+        if ($context instanceof Response) return $context;
+        $scope = (string) $request->query('scope');
+        $scopes = $this->runtime->service()->dayScopes($this->runtime->projectRoot);
+        if (!$this->runtime->daysReady || !isset($scopes[$scope])) return $this->responses->plain(404, 'Not found');
+        if ($request->method() === 'HEAD') return $this->responses->html(200, '');
+        try {
+            $canEdit = $this->can($context, 'manage') && $this->can($context, 'publish');
+            $plan = $this->runtime->repository()->dayPlans()->find($scope);
+            $template = null;
+            if ($plan === null && $canEdit && $this->runtime->projectRoot !== null) {
+                $template = CalendarDayPlanTemplate::read($this->runtime->projectRoot, $scope, $this->runtime->languages());
+            }
+            $workspace = [
+                'scopes' => $scopes,
+                'plan' => $plan ?? $template ?? CalendarDayPlan::blank($scope),
+                'template' => $template !== null,
+                'can_edit' => $canEdit,
+            ];
+            return $this->responses->html(200, $this->renderer->days(
+                $this->base(), $context['csrf'], $workspace, $this->runtime->languages(), $this->shell($context)
+            ));
+        } catch (CalendarException $error) {
+            return $this->responses->plain(503, $error->errorCode() === 'calendar.invalid_template'
+                ? 'Revisa la plantilla inicial de jornadas de esta agenda en App/config/calendar-days.'
+                : 'No se han podido leer las jornadas guardadas.');
+        } catch (Throwable) {
+            return $this->responses->plain(503, 'No se han podido cargar las jornadas del calendario.');
+        }
+    }
+
+    public function saveDays(Request $request): Response
+    {
+        if (!$this->policy->accepts('saveDays', $request)) {
+            return $this->responses->json(400, ['ok' => false, 'message' => 'Solicitud no válida.']);
+        }
+        $context = $this->publicationGate($request, true);
+        if ($context instanceof Response) return $context;
+        if (!$this->runtime->daysReady) return $this->responses->json(404, ['ok' => false, 'message' => 'Jornadas no disponibles.']);
+        try {
+            $input = json_decode($request->form('plan'), true, 12, JSON_THROW_ON_ERROR);
+            if (!is_array($input) || array_is_list($input)) throw new \JsonException();
+            $plan = $this->runtime->service()->saveDayPlan($input, $context['session'], $context['csrf']);
+            return $this->responses->json(200, ['ok' => true, 'plan' => $plan, 'message' => 'Jornadas guardadas.']);
+        } catch (\JsonException) {
+            return $this->responses->json(400, ['ok' => false, 'message' => 'Formato de jornadas no válido.']);
+        } catch (CalendarException $error) {
+            [$status, $message] = $this->failure($error);
+            return $this->responses->json($status, ['ok' => false, 'message' => $message, 'field_errors' => $error->fieldErrors()]);
+        } catch (Throwable) {
+            return $this->responses->json(503, ['ok' => false, 'message' => 'No se ha podido confirmar el guardado de las jornadas.']);
+        }
+    }
+
     public function newEvent(Request $request): Response { return $this->editScreen($request,true); }
     public function edit(Request $request): Response { return $this->editScreen($request,false); }
     public function inlineContext(Request $request): Response
     {
         if(!$this->policy->accepts('inlineContext',$request))return $this->responses->json(400,['ok'=>false,'message'=>'Solicitud no válida.']);
-        $context=$this->inlineGate($request);if($context instanceof Response)return $context;
+        $context=$this->publicationGate($request);if($context instanceof Response)return $context;
         if($request->method()==='HEAD')return $this->responses->json(200,[]);
         try{
             $id=(string)$request->query('id');$locale=(string)$request->query('locale');
@@ -59,7 +118,7 @@ final class CalendarHttpController
     public function inline(Request $request): Response
     {
         if(!$this->policy->accepts('inline',$request))return $this->responses->json(400,['ok'=>false,'message'=>'Solicitud no válida.']);
-        $context=$this->inlineGate($request,true);if($context instanceof Response)return $context;
+        $context=$this->publicationGate($request,true);if($context instanceof Response)return $context;
         try{
             $locale=(string)$request->form('locale');if(!in_array($locale,$this->runtime->languages(),true))throw new CalendarException('calendar.validation',['locale'=>'unsupported_locale']);
             $field=(string)$request->form('field');
@@ -71,11 +130,11 @@ final class CalendarHttpController
         }catch(CalendarException $error){[$status,$message]=$this->failure($error);return $this->responses->json($status,['ok'=>false,'message'=>$message,'field_errors'=>$error->fieldErrors()]);}
         catch(Throwable){return $this->responses->json(503,['ok'=>false,'message'=>'No se han confirmado los cambios. Conserva el contenido y revisa la conexión.']);}
     }
-    private function inlineGate(Request $request,bool $mutation=false): array|Response
+    private function publicationGate(Request $request,bool $mutation=false): array|Response
     {
         $context=$this->context($request,true,$mutation);
         if($context instanceof Response)return $this->responses->json($context->status()===303?401:$context->status(),['ok'=>false,'message'=>$context->status()===303?'Inicia sesión en Administración.':'No tienes permiso o la sesión del formulario ha caducado.']);
-        if(!$this->can($context,'publish'))return $this->responses->json(403,['ok'=>false,'message'=>'Necesitas permiso de publicación para editar en línea.']);
+        if(!$this->can($context,'publish'))return $this->responses->json(403,['ok'=>false,'message'=>'Necesitas permiso de publicación para esta acción.']);
         return $context;
     }
     /** Private field metadata; references always remain owned by Calendar/Media. */
@@ -167,7 +226,7 @@ final class CalendarHttpController
             [$status,$message]=$this->failure($error);
             if ($this->async($request)) return $this->responses->json($status,['ok'=>false,'message'=>$message,'field_errors'=>$error->fieldErrors()]);
             if ($status===403 || $status===503) return $this->responses->plain($status,$message);
-            return $this->responses->html($status,$this->renderer->index($this->base(),$context['csrf'],[],$this->directories(),$kind,'',1,false,true,$this->shell($context),$input,$error->fieldErrors(),$message,$this->runtime->languages()));
+            return $this->responses->html($status,$this->renderer->index($this->base(),$context['csrf'],[],$this->directories(),$kind,'',1,false,true,$this->shell($context),$input,$error->fieldErrors(),$message,$this->runtime->languages(), daysReady: $this->runtime->daysReady));
         } catch (Throwable) { return $this->responses->plain(503,'No se pudieron guardar los cambios.'); }
     }
     public function saveException(Request $request): Response
@@ -210,7 +269,7 @@ final class CalendarHttpController
         $mediaView=$this->runtime->authorization()->hasCapability($context['session'],'webadmin.media.view');
         $featuredMedia=$mediaView && is_string($event['featured_media_id']??null)
             ? $this->runtime->featuredMediaReference($event['featured_media_id']) : null;
-        return $this->responses->html($status,$this->renderer->event($this->base(),$context['csrf'],$event,$this->directories(),$this->runtime->languages(),$this->runtime->timezone(),$this->can($context,'manage'),$this->can($context,'publish'),$mediaView,$this->runtime->authorization()->hasCapability($context['session'],'webadmin.media.upload'),$this->shell($context),$errors,$message,$previews,$exceptionInput,$featuredMedia,$status<400 && $message!=='' && $errors===[]));
+        return $this->responses->html($status,$this->renderer->event($this->base(),$context['csrf'],$event,$this->directories(),$this->runtime->languages(),$this->runtime->timezone(),$this->can($context,'manage'),$this->can($context,'publish'),$mediaView,$this->runtime->authorization()->hasCapability($context['session'],'webadmin.media.upload'),$this->shell($context),$errors,$message,$previews,$exceptionInput,$featuredMedia,$status<400 && $message!=='' && $errors===[], daysReady: $this->runtime->daysReady));
     }
     private function directories(): array { $result=[]; foreach (['categories','organizers','venues'] as $kind) $result[$kind]=$this->runtime->repository()->directories($kind); return $result; }
     private function shell(array $context): WebAdminShellContext

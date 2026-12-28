@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace App\Core\WebAdmin\Calendar\Public;
 
+use App\Core\WebAdmin\Calendar\CalendarDayPlan;
 use App\Core\WebAdmin\Calendar\CalendarRecurrenceExpander;
 use App\Core\WebAdmin\Support\ClockInterface;
 use App\Core\WebAdmin\Support\SystemClock;
@@ -10,18 +11,25 @@ use DateTimeImmutable;
 use DateTimeZone;
 use InvalidArgumentException;
 use RuntimeException;
+use Throwable;
 
 /** Read-only native projections. Templates never query storage or infer dates. */
 final class CalendarPublicPageBuilder
 {
     private readonly ?Closure $imageResolver;
+    /** @var null|Closure(string): ?array */
+    private readonly ?Closure $dayPlanResolver;
     public function __construct(
         private readonly CalendarPublicReadRepositoryInterface $repository,
         private readonly CalendarPublicConfig $config,
         private readonly ClockInterface $clock = new SystemClock(),
         ?callable $imageResolver = null,
         private readonly ?CalendarPublicInlineContext $inlineContext = null,
-    ) { $this->imageResolver=$imageResolver===null?null:Closure::fromCallable($imageResolver); }
+        ?callable $dayPlanResolver = null,
+    ) {
+        $this->imageResolver = $imageResolver === null ? null : Closure::fromCallable($imageResolver);
+        $this->dayPlanResolver = $dayPlanResolver === null ? null : Closure::fromCallable($dayPlanResolver);
+    }
 
     public function collection(CalendarPublicCollectionDefinition $definition,string $locale,array $query=[],array $copy=[]):CalendarPublicPage
     {
@@ -63,12 +71,37 @@ final class CalendarPublicPageBuilder
         if($context!==null){$labels['empty']=$context->copyText('empty',$labels['empty']);$labels['all']=$context->copyText('all',$heading);}
         $data=['labels'=>$labels,'heading'=>$heading,'view'=>$window->view,'date'=>$anchor,'category'=>$category,'categories'=>$categories,'index_url'=>$index,'periods'=>$periods,'views'=>$viewPaths,'navigation'=>['previous'=>$this->queryUrl($index,$window->view,$window->previous(),$category,$context),'next'=>$this->queryUrl($index,$window->view,$window->next(),$category,$context),'today'=>$this->queryUrl($index,$window->view,$today,$category,$context)]];
         if($context!==null){$data['collection']=$context->publicData();$data['intro']=$context->copyText('intro','');}
+        $dayPlan = $this->visibleDayPlan($context, $locale, $periods);
+        if ($dayPlan !== null) $data['day_plan'] = $dayPlan;
         $alternates=[];foreach($this->config->locales() as $language){$path=$context!==null?$context->definition->path($language):($categoryRoute===null?$this->config->indexPath($language):$this->categoryEquivalent($selected,$language));if($path!==null)$alternates[$language]=$path;}
         $canonical=$categoryRoute===null?$index:($this->config->categoryPath($locale,$categoryRoute)??$index);$alternates[$locale]=$canonical;
         $upcoming=$this->upcoming($locale,$context?->definition->upcomingLimit??6,$category,$activeScope,$context?->definition->contentFallbackLocale);
         if($context!==null)$upcoming=array_map(fn(array $event):array=>$context->event($event,$window->view,$anchor,$category),$upcoming);
         $data['metadata']=$this->config->metadata($locale,$canonical);
         return new CalendarPublicPage('index',$locale,$canonical,$heading,$heading,$data,$alternates,$upcoming);
+    }
+
+    /** Only the registered collection chooses the plan. A category filter never changes it. */
+    private function visibleDayPlan(?CalendarPublicCollectionContext $context, string $locale, array $periods): ?array
+    {
+        if ($this->dayPlanResolver === null) return null;
+        $scope = $context?->definition->key ?? '';
+        try {
+            $plan = ($this->dayPlanResolver)($scope);
+            if ($plan === null) return null;
+            if (($plan['scope'] ?? null) !== $scope) return [];
+            $dates = [];
+            foreach ($periods as $period) {
+                foreach ($period['days'] as $day) {
+                    if (!$day['outside']) $dates[] = $day['date'];
+                }
+            }
+            $fallback = $context === null ? $this->config->contentFallbackLocale() : $context->definition->contentFallbackLocale;
+            return CalendarDayPlan::project($plan, $locale, $dates, $fallback);
+        } catch (Throwable) {
+            // Preserve event access, but do not fall back to another or an older plan.
+            return [];
+        }
     }
 
     public function event(string $locale,string $slug,?string $occurrence=null,?CalendarPublicCollectionContext $context=null,array $returnQuery=[]):CalendarPublicPage

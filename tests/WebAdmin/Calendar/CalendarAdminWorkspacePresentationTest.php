@@ -156,6 +156,57 @@ final class CalendarAdminWorkspacePresentationTest extends TestCase
         }
     }
 
+    public function testDayTabRequiresMigrationInBothListAndEventEditor(): void
+    {
+        $renderer = new CalendarHtmlRenderer();
+        $shell = new WebAdminShellContext('/panel', 'test', '/calendar');
+        foreach ([false, true] as $ready) {
+            $screens = [
+                $renderer->index('/panel', 'test', [], [], 'events', '', 1, false, false, $shell, daysReady: $ready),
+                $renderer->event('/panel', 'test', [], [], ['en'], 'UTC', false, false, false, false, $shell, daysReady: $ready),
+            ];
+            foreach ($screens as $screen) {
+                self::assertSame((int)$ready, $this->xpath($screen)->query('//nav/a[@href="/panel/calendar/days"]')->length);
+            }
+        }
+    }
+
+    public function testDayWorkspaceShowsTheLegendAndRulesWithNoJavascriptOrEditPermission(): void
+    {
+        $renderer = new CalendarHtmlRenderer();
+        $shell = new WebAdminShellContext('/panel', 'test', '/calendar');
+        $plan = ['scope'=>'first', 'lock_version'=>8, 'types'=>[[
+            'id'=>'open', 'labels'=>['en'=>'Open <script>', 'fr'=>'Ouvert'], 'color'=>'#21803B', 'symbol'=>'bridge',
+            'hours'=>[['08:30', '12:00']], 'notes'=>['en'=>'<img src=x>'],
+        ]], 'ranges'=>[
+            ['start'=>'2027-01-11', 'end'=>'2027-01-15', 'type'=>'open', 'weekdays'=>[1, 3]],
+            ['start'=>'2027-01-13', 'end'=>'2027-01-13', 'type'=>'', 'weekdays'=>[3]],
+        ]];
+        foreach ([false, true] as $edit) {
+            $screen = $renderer->days('/panel', 'secret', [
+                'scopes'=>[''=>'All', 'first'=>'First & second'], 'plan'=>$plan, 'can_edit'=>$edit,
+            ], ['en','fr'], $shell);
+            $xp = $this->xpath($screen);
+            self::assertSame(1, $xp->query('//nav/a[@href="/panel/calendar/days" and @aria-current="page"]')->length);
+            self::assertSame(1, $xp->query('//form[@data-days-scope and @method="get"]/label/select/option[@value="first" and @selected]')->length);
+            self::assertSame(1, $xp->query('//ol[@data-days-list="types"]//svg[@data-calendar-day-symbol="bridge"]/rect[@fill="#21803B"]')->length);
+            self::assertSame(2, $xp->query('//ol[@data-days-list="ranges"]/li')->length);
+            self::assertStringContainsString('08:30–12:00', $screen);
+            self::assertStringContainsString('11/01/2027 – 15/01/2027', $screen);
+            self::assertStringContainsString('13/01/2027 · Sin color', $screen);
+            self::assertSame(0, $xp->query('//script[not(@src)] | //ol//img | //form//form | //*[@style]')->length);
+            self::assertSame((int)$edit, $xp->query('//form[@data-days-save and @hidden and @action="/panel/calendar/days"]/input[@name="csrf" and @value="secret"]')->length);
+            self::assertSame(2 * (int)$edit, $xp->query('//dialog[@data-days-editor and @aria-labelledby]')->length);
+            self::assertSame(2 * (int)$edit, $xp->query('//input[@data-days-label]')->length);
+            self::assertSame(0, $xp->query('//input[@data-days-label="es"]')->length);
+            self::assertSame(2 * (int)$edit, $xp->query('//button[@data-days-add and @hidden]')->length);
+            if ($edit) {
+                $json = $xp->query('//form[@data-days-save]/input[@name="plan"]')->item(0)->getAttribute('value');
+                self::assertSame($plan, json_decode($json, true, 12, JSON_THROW_ON_ERROR));
+            }
+        }
+    }
+
     private function xpath(string $html): DOMXPath
     {
         $document = new DOMDocument();

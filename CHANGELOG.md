@@ -4,6 +4,18 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Calendar
+
+- WebAdmin permite definir tipos de jornada con color, símbolo, horario y notas
+  por idioma. La agenda general y cada colección registrada tienen reglas
+  independientes por fecha y día de la semana. La cuadrícula las presenta
+  en las vistas de semana, mes y año junto a los eventos existentes.
+- Aplicar la migración aditiva `0009_webadmin_calendar_days` y recompilar los
+  recursos públicos. Hasta entonces siguen disponibles los eventos. Las
+  cabeceras personalizadas que filtran estilos pueden usar
+  `CalendarPublicPage::isCategoryCss()`. La [guía de Calendar](docs/webadmin-calendar.md#jornadas-por-calendario)
+  describe las plantillas de inicio, los permisos y la adopción en proyectos personalizados.
+
 ## [1.51.0] - 2026-12-28
 
 ### WebAdmin

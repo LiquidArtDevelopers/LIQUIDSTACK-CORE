@@ -5,12 +5,15 @@ use App\Core\Http\Request;
 use App\Core\Modules\Migrations\MigrationScope;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarDayMigrationProvider;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicCollectionRegistry;
 use App\Core\Modules\WebAdmin\WebAdminCalendarEndMigrationProvider;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
 use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
 use App\Core\WebAdmin\Calendar\CalendarService;
+use App\Core\WebAdmin\Calendar\CalendarDayPlan;
 use App\Core\WebAdmin\Calendar\CalendarInlineCopyInput;
 use App\Core\WebAdmin\Calendar\PdoCalendarRepository;
 use App\Core\WebAdmin\Calendar\Http\CalendarHttpController;
@@ -43,7 +46,7 @@ final class CalendarAdminHttpTest extends TestCase
         $this->pdo=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
         $this->pdo->exec('PRAGMA foreign_keys=ON');
         $scope=MigrationScope::forTablePrefix('webadmin','wa_'); $migrations=[];
-        foreach ([WebAdminMigrationProvider::migrations(),WebAdminCalendarMigrationProvider::migrations()] as $group) foreach ($group as $migration) $migrations[$migration->id()]=$migration;
+        foreach ([WebAdminMigrationProvider::migrations(),WebAdminCalendarMigrationProvider::migrations(),WebAdminCalendarDayMigrationProvider::migrations()] as $group) foreach ($group as $migration) $migrations[$migration->id()]=$migration;
         ksort($migrations); foreach ($migrations as $migration) foreach ($migration->statementsFor('sqlite',$scope) as $sql) $this->pdo->exec($sql);
         $key=SecurityKey::fromRawBytes(str_repeat('K',32));
         $this->sid=rtrim(strtr(base64_encode(str_repeat('A',32)),'+/','-_'),'='); $this->csrf=$key->deriveToken('csrf.session',$this->sid);
@@ -54,14 +57,110 @@ final class CalendarAdminHttpTest extends TestCase
         $clock=new class implements ClockInterface { public function now():DateTimeImmutable{return new DateTimeImmutable('2030-01-01T00:10:00Z');} };
         $tables=WebAdminTableNames::fromPdo($this->pdo,'wa_'); $config=WebAdminConfig::defaults();
         $this->repository=new PdoCalendarRepository($this->pdo,$tables);
-        $this->service=new CalendarService($this->repository,new WebAdminMutationActorGate($this->pdo,$tables,$config,$key,$clock),$clock);
-        $this->runtime=new CalendarHttpRuntime($config,new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($this->pdo,$tables),$config,$key,$clock,new RandomUuidV4Generator()),new WebAdminAuthorizationService($this->pdo,$tables,$clock),$this->repository,$this->service,new WebAdminNavigationCatalog([new WebAdminNavigationItem('webadmin','Calendario','/calendar','webadmin.calendar.view')]),['es','eu'],mediaCatalog:new PdoMediaRepository($this->pdo,$tables,true));
+        $collections = new CalendarPublicCollectionRegistry(['section-a' => [
+            'paths' => ['es' => '/section/'], 'content' => ['es' => 'section'],
+            'category_slugs' => ['example'],
+            'copy_keys' => ['heading'=>'heading', 'intro'=>'intro', 'upcoming'=>'upcoming', 'empty'=>'empty'],
+        ]]);
+        $this->service=new CalendarService($this->repository,new WebAdminMutationActorGate($this->pdo,$tables,$config,$key,$clock),$clock,collections: $collections, dayLocales: ['es','eu']);
+        $this->runtime=new CalendarHttpRuntime($config,new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($this->pdo,$tables),$config,$key,$clock,new RandomUuidV4Generator()),new WebAdminAuthorizationService($this->pdo,$tables,$clock),$this->repository,$this->service,new WebAdminNavigationCatalog([new WebAdminNavigationItem('webadmin','Calendario','/calendar','webadmin.calendar.view')]),['es','eu'],mediaCatalog:new PdoMediaRepository($this->pdo,$tables,true),daysReady: true);
         $this->controller=new CalendarHttpController($this->runtime);
     }
     private function request(string $method,string $uri,array $form=[],array $query=[],array $headers=[]):Request
     {
         return Request::fromInput(['REQUEST_METHOD'=>$method,'REQUEST_URI'=>$uri,'HTTPS'=>'on','REMOTE_ADDR'=>'127.0.0.1'],$query,$form,['LS_WEBADMIN_SID'=>$this->sid],array_replace(['Host'=>'example.test','Origin'=>'https://example.test','Content-Type'=>'application/x-www-form-urlencoded'],$headers));
     }
+    public function testDayPlansRoundTripIsolationAndAuthorization(): void
+    {
+        $path = '/admin/calendar/days';
+        $post = fn(array $plan) => $this->controller->saveDays($this->request('POST', $path, [
+            'csrf' => $this->csrf, 'plan' => json_encode($plan, JSON_THROW_ON_ERROR),
+        ]));
+        $plan = [
+            'scope' => 'section-a', 'lock_version' => 0,
+            'types' => [[
+                'id' => 'short', 'labels' => ['eu'=>'Goiza','es'=>'Mañana'], 'color' => '#087654',
+                'notes' => ['es'=>'Entrada <norte>'], 'symbol'=>'star', 'hours'=>[['08:30','13:30']],
+            ]],
+            'ranges' => [['start'=>'2030-01-03','end'=>'2030-03-04','type'=>'short','weekdays'=>[1,2,3]]],
+        ];
+        self::assertSame(404, $this->controller->days($this->request('GET', $path, [], ['scope'=>'wrong']))->status());
+        self::assertSame(404, $post(['scope'=>'wrong'] + $plan)->status());
+        self::assertSame(400, $this->controller->saveDays($this->request('POST', $path, ['csrf'=>$this->csrf, 'plan'=>'{']))->status());
+        self::assertSame(403, $this->controller->saveDays($this->request('POST', $path, [
+            'csrf'=>str_repeat('f', 43), 'plan'=>json_encode($plan),
+        ]))->status());
+        $bad = $plan;
+        $bad['types'][0]['labels']['fr'] = 'Test';
+        self::assertSame(422, $post($bad)->status());
+        self::assertNull($this->repository->dayPlans()->find('section-a'));
+        $saved = $post($plan);
+        self::assertSame(200, $saved->status(), $saved->body());
+        $row = json_decode($saved->body(), true, 12, JSON_THROW_ON_ERROR)['plan'];
+        self::assertSame(1, $row['lock_version']);
+        self::assertSame($row, $this->repository->dayPlans()->find('section-a'));
+        self::assertNull($this->repository->dayPlans()->find(''));
+        $read = fn(string $scope) => $this->controller->days($this->request('GET', $path, [], ['scope'=>$scope]));
+        self::assertStringNotContainsString('Goiza', $read('')->body());
+        $view = $read('section-a');
+        self::assertSame(200, $view->status());
+        self::assertStringContainsString('Goiza', $view->body());
+        self::assertStringContainsString('Entrada &lt;norte&gt;', $view->body());
+        self::assertStringContainsString('data-days-save', $view->body());
+        self::assertStringNotContainsString('<norte>', $view->body());
+        $edit = $row;
+        $edit['types'][0]['labels']['eu'] = 'Eguerdia';
+        self::assertSame(200, $post($edit)->status());
+        self::assertSame(409, $post($row)->status());
+        self::assertStringContainsString('Eguerdia', $read('section-a')->body());
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM wa_calendar_events')->fetchColumn());
+        $this->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id=(SELECT id FROM wa_capabilities WHERE code='webadmin.calendar.publish')");
+        self::assertSame(403, $post($plan)->status());
+        self::assertStringNotContainsString('data-days-save', $read('section-a')->body());
+        self::assertSame(2, $this->repository->dayPlans()->find('section-a')['lock_version']);
+        $this->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id=(SELECT id FROM wa_capabilities WHERE code='webadmin.calendar.view')");
+        self::assertSame(403, $read('section-a')->status());
+    }
+
+    public function testInitialPlanRequiresExplicitPublicationAndDoesNotReappearAfterClear(): void
+    {
+        $fs = new Symfony\Component\Filesystem\Filesystem();
+        $root = sys_get_temp_dir() . '/days-editor-' . bin2hex(random_bytes(8));
+        $path = '/admin/calendar/days';
+        $file = $root . '/App/config/calendar-days/collection-section-a.json';
+        $template = CalendarDayPlan::blank('section-a');
+        $template['types'][] = ['id'=>'early', 'color'=>'#217146', 'symbol'=>'star', 'labels'=>['es'=>'Mañana']];
+        $runtime = $this->runtime;
+        $controller = new CalendarHttpController(new CalendarHttpRuntime(
+            $runtime->config(), $runtime->authentication(), $runtime->authorization(), $this->repository,
+            $this->service, $runtime->navigation(), $runtime->languages(), daysReady: true, projectRoot: $root
+        ));
+        $read = fn() => $controller->days($this->request('GET', $path, [], ['scope'=>'section-a']));
+        $save = fn(array $plan) => $controller->saveDays($this->request('POST', $path, [
+            'csrf'=>$this->csrf, 'plan'=>json_encode($plan, JSON_THROW_ON_ERROR),
+        ]));
+        try {
+            $fs->dumpFile($root . '/App/config/languages/section/es.json', '{"heading":{"text":"Agenda del equipo"}}');
+            $fs->dumpFile($file, json_encode($template, JSON_THROW_ON_ERROR));
+            $first = $read();
+            self::assertSame(200, $first->status());
+            self::assertStringContainsString('Agenda del equipo', $first->body());
+            self::assertStringContainsString('data-days-template', $first->body());
+            self::assertNull($this->repository->dayPlans()->find('section-a'));
+            self::assertSame(200, $save($template)->status());
+            self::assertStringNotContainsString('data-days-template', $read()->body());
+            self::assertStringContainsString('Mañana', $read()->body());
+            $fs->dumpFile($file, '{');
+            self::assertSame(200, $save(['lock_version'=>1] + CalendarDayPlan::blank('section-a'))->status());
+            $empty = $read();
+            self::assertSame(200, $empty->status());
+            self::assertStringNotContainsString('Mañana', $empty->body());
+            self::assertStringNotContainsString('data-days-template', $empty->body());
+        } finally {
+            $fs->remove($root);
+        }
+    }
+
     private function form(array $replace=[]):array
     {
         return array_replace(['csrf'=>$this->csrf,'public_id'=>self::EVENT,'lock_version'=>'0','status'=>'draft','timezone'=>'UTC','starts_local'=>'2030-02-05T17:00','ends_local'=>'2030-02-05T18:00','localizations'=>['es'=>['title'=>'Jornada deportiva','slug'=>'jornada','description'=>'Descripción inicial','description_format'=>'plain'],'eu'=>['title'=>'','slug'=>'','description'=>'','description_format'=>'plain']],'recurrence'=>['frequency'=>'none','interval'=>'1','weekdays'=>['2'],'until'=>'','count'=>'']],$replace);

@@ -3,11 +3,15 @@ declare(strict_types=1);
 
 use App\Core\Modules\Migrations\MigrationScope;
 use App\Core\Modules\WebAdmin\WebAdminCalendarMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarDayMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarEndMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMediaQuarantineMigrationPostconditionVerifier;
 use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
 use App\Core\WebAdmin\Calendar\CalendarException;
+use App\Core\WebAdmin\Calendar\CalendarDayPlan;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicCollectionRegistry;
+use App\Core\WebAdmin\Calendar\PdoCalendarDayPlans;
 use App\Core\WebAdmin\Calendar\CalendarEventInput;
 use App\Core\WebAdmin\Calendar\CalendarMigrationVerifier;
 use App\Core\WebAdmin\Calendar\CalendarService;
@@ -48,8 +52,103 @@ final class CalendarPersistenceTest extends TestCase
         $tables=WebAdminTableNames::fromPdo($this->pdo,'wa_');
         $this->repository=new PdoCalendarRepository($this->pdo,$tables);
         $gate=new WebAdminMutationActorGate($this->pdo,$tables,WebAdminConfig::defaults(),$key,$clock);
-        $this->service=new CalendarService($this->repository,$gate,$clock);
+        $collections = new CalendarPublicCollectionRegistry(['sala-norte' => [
+            'paths' => ['es' => '/sala-norte/'], 'content' => ['es' => 'norte'],
+            'category_slugs' => ['primera'],
+            'copy_keys' => ['heading' => 'title', 'intro' => 'intro', 'upcoming' => 'next', 'empty' => 'empty'],
+        ]]);
+        $this->service=new CalendarService($this->repository,$gate,$clock,collections:$collections,dayLocales:['es','eu']);
     }
+    private function installDays(): void
+    {
+        $scope = MigrationScope::forTablePrefix('webadmin', 'wa_');
+        foreach (WebAdminCalendarDayMigrationProvider::migrations() as $migration) {
+            foreach ($migration->statementsFor('sqlite', $scope) as $sql) $this->pdo->exec($sql);
+        }
+    }
+
+    public function testDayPlansAreIndependentOfEventsAndOtherCalendarsAndAuditOnlyCommittedWrites(): void
+    {
+        $plans = $this->repository->dayPlans();
+        self::assertNull($plans->find(''), 'Pending day migration does not block the ordinary calendar.');
+        $this->installDays();
+        $save = fn (array $plan): array => $this->service->saveDayPlan($plan, $this->sid, $this->csrf);
+        $plan = [
+            'scope' => '', 'lock_version' => 0,
+            'types' => [[
+                'id' => 'morning', 'symbol' => 'star', 'color' => '#f3aabb',
+                'labels' => ['es' => 'Solo mañana', 'eu' => 'Goizez'],
+                'notes' => ['es' => 'Horario de verano'], 'hours' => [['09:30', '13:00']],
+            ]],
+            'ranges' => [[
+                'start' => '2030-06-01', 'end' => '2030-06-30', 'weekdays' => [1,2,3,4,5], 'type' => 'morning',
+            ]],
+        ];
+        $created = $save($plan);
+        self::assertSame(1, $created['lock_version']);
+        self::assertSame($created, $save($plan));
+        self::assertSame($created, (new PdoCalendarDayPlans($this->pdo, 'wa_'))->find(''));
+        self::assertNull($plans->find('sala-norte'));
+        $section = $save(CalendarDayPlan::blank('sala-norte'));
+        self::assertSame($section, $plans->find('sala-norte'));
+        $change = $created;
+        $change['ranges'] = [];
+        $updated = $save($change);
+        self::assertSame(2, $updated['lock_version']);
+        foreach ([$created, $plan] as $stale) {
+            try {
+                $save($stale);
+                self::fail('A stale request must not overwrite the latest ranges.');
+            } catch (CalendarException $error) {
+                self::assertSame('calendar.conflict', $error->errorCode());
+            }
+        }
+        self::assertSame($updated, $plans->find(''));
+        self::assertSame($section, $plans->find('sala-norte'));
+        self::assertSame([], $this->repository->listEvents());
+        $log = $this->pdo->query("SELECT * FROM wa_audit_log WHERE event_code='webadmin.calendar.day_plan.saved' ORDER BY id")->fetchAll();
+        self::assertCount(3, $log);
+        self::assertSame($log[0]['target_public_id'], $log[2]['target_public_id']);
+        self::assertNotSame($log[0]['target_public_id'], $log[1]['target_public_id']);
+        self::assertSame('calendar_day_plan', $log[0]['target_type']);
+        self::assertSame('20000000-0000-4000-8000-000000000002', $log[0]['actor_session_public_id']);
+        self::assertSame(1, (int) $log[0]['actor_user_id']);
+        self::assertNull($log[0]['metadata_json']);
+        self::assertSame('2030-01-01 00:10:00.000000', $log[0]['occurred_at']);
+    }
+
+    public function testDayWritesRollBackOnMissingPermissionUnknownScopeOrFailedAudit(): void
+    {
+        $this->installDays();
+        $reject = function (string $scope, string $csrf, string $code): void {
+            try {
+                $this->service->saveDayPlan(CalendarDayPlan::blank($scope), $this->sid, $csrf);
+                self::fail('Rejected write expected.');
+            } catch (CalendarException $error) {
+                self::assertSame($code, $error->errorCode());
+            }
+            self::assertNull($this->repository->dayPlans()->find($scope));
+            self::assertFalse($this->pdo->inTransaction());
+        };
+        $reject('unknown', $this->csrf, 'calendar.not_found');
+        $reject('', 'invalid', 'calendar.unauthorized');
+        $this->pdo->exec("CREATE TRIGGER reject_audit BEFORE INSERT ON wa_audit_log BEGIN SELECT RAISE(ABORT,'test'); END");
+        $reject('', $this->csrf, 'calendar.conflict');
+        $this->pdo->exec('DROP TRIGGER reject_audit');
+        $this->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id=(SELECT id FROM wa_capabilities WHERE code='webadmin.calendar.publish')");
+        $reject('sala-norte', $this->csrf, 'calendar.unauthorized');
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM wa_audit_log')->fetchColumn());
+    }
+
+    public function testInvalidStoredDayPlanDoesNotBecomeAnEmptyEditablePlan(): void
+    {
+        $this->installDays();
+        $this->service->saveDayPlan(CalendarDayPlan::blank(''), $this->sid, $this->csrf);
+        $this->pdo->exec("UPDATE wa_calendar_days SET payload_json='{}'");
+        $this->expectExceptionMessage('calendar.storage');
+        $this->repository->dayPlans()->find('');
+    }
+
     private function input(array $replace=[]): array
     {
         return array_replace(['public_id'=>'30000000-0000-4000-8000-000000000003','lock_version'=>0,'status'=>'published','timezone'=>'Europe/Madrid',

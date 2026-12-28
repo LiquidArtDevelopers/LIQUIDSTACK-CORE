@@ -827,6 +827,11 @@ try {
             'id' => '0008_webadmin_calendar_end',
         ],
         [
+            'module' => 'webadmin',
+            'target_scope_module' => 'webadmin',
+            'id' => '0009_webadmin_calendar_days',
+        ],
+        [
             'module' => 'blog',
             'target_scope_module' => 'blog',
             'id' => '0001_blog_posts',

@@ -1,6 +1,7 @@
 const owners = new Map();
 export function isCalendarCategoryCss(value) {
-  return typeof value === 'string' && /^(?:(?:\.calendarCategory)?\.calendarCategory--[a-f0-9]{12}\{background-color:#[a-f0-9]{6};color:#(?:000000|ffffff);(?:--calendar-category-ink:#(?:000000|ffffff);)?\})*$/.test(value);
+  // Only accept the two exact rule shapes emitted by CalendarPublicPage.
+  return typeof value === 'string' && /^(?:(?:\.calendarCategory)?\.calendarCategory--[a-f0-9]{12}\{background-color:#[a-f0-9]{6};color:#(?:000000|ffffff);(?:--calendar-category-ink:#(?:000000|ffffff);)?\})*(?:\.moduleCalendarGrid01 \[data-calendar-day-color="([a-f0-9]{6})"\]\{--calendar-day-color:#\1;\})*$/.test(value);
 }
 const cleanBlueprint = node => {
   const clone = document.importNode(node, true);

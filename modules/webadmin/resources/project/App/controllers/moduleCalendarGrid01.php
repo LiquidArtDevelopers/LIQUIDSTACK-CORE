@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\WebAdmin\Calendar\CalendarDayPlan;
+
 require_once __DIR__ . '/_calendarResources.php';
 
 /** One set of editable event links per date, including the compact year view. */
@@ -14,7 +16,9 @@ function controller_moduleCalendarGrid01(int $i = 0, array $params = []): string
     $year = $view === 'year';
     $key = $data['collection']['key'] ?? '';
     $scope = is_string($key) && preg_match('/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', $key) === 1 ? $key . '-' : '';
-    $prefix = 'moduleCalendarGrid01-' . $scope . sprintf('%02d', max(0, $i)) . '-period-';
+    $prefix = 'moduleCalendarGrid01-' . $scope . sprintf('%02d', max(0, $i));
+    $plan = is_array($data['day_plan'] ?? null) ? $data['day_plan'] : [];
+    $legend = [];
     $tables = $heads = '';
     $count = $periodNumber = 0;
     foreach (array_slice($data['labels']['days'] ?? [], 0, 7) as $label) {
@@ -23,7 +27,7 @@ function controller_moduleCalendarGrid01(int $i = 0, array $params = []): string
 
     foreach (array_slice($data['periods'], 0, 12) as $period) {
         if (!is_array($period) || !is_array($period['days'] ?? null)) continue;
-        $captionId = $prefix . (++$periodNumber);
+        $captionId = $prefix . '-period-' . (++$periodNumber);
         $agenda = $rows = '';
         $cells = [];
         foreach (array_slice($period['days'], 0, 42) as $day) {
@@ -32,7 +36,24 @@ function controller_moduleCalendarGrid01(int $i = 0, array $params = []): string
             $date = $e($day['date']);
             $label = $e($day['label'] ?? $date);
             $number = $e($day['number'] ?? '');
-            $time = '<time datetime="' . $date . '" aria-label="' . $label . '">' . $number . '</time>';
+            $mark = $outside ? null : ($plan[$day['date']] ?? null);
+            $attributes = $description = $tooltip = '';
+            if (is_array($mark) && is_string($mark['id'] ?? null) && preg_match('/\A[a-z][a-z0-9-]{0,63}\z/', $mark['id'])
+                && is_string($mark['label'] ?? null) && trim($mark['label']) !== ''
+                && is_string($mark['color'] ?? null) && preg_match('/\A#[0-9a-fA-F]{6}\z/', $mark['color'])
+                && in_array($mark['symbol'] ?? null, CalendarDayPlan::SYMBOLS, true)) {
+                $kind = $mark['id'];
+                $description = $prefix . '-type-' . $kind;
+                $attributes = ' data-calendar-day-kind="' . $kind . '" data-calendar-day-symbol="' . $mark['symbol']
+                    . '" data-calendar-day-color="' . strtolower(substr($mark['color'], 1)) . '"';
+                $name = $e($mark['label']);
+                $hours = $e($mark['hours'] ?? '');
+                $note = $e($mark['note'] ?? '');
+                $tooltip = ' title="' . implode(' · ', array_filter([$name, $hours, $note], 'strlen')) . '"';
+                $legend[$kind] ??= '<li id="' . $description . '"' . $attributes . '><strong>' . $name . '</strong>'
+                    . ($hours !== '' ? ' <span>' . $hours . '</span>' : '')
+                    . ($note !== '' ? ' <span>' . $note . '</span>' : '') . '</li>';
+            }
             $events = $markers = '';
             $markerCount = 0;
             // Adjacent days recur in the next month's table. List each date only in its own month.
@@ -60,15 +81,20 @@ function controller_moduleCalendarGrid01(int $i = 0, array $params = []): string
                 $details .= '<a data-calendar-nav class="moduleCalendarGrid01-more" href="' . $e($more) . '">'
                     . $e($data['labels']['more'] ?? '') . ' (' . $e($day['more_count'] ?? '') . ')</a>';
             }
-            if ($year && $details !== '') {
+            $jump = $year && $details !== '';
+            $time = '<time datetime="' . $date . '" aria-label="' . $label . '"'
+                . (!$jump && $description !== '' ? ' aria-describedby="' . $description . '"' . $tooltip : '')
+                . '>' . $number . '</time>';
+            if ($jump) {
                 $dayId = $captionId . '-day-' . $date;
                 $agenda .= '<div class="moduleCalendarGrid01-day" id="' . $dayId . '" tabindex="-1">'
                     . $time . '<div>' . $details . '</div></div>';
-                $time = '<a class="moduleCalendarGrid01-jump" href="#' . $dayId . '" aria-label="' . $label . '" aria-describedby="' . $dayId . '">'
+                $time = '<a class="moduleCalendarGrid01-jump" href="#' . $dayId . '" aria-label="' . $label
+                    . '" aria-describedby="' . trim($dayId . ' ' . $description) . '"' . $tooltip . '>'
                     . $time . '<span>' . $markers . '</span></a>';
                 $details = '';
             }
-            $cells[] = '<td' . ($outside ? ' class="moduleCalendarGrid01-outside"' : '')
+            $cells[] = '<td' . $attributes . ($outside ? ' class="moduleCalendarGrid01-outside"' : '')
                 . (!empty($day['today']) ? ' aria-current="date"' : '') . '>' . $time . $details . '</td>';
         }
         foreach (array_chunk($cells, 7) as $week) {
@@ -81,7 +107,9 @@ function controller_moduleCalendarGrid01(int $i = 0, array $params = []): string
 
     return render('App/templates/_moduleCalendarGrid01.html', [
         '{view}' => $view,
-        '{tables}' => (!$year && $tables !== '' && !empty($data['labels']['grid_scroll'])
+        '{tables}' => ($legend === [] ? '' : '<ul class="moduleCalendarGrid01-legend" data-calendar-day-legend role="list" aria-label="'
+            . $e($data['labels']['day_legend'] ?? '') . '">' . implode('', $legend) . '</ul>')
+            . (!$year && $tables !== '' && !empty($data['labels']['grid_scroll'])
             ? '<p class="moduleCalendarGrid01-hint"><span aria-hidden="true">↔</span> '
                 . $e($data['labels']['grid_scroll']) . '</p>' : '') . $tables,
         '{empty}' => $count === 0 ? '<p class="moduleCalendarGrid01-empty"'

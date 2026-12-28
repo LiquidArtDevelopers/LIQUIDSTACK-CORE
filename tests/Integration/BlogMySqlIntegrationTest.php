@@ -265,6 +265,7 @@ final class BlogMySqlIntegrationTest extends TestCase
                 'webadmin:0006_webadmin_calendar',
                 'webadmin:0007_webadmin_forms',
                 'webadmin:0008_webadmin_calendar_end',
+                'webadmin:0009_webadmin_calendar_days',
             ], $applied);
 
             $this->assertAllExpectedTablesExist(
@@ -2604,6 +2605,11 @@ final class BlogMySqlIntegrationTest extends TestCase
             [
                 'module_id' => 'webadmin',
                 'migration_id' => '0008_webadmin_calendar_end',
+                'scope_hash' => $webAdminScope->hash(),
+            ],
+            [
+                'module_id' => 'webadmin',
+                'migration_id' => '0009_webadmin_calendar_days',
                 'scope_hash' => $webAdminScope->hash(),
             ],
         ], $rows);

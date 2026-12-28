@@ -15,6 +15,7 @@ use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
 use App\Core\WebAdmin\Calendar\CalendarService;
 use App\Core\WebAdmin\Calendar\PdoCalendarRepository;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicCollectionRegistry;
 use App\Core\WebAdmin\Calendar\Public\CalendarPublicConfigLoader;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
@@ -54,20 +55,29 @@ final class CalendarHttpRuntimeFactory implements CalendarHttpRuntimeFactoryInte
             if (!$factory instanceof PdoConnectionFactoryInterface) throw new RuntimeException();
             $pdo = $factory->connect();
             $scopes = MigrationScopeCollection::fromTablePrefixes(['webadmin' => $config->tablePrefix()]);
-            if (!(new WebAdminCalendarSchemaGate())->isReady($pdo, $registry, $scopes)) throw new RuntimeException();
+            $gate = new WebAdminCalendarSchemaGate();
+            if (!$gate->isReady($pdo, $registry, $scopes)) throw new RuntimeException();
             $tables = WebAdminTableNames::fromPdo($pdo, $config->tablePrefix());
             $hasher = PasswordHasher::productive();
             $clock = new SystemClock(); $uuids = new RandomUuidV4Generator();
             $authentication = new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($pdo, $tables), $config, $key, $clock, $uuids, $hasher);
             $authorization = new WebAdminAuthorizationService($pdo, $tables, $clock, passwordHasher: $hasher);
             $repository = new PdoCalendarRepository($pdo, $tables);
-            $service = new CalendarService($repository, new WebAdminMutationActorGate($pdo, $tables, $config, $key, $clock, passwordHasher: $hasher), $clock, $uuids);
             $languages = $context->languages() ?: ['es'];
+            $collections = null;
+            if ($gate->dayPlansReady($pdo, $registry, $scopes)) {
+                try {
+                    $collections = CalendarPublicCollectionRegistry::forProject($context->projectRoot());
+                } catch (Throwable) {
+                    // Fail closed on ambiguous scopes without disabling the event editor.
+                }
+            }
+            $service = new CalendarService($repository, new WebAdminMutationActorGate($pdo, $tables, $config, $key, $clock, passwordHasher: $hasher), $clock, $uuids, $collections, $languages);
             $public = null;
             try { $public = (new CalendarPublicConfigLoader())->load($context->projectRoot(), $languages, $environment); } catch (Throwable) { /* A public configuration failure must not hide the private editor. */ }
             return new CalendarHttpRuntime($config, $authentication, $authorization, $repository, $service,
                 WebAdminNavigationCatalogFactory::fromRegistry($registry), $languages, $public,
-                new PdoMediaRepository($pdo, $tables, true));
+                new PdoMediaRepository($pdo, $tables, true), daysReady: $collections !== null, projectRoot: $context->projectRoot());
         } catch (Throwable) {
             throw new RuntimeException('webadmin.calendar.runtime_unavailable');
         }

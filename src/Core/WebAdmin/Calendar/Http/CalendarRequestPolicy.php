@@ -2,7 +2,9 @@
 declare(strict_types=1);
 namespace App\Core\WebAdmin\Calendar\Http;
 use App\Core\Http\Request;
+use App\Core\WebAdmin\Calendar\CalendarDayPlan;
 use App\Core\WebAdmin\Calendar\CalendarInlineCopyInput;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicConfig;
 
 /** Shape/transport boundary; domain validation remains in CalendarService. */
 final class CalendarRequestPolicy
@@ -13,6 +15,24 @@ final class CalendarRequestPolicy
     public function accepts(string $operation, Request $request): bool
     {
         if (!$request->isValid() || !$request->hasValidHeaders() || $request->uploadedFiles() !== []) return false;
+        if ($operation === 'days') {
+            $query = $request->queryParams();
+            $scope = $query['scope'] ?? '';
+            return in_array($request->method(), ['GET', 'HEAD'], true) && !$request->formParams()
+                && $this->keys($query, ['scope']) && is_string($scope)
+                && ($scope === '' || CalendarPublicConfig::validSlug($scope));
+        }
+        if ($operation === 'saveDays') {
+            $form = $request->formParams();
+            $length = $request->header('Content-Length');
+            return $request->method() === 'POST' && !$request->queryParams() && !$request->isMultipartFormData()
+                && strtolower(explode(';', (string) $request->header('Content-Type'))[0]) === 'application/x-www-form-urlencoded'
+                && strtolower((string) $request->header('Sec-Fetch-Site')) !== 'cross-site'
+                && ($length === null || (preg_match('/\A[0-9]+\z/', $length) && (int) $length <= Request::MAX_BODY_BYTES))
+                && $this->keys($form, ['csrf', 'plan']) && is_string($form['csrf'] ?? null)
+                && strlen($form['csrf']) >= 32 && strlen($form['csrf']) <= 128
+                && is_string($form['plan'] ?? null) && $form['plan'] !== '' && strlen($form['plan']) <= CalendarDayPlan::MAX_BYTES;
+        }
         if($operation==='inlineContext'){
             $query=$request->queryParams();
             return in_array($request->method(),['GET','HEAD'],true)&&$request->formParams()===[]&&$this->keys($query,['id','locale'])

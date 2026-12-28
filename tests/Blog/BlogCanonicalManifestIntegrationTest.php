@@ -32,6 +32,7 @@ use App\Core\Modules\WebAdmin\WebAdminFormsNavigationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminFormsMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarEndMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarDayMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarMediaUsageModuleProvider;
 use App\Core\WebAdmin\Media\Usage\MediaUsageModuleProviderInterface;
 use App\Core\WebAdmin\Media\Usage\MediaUsageProviderRegistryFactory;
@@ -157,6 +158,7 @@ final class BlogCanonicalManifestIntegrationTest extends TestCase
             ['module' => 'webadmin', 'class' => WebAdminCalendarMigrationProvider::class],
             ['module' => 'webadmin', 'class' => WebAdminFormsMigrationProvider::class],
             ['module' => 'webadmin', 'class' => WebAdminCalendarEndMigrationProvider::class],
+            ['module' => 'webadmin', 'class' => WebAdminCalendarDayMigrationProvider::class],
             [
                 'module' => 'blog',
                 'class' => BlogMigrationProvider::class,
@@ -272,6 +274,7 @@ final class BlogCanonicalManifestIntegrationTest extends TestCase
             ['module' => 'webadmin', 'provider' => WebAdminCalendarMigrationProvider::class, 'migration' => '0006_webadmin_calendar'],
             ['module' => 'webadmin', 'provider' => WebAdminFormsMigrationProvider::class, 'migration' => '0007_webadmin_forms'],
             ['module' => 'webadmin', 'provider' => WebAdminCalendarEndMigrationProvider::class, 'migration' => '0008_webadmin_calendar_end'],
+            ['module' => 'webadmin', 'provider' => WebAdminCalendarDayMigrationProvider::class, 'migration' => '0009_webadmin_calendar_days'],
             [
                 'module' => 'blog',
                 'provider' => BlogMigrationProvider::class,

@@ -88,6 +88,43 @@ final class CalendarPublicResourcesTest extends TestCase
         self::assertSame(0, $xp->query('//a//a')->length);
     }
 
+    public function testDayLegendDescribesOnlyMarkedDatesWithoutDuplicatingOrReplacingEvents(): void
+    {
+        $data = $this->page()->data;
+        $data['collection']['key'] = 'registered';
+        $mark = [
+            'id' => 'short', 'label' => 'Mañana <prueba>', 'symbol' => 'triangle',
+            'color' => '#246A93', 'hours' => '08:00–13:00', 'note' => 'A & B',
+        ];
+        $data['day_plan'] = [
+            '2026-11-10' => $mark, '2026-11-11' => $mark,
+            '2026-10-31' => array_replace($mark, ['id' => 'outside']),
+            '2026-11-12' => array_replace($mark, ['id' => 'invalid', 'symbol' => 'bad" tabindex="1']),
+        ];
+        foreach (['month', 'week', 'year'] as $view) {
+            $data['view'] = $view;
+            $html = controller('moduleCalendarGrid01', 80, ['calendar' => $data]);
+            $xp = $this->xpath($html);
+            self::assertSame(1, $xp->query('//ul[@data-calendar-day-legend]/li')->length);
+            self::assertSame(2, $xp->query('//td[@data-calendar-day-kind="short" and @data-calendar-day-symbol="triangle"]')->length);
+            self::assertSame(2, $xp->query('//a[@class="moduleCalendarGrid01-event"]')->length);
+            self::assertStringNotContainsString('style=', $html);
+            self::assertStringNotContainsString('<prueba>', $html);
+            self::assertStringNotContainsString('data-calendar-day-kind="invalid"', $html);
+            self::assertStringNotContainsString('data-calendar-day-kind="outside"', $html);
+            $legendId = 'moduleCalendarGrid01-registered-80-type-short';
+            self::assertSame('Mañana <prueba> 08:00–13:00 A & B', $xp->evaluate('string(//*[@id="'.$legendId.'"])'));
+            self::assertSame(1, $xp->query('//td[@aria-current="date"]/time[@aria-describedby="'.$legendId.'"]')->length);
+            $target = $xp->query('//td[@data-calendar-day-kind]/*[self::time[@datetime="2026-11-11"] or time[@datetime="2026-11-11"]]')->item(0);
+            self::assertInstanceOf(DOMElement::class, $target);
+            self::assertStringContainsString('A & B', $target->getAttribute('title'));
+            $describedBy = $view === 'year' ? substr($target->getAttribute('href'), 1) . ' ' . $legendId : $legendId;
+            self::assertSame($describedBy, $target->getAttribute('aria-describedby'));
+        }
+        $data['day_plan'] = [];
+        self::assertStringNotContainsString('data-calendar-day-', controller('moduleCalendarGrid01', 80, ['calendar' => $data]));
+    }
+
     public function testDetailPreservesSafeDescriptionAndReusesOrganizerContactsWithExplicitLabels():void
     {
         $page=(new CalendarPublicPageBuilder(new CalendarPublicNativeFixtureReader([calendarPublicNativeFixtureEvent()]),calendarPublicNativeFixtureConfig(),new CalendarPublicNativeFixtureClock()))->event('es','evento-1');$html=controller('sectionCalendarEvent01',0,['event'=>$page->event,'labels'=>CalendarPublicText::labels('es'),'index_url'=>'/eventos/']);$xp=$this->xpath($html);

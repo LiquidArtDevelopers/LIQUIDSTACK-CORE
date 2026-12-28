@@ -50,6 +50,106 @@ restaurar una ocurrencia utiliza su clave local original y su propia versión;
 el resto de la serie se conserva. Archivar es reversible. Las direcciones
 publicadas permanecen estables, también después del archivo.
 
+## Jornadas por calendario
+
+En **Calendario → Jornadas**, abre la agenda general o una de las colecciones
+de `App/config/calendar-collections.php`. Cada una conserva sus tipos y sus
+fechas. Una misma fecha puede tener horarios distintos en dos secciones.
+Filtrar eventos por categoría mantiene las jornadas de la agenda abierta.
+Las secciones comparten los permisos de Calendar del sitio. El selector
+distingue calendarios, no otorga permisos específicos por sección.
+
+1. Pulsa **Añadir tipo**. Indica un nombre en al menos un idioma y elige
+   color y símbolo. Puedes añadir una nota por idioma y hasta ocho franjas
+   horarias ordenadas que no se solapen. Al editar el tipo cambian todas
+   las fechas que lo usan.
+2. Pulsa **Añadir fechas**. Elige el tipo, la primera y la última fecha
+   incluidas y los días de la semana. Para un solo día basta la fecha inicial.
+3. Usa **Subir** y **Bajar** para ordenar las reglas. Cuando coincidan varias,
+   gana la última. Por ejemplo, aplica un horario de lunes a viernes todo el
+   trimestre, añade una jornada reducida para la última semana y deja un
+   festivo al final. **Sin color** elimina la marca en las fechas elegidas.
+   Antes de borrar un tipo hay que retirar o reasignar sus reglas.
+4. **Aplicar** actualiza el borrador en el navegador. **Guardar jornadas**
+   publica el plan de esa agenda. Si otra persona lo ha cambiado, la pantalla
+   permite abrir la versión guardada en otra pestaña sin perder el borrador.
+
+La lectura requiere `webadmin.calendar.view`. Guardar exige también
+`webadmin.calendar.manage` y `webadmin.calendar.publish`. El servidor valida
+sesión, origen, CSRF, colección, idiomas y revisión. El plan completo y el
+registro de auditoría se guardan en la misma transacción. Las fechas son
+civiles, sin conversión a UTC. Cada plan admite 48 tipos y 512 reglas, con
+un máximo de 256 KiB en JSON. Las jornadas no crean ocurrencias, resultados
+del carrusel, fichas ni entradas en el sitemap.
+
+### Actualización y plantillas iniciales
+
+Tras actualizar CORE por Composer, revisar `composer liquidstack:doctor`,
+`composer liquidstack:migrate --plan` y `composer liquidstack:migrate --dry-run`.
+Con la copia de seguridad comprobada, aplicar las migraciones aprobadas con
+el flujo de módulos y repetir el diagnóstico. `0009_webadmin_calendar_days`
+añade la tabla `calendar_days` con el prefijo de WebAdmin. La pestaña solo
+se ofrece con la migración disponible y las colecciones válidas. Las agendas
+sin plan conservan su funcionamiento anterior.
+
+Para partir de datos existentes se puede dejar una plantilla del proyecto en
+`App/config/calendar-days/agenda.json` o en
+`App/config/calendar-days/collection-<clave>.json`. El campo `scope` debe
+coincidir con la clave registrada y vale `""` en la agenda general.
+La plantilla solo se ofrece al equipo con permiso de publicación cuando
+todavía no hay fila guardada. No modifica la base al abrir la pantalla. Tras
+el primer guardado se puede retirar el archivo. Incluso un plan que se haya
+vaciado expresamente prevalece sobre la plantilla.
+
+```json
+{
+  "scope": "",
+  "lock_version": 0,
+  "types": [{
+    "id": "morning",
+    "labels": {"es": "Mañana", "eu": "Goiza"},
+    "color": "#246A93",
+    "symbol": "triangle",
+    "hours": [["09:00", "13:00"]],
+    "notes": {"es": "Entrada principal", "eu": "Sarrera nagusia"}
+  }],
+  "ranges": [
+    {"start": "2027-06-01", "end": "2027-06-30", "weekdays": [1,2,3,4,5], "type": "morning"},
+    {"start": "2027-06-15", "end": "2027-06-15", "weekdays": [2], "type": ""}
+  ]
+}
+```
+
+Los días siguen ISO 8601, de lunes (1) a domingo (7). Usar solo los idiomas
+configurados en el proyecto. El identificador de tipo empieza por una letra
+minúscula ASCII y admite letras minúsculas, dígitos y guiones, hasta 64
+caracteres. Los símbolos admitidos son `circle`, `triangle`, `diamond`, `star`,
+`cross`, `bridge`, `bar` y `bow`.
+
+### Vistas personalizadas
+
+Sincronizar el grupo gestionado `resource-moduleCalendarGrid01` y recompilar
+JS y SCSS. El controlador genera una leyenda con los tipos visibles y enlaza
+cada marca con su descripción. Los estilos de jornadas y categorías viajan
+juntos en `CalendarPublicPage::categoryCss()`, con el nonce y el propietario de
+la colección existentes. Si la cabecera filtra la cadena, validar con
+`CalendarPublicPage::isCategoryCss($css)`. En JS usar `isCalendarCategoryCss`
+del recurso al navegar. Mantener el selector de colección de cada instancia.
+
+Un proyecto con un decorador anterior debe omitirlo cuando exista
+`$calendarData['day_plan']`, incluso si está vacío. El mapa solo contiene las
+fechas visibles. La clave falta si aún no hay plan ni migración disponible.
+Una lectura fallida muestra los eventos sin marcas. Si la vista estrecha usa
+`display: contents` en las celdas, el elemento que presenta el número puede
+usar `var(--calendar-day-surface)` dentro de `td[data-calendar-day-kind]`.
+Comprobar el color del día actual, los enlaces de eventos y la navegación
+entre periodos, en cada idioma y colección.
+
+Para las pruebas del editor, `node tests/WebAdmin/Calendar/browser/days.cjs`
+emplea el shell y los recursos del paquete, un navegador real y respuestas
+HTTP simuladas. El conjunto PHP de Calendar prueba el guardado con sesión,
+permisos, conflictos y persistencia.
+
 ## Exposición pública
 
 La configuración del consumidor está en `App/config/modules/calendar.php`.

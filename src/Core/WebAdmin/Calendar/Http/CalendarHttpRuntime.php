@@ -25,7 +25,9 @@ final class CalendarHttpRuntime
         private readonly WebAdminNavigationCatalog $navigation,
         private readonly array $languages,
         private readonly ?CalendarPublicConfig $publicConfig = null,
-        private readonly ?MediaCatalogRepositoryInterface $mediaCatalog = null
+        private readonly ?MediaCatalogRepositoryInterface $mediaCatalog = null,
+        public readonly bool $daysReady = false,
+        public readonly ?string $projectRoot = null,
     ) {}
 
     public function config(): WebAdminConfig { return $this->config; }
