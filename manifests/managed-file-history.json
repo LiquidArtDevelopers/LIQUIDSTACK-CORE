@@ -1261,7 +1261,8 @@
             "sha256:b47cccb91516baca211f7c5517f86a64c815516321b904e5d2c4442acf06a569"
         ],
         "resources/js/_moduleImageGrid01.js": [
-            "sha256:26391c4a56e60bfc302b57b210925e34efc791cbcbc52070bbfc16184ebcaa48"
+            "sha256:26391c4a56e60bfc302b57b210925e34efc791cbcbc52070bbfc16184ebcaa48",
+            "sha256:698df5f4edcd0ab6bfc1189d8b7e1b75b77c5474c1e036e2ff20ce8c24f63aff"
         ],
         "resources/js/_moduleInstagram01.js": [
             "sha256:6ee600a055e218a06efee4163be89b1ad2a3ae8a58a02ce4f30eedfc0c382a46"
@@ -1707,6 +1708,7 @@
         "resources/scss/_moduleButtonType02.scss": [
             "sha256:03bd0d323e98a992d8c4f3e97fa69cfa19b42e6437d9c50fbefa5d1070f4f85b",
             "sha256:4a2398424c9e661d68f89c13ba9c2a506023b99b5b386175b0d10598edde1336",
+            "sha256:69a0806ad22b7000b6c2c10a652c1e2f2b84add546a2eacd589b111b5e1ab4f8",
             "sha256:69e47beda6819faa0239c7c8e6640e163ec427a550d7cd2a89866e0d203ff0ba",
             "sha256:9d7619e151666a996ae55e4a026b8848eb678212b1bc4aa4a5c495f347c546df",
             "sha256:a9a32868c6cf3fb782f3ca1c8fd371e38e4a13980685410cd5d2e6200d6af077",
@@ -1816,7 +1818,8 @@
             "sha256:da92885d47dcf4fc49e587285b7ba316d0d12e04d1ff76c42b52151b4fce6237"
         ],
         "resources/scss/_moduleImageGrid01.scss": [
-            "sha256:4f1183d6c37d294ad359bc0ae5ac698aa054471f9c81dd0c4bf98b36f8d12ddc"
+            "sha256:4f1183d6c37d294ad359bc0ae5ac698aa054471f9c81dd0c4bf98b36f8d12ddc",
+            "sha256:f8671710b5e20f1941e21ea8ce06f13bb25a875b9b09cef1b5b94767425dc95b"
         ],
         "resources/scss/_moduleImgType01.scss": [
             "sha256:51a2ef63eaf501e99fec78486c0fc386658e5282e9344b84245be6b69539ae4b",
@@ -2414,6 +2417,7 @@
         "stubs/App/controllers/moduleButtonType02.php": [
             "sha256:6dde166f4b185d9254ce3fd91beba3c72dff04ab5a8f21427c06c450e2cb8bdc",
             "sha256:aceaf82903e3a31f3c01867c00ddcb228542d04f888fd3c3d6498808669659e2",
+            "sha256:be80df610602012681c2f0e85db6aae6febed64c0909230ccad61f592c4b7841",
             "sha256:cf0c5065c84cc4c8cca139b7858190639b26a76b20e210960f51acecd7d574dc",
             "sha256:db1e763898fce08cd1fd673aed2c0f5b974bc9c15493586811b2f596552bb8a9"
         ],
@@ -2496,7 +2500,8 @@
             "sha256:006d9a4978e7f90031254e940fc39614145eb48c51bc51ce1a1f91a01bf4f23f"
         ],
         "stubs/App/controllers/moduleImageGrid01.php": [
-            "sha256:90c63bcdf3d002534b5f995b8b3d53bb0da2706cf0364ab67b647f2cd92b9ef1"
+            "sha256:90c63bcdf3d002534b5f995b8b3d53bb0da2706cf0364ab67b647f2cd92b9ef1",
+            "sha256:abb7f3aac5c1dc251e874446cfe9e32765ac0bb485879b6ffa63bf72e1a93a84"
         ],
         "stubs/App/controllers/moduleImgType01.php": [
             "sha256:6d4197f7896d3f5cc8b0ecdf4cd478450b53d6d11ddd58733204d121edee97bc",
@@ -2868,7 +2873,8 @@
             "sha256:400df2f27af5967862922d357d974cd2a023309600687264f1c3b0ab8c65c541",
             "sha256:582a4c5f6b6aef2bbb41b4fb757d2ea64737bf004eb68c66829e88e2eed4fb44",
             "sha256:58fd549deab4990383c2572f44f44a2240be7df3ca6dbf99fef5989c56a4e3dd",
-            "sha256:7c770d2d54e13ba9f5b605a654f38fcf22ad4316d331ca1864f22377525c15af"
+            "sha256:7c770d2d54e13ba9f5b605a654f38fcf22ad4316d331ca1864f22377525c15af",
+            "sha256:8abdf1084442455c639d67a0253f8ba0836e0e19dac86ab189de648e78b3ad6a"
         ],
         "stubs/App/templates/_moduleButtonType03.html": [
             "sha256:2c2c85d1dc62ab3e14696541cb7bc627a018cfd3bcb6596081d47fbd3e2fa6b5"
@@ -2958,7 +2964,11 @@
             "sha256:fcdc08f66cbb4dfe62ca40b19bac68f948d4570971e2afaf7ba2ace9533fe66a"
         ],
         "stubs/App/templates/_moduleImageGrid01.html": [
+            "sha256:70c8f4243ae7e15f1f567b93e2bdaa9112faec183fa51330143b2ac4835204e0",
             "sha256:728d5d31931b20b860a8647a813eaf96edd7c206976283685092397631032197"
+        ],
+        "stubs/App/templates/_moduleImageGrid01Viewer.html": [
+            "sha256:1de495432b5298b12ca7c86c115dbd4950ce9474ecf4d80f837f0911d632d45e"
         ],
         "stubs/App/templates/_moduleImgType01.html": [
             "sha256:f0ab99c860e24c80dab5c8ff5c330ee6844f4d91c5af939dc7b9d6ce2a14b168",
@@ -3177,6 +3187,7 @@
         ],
         "stubs/App/views/showroom/_modules-sections.php": [
             "sha256:0e214a960e6be0e2374b0555a0fffac5c9e44685073d90b8a77f62b3b641c16d",
+            "sha256:11c3aaddba0811f1d64c48c3675da24603706b0536e6359ca48131bcedfdbd4f",
             "sha256:7b965cacce19eeff89fe9398a80f0ddf4c3488a3d8a38c9c7d68e9343c5824c1",
             "sha256:c6bba5e5a36efc9a74f9170fdcb1e0b56d629573a4d7e20776e9e8d038085abf"
         ],

@@ -4,6 +4,11 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Añadido
+
+- `moduleImageGrid01` abre las imágenes en un visor nativo, con encuadre completo, navegación táctil y por teclado, cierre y recuperación del foco. El enlace original sigue disponible sin JavaScript. Los modos de destino y las tarjetas de navegación mantienen sus enlaces. Para conservar la navegación directa en una galería se admite `'viewer' => false`. Importar el SCSS e inicializar el JS del módulo y trasladar las tres claves compartidas `moduleImageGrid01_viewer_*` del showroom al catálogo global del cliente. El título y el contenido de las tarjetas se desplazan juntos.
+- `moduleButtonType02` permite solicitar la descarga de archivos del mismo origen con `'download' => true`. El valor predeterminado conserva la navegación habitual.
+
 ## [1.48.0] - 2026-12-28
 
 ### Añadido

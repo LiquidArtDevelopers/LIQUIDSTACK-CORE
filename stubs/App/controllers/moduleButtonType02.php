@@ -4,6 +4,7 @@
  * - Texto visible (span): 3-5 palabras con acción o beneficio claro.
  * - Title del enlace: 3-6 palabras describiendo el destino.
  * - Icono: imagen editable; si es decorativa, deja alt y title vacíos.
+ * - download=true solicita la descarga de un archivo del propio sitio.
  * Se recomienda un único enlace por recurso para favorecer la conversión.
  */
 function controller_moduleButtonType02(int $i = 0, array $params = []): string
@@ -46,10 +47,11 @@ function controller_moduleButtonType02(int $i = 0, array $params = []): string
         $ctaImageSrc = 'assets/img/system/arrow-forward-outline.svg';
     }
 
+    $download = ($params['download'] ?? false) === true;
     $vars = [
         '{classVar}'           => "moduleButtonType02_{$pad}_classVar",
         '{cta-link-dl}'        => "moduleButtonType02_{$pad}_cta_link",
-        '{cta-link-href}'      => $escapeAttribute(resolve_localized_href($readField($ctaLinkObj, 'href'))),
+        '{cta-link-href}'      => $escapeAttribute(resolve_localized_href($readField($ctaLinkObj, 'href'), ['include_lang' => !$download])),
         '{cta-link-title}'     => $escapeAttribute($readField($ctaLinkObj, 'title')),
         '{cta-link-span-dl}'   => "moduleButtonType02_{$pad}_cta_span",
         '{cta-link-span-text}' => $readField($ctaSpanObj, 'text'),
@@ -77,6 +79,7 @@ function controller_moduleButtonType02(int $i = 0, array $params = []): string
         return preg_match('#(?:^|/)\.\.(?:/|$)#', $value) !== 1;
     };
     $vars['{cta-link-href}'] = $escapeAttribute($safeHref($href) ? $href : '');
+    $vars['{download}'] = $download && $vars['{cta-link-href}'] !== '' ? ' download' : '';
     $dev = filter_var($_ENV['DEV_MODE'] ?? getenv('DEV_MODE') ?? false, FILTER_VALIDATE_BOOLEAN);
     $vars['{editor-attributes}'] = $dev && $hasHrefOverride
         ? ' data-inline-field-meta="' . $escapeAttribute(json_encode([
