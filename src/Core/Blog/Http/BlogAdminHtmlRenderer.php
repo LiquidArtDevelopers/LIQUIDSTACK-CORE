@@ -162,7 +162,7 @@ final class BlogAdminHtmlRenderer
                 . $summary->localizationPublicId();
             $actions = '<div class="blogAdminPage__rowActions">'
                 . '<a class="blogAdminPage__action '
-                . 'blogAdminPage__action--view" href="' . $viewHref . '"'
+                . 'blogAdminPage__action--view webadminAction webadminAction--secondary" href="' . $viewHref . '"'
                 . $viewLinkAttributes
                 . ' title="' . $this->escape($viewLabel) . '"'
                 . ' aria-label="' . $this->escape($viewLabel) . '"'
@@ -177,7 +177,7 @@ final class BlogAdminHtmlRenderer
                     'post' => $summary->postPublicId(),
                     'locale' => $summary->locale(),
                 ]);
-                $heading = '<a class="blogAdminPage__editTitle" href="' . $edit
+                $heading = '<a class="blogAdminPage__editTitle webadminAction webadminAction--secondary" href="' . $edit
                     . '" title="Editar">' . $heading
                     . '<span class="blogAdminPage__action blogAdminPage__action--edit">'
                     . $this->actionIcon('edit', 'Editar') . '</span></a>';
@@ -195,7 +195,7 @@ final class BlogAdminHtmlRenderer
                     ]
                 );
                 $actions .= '<a class="blogAdminPage__action '
-                    . 'blogAdminPage__action--url" href="' . $urlManager
+                    . 'blogAdminPage__action--url webadminAction webadminAction--secondary" href="' . $urlManager
                     . '" title="Estado URL" aria-label="Estado URL'
                     . '" aria-describedby="' . $rowTitleId
                     . '">' . $this->actionIcon('url', 'Estado URL') . '</a>';
@@ -299,7 +299,7 @@ final class BlogAdminHtmlRenderer
                     $summary->status()
                 )
                 . '<details class="blogAdminPage__postDetails">'
-                . '<summary aria-describedby="' . $rowTitleId . '">'
+                . '<summary class="webadminAction webadminAction--secondary webadminAction--compact" aria-describedby="' . $rowTitleId . '">'
                 . ($showAnalytics ? 'Detalles y m&eacute;tricas' : 'Detalles')
                 . '</summary><dl>'
                 . '<div><dt>Autor</dt><dd>' . $this->authorCell($summary) . '</dd></div>'
@@ -423,7 +423,7 @@ final class BlogAdminHtmlRenderer
             }
             $link = $result['href'] === null
                 ? ''
-                : '<a href="' . $this->escape($result['href']) . '">'
+                : '<a class="webadminAction webadminAction--secondary" href="' . $this->escape($result['href']) . '">'
                     . $this->escape((string) $result['link_label']) . '</a>';
             $items .= '<li class="blogAdminPage__bulkResult '
                 . 'blogAdminPage__bulkResult--' . $result['state'] . '">'
@@ -527,7 +527,7 @@ final class BlogAdminHtmlRenderer
         array $publicPaths
     ): string {
         return '<details class="blogAdminPage__bulkActions">'
-            . '<summary>Acciones en lote <span class="blogAdminPage__bulkCount" '
+            . '<summary class="webadminAction webadminAction--secondary webadminAction--compact">Acciones en lote <span class="blogAdminPage__bulkCount" '
             . 'role="status" aria-live="polite">(<strong data-blog-bulk-count>0</strong>'
             . '<span class="webadmin-srOnly"> seleccionados</span>)</span></summary>'
             . '<form id="blog-admin-bulk-form" '
@@ -709,6 +709,8 @@ final class BlogAdminHtmlRenderer
             . '<input type="hidden" name="lock_version" value="'
             . $summary->lockVersion() . '">'
             . '<button class="blogAdminPage__action ' . $modifier
+            . ' webadminAction webadminAction--'
+            . ($confirmation === 'trash' ? 'danger' : 'secondary')
             . '" type="submit" title="' . $this->escape($label)
             . '" aria-label="' . $this->escape($label)
             . '" aria-describedby="blog-row-title-'
@@ -838,7 +840,7 @@ final class BlogAdminHtmlRenderer
         return '<details class="blogAdminPage__languageFlow" '
             . 'data-blog-language-flow>'
             . '<summary class="blogAdminPage__action '
-            . 'blogAdminPage__action--duplicate" '
+            . 'blogAdminPage__action--duplicate webadminAction webadminAction--secondary" '
             . 'title="Duplicar o a&ntilde;adir idioma" '
             . 'aria-label="Duplicar o a&ntilde;adir idioma" '
             . 'aria-describedby="blog-row-title-'
@@ -901,7 +903,7 @@ final class BlogAdminHtmlRenderer
         }
 
         $ascending = $query->direction() === BlogAdminCatalogQuery::DIRECTION_ASC;
-        return '<details class="blogAdminPage__sorting"><summary>Ordenar por '
+        return '<details class="blogAdminPage__sorting"><summary class="webadminAction webadminAction--secondary webadminAction--compact">Ordenar por '
             . $labels[$query->sort()] . ' <span aria-hidden="true">'
             . ($ascending ? '&#8593;' : '&#8595;') . '</span>'
             . '<span class="webadmin-srOnly">'
@@ -934,7 +936,7 @@ final class BlogAdminHtmlRenderer
         $title = 'Ordenar por ' . html_entity_decode($label, ENT_QUOTES | ENT_HTML5)
             . ($ascending ? ' ascendente' : ' descendente');
 
-        return '<a class="blogAdminPage__sort" href="'
+        return '<a class="blogAdminPage__sort webadminAction webadminAction--secondary webadminAction--compact" href="'
             . $this->pathWithQuery($basePath, '', $parameters)
             . '" data-blog-admin-sort title="' . $this->escape($title)
             . '" aria-label="' . $this->escape($title) . '"'
@@ -1515,7 +1517,7 @@ final class BlogAdminHtmlRenderer
                 . 'contenido guardado.</p>';
         }
         $edit = $canEdit
-            ? '<li><a href="' . $this->pathWithQuery(
+            ? '<li><a class="webadminAction webadminAction--secondary" href="' . $this->pathWithQuery(
                 $basePath,
                 '/editor',
                 [
@@ -1540,8 +1542,8 @@ final class BlogAdminHtmlRenderer
             . $excerpt
             . '<div aria-label="Contenido del art&iacute;culo">'
             . $body . '</div></article>'
-            . '<nav aria-label="Acciones de la lectura privada"><ul>'
-            . $edit . '<li><a href="' . $this->path($basePath, '')
+            . '<nav aria-label="Acciones de la lectura privada"><ul class="webadminActionGroup blogAdminPage__nav">'
+            . $edit . '<li><a class="webadminAction webadminAction--secondary" href="' . $this->path($basePath, '')
             . '">Volver al Blog</a></li></ul></nav>',
             $basePath,
             '/blog/posts/preview',
@@ -1786,7 +1788,7 @@ final class BlogAdminHtmlRenderer
 
     private function backToBlog(string $basePath): string
     {
-        return '<p><a href="' . $this->path($basePath, '')
+        return '<p><a class="webadminAction webadminAction--secondary" href="' . $this->path($basePath, '')
             . '">Volver al Blog</a></p>';
     }
 
@@ -1837,7 +1839,7 @@ final class BlogAdminHtmlRenderer
             $href = $query === []
                 ? $this->path($path, '')
                 : $this->pathWithQuery($path, '', $query);
-            $items .= '<li><a rel="prev" href="' . $href
+            $items .= '<li><a class="webadminAction webadminAction--secondary webadminAction--compact" rel="prev" href="' . $href
                 . '">P&aacute;gina anterior</a></li>';
         }
         if (
@@ -1845,7 +1847,7 @@ final class BlogAdminHtmlRenderer
             && $offset <= BlogService::MAX_LIST_OFFSET
                 - $pageSize
         ) {
-            $items .= '<li><a rel="next" href="'
+            $items .= '<li><a class="webadminAction webadminAction--secondary webadminAction--compact" rel="next" href="'
                 . $this->pathWithQuery(
                     $path,
                     '',

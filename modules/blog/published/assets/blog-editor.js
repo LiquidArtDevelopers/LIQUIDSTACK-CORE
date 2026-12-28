@@ -20837,8 +20837,12 @@
             return;
         }
         state.catalog.forEach(function (category) {
-            var row = element('article', 'blogEditor__categoryManagerRow');
-            var title = element('h4', '', category.name);
+            var row = element('details', 'blogEditor__categoryManagerRow');
+            var title = element(
+                'summary',
+                'webadminAction webadminAction--secondary',
+                'Editar ' + category.name
+            );
             var form = document.createElement('form');
             form.method = 'post';
             form.action = state.endpoint + '/save';
@@ -20868,11 +20872,16 @@
             slug.pattern = '[a-z0-9]+(?:-[a-z0-9]+)*';
             slug.value = category.slug;
             slugLabel.append(slug);
-            var save = element('button', '', 'Guardar cambios');
+            var save = element(
+                'button',
+                'webadminAction webadminAction--primary',
+                'Guardar cambios'
+            );
             save.type = 'submit';
             form.append(nameLabel, slugLabel, save);
-            var remove = element('button', '', 'Borrar');
+            var remove = element('button', 'webadminAction webadminAction--danger', 'Borrar');
             remove.type = 'button';
+            remove.setAttribute('aria-label', 'Borrar ' + category.name);
             remove.dataset.blogCategoryManagerDelete = category.category_public_id;
             remove.dataset.blogCategoryLockVersion = String(
                 category.lock_version
@@ -20907,10 +20916,7 @@
                     : ' categorías disponibles.');
             state.managerStatus.dataset.state = 'ok';
             if (focusAfter) {
-                var first = state.managerList.querySelector('input, button');
-                if (first instanceof HTMLElement) {
-                    first.focus();
-                }
+                focusCategoryManager(state);
             }
             return true;
         }).catch(function (error) {
@@ -20924,6 +20930,23 @@
             }
             return false;
         });
+    }
+
+    function focusCategoryManager(state, categoryId) {
+        if (!state.dialog.open) {
+            return;
+        }
+        var editedForm = categoryId && state.managerList.querySelector(
+            '[data-blog-category-manager-edit="' + categoryId + '"]'
+        );
+        var target = (editedForm ? editedForm.parentElement : state.managerList)
+            .querySelector('summary');
+        target = target || state.dialog.querySelector(
+            '[data-blog-category-manager-create] input[name="name"]'
+        );
+        if (target instanceof HTMLElement) {
+            target.focus();
+        }
     }
 
     function categoryMutation(state, form, action, submitter) {
@@ -20963,6 +20986,7 @@
                 state.catalog,
                 found < 0 ? payload.category.category_public_id : null
             );
+            focusCategoryManager(state, payload.category.category_public_id);
             state.managerStatus.textContent = found < 0
                 ? 'Categoría creada y seleccionada. Guarda la asignación para confirmar el borrador privado.'
                 : 'Categoría actualizada.';
@@ -21151,6 +21175,7 @@
                     });
                     renderCategoryManager(state);
                     renderCategoryChoices(state, state.catalog, null);
+                    focusCategoryManager(state);
                     state.managerStatus.textContent = 'Categoría borrada.';
                     state.managerStatus.dataset.state = 'ok';
                 }).catch(function (error) {

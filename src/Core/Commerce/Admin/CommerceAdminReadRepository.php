@@ -29,7 +29,8 @@ final class CommerceAdminReadRepository
         string $locale,
         string $primaryLocale,
         string $search = '',
-        ?int $page = null
+        ?int $page = null,
+        bool $withCovers = false
     ): array {
         $params = ['locale' => $locale, 'primary_locale' => $primaryLocale];
         $filter = '';
@@ -39,8 +40,22 @@ final class CommerceAdminReadRepository
             $params += ['title' => $search, 'sku' => $search];
         }
 
+        $cover = $join = '';
+        if ($withCovers && $this->webAdminTables instanceof WebAdminTableNames) {
+            // Correlate only the cover of each result. A gallery must never multiply page rows.
+            $cover = 'pm.media_asset_public_id AS cover_id, (SELECT MIN(v.width) FROM '
+                . $this->webAdminTables->table('media_assets') . ' a INNER JOIN '
+                . $this->webAdminTables->table('media_variants') . ' v ON v.asset_id = a.id '
+                . "WHERE a.public_id = pm.media_asset_public_id AND v.mime = 'image/avif' "
+                . ($this->mediaQuarantineEnabled
+                    ? 'AND NOT EXISTS (SELECT 1 FROM ' . $this->webAdminTables->table('media_quarantines')
+                        . ' q WHERE q.asset_id = a.id)' : '')
+                . ') AS thumbnail_width, ';
+            $join = 'LEFT JOIN ' . $this->tables->table('product_media') . ' pm ON pm.id = (SELECT MIN(m.id) FROM '
+                . $this->tables->table('product_media') . " m WHERE m.product_id = p.id AND m.role = 'cover') ";
+        }
         return $this->all(
-            'SELECT p.public_id, p.sku, l.locale, p.editorial_status, '
+            'SELECT ' . $cover . 'p.public_id, p.sku, l.locale, p.editorial_status, '
             . 'p.availability_status, p.price_minor, p.currency, '
             . 'p.lock_version, COALESCE(NULLIF(l.title, \'\'), s.title) AS title, '
             . 'l.translation_status, p.updated_at FROM '
@@ -49,7 +64,7 @@ final class CommerceAdminReadRepository
             . 'ON l.product_id = p.id AND l.locale = :locale INNER JOIN '
             . $this->tables->table('product_localizations') . ' s '
             . 'ON s.product_id = p.id AND s.locale = :primary_locale '
-            . $filter . 'ORDER BY p.updated_at DESC, p.id DESC' . $this->limit($page),
+            . $join . $filter . 'ORDER BY p.updated_at DESC, p.id DESC' . $this->limit($page),
             $params
         );
     }

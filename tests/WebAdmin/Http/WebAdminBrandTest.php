@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 final class WebAdminBrandTest extends TestCase
 {
     private string $root;
+    private ?string $previousDocumentRoot;
 
     protected function setUp(): void
     {
@@ -17,10 +18,17 @@ final class WebAdminBrandTest extends TestCase
         mkdir($this->root . '/App/config', 0700, true);
         mkdir($this->root . '/public/assets/img', 0700, true);
         touch($this->root . '/public/assets/img/brand.svg');
+        $this->previousDocumentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
+        $_SERVER['DOCUMENT_ROOT'] = $this->root . '/public';
     }
 
     protected function tearDown(): void
     {
+        if ($this->previousDocumentRoot === null) {
+            unset($_SERVER['DOCUMENT_ROOT']);
+        } else {
+            $_SERVER['DOCUMENT_ROOT'] = $this->previousDocumentRoot;
+        }
         $file = $this->root . '/App/config/webadmin-brand.php';
         if (is_file($file)) {
             unlink($file);
@@ -31,7 +39,7 @@ final class WebAdminBrandTest extends TestCase
         }
     }
 
-    private function render(?array $config): string
+    private function render(array|stdClass|null $config): string
     {
         if ($config !== null) {
             file_put_contents(
@@ -55,9 +63,29 @@ final class WebAdminBrandTest extends TestCase
         self::assertStringNotContainsString('Tu espacio de trabajo', $html);
     }
 
-    public function testMissingOrEmptyNameUsesDefaultWithoutDoubleAttribution(): void
+    public function testLogoUsesTheServedDocumentRootInsteadOfAnUnpublishedPublicCopy(): void
     {
-        foreach ([null, ['name' => '  '], ['logo' => '/assets/img/brand.svg']] as $config) {
+        $www = $this->root . '/www';
+        mkdir($www . '/assets', 0700, true);
+        touch($www . '/assets/live.svg');
+        $_SERVER['DOCUMENT_ROOT'] = $www;
+        try {
+            $html = $this->render(['name' => 'Taller', 'logo' => '/assets/live.svg']);
+            self::assertStringContainsString('src="/assets/live.svg" alt=""', $html);
+            self::assertStringNotContainsString($www, $html);
+            $html = $this->render(['name' => 'Taller', 'logo' => '/assets/img/brand.svg']);
+            self::assertStringNotContainsString('<img ', $html);
+            self::assertStringContainsString('<span>Taller<small>', $html);
+        } finally {
+            unlink($www . '/assets/live.svg');
+            rmdir($www . '/assets');
+            rmdir($www);
+        }
+    }
+
+    public function testMissingOrInvalidConfigurationUsesDefaultWithoutDoubleAttribution(): void
+    {
+        foreach ([null, (object) ['name' => 'Taller'], ['name' => '  '], ['logo' => '/assets/img/brand.svg']] as $config) {
             $html = $this->render($config);
             self::assertStringContainsString('<span>LiquidStack<small>', $html);
             self::assertStringNotContainsString('Powered by', $html);

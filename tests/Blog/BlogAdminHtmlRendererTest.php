@@ -120,8 +120,15 @@ final class BlogAdminHtmlRendererTest extends TestCase
         self::assertStringNotContainsString('data-blog-admin-pagination', $html);
         self::assertStringNotContainsString('P&aacute;gina 1', $html);
         self::assertSame(1, substr_count($html, 'href="/admin/blog/editor?'));
-        self::assertStringContainsString('<h2><a class="blogAdminPage__editTitle"', $html);
+        self::assertStringContainsString(
+            '<h2><a class="blogAdminPage__editTitle webadminAction webadminAction--secondary"',
+            $html
+        );
         self::assertSame(6, substr_count($html, 'data-blog-admin-sort'));
+        self::assertDoesNotMatchRegularExpression(
+            '/<a (?![^>]*\bwebadminAction\b)[^>]*href="\/admin\/blog[?\/]/',
+            $html
+        );
         self::assertStringContainsString('<details class="blogAdminPage__postDetails">', $html);
         self::assertStringNotContainsString('Detalles y m&eacute;tricas', $html);
         self::assertStringContainsString(
@@ -1436,9 +1443,8 @@ final class BlogAdminHtmlRendererTest extends TestCase
             'rel="next" href="/admin/blog?offset=20"',
             $first
         );
-        self::assertDoesNotMatchRegularExpression(
-            '/<nav class="blogAdminPage__pagination"[\s\S]*?'
-                . 'class="webadminAction/',
+        self::assertStringContainsString(
+            '<a class="webadminAction webadminAction--secondary webadminAction--compact" rel="next"',
             $first
         );
         self::assertStringNotContainsString('rel="prev"', $first);

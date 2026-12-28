@@ -59,7 +59,12 @@ final class CommerceAdminHttpController
             $locale = $this->runtime->commerceConfig()->defaultLocale();
             $search = trim((string) $request->query('q', ''));
             $page = (int) $request->query('page', '1');
-            $products = $this->runtime->reads()->products($locale, $locale, $search, $page);
+            $canViewMedia = $this->runtime->mediaReady()
+                && $this->runtime->authorization()->hasCapability(
+                    $context['session'],
+                    MediaService::VIEW_CAPABILITY
+                );
+            $products = $this->runtime->reads()->products($locale, $locale, $search, $page, $canViewMedia);
             $canEdit = $this->runtime->authorization()->hasCapability(
                 $context['session'],
                 CommerceCapabilities::PRODUCTS_EDIT
@@ -1027,7 +1032,7 @@ final class CommerceAdminHttpController
     private function htmlForRequest(Request $request, string $body): Response
     {
         return new Response(200, $request->method() === 'HEAD' ? '' : $body, $this->headers(
-            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; "
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; "
             . "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
         ) + ['Content-Type' => 'text/html; charset=utf-8', 'Content-Language' => 'es']);
     }

@@ -17,7 +17,7 @@ return [
 `WebAdminShellContextFactory` carga esta configuración al construir el menú
 autenticado. Sin nombre válido se conserva LiquidStack. Con nombre, la marca
 del sitio enlaza al resumen y la atribución de LiquidStack pasa al pie. Se usa
-la imagen local de `public/assets/` si existe. El nombre ya es texto visible,
+la imagen de `/assets/` en la raíz pública efectiva del sitio si existe. El nombre ya es texto visible,
 por lo que el atributo alternativo del logo decorativo queda vacío. Se omiten
 direcciones externas y archivos inexistentes. La configuración no carga
 recursos del sitio público en la página de acceso.
@@ -41,6 +41,30 @@ recursos del sitio público en la página de acceso.
   del módulo juntos. La URL de los estilos y scripts gestionados del panel
   incluye una huella calculada desde la copia de CORE, excepto si el módulo
   declara una revisión propia. El CSS de Vite conserva su URL compilada.
+
+## Altas y edición
+
+- Usar `webadminAction` para las acciones. Mantener el destino y el
+  formulario de servidor. `webadmin.js` mejora los controles presentes en la
+  página y no exige que otros módulos estén habilitados.
+- Para un formulario en la misma página, usar `details[data-webadmin-dialog]`
+  con un `summary` y un contenedor directo `[data-webadmin-dialog-body]`
+  con título. Al cerrar el diálogo nativo se restaura el contenido en su
+  posición y el foco vuelve al control de origen.
+- Para una ruta de alta o edición corta, marcar su enlace con
+  `data-webadmin-dialog-url` y el contenido de destino dentro de `main`
+  con `data-webadmin-dialog-content`. El listado carga los recursos de su
+  módulo y permite conexiones del mismo origen. Se conserva la navegación
+  normal si el editor no se puede cargar. Los permisos, el token CSRF,
+  las validaciones y el guardado se comprueban en las rutas habituales.
+- El contenedor recibe `webadmin:dialog-open` y puede cancelar el cierre
+  mediante `webadmin:dialog-before-close`. Reservar `data-webadmin-dialog-close`
+  para salir del diálogo y `data-webadmin-return` para el enlace de vuelta
+  de la vista independiente. Los editores largos conservan su propia página.
+- Commerce lee la miniatura de portada solo cuando Media está disponible y
+  el usuario tiene permiso de lectura. Sin imagen se mantiene la ficha.
+  Forms permite dar de alta borradores si el proyecto registró acciones de
+  envío. Sin acciones explica el requisito y no intenta guardar.
 
 ## Comprobaciones al recibir la versión
 

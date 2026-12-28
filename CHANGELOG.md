@@ -13,6 +13,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 - Blog muestra las banderas con nombres accesibles, edición directa y
   estadísticas desplegables. Comercio permite buscar por título o SKU.
   Los listados se adaptan al móvil y Media permite filtrar por etiqueta.
+- Botones y diálogos compartidos para altas breves y edición. Commerce
+  presenta portadas según permisos, organiza la ficha por secciones y
+  separa las categorías, etiquetas y atributos. Forms explica cuándo faltan
+  acciones y conserva su editor completo. El logo admite raíz pública separada.
+- La skill de operaciones de módulos incluye la verificación de WebAdmin
+  con distintas combinaciones de módulos, permisos y marca del consumidor.
 - Actualizar el paquete y sincronizar los archivos gestionados. Sin cambios
   de esquema ni de permisos. Véase [WebAdmin](docs/webadmin-identidad.md).
 

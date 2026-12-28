@@ -275,6 +275,10 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             $get->headers()['Content-Security-Policy']
         );
         self::assertStringContainsString(
+            "connect-src 'self'",
+            $get->headers()['Content-Security-Policy']
+        );
+        self::assertStringContainsString(
             '<legend>Idioma y ruta pública</legend>',
             $get->body()
         );
@@ -287,7 +291,20 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             $get->body()
         );
         self::assertStringContainsString(
-            '<a class="webadminAction webadminAction--primary" '
+            '<details data-webadmin-dialog><summary class="webadminAction webadminAction--secondary">',
+            $get->body()
+        );
+        self::assertStringContainsString(
+            '<div data-webadmin-dialog-body class="blogAdminPage__assignment"><h2>',
+            $get->body()
+        );
+        self::assertStringNotContainsString('Volver a categor&iacute;as', $get->body());
+        self::assertStringContainsString(
+            '<a data-webadmin-return class="webadminAction webadminAction--secondary" href="/admin/blog">Volver al Blog',
+            $get->body()
+        );
+        self::assertStringContainsString(
+            '<a class="webadminAction webadminAction--primary" data-webadmin-dialog-url '
                 . 'href="/admin/blog/categories/new">Crear categor&iacute;a</a>',
             $get->body()
         );
@@ -329,6 +346,10 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         );
         self::assertStringNotContainsString('blogAdminPage__tableViewport', $html);
         self::assertStringContainsString('aria-label="Editar ', $html);
+        self::assertStringContainsString(
+            'data-webadmin-dialog-url href="/admin/blog/categories/edit?category=',
+            $html
+        );
     }
 
     public function testLocalizationFormOnlyOffersMissingActiveLanguages(): void
@@ -337,6 +358,11 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             $this->get('/admin/blog/categories/new')
         );
         self::assertSame(200, $newCategory->status());
+        self::assertStringContainsString('data-webadmin-dialog-content', $newCategory->body());
+        self::assertStringContainsString(
+            'data-webadmin-dialog-close href="/admin/blog/categories"',
+            $newCategory->body()
+        );
         self::assertSame(3, substr_count($newCategory->body(), 'type="radio" name="locale"'));
         self::assertStringContainsString(
             'name="locale" value="es" checked required',
@@ -373,6 +399,11 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             ['category' => $category, 'locale' => 'es']
         ));
         self::assertSame(200, $editWithMissingLanguages->status());
+        self::assertStringContainsString('data-webadmin-dialog-content', $editWithMissingLanguages->body());
+        self::assertStringContainsString(
+            'data-webadmin-dialog-close href="/admin/blog/categories"',
+            $editWithMissingLanguages->body()
+        );
         self::assertStringContainsString(
             'A&ntilde;adir otro idioma',
             $editWithMissingLanguages->body()

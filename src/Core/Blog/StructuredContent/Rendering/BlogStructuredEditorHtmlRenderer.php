@@ -523,7 +523,7 @@ final class BlogStructuredEditorHtmlRenderer
             . 'o escribe una coma para a&ntilde;adirlas.</p>'
             . '<ul class="blogEditor__tagList" data-blog-tag-list '
             . 'aria-label="Etiquetas asignadas">' . $items . '</ul>'
-            . '<button type="submit">Guardar etiquetas</button>'
+            . '<button class="webadminAction webadminAction--secondary" type="submit">Guardar etiquetas</button>'
             . '<p id="' . $statusId . '" data-blog-tag-assignment-status '
             . 'role="status" aria-live="polite"></p></form></div>';
     }
@@ -673,7 +673,7 @@ final class BlogStructuredEditorHtmlRenderer
                 : '')
             . '<fieldset><legend>Asignaci&oacute;n del art&iacute;culo</legend>'
             . '<div class="blogEditor__categoryChoices">' . $choices
-            . '</div></fieldset><button type="submit">Guardar categor&iacute;as'
+            . '</div></fieldset><button class="webadminAction webadminAction--secondary" type="submit">Guardar categor&iacute;as'
             . '</button><p data-blog-category-assignment-status role="status" '
             . 'aria-live="polite"></p></form>'
             . '<form method="post" action="' . $categoryBasePath
@@ -686,10 +686,10 @@ final class BlogStructuredEditorHtmlRenderer
             . 'nueva categor&iacute;a</label><div><input '
             . 'id="blog-editor-category-quick-name" name="name" '
             . 'type="text" autocomplete="off" required><button '
-            . 'type="submit">A&ntilde;adir</button></div><p '
+            . 'class="webadminAction webadminAction--secondary webadminAction--compact" type="submit">A&ntilde;adir</button></div><p '
             . 'data-blog-category-quick-status role="status" '
             . 'aria-live="polite"></p></form>'
-            . '<button type="button" class="blogEditor__categoryManagerOpen" '
+            . '<button type="button" class="blogEditor__categoryManagerOpen webadminAction webadminAction--secondary" '
             . 'data-blog-category-manager-open>Gestionar categor&iacute;as</button>'
             . '<dialog class="blogEditor__categoryDialog" '
             . 'data-blog-category-manager aria-labelledby="'
@@ -699,7 +699,7 @@ final class BlogStructuredEditorHtmlRenderer
             . $this->entryLocale($locale) . '</p><h3 id="'
             . 'blog-editor-category-manager-title">Gestionar categor&iacute;as'
             . '</h3></div><button type="button" '
-            . 'data-blog-category-manager-close aria-label="Cerrar gestor">'
+            . 'class="webadminAction webadminAction--secondary webadminAction--compact" data-blog-category-manager-close aria-label="Cerrar gestor">'
             . '&times;</button></header><form method="post" action="'
             . $categoryBasePath . '/create" '
             . 'data-blog-category-manager-create>'
@@ -711,10 +711,10 @@ final class BlogStructuredEditorHtmlRenderer
             . '</label><label>Slug <span>(opcional)</span><input name="slug" '
             . 'type="text" inputmode="url" autocomplete="off" '
             . 'pattern="[a-z0-9]+(?:-[a-z0-9]+)*"></label><button '
-            . 'type="submit">Crear categor&iacute;a</button></div></form><div '
+            . 'class="webadminAction webadminAction--primary" type="submit">Crear categor&iacute;a</button></div></form><div '
             . 'data-blog-category-manager-list aria-live="polite"></div><p '
             . 'data-blog-category-manager-status role="status" '
-            . 'aria-live="polite"></p></div></dialog><noscript><p><a href="'
+            . 'aria-live="polite"></p></div></dialog><noscript><p><a class="webadminAction webadminAction--secondary" href="'
             . $this->query($basePath . '/categories', ['locale' => $locale])
             . '">Gestionar categor&iacute;as</a></p></noscript></div>';
     }

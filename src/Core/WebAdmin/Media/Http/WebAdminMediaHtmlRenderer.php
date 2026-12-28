@@ -55,8 +55,11 @@ final class WebAdminMediaHtmlRenderer
                 . 'del esquema de medios.';
         $hasImages = $page->items() !== [];
         $form = $canUpload
-            ? '<details class="webadminMedia__upload"' . ($hasImages ? '' : ' open') . '>'
-                . '<summary><h2 id="media-upload-title">Subir una imagen</h2></summary>'
+            ? '<details class="webadminMedia__upload" data-webadmin-dialog>'
+                . '<summary class="webadminAction webadminAction--primary">'
+                . '<span aria-hidden="true">+</span>Subir una imagen</summary>'
+                . '<div class="webadminMedia__uploadBody" data-webadmin-dialog-body>'
+                . '<h2 id="media-upload-title">Subir una imagen</h2>'
                 . '<p id="media-upload-help">'
                 . $sourceFormats . $avifAvailability . ' '
                 . 'M&aacute;ximo 12 MiB, 12.000 px por lado y 40 megap&iacute;xeles. '
@@ -89,10 +92,11 @@ final class WebAdminMediaHtmlRenderer
                 . '<span></span><span></span><span></span></span>'
                 . '<span class="webadminLoader__text">Procesando</span></span>'
                 . '</button>'
-                . '</form></details>'
+                . '</form></div></details>'
             : '';
         $jump = $canUpload && $hasImages
-            ? '<a href="#media-list-title">Ir a las im&aacute;genes <span aria-hidden="true">&darr;</span></a>'
+            ? '<a class="webadminAction webadminAction--secondary webadminAction--compact" '
+                . 'href="#media-list-title">Ir a las im&aacute;genes <span aria-hidden="true">&darr;</span></a>'
             : '';
         $filter = $hasImages
             ? '<div class="webadminMedia__filter" data-webadmin-media-filter hidden>'
@@ -141,7 +145,7 @@ final class WebAdminMediaHtmlRenderer
         return $this->shellRenderer->render(
             'Biblioteca de medios',
             '<article class="webadminMedia" aria-labelledby="media-title"><header><h1 id="media-title">'
-            . 'Biblioteca de medios</h1>' . $jump . '</header>' . $form
+            . 'Biblioteca de medios</h1>' . $jump . $form . '</header>'
             . '<section aria-labelledby="media-list-title"><h2 id="media-list-title" tabindex="-1">'
             . 'Im&aacute;genes disponibles</h2>' . $filter . $deleteFeedback
             . '<div id="media-catalog">' . $catalogRegion . '</div>'
@@ -158,16 +162,16 @@ final class WebAdminMediaHtmlRenderer
     ): string {
         $pagination = '';
         if ($page->page() > 1) {
-            $pagination .= '<a rel="prev" href="' . $this->path(
+            $pagination .= '<a class="webadminAction webadminAction--secondary webadminAction--compact" rel="prev" href="' . $this->path(
                 $basePath,
                 '/media?page=' . ($page->page() - 1)
-            ) . '">Anterior</a>';
+            ) . '"><span aria-hidden="true">&larr;</span>Anterior</a>';
         }
         if ($page->hasNext()) {
-            $pagination .= '<a rel="next" href="' . $this->path(
+            $pagination .= '<a class="webadminAction webadminAction--secondary webadminAction--compact" rel="next" href="' . $this->path(
                 $basePath,
                 '/media?page=' . ($page->page() + 1)
-            ) . '">Siguiente</a>';
+            ) . '">Siguiente<span aria-hidden="true">&rarr;</span></a>';
         }
         if ($pagination !== '') {
             $pagination = '<nav aria-label="Paginaci&oacute;n">'
@@ -239,7 +243,8 @@ final class WebAdminMediaHtmlRenderer
                 . '<p><span class="webadminShell-visuallyHidden">Estado de uso </span>'
                 . '<span class="webadminMedia__usage webadminMedia__usage--'
                 . $usageModifier . '">' . $usageLabel . '</span></p>'
-                . '<details><summary>Detalles</summary><dl>'
+                . '<details><summary class="webadminAction webadminAction--secondary webadminAction--compact">'
+                . 'Detalles</summary><dl>'
                 . '<div><dt>Dimensiones de origen</dt><dd>'
                 . (int) $item['source_width'] . ' &times; '
                 . (int) $item['source_height'] . ' px</dd></div>'
@@ -275,9 +280,8 @@ final class WebAdminMediaHtmlRenderer
             '<article class="webadminMedia" aria-labelledby="media-updated-title">'
             . '<h1 id="media-updated-title">Imagen guardada</h1>'
             . '<p role="status" aria-live="polite">La imagen y sus variantes '
-            . 'AVIF se han guardado correctamente.</p><p><a href="'
-            . $this->path($basePath, '/media')
-            . '">Volver a la biblioteca</a></p></article>',
+            . 'AVIF se han guardado correctamente.</p>'
+            . $this->backToLibrary($basePath) . '</article>',
             $shell
         );
     }
@@ -298,10 +302,16 @@ final class WebAdminMediaHtmlRenderer
             . '<h1 id="media-deleted-title">Imagen enviada a cuarentena</h1>'
             . '<p role="status">La imagen se ha retirado de la biblioteca y '
             . 'permanece conservada para una recuperaci&oacute;n operativa.</p>'
-            . '<p><a href="' . $this->path($basePath, '/media')
-            . '">Volver a la biblioteca</a></p></article>',
+            . $this->backToLibrary($basePath) . '</article>',
             $shell
         );
+    }
+
+    private function backToLibrary(string $basePath): string
+    {
+        return '<a class="webadminAction webadminAction--secondary" href="'
+            . $this->path($basePath, '/media')
+            . '"><span aria-hidden="true">&larr;</span>Volver a la biblioteca</a>';
     }
 
     private function path(string $basePath, string $suffix): string

@@ -13,7 +13,8 @@ final class WebAdminDashboardHtmlRenderer
         }
         $html .= '<h1 id="webadmin-title">Resumen</h1></div>';
         if ($profileLink) {
-            $html .= '<a class="webadminDashboard-profile" href="'.$this->url($base, '/profile').'">Mi perfil</a>';
+            $html .= '<a class="webadminAction webadminAction--secondary webadminAction--compact" href="'
+                .$this->url($base, '/profile').'">'.$this->icon('profile').'Mi perfil</a>';
         }
         $html .= '</header>';
         if ($sections === []) {
@@ -70,11 +71,13 @@ final class WebAdminDashboardHtmlRenderer
 
         $html .= '<div class="webadminDashboard-actions">';
         if ($actionStyle !== null) {
-            $html .= '<a class="webadminAction webadminAction--'.$actionStyle.' webadminAction--compact" href="'
+            $html .= '<a '.(($definition['editor_dialog'] ?? false) ? 'data-webadmin-dialog-url ' : '')
+                .'class="webadminAction webadminAction--'.$actionStyle.' webadminAction--compact" href="'
                 .$this->url($base, $definition['create_path']).'"><span aria-hidden="true">+</span>'
                 .$this->e($definition['create_label'] ?? 'Crear contenido').'</a>';
         }
-        $html .= '<a class="webadminDashboard-open" href="'.$this->url($base, $definition['path']).'">'
+        $html .= '<a class="webadminAction webadminAction--secondary webadminAction--compact" href="'
+            .$this->url($base, $definition['path']).'">'
             .$this->e($definition['open_label'] ?? 'Ver '.$definition['label']).' <span aria-hidden="true">→</span></a>';
         return $html.'</div></section>';
     }
@@ -90,7 +93,9 @@ final class WebAdminDashboardHtmlRenderer
             foreach ($data['recent'] as $item) {
                 $row = '<span>'.$this->e($item['title']).'</span><small>'.$this->e($item['meta']).'</small>';
                 $html .= '<li>'.($section['editable']
-                    ? '<a href="'.$this->url($base, $item['path']).'">'.$row.'<span aria-hidden="true">→</span></a>'
+                    ? '<a '.(($section['definition']['editor_dialog'] ?? false) ? 'data-webadmin-dialog-url ' : '')
+                        .'class="webadminAction webadminAction--secondary webadminAction--compact" href="'
+                        .$this->url($base, $item['path']).'">'.$row.'<span aria-hidden="true">→</span></a>'
                     : '<div>'.$row.'</div>').'</li>';
             }
             $html .= '</ul>';
@@ -98,7 +103,9 @@ final class WebAdminDashboardHtmlRenderer
         $chart = $data['chart'] ?? null;
         if ($chart !== null && array_sum(array_column($chart['values'], 'value')) > 0) {
             $bars = $chart['kind'] === 'bars';
-            $html .= '<details class="webadminDashboard-breakdown"><summary>'.$this->e($chart['label']).'</summary>'
+            $html .= '<details class="webadminDashboard-breakdown">'
+                .'<summary class="webadminAction webadminAction--secondary webadminAction--compact">'
+                .$this->e($chart['label']).'</summary>'
                 .($bars ? $this->bars($id, $chart['values']) : $this->donut($id, $chart['values']))
                 .'<p class="webadminDashboard-note">'.$this->e($data['hint'])
                 .($bars ? ' Zona horaria '.$this->e($zone).'.' : '').'</p></details>';
@@ -114,7 +121,9 @@ final class WebAdminDashboardHtmlRenderer
             $description[] = $value['full'].': '.(int)$value['value'];
             $labels .= '<li><span>'.$this->e($value['full']).'</span><strong>'.(int)$value['value'].'</strong></li>';
         }
-        return '<figure class="webadminDashboard-chart"><svg viewBox="0 0 430 155" role="img" aria-labelledby="'.$id.'-description"><title id="'.$id.'-description">'.$this->e(implode('; ',$description)).'</title>'.$svg.'</svg><figcaption><details class="webadminDashboard-data"><summary>Ver los datos del gráfico</summary><ul>'.$labels.'</ul></details></figcaption></figure>';
+        return '<figure class="webadminDashboard-chart"><svg viewBox="0 0 430 155" role="img" aria-labelledby="'.$id.'-description"><title id="'.$id.'-description">'.$this->e(implode('; ',$description)).'</title>'.$svg.'</svg><figcaption><details class="webadminDashboard-data">'
+            .'<summary class="webadminAction webadminAction--secondary webadminAction--compact">Ver los datos del gráfico</summary>'
+            .'<ul>'.$labels.'</ul></details></figcaption></figure>';
     }
     private function donut(string $id, array $values): string
     {
@@ -130,6 +139,7 @@ final class WebAdminDashboardHtmlRenderer
     private function icon(string $kind): string
     {
         $path = match ($kind) {
+            'profile' => '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/>',
             'products' => '<path d="M12 2 3 7v10l9 5 9-5V7l-9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/>',
             'inquiries' => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
             'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h2m4 0h2"/>',

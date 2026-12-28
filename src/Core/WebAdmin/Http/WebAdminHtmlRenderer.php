@@ -109,12 +109,10 @@ final class WebAdminHtmlRenderer
             ? '<p role="status">Perfil actualizado.</p>' : '';
         return $this->shellRenderer->render(
             'Mi perfil',
-            '<article aria-labelledby="webadmin-profile-title">'
+            '<article class="webadminAccount webadminAccount--profile" aria-labelledby="webadmin-profile-title">'
             . '<h1 id="webadmin-profile-title">Mi perfil</h1>'
-            . '<p>El nombre y el rol se leen en vivo en las firmas editoriales. '
-            . 'La zona horaria debe ser un identificador IANA, por ejemplo '
-            . '<code>Europe/Madrid</code>. Si queda vac&iacute;a se usa UTC y se '
-            . 'indica expresamente.</p>' . $notice
+            . '<p>Tu nombre y tu rol de <strong>' . $this->escape($profile->roleLabel())
+            . '</strong> aparecen en las firmas de los art&iacute;culos.</p>' . $notice
             . '<form method="post" action="'
             . $this->path($basePath, '/profile') . '">'
             . $this->csrfInput($csrf)
@@ -131,14 +129,14 @@ final class WebAdminHtmlRenderer
             . 'data-webadmin-profile-time-zone value="'
             . ($profile->timeZoneConfigured()
                 ? $this->escape($profile->timeZone()->value()) : '')
-            . '"><small id="webadmin-profile-zone-help">Comprueba la zona '
-            . 'antes de guardar. La detecci&oacute;n del navegador es solo una '
-            . 'propuesta.</small><span role="status" aria-live="polite" hidden '
-            . 'data-webadmin-profile-time-zone-status></span></div><p>Rol actual: '
-            . $this->escape($profile->roleLabel()) . '</p>'
+            . '"><small id="webadmin-profile-zone-help">Usa un identificador como '
+            . '<code>Europe/Madrid</code>. Deja el campo en blanco para usar UTC.</small>'
+            . '<span role="status" aria-live="polite" hidden '
+            . 'data-webadmin-profile-time-zone-status></span></div>'
+            . '<div class="webadminActionGroup">'
             . '<button class="webadminAction webadminAction--primary" '
-            . 'type="submit">Guardar perfil</button></form>'
-            . $this->backToDashboard($basePath) . '</article>',
+            . 'type="submit">Guardar perfil</button>'
+            . $this->backToDashboard($basePath) . '</div></form></article>',
             $shell
         );
     }
@@ -175,7 +173,8 @@ final class WebAdminHtmlRenderer
                 . $this->escape($displayName) . '</th><td>'
                 . $this->escape($editor['email']) . '</td><td>'
                 . $this->statusLabel($editor['status'])
-                . '</td><td><a href="' . $editUrl
+                . '</td><td><a class="webadminAction webadminAction--secondary webadminAction--compact" '
+                . 'aria-label="Gestionar editor ' . $this->escape($editor['email']) . '" href="' . $editUrl
                 . '">Gestionar editor</a></td></tr>';
         }
 
@@ -187,18 +186,18 @@ final class WebAdminHtmlRenderer
                 . '</tr></thead><tbody>' . $rows . '</tbody></table>';
 
         $inviteLink = $canInvite
-            ? '<p><a class="webadminAction webadminAction--primary" href="'
+            ? '<a data-webadmin-dialog-url class="webadminAction webadminAction--primary" href="'
                 . $this->path($basePath, '/users/invite')
-                . '">Invitar editor</a></p>'
+                . '"><span aria-hidden="true">+</span>Invitar editor</a>'
             : '';
         $nextLink = $nextAfter !== null && $nextAfter !== ''
-            ? '<p><a rel="next" href="'
+            ? '<a class="webadminAction webadminAction--secondary" rel="next" href="'
                 . $this->pathWithQuery(
                     $basePath,
                     '/users',
                     ['after' => $nextAfter]
                 )
-                . '">Ver m&aacute;s editores</a></p>'
+                . '">Ver m&aacute;s editores<span aria-hidden="true">&rarr;</span></a>'
             : '';
 
         $shell ??= new WebAdminShellContext(
@@ -210,14 +209,13 @@ final class WebAdminHtmlRenderer
 
         return $this->shellRenderer->render(
             'Editores',
-            '<article aria-labelledby="webadmin-users-title">'
+            '<article class="webadminAccount webadminAccount--list" aria-labelledby="webadmin-users-title">'
+            . '<header class="webadminActionGroup">'
             . '<h1 id="webadmin-users-title">Editores</h1>'
-            . '<p>Consulta y gestiona las personas con acceso editorial.</p>'
-            . $inviteLink
+            . $inviteLink . '</header>'
             . $listing
-            . $nextLink
-            . $this->backToDashboard($basePath)
-            . '</article>',
+            . '<div class="webadminActionGroup">' . $nextLink
+            . $this->backToDashboard($basePath) . '</div></article>',
             $shell
         );
     }
@@ -246,29 +244,30 @@ final class WebAdminHtmlRenderer
 
         return $this->shellRenderer->render(
             'Invitar editor',
-            '<article aria-labelledby="webadmin-user-invite-title">'
+            '<article class="webadminAccount" data-webadmin-dialog-content aria-labelledby="webadmin-user-invite-title">'
             . '<h1 id="webadmin-user-invite-title">Invitar editor</h1>'
-            . '<p id="webadmin-user-invite-description">Crea un acceso '
-            . 'editorial y asigna &uacute;nicamente las capacidades necesarias.</p>'
+            . '<p id="webadmin-user-invite-description">Introduce el correo y marca '
+            . 'solo los permisos que necesita esta persona.</p>'
             . $feedback
             . '<form method="post" action="'
             . $this->path($basePath, '/users/invite')
             . '" aria-describedby="webadmin-user-invite-description'
             . ($failed ? ' webadmin-user-invite-error' : '') . '">'
             . $this->csrfInput($csrf)
+            . '<div class="webadminAccount-fields">'
             . '<div><label for="webadmin-user-email">Correo electr&oacute;nico</label>'
             . '<input id="webadmin-user-email" name="email" type="email" '
             . 'autocomplete="off" autocapitalize="none" spellcheck="false" '
             . 'maxlength="254" required></div>'
-            . '<div><label for="webadmin-user-display-name">Nombre visible</label>'
+            . '<div><label for="webadmin-user-display-name">Nombre visible (opcional)</label>'
             . '<input id="webadmin-user-display-name" name="display_name" '
-            . 'type="text" autocomplete="off" maxlength="120"></div>'
+            . 'type="text" autocomplete="off" maxlength="120"></div></div>'
             . $this->capabilityFieldset($capabilities, 'invite')
+            . '<div class="webadminActionGroup">'
             . '<button class="webadminAction webadminAction--primary" '
             . 'type="submit">Enviar invitaci&oacute;n</button>'
-            . '</form>'
             . $this->backToUsers($basePath)
-            . '</article>',
+            . '</div></form></article>',
             $shell
         );
     }
@@ -303,19 +302,29 @@ final class WebAdminHtmlRenderer
         $actions = '';
 
         if ($canReplaceCapabilities) {
-            $actions .= '<section aria-labelledby="webadmin-capabilities-title">'
-                . '<h2 id="webadmin-capabilities-title">Capacidades</h2>'
-                . '<form method="post" action="'
+            $actions .= '<form method="post" action="'
                 . $this->path($basePath, '/users/capabilities') . '">'
                 . $this->csrfInput($csrf) . $target
                 . $this->capabilityFieldset($capabilities, 'replace')
                 . '<button class="webadminAction webadminAction--primary" '
                 . 'type="submit">Guardar capacidades</button>'
-                . '</form></section>';
+                . '</form>';
+        }
+
+        $stateActions = '';
+        if ($canResendInvite && $editor['status'] === 'invited') {
+            $stateActions .= $this->editorStateForm(
+                $basePath,
+                $csrf,
+                $target,
+                '/users/invite/resend',
+                'Reenviar invitaci&oacute;n',
+                'webadminAction--secondary'
+            );
         }
 
         if ($canSuspend && $editor['status'] === 'suspended') {
-            $actions .= $this->editorStateForm(
+            $stateActions .= $this->editorStateForm(
                 $basePath,
                 $csrf,
                 $target,
@@ -328,7 +337,7 @@ final class WebAdminHtmlRenderer
             ['active', 'invited'],
             true
         )) {
-            $actions .= $this->editorStateForm(
+            $stateActions .= $this->editorStateForm(
                 $basePath,
                 $csrf,
                 $target,
@@ -338,15 +347,9 @@ final class WebAdminHtmlRenderer
             );
         }
 
-        if ($canResendInvite && $editor['status'] === 'invited') {
-            $actions .= $this->editorStateForm(
-                $basePath,
-                $csrf,
-                $target,
-                '/users/invite/resend',
-                'Reenviar invitaci&oacute;n',
-                'webadminAction--secondary'
-            );
+        if ($stateActions !== '') {
+            $actions .= '<div class="webadminActionGroup webadminAccount-state">'
+                . $stateActions . '</div>';
         }
 
         if ($actions === '') {
@@ -362,8 +365,10 @@ final class WebAdminHtmlRenderer
 
         return $this->shellRenderer->render(
             'Gestionar editor',
-            '<article aria-labelledby="webadmin-user-edit-title">'
+            '<article class="webadminAccount" aria-labelledby="webadmin-user-edit-title">'
+            . '<header class="webadminActionGroup">'
             . '<h1 id="webadmin-user-edit-title">Gestionar editor</h1>'
+            . $this->backToUsers($basePath) . '</header>'
             . $feedback
             . '<dl><div><dt>Nombre</dt><dd>' . $this->escape($displayName)
             . '</dd></div><div><dt>Correo</dt><dd>'
@@ -371,9 +376,7 @@ final class WebAdminHtmlRenderer
             . '</dd></div><div><dt>Estado</dt><dd>'
             . $this->statusLabel($editor['status'])
             . '</dd></div></dl>'
-            . $actions
-            . $this->backToUsers($basePath)
-            . '</article>',
+            . $actions . '</article>',
             $shell
         );
     }
@@ -523,7 +526,7 @@ final class WebAdminHtmlRenderer
         array $capabilities,
         string $idPrefix
     ): string {
-        $checkboxes = '';
+        $groups = [];
         foreach ($capabilities as $index => $capability) {
             if (
                 !isset($capability['code'], $capability['label'])
@@ -538,7 +541,17 @@ final class WebAdminHtmlRenderer
             }
 
             $id = 'webadmin-' . $idPrefix . '-capability-' . $index;
-            $checkboxes .= '<div><input id="' . $id
+            $parts = explode('.', $capability['code']);
+            $group = match ($parts[0] === 'webadmin' ? ($parts[1] ?? '') : $parts[0]) {
+                'blog' => 'Blog',
+                'commerce' => 'Comercio',
+                'calendar' => 'Calendario',
+                'forms' => 'Formularios',
+                'media' => 'Biblioteca de medios',
+                'users' => 'Editores',
+                default => 'Otros permisos',
+            };
+            $groups[$group][] = '<div><input id="' . $id
                 . '" name="capabilities[]" type="checkbox" value="'
                 . $this->escape($capability['code']) . '"'
                 . ($capability['selected'] ? ' checked' : '') . '>'
@@ -546,11 +559,17 @@ final class WebAdminHtmlRenderer
                 . $this->escape($capability['label']) . '</label></div>';
         }
 
+        $checkboxes = '';
+        foreach ($groups as $title => $controls) {
+            $checkboxes .= '<details class="webadminPermissions"' . (count($groups) === 1 ? ' open' : '') . '>'
+                . '<summary>' . $title . '<span data-webadmin-selected></span></summary>'
+                . implode('', $controls) . '</details>';
+        }
         if ($checkboxes === '') {
             $checkboxes = '<p>No hay capacidades delegables disponibles.</p>';
         }
 
-        return '<fieldset><legend>Capacidades permitidas</legend>'
+        return '<fieldset><legend>Permisos del editor</legend>'
             . $checkboxes . '</fieldset>';
     }
 
@@ -608,14 +627,16 @@ final class WebAdminHtmlRenderer
 
     private function backToUsers(string $basePath): string
     {
-        return '<p><a href="' . $this->path($basePath, '/users')
-            . '">Volver a editores</a></p>';
+        return '<a data-webadmin-dialog-close class="webadminAction webadminAction--secondary" href="'
+            . $this->path($basePath, '/users')
+            . '"><span aria-hidden="true">&larr;</span>Volver a editores</a>';
     }
 
     private function backToDashboard(string $basePath): string
     {
-        return '<p><a href="' . $this->path($basePath, '')
-            . '">Volver a la gesti&oacute;n web</a></p>';
+        return '<a class="webadminAction webadminAction--secondary" href="'
+            . $this->path($basePath, '')
+            . '"><span aria-hidden="true">&larr;</span>Volver al resumen</a>';
     }
 
     /** @param array<string, string> $query */

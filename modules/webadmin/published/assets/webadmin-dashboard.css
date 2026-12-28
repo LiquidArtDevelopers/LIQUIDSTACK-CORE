@@ -36,20 +36,6 @@
     color: var(--ls-webadmin-muted);
 }
 
-.webadmin .webadminDashboard-profile,
-.webadmin .webadminDashboard-open {
-    display: inline-flex;
-    align-items: center;
-    gap: .55rem;
-    min-height: 2.75rem;
-    font-size: .875rem;
-    text-decoration: none;
-}
-
-.webadmin .webadminDashboard :is(.webadminDashboard-profile, .webadminDashboard-open):hover {
-    text-decoration: underline;
-}
-
 .webadmin .webadminDashboard-metrics,
 .webadmin .webadminDashboard-panels {
     display: grid;
@@ -90,7 +76,7 @@
 
 .webadmin .webadminDashboard-actions {
     margin-top: auto;
-    column-gap: 1.2rem;
+    column-gap: .6rem;
 }
 
 .webadmin .webadminDashboard-actions .webadminAction > span {
@@ -123,15 +109,22 @@
     letter-spacing: -.015em;
 }
 
-.webadmin .webadminDashboard-breakdown summary {
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--ls-webadmin-accent-hover);
-    font-size: .9rem;
-    padding-block: .7rem;
+.webadmin .webadminDashboard summary::after {
+    content: "";
+    inline-size: .45rem;
+    block-size: .45rem;
+    flex-shrink: 0;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-.1rem) rotate(45deg);
+}
+
+.webadmin .webadminDashboard details[open] > summary::after {
+    transform: translateY(.1rem) rotate(225deg);
 }
 
 .webadmin .webadminDashboard-recent + .webadminDashboard-breakdown {
+    padding-block-start: .85rem;
     border-top: 1px solid var(--ls-webadmin-border);
 }
 .webadmin .webadminDashboard-stateList {display:grid; gap:.8rem; list-style:none; margin:0; padding:0; font-size:.84rem;}
@@ -161,9 +154,11 @@
     padding: 0;
     margin: 0;
     display: grid;
+    gap: .5rem;
+    grid-template-columns: minmax(0, 1fr);
 }
 
-.webadmin .webadminDashboard-recent li + li {
+.webadmin .webadminDashboard-recent li + li > div {
     border-top: 1px solid var(--ls-webadmin-border);
 }
 
@@ -174,15 +169,10 @@
     gap: .15rem 1rem;
     padding-block: .65rem;
     min-height: 2.75rem;
-    text-decoration: none;
-    color: var(--ls-webadmin-text);
+    width: 100%;
+    text-align: start;
     font-weight: 600;
     font-size: .9rem;
-}
-
-.webadmin .webadminDashboard-recent a:is(:hover, :focus-visible) {
-    color: var(--ls-webadmin-accent-hover);
-    text-decoration: underline;
 }
 
 .webadmin .webadminDashboard-recent small {
@@ -192,10 +182,13 @@
     font-size: .85rem;
 }
 
+.webadmin .webadminDashboard-recent a:hover small {
+    color: inherit;
+}
+
 .webadmin .webadminDashboard-recent a > span:last-child {
     grid-column: 2;
     grid-row: 1 / 3;
-    color: var(--ls-webadmin-accent);
 }
 
 .webadmin .webadminDashboard :is(a, summary):focus-visible {

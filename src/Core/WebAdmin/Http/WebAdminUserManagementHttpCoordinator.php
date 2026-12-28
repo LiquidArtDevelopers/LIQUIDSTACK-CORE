@@ -60,6 +60,7 @@ final class WebAdminUserManagementHttpCoordinator
                 : $this->responses->plain(403, 'Forbidden');
         }
 
+        $canInvite = $this->hasCapability($context['token'], self::USERS_INVITE);
         return $this->responses->html(200, $this->renderer->editorList(
             basePath: $this->responses->rootPath(),
             editors: array_map(
@@ -68,16 +69,13 @@ final class WebAdminUserManagementHttpCoordinator
                 $page->editors()
             ),
             nextAfter: $page->nextCursor(),
-            canInvite: $this->hasCapability(
-                $context['token'],
-                self::USERS_INVITE
-            ),
+            canInvite: $canInvite,
             shell: $this->shells->create(
                 $context['token'],
                 $context['csrf'],
                 '/users'
             )
-        ));
+        ), allowEditorRequests: $canInvite);
     }
 
     public function inviteEditorForm(Request $request): Response

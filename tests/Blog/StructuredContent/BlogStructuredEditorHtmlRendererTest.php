@@ -547,6 +547,14 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
             $html
         );
         self::assertStringContainsString(
+            'class="blogEditor__categoryManagerOpen webadminAction webadminAction--secondary"',
+            $html
+        );
+        self::assertStringContainsString(
+            'class="webadminAction webadminAction--secondary" type="submit">Guardar categor&iacute;as',
+            $html
+        );
+        self::assertStringContainsString(
             'data-blog-category-manager-create',
             $html
         );

@@ -20,7 +20,7 @@ final class FormsHttpController
     public function index(Request $request): Response
     {
         $c=$this->context($request);if($c instanceof Response)return $c;if($request->method()==='HEAD')return $this->responses->html(200,'');
-        try{$records=[];foreach($this->runtime->repository->records() as $r)$records[$r['key']]=$r;foreach($this->runtime->files->all() as $d)if(!isset($records[$d->key()]))$records[$d->key()]=$this->codeRecord($d);ksort($records);return $this->responses->html(200,$this->renderer->index($this->base(),$c['csrf'],array_values($records),$this->can($c,'manage'),$this->shell($c)));}catch(Throwable){return $this->unavailable();}
+        try{$records=[];foreach($this->runtime->repository->records() as $r)$records[$r['key']]=$r;foreach($this->runtime->files->all() as $d)if(!isset($records[$d->key()]))$records[$d->key()]=$this->codeRecord($d);ksort($records);return $this->responses->html(200,$this->renderer->index($this->base(),$c['csrf'],array_values($records),$this->can($c,'manage'),$this->shell($c),$this->runtime->actions!==[]));}catch(Throwable){return $this->unavailable();}
     }
     public function newForm(Request $request): Response { return $this->editor($request,true); }
     public function edit(Request $request): Response { return $this->editor($request,false); }

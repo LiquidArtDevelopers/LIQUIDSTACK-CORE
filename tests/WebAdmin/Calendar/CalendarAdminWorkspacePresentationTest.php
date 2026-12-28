@@ -121,6 +121,41 @@ final class CalendarAdminWorkspacePresentationTest extends TestCase
         self::assertSame(2, $xpath->query('//nav[@aria-label="Paginación de eventos"]/a')->length);
     }
 
+    public function testEmptyCalendarAndSearchDoNotRenderAnEmptyTableOrPager(): void
+    {
+        $context = new WebAdminShellContext('/admin','fixture-token','/calendar');
+        foreach (['','Ausente'] as $search) {
+            $html = (new CalendarHtmlRenderer())->index('/admin','fixture-token',[],[],'events',$search,1,false,true,$context);
+            $xpath = $this->xpath($html);
+            self::assertSame(0,$xpath->query('//table | //nav[@aria-label="Paginación de eventos"]')->length);
+            self::assertSame($search === '' ? 0 : 1,$xpath->query('//a[contains(@class,"webadminAction") and text()="Limpiar búsqueda"]')->length);
+            self::assertSame(1,$xpath->query('//a[contains(@class,"webadminAction--primary") and @href="/admin/calendar/events/new"]')->length);
+        }
+    }
+
+    public function testDirectoryCreationIsAStandaloneDialogAndErrorsStayVisible(): void
+    {
+        $renderer = new CalendarHtmlRenderer();
+        $context = new WebAdminShellContext('/admin','fixture-token','/calendar');
+        $item = ['public_id'=>'00000000-0000-4000-8000-000000000001','name'=>'Uno <dos>','lock_version'=>1];
+        foreach (['categories','organizers','venues'] as $kind) {
+            $rows = [$kind=>[$item]];
+            $xpath = $this->xpath($renderer->index('/admin','fixture-token',[],$rows,$kind,'',1,false,true,$context));
+            $form = '//details[@data-webadmin-dialog]/div[@data-webadmin-dialog-body]/form[@data-calendar-directory-mode="create"]';
+            self::assertSame(1,$xpath->query($form.'[@action="/admin/calendar/directories/save"]/input[@name="csrf" and @value="fixture-token"]')->length);
+            self::assertSame(1,$xpath->query($form.'/input[@name="kind" and @value="'.$kind.'"]')->length);
+            self::assertSame(0,$xpath->query('//form//form | //dialog//details[@data-webadmin-dialog]')->length);
+            self::assertSame(1,$xpath->query('//li/a[contains(@class,"webadminAction") and @aria-label="Editar Uno <dos>"]')->length);
+            $readonly = $this->xpath($renderer->index('/admin','fixture-token',[],$rows,$kind,'',1,false,false,$context));
+            self::assertSame(0,$readonly->query('//form[@data-calendar-directory-form] | //ul[@class="calendarAdmin-directoryList"]//a')->length);
+            $edit = $this->xpath($renderer->index('/admin','fixture-token',[],$rows,$kind,'',1,false,true,$context,$item));
+            self::assertSame(1,$edit->query('//*[@id="calendar-directory-editor"]/form[@data-calendar-directory-mode="edit"]')->length);
+            $errors = $this->xpath($renderer->index('/admin','fixture-token',[],$rows,$kind,'',1,false,true,$context,null,['name'=>'invalid']));
+            self::assertSame(1,$errors->query('//*[@id="calendar-directory-editor"]/form[@data-calendar-directory-mode="create"]')->length);
+            self::assertSame(0,$errors->query('//details[@data-webadmin-dialog]')->length);
+        }
+    }
+
     private function xpath(string $html): DOMXPath
     {
         $document = new DOMDocument();

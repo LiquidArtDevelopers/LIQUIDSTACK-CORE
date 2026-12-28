@@ -712,32 +712,9 @@ body.webadmin {
     scroll-margin-top: 5.5rem;
 }
 
-.webadmin .webadminMedia summary {
-    cursor: pointer;
-    min-height: 2.75rem;
-    padding-block: .7rem;
-    color: var(--ls-webadmin-accent-hover);
-    font-weight: 650;
-}
 
-.webadmin .webadminMedia__upload {
-    padding-inline: 1rem;
-    background: var(--ls-webadmin-surface);
-    border: 1px solid var(--ls-webadmin-border);
-    border-radius: var(--ls-webadmin-radius-sm);
-}
 
-.webadmin .webadminMedia__upload > summary > h2 {
-    display: inline;
-    font-size: 1rem;
-}
 
-.webadmin .webadminMedia__upload > p {
-    margin: .25rem 0 0;
-    max-width: 84ch;
-    color: var(--ls-webadmin-muted);
-    font-size: .875rem;
-}
 
 .webadmin .webadminMedia [data-webadmin-media-upload] {
     width: min(100%, 52rem);
@@ -872,9 +849,6 @@ body.webadmin {
     overflow-wrap: anywhere;
 }
 
-.webadmin .webadminMedia [data-webadmin-media-card] details > summary {
-    border-top: 1px solid var(--ls-webadmin-border);
-}
 
 @container mediaLibrary (max-width: 32rem) {
     .webadmin .webadminMedia [data-webadmin-media-catalog] {
@@ -958,14 +932,6 @@ body.webadmin {
     gap: 0.75rem;
 }
 
-.webadmin .webadminMedia [data-webadmin-media-catalog-region] nav a {
-    padding: 0.65rem 0.9rem;
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid var(--ls-webadmin-border);
-    border-radius: 0.5rem;
-    background: var(--ls-webadmin-surface-strong);
-}
 
 .webadmin .webadminMedia [data-webadmin-media-delete-form] {
     margin-block-start: auto;
@@ -1914,6 +1880,185 @@ body.webadmin {
     }
 }
 
+.webadmin .webadminMedia > header {
+    row-gap: .75rem;
+}
+
+/* The jump link is useful only when the upload form expands inline without JS. */
+.webadmin .webadminMedia > header:not(:has(.webadminMedia__upload[open] > .webadminMedia__uploadBody)) > a {
+    display: none;
+}
+
+.webadmin .webadminMedia__upload[open]:has(> .webadminMedia__uploadBody) {
+    flex-basis: 100%;
+}
+
+.webadmin .webadminMedia__uploadBody > p {
+    color: var(--ls-webadmin-muted);
+    font-size: .875rem;
+}
+
+.webadmin .webadminMedia .webadminMedia__uploadBody form {
+    max-width: 32rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.webadmin .webadminMedia summary.webadminAction::-webkit-details-marker {
+    display: none;
+}
+
+.webadmin .webadminMedia [data-webadmin-media-card] details {
+    margin-top: auto;
+}
+
+.webadmin .webadminMedia [data-webadmin-media-card] summary.webadminAction {
+    width: 100%;
+    padding-inline: .35rem;
+}
+
+.webadmin .webadminMedia [data-webadmin-media-card] summary::after {
+    content: "";
+    inline-size: .45rem;
+    block-size: .45rem;
+    flex-shrink: 0;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-.1rem) rotate(45deg);
+}
+
+.webadmin .webadminMedia [data-webadmin-media-card] details[open] > summary::after {
+    transform: translateY(.1rem) rotate(225deg);
+}
+
+.webadmin .webadminAccount {
+    max-width: 54rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 3vw, 2rem);
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius);
+    background: var(--ls-webadmin-surface-strong);
+    box-shadow: var(--ls-webadmin-card-shadow);
+    overflow-wrap: anywhere;
+}
+
+.webadmin .webadminAccount--profile {
+    max-width: 38rem;
+}
+
+.webadmin .webadminAccount--list {
+    max-width: 72rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+}
+
+.webadmin .webadminAccount > header {
+    justify-content: space-between;
+}
+
+.webadmin .webadminAccount :is(h1, table, dd, .webadminAccount-state form) {
+    margin: 0;
+}
+
+.webadmin .webadminAccount small,
+.webadmin .webadminAccount dt,
+.webadmin .webadminAccount > p:not([role]) {
+    color: var(--ls-webadmin-muted);
+    font-size: .875rem;
+}
+
+.webadmin .webadminAccount :is(form, fieldset, input, div) {
+    min-width: 0;
+}
+
+.webadmin .webadminAccount form {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.webadmin .webadminAccount :is(.webadminAccount-fields, fieldset, dl) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: .75rem 1rem;
+}
+
+.webadmin .webadminAccount .webadminAccount-fields > div {
+    display: grid;
+    align-content: start;
+    gap: .35rem;
+}
+
+.webadmin .webadminAccount dl {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+.webadmin .webadminAccount dd {
+    font-weight: 600;
+}
+
+.webadmin .webadminAccount fieldset:has(.webadminPermissions) {
+    display: block;
+}
+.webadmin .webadminAccount .webadminPermissions {
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius-sm);
+    margin-block-end: .5rem;
+    padding-inline: .875rem;
+}
+.webadmin .webadminPermissions > summary {
+    padding-block: .75rem;
+    color: var(--ls-webadmin-text);
+    font-weight: 650;
+    cursor: pointer;
+}
+.webadmin .webadminPermissions > summary:hover {
+    color: var(--ls-webadmin-accent-hover);
+}
+.webadmin .webadminPermissions > summary span {
+    float: right;
+    color: var(--ls-webadmin-accent-hover);
+    font-size: .875rem;
+}
+.webadmin .webadminAccount .webadminPermissions > div {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    border-top: 1px solid var(--ls-webadmin-border);
+}
+.webadmin .webadminPermissions:has(input:checked) {
+    background: var(--ls-webadmin-accent-soft);
+    border-color: var(--ls-webadmin-accent);
+}
+
+.webadmin .webadminAccount fieldset input {
+    flex-shrink: 0;
+}
+
+.webadmin .webadminAccount fieldset label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-height: 2.75rem;
+    cursor: pointer;
+}
+
+.webadmin .webadminAccount-state {
+    margin-block-start: 1.5rem;
+    padding-block-start: 1rem;
+    border-top: 1px solid var(--ls-webadmin-border);
+}
+
+@media (min-width: 46.01rem) {
+    .webadmin .webadminAccount .webadminEditors {
+        display: table;
+        table-layout: fixed;
+    }
+
+    .webadmin .webadminAccount .webadminEditors :is(th, td) {
+        vertical-align: middle;
+        padding: .6rem;
+    }
+}
+
 /* Commerce */
 .webadmin .webadminCommerce {
     container: commerce / inline-size;
@@ -2183,46 +2328,354 @@ body.webadmin {
     }
 }
 
+/* Native dialogs keep the owning module's styles, focus and form actions. */
+html:has(.webadminDialog[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+}
+.webadmin .webadminShell .webadminDialog {
+    position: fixed;
+    inset: 0;
+    width: min(37rem, 100% - 1.5rem);
+    max-width: none;
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: 1.125rem;
+    padding: 0;
+    background: var(--ls-webadmin-surface);
+    color: var(--ls-webadmin-text);
+    box-shadow: 0 2rem 6rem rgb(11 34 71 / .25);
+    overflow: auto;
+    overscroll-behavior: contain;
+    font: 400 1rem/1.5 var(--ls-webadmin-font, system-ui, sans-serif);
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+.webadmin .webadminDialog::backdrop {
+    background: rgb(10 23 46 / .48);
+    backdrop-filter: blur(3px);
+}
+.webadmin .webadminShell .webadminDialog:has(> [data-webadmin-dialog-content]) {
+    width: min(48rem, 100% - 1.5rem);
+}
+.webadmin .webadminShell .webadminDialog > :is([data-webadmin-dialog-body], [data-webadmin-dialog-content]) {
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    border: 0;
+    padding: clamp(1.125rem, 3vw, 1.75rem);
+    box-shadow: none;
+}
+.webadmin .webadminDialog :is([data-webadmin-dialog-body], [data-webadmin-dialog-content]) > :is(h1,h2,h3,header):first-child {
+    margin: 0 0 1.125rem;
+    padding-inline-end: 2.875rem;
+    min-height: 2rem;
+    line-height: 1.25;
+}
+.webadmin .webadminDialog :is(h1, [data-webadmin-dialog-body] > h2) {
+    font-size: clamp(1.25rem, 3vw, 1.55rem);
+}
+.webadmin .webadminShell .webadminDialog > .webadminDialog-close {
+    position: sticky;
+    top: .625rem;
+    z-index: 3;
+    float: right;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-height: 0;
+    margin: .625rem .625rem -3.375rem 0;
+    padding: 0;
+    border: 1px solid var(--ls-webadmin-border);
+    background: var(--ls-webadmin-surface);
+    color: var(--ls-webadmin-text);
+    border-radius: 50%;
+    font: 400 1.6rem/1 system-ui, sans-serif;
+}
+.webadmin .webadminShell .webadminDialog > .webadminDialog-close:hover {
+    color: var(--ls-webadmin-accent-hover);
+    background: var(--ls-webadmin-accent-soft);
+}
+.webadmin .webadminDialog [data-webadmin-return],
+.webadmin .webadminShell :is([data-webadmin-panel],[data-webadmin-panel-group])[hidden] {
+    display: none;
+}
+.webadmin .webadminShell [data-webadmin-dialog] > summary.webadminAction {
+    list-style: none;
+    cursor: pointer;
+}
+.webadmin [data-webadmin-dialog] > summary::-webkit-details-marker {
+    display: none;
+}
+.webadmin .webadminShell .webadminAction[aria-busy="true"] {
+    opacity: .7;
+    cursor: progress;
+}
+.webadmin .webadminShell .webadminSwitch {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    gap: .25rem;
+    padding: .25rem;
+    margin-block: 1.25rem;
+    border-radius: .875rem;
+    background: var(--ls-webadmin-canvas);
+}
+.webadmin .webadminShell .webadminSwitch button {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+    padding: .5rem clamp(.75rem, 2vw, 1.25rem);
+    border-radius: .625rem;
+    border: 1px solid transparent;
+    color: var(--ls-webadmin-muted);
+    font-size: .9375rem;
+    font-weight: 650;
+    background: transparent;
+}
+.webadmin .webadminShell .webadminSwitch button[aria-pressed=true],
+.webadmin .webadminShell .webadminSwitch button:hover {
+    color: var(--ls-webadmin-accent-hover);
+    background: var(--ls-webadmin-surface);
+    border-color: var(--ls-webadmin-border);
+    box-shadow: 0 2px 4px rgb(22 51 98 / .08);
+}
+.webadmin .webadminShell .webadminSwitch button[aria-pressed=true] {
+    color: white;
+    background: var(--ls-webadmin-accent);
+    border-color: var(--ls-webadmin-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .webadmin .webadminShell :is(.webadminAction, .webadminSwitch button, .webadminDialog-close) {
+        transition: color .2s, border-color .2s, background-color .2s, box-shadow .2s;
+    }
+    .webadmin .webadminDialog[open] {
+        animation: webadmin-dialog-in .2s ease-out;
+    }
+    @keyframes webadmin-dialog-in {
+        from { opacity: 0; transform: translateY(.5rem); }
+    }
+}
+
+.webadmin .webadminCommerce-product {
+    display: flex;
+    gap: .875rem;
+    align-items: center;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+}
+.webadmin .webadminCommerce-product :is(img,.webadminCommerce-placeholder) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 5.75rem;
+    height: 4rem;
+    margin: 0;
+    border-radius: .625rem;
+    background: var(--ls-webadmin-canvas);
+    color: var(--ls-webadmin-muted);
+    object-fit: cover;
+}
+.webadmin .webadminCommerce-product div {
+    min-width: 0;
+}
+.webadmin .webadminCommerce .webadminCommerce-badge::before {
+    content: "";
+    display: inline-block;
+    width: .43rem;
+    height: .43rem;
+    border-radius: 50%;
+    margin-inline-end: .4rem;
+    vertical-align: .1em;
+    background: currentColor;
+}
+.webadmin .webadminCommerce tbody tr:hover {
+    background: var(--ls-webadmin-surface-subtle);
+}
+.webadmin .webadminCommerce :is(td, .webadminAction) {
+    font-size: .9375rem;
+}
+.webadmin .webadminCommerce :is(td,th) .webadminAction--compact {
+    background: var(--ls-webadmin-accent-soft);
+    color: var(--ls-webadmin-accent-hover);
+    border-color: transparent;
+}
+.webadmin .webadminCommerce :is(td,th) .webadminAction--compact:hover {
+    background: var(--ls-webadmin-accent-hover);
+    color: white;
+}
+.webadmin .webadminCommerce .webadminAction svg {
+    flex: none;
+}
 .webadmin .webadminCommerce--taxonomy > section {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+}
+.webadmin .webadminCommerce--taxonomy > section > header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     gap: .75rem;
-    margin-top: 1.25rem;
-    padding-top: 1.25rem;
 }
-.webadmin .webadminCommerce--taxonomy :is(h2, table) {
+.webadmin .webadminCommerce--taxonomy :is(h2,table) {
     margin: 0;
 }
-.webadmin .webadminCommerce--taxonomy table {
-    table-layout: fixed;
-}
-.webadmin .webadminCommerce--taxonomy :is(th:last-child, td.webadminCommerce-action) {
-    text-align: start;
-}
-.webadmin .webadminCommerce--taxonomy table:has(.webadminCommerce-action) thead th:last-child {
-    width: 30%;
-}
-.webadmin .webadminCommerce--taxonomy details {
-    min-width: 0;
+.webadmin .webadminCommerce--taxonomy details[data-webadmin-dialog] {
     padding: 0;
-    background: var(--ls-webadmin-surface);
+    min-width: 0;
+    border: 0;
 }
-.webadmin .webadminCommerce--taxonomy summary {
-    padding: .75rem;
-    color: var(--ls-webadmin-accent-hover);
+.webadmin .webadminCommerce--taxonomy [data-webadmin-dialog-body] {
+    min-width: 0;
+    text-align: start;
+    padding-block: 1rem;
 }
-.webadmin .webadminCommerce--taxonomy summary:is(:hover, :focus-visible) {
-    text-decoration: underline;
-}
-.webadmin .webadminCommerce--taxonomy form {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+.webadmin .webadminCommerce--taxonomy [data-webadmin-dialog-body] :is(form,.webadminCommerce-secondary > div) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .875rem 1rem;
     align-items: end;
-    padding: .875rem;
+    margin-top: .875rem;
+}
+.webadmin .webadminCommerce--taxonomy form > :is(details,button),
+.webadmin .webadminCommerce--taxonomy form p:has(select[name=parent]) {
+    grid-column: 1/-1;
+}
+.webadmin .webadminCommerce--taxonomy form > button {
+    justify-self: end;
+    margin-top: .375rem;
+}
+.webadmin .webadminCommerce--taxonomy .webadminCommerce-secondary > form {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+.webadmin .webadminCommerce--taxonomy .webadminCommerce-secondary form > :is(p,button) {
+    grid-column: auto;
+}
+.webadmin .webadminCommerce--taxonomy .webadminCommerce-secondary > div {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%, 8rem),1fr));
+}
+.webadmin .webadminCommerce--editor button[type=submit] {
+    border-radius: var(--ls-webadmin-radius-sm);
+    max-width: 100%;
+    font-size: .9375rem;
+    min-height: 2.75rem;
+    line-height: 1.2;
+    padding: .625rem 1rem;
+}
+.webadmin .webadminCommerce--editor form[data-webadmin-panel-group] {
+    gap: .875rem;
+    margin-top: 1rem;
+}
+.webadmin .webadminCommerce--editor form[data-webadmin-panel-group] [data-webadmin-panel="Ficha"]:not([hidden]) {
+    display: grid;
+    gap: .75rem;
+}
+.webadmin .webadminCommerce--editor form[data-webadmin-panel-group] fieldset {
     margin: 0;
+    gap: .75rem;
+}
+.webadmin .webadminCommerce--editor form[data-webadmin-panel-group] legend {
+    margin-bottom: .5rem;
+}
+.webadmin .webadminCommerce--editor .webadminCommerce-pricing {
+    grid-template-columns: minmax(0, 16rem) minmax(0, 14rem) minmax(0, 8rem);
+    gap: .875rem;
+}
+.webadmin .webadminCommerce--editor :is([name=sort_order],[name=unit],[name=currency]) {
+    max-width: 8rem;
+}
+.webadmin .webadminCommerce--editor :is([name=price],[name=sku],[name=code]) {
+    max-width: 16rem;
+}
+.webadmin .webadminCommerce--editor :is(.webadminCommerce-copy,.webadminCommerce-secondary) {
+    background: var(--ls-webadmin-surface-subtle);
+}
+.webadmin .webadminCommerce--editor .webadminCommerce-copy p {
+    margin-top: .75rem;
+}
+.webadmin .webadminCommerce--editor [data-webadmin-panel] section > form {
+    margin-top: .75rem;
+}
+.webadmin .webadminCommerce--editor [data-webadmin-panel] section > form:has([name=canonical]) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.webadmin .webadminCommerce--editor [data-webadmin-panel] section > form:has([name=canonical]) button {
+    grid-column: 1 / -1;
+}
+.webadmin .webadminCommerce--editor :is([data-webadmin-dialog-body], [data-webadmin-panel]) label {
+    font-size: .9375rem;
+}
+.webadmin .webadminCommerce--editor [data-webadmin-panel-group] > .webadminCommerce-actions {
+    padding-top: 1rem;
     border-top: 1px solid var(--ls-webadmin-border);
 }
-.webadmin .webadminCommerce--taxonomy button {
-    max-width: 100%;
-    padding-inline: .75rem;
-    overflow-wrap: anywhere;
+@container commerce (max-width: 37rem) {
+    .webadmin .webadminCommerce--editor .webadminCommerce-pricing {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 7rem);
+    }
+    .webadmin .webadminCommerce-pricing p:has([name=sku]) {
+        grid-column: 1 / -1;
+    }
+    .webadmin .webadminShell .webadminSwitch {
+        width: 100%;
+    }
+    .webadmin .webadminShell .webadminSwitch button {
+        font-size: .875rem;
+        padding-inline: .4rem;
+    }
+}
+@media (max-width: 32rem) {
+    .webadmin .webadminCommerce--taxonomy .webadminCommerce-secondary > form {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .webadmin .webadminCommerce--taxonomy form > button {
+        width: 100%;
+    }
+    .webadmin .webadminCommerce--editor [data-webadmin-panel-group] > .webadminCommerce-actions {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+        background: var(--ls-webadmin-surface);
+        padding-block: .625rem;
+    }
+}
+
+.webadmin .webadminCommerce .webadminCommerce-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+    margin-block: 1rem;
+    padding: .875rem;
+    background: var(--ls-webadmin-surface-subtle);
+    border-radius: var(--ls-webadmin-radius-sm);
+}
+.webadmin .webadminCommerce-confirm strong {
+    margin-inline-end: auto;
+}
+.webadmin .webadminCommerce-pricing:not(:has([name=sku])) {
+    grid-template-columns: minmax(0, 14rem) minmax(0, 8rem);
+}
+.webadmin .webadminCommerce--editor [data-webadmin-panel] section h2 {
+    margin: .75rem 0;
+}
+.webadmin .webadminCommerce--editor [data-webadmin-panel] section > form:has([name=canonical]) select[multiple] {
+    min-height: 5rem;
+}
+.webadmin .webadminCommerce--editor [data-webadmin-panel] section > form:has([name=canonical]) {
+    gap: .625rem;
+}
+@container commerce (max-width: 20rem) {
+    .webadmin .webadminShell .webadminSwitch:has(button:nth-child(4)) button {
+        flex-basis: 44%;
+    }
+    .webadmin .webadminCommerce .webadminCommerce-actions > * {
+        flex: 1 1 8rem;
+    }
 }

@@ -98,6 +98,21 @@
     margin: 0;
 }
 
+.webadmin .blogAdminPage__nav,
+.webadmin .blogAdminPage__revisions {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.webadmin .blogAdminPage__revisions > li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    padding-block: 0.5rem;
+}
+
 .webadmin .blogAdminPage__help {
     min-width: 0;
     padding: 0.85rem 1rem;
@@ -163,7 +178,7 @@
 }
 
 .webadmin .blogAdminPage--create {
-    max-width: 74rem;
+    max-width: 66rem;
     gap: 1.5rem;
 }
 
@@ -240,10 +255,12 @@
 
 .webadmin .blogAdminPage__analyticsFilter > div {
     flex: 1 1 6rem;
+    max-width: 10rem;
 }
 
 .webadmin .blogAdminPage__analyticsFilter > div:first-child {
     flex: 3 1 12rem;
+    max-width: 30rem;
 }
 
 .webadmin .blogAdminPage__analyticsFilter > :has(> #blog-admin-status) {
@@ -369,35 +386,41 @@
     margin-inline-start: auto;
 }
 
-.webadmin .blogAdminPage__listTools summary,
-.webadmin .blogAdminPage__postDetails summary {
-    width: fit-content;
-    min-height: 2.75rem;
-    padding-block: 0.65rem;
-    line-height: 1.4;
-    font-size: 0.875rem;
-    font-weight: 650;
-    cursor: pointer;
+.webadmin .blogAdminPage__sorting > div {
+    margin-block-start: 0.6rem;
 }
 
-.webadmin .blogAdminPage__sort {
-    min-height: 2.75rem;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    color: var(--ls-webadmin-muted);
-    text-decoration: none;
+.webadmin :is(.blogAdminPage, .blogEditorPreferences, .blogEditor__categoryManagerRow)
+    summary.webadminAction {
+    list-style: none;
 }
 
-.webadmin .blogAdminPage__sort:hover,
-.webadmin .blogAdminPage__sort[aria-current] {
-    color: var(--ls-webadmin-accent);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+.webadmin :is(.blogAdminPage, .blogEditorPreferences, .blogEditor__categoryManagerRow)
+    summary.webadminAction::-webkit-details-marker {
+    display: none;
 }
 
-.webadmin .blogAdminPage__sort[aria-current] {
-    font-weight: 700;
+.webadmin :is(.blogAdminPage, .blogEditorPreferences, .blogEditor__categoryDialog)
+    details:not([data-blog-language-flow]) > summary.webadminAction::after {
+    content: '';
+    flex: 0 0 auto;
+    inline-size: 0.45rem;
+    block-size: 0.45rem;
+    margin-inline: 0.2rem;
+    border-right: 0.12rem solid currentColor;
+    border-bottom: 0.12rem solid currentColor;
+    transform: translateY(-0.1rem) rotate(45deg);
+}
+
+.webadmin :is(.blogAdminPage, .blogEditorPreferences, .blogEditor__categoryDialog)
+    details[open] > summary.webadminAction::after {
+    transform: translateY(0.1rem) rotate(225deg);
+}
+
+.webadmin .blogAdminPage__sort[aria-current],
+.webadmin .blogAdminPage__listTools details[open] > summary {
+    --ls-webadmin-action-border: var(--ls-webadmin-accent);
+    --ls-webadmin-action-background: var(--ls-webadmin-accent-soft);
 }
 
 .webadmin .blogAdminPage__posts {
@@ -456,17 +479,23 @@
     max-width: 35%;
 }
 
-.webadmin .blogAdminPage__editTitle {
+.webadmin .blogAdminPage__postHeading .blogAdminPage__editTitle {
+    --ls-webadmin-action-border: transparent;
+    --ls-webadmin-action-background: transparent;
+    --ls-webadmin-action-color: var(--ls-webadmin-text);
+    --ls-webadmin-action-hover-color: var(--ls-webadmin-accent-hover);
+    --ls-webadmin-action-hover-background: var(--ls-webadmin-accent-soft);
     gap: 0.65rem;
-    color: var(--ls-webadmin-text);
-    text-decoration: none;
+    padding: 0 0 0 0.4rem;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
 }
 
 .webadmin .blogAdminPage__editTitle:hover,
 .webadmin .blogAdminPage__editTitle:focus-visible {
     color: var(--ls-webadmin-accent);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    text-decoration: none;
 }
 
 .webadmin .blogAdminPage__postMeta,
@@ -481,11 +510,7 @@
 }
 
 .webadmin .blogAdminPage__postDetails {
-    margin-block-start: 0.35rem;
-}
-
-.webadmin .blogAdminPage__postDetails summary {
-    color: var(--ls-webadmin-accent);
+    margin-block-start: 0.65rem;
 }
 
 .webadmin .blogAdminPage__postDetails dl {
@@ -520,7 +545,7 @@
 .webadmin .blogAdminPage__bulkToolbar {
     width: 100%;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    margin: 0 0 1rem;
+    margin: 0.6rem 0 1rem;
     padding: 1rem;
     display: grid;
     align-items: end;
@@ -563,7 +588,7 @@
 
 .webadmin .blogAdminPage__bulkCount {
     margin: 0;
-    color: var(--ls-webadmin-muted);
+    color: inherit;
 }
 
 .webadmin .blogAdminPage__bulkSelect {
@@ -612,9 +637,10 @@
 }
 
 .webadmin .blogAdminPage > h1 {
-    max-width: 24ch;
     margin: 0;
-    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-size: clamp(1.65rem, 3.2vw, 2.2rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
 }
 
 .webadmin .blogAdminPage > p {
@@ -694,6 +720,48 @@
     box-shadow: var(--ls-webadmin-card-shadow, 0 4px 20px rgb(24 34 53 / 4%));
 }
 
+.webadmin .blogAdminPage--categories > .webadminActionGroup > details {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.webadmin .blogAdminPage--categoryForm {
+    max-width: 42rem;
+    gap: 1.1rem;
+}
+
+.webadmin .blogAdminPage--categoryForm > .webadminActionGroup > :is(p, form) {
+    margin: 0;
+}
+
+.webadmin dialog .blogAdminPage--categoryForm > form {
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+}
+
+.webadmin dialog .blogAdminPage--categoryForm > h1 {
+    font-size: 1.35rem;
+}
+
+.webadmin .blogAdminPage__assignment {
+    width: min(100%, 36rem);
+    min-width: 0;
+}
+
+.webadmin .blogAdminPage__assignment form {
+    width: 100%;
+    margin: 0;
+    display: grid;
+    gap: 1.25rem;
+}
+
+.webadmin .blogAdminPage__assignment :is(fieldset, input, div) {
+    min-width: 0;
+}
+
 .webadmin .blogAdminPage form > div,
 .webadmin .blogAdminPage form > fieldset,
 .webadmin .blogAdminPage [aria-label='Contenido publicado'] > div {
@@ -749,7 +817,7 @@
     font-size: 0.875rem;
 }
 
-.webadmin .blogAdminPage .blogLocalePicker {
+.webadmin :is(.blogAdminPage, .blogAdminPage__assignment) .blogLocalePicker {
     min-width: 0;
     display: block;
 }
@@ -2602,7 +2670,7 @@
 }
 
 .webadmin .blogAdminPage--tagRecovery {
-    max-width: 58rem;
+    max-width: 42rem;
 }
 
 .webadmin .blogAdminPage--tagRecovery > form {
@@ -2676,7 +2744,7 @@
 }
 
 .webadmin .blogEditor__categoryDialog {
-    width: min(calc(100vw - 2rem), 66rem);
+    width: min(calc(100vw - 2rem), 55rem);
     max-width: none;
     max-height: calc(100dvh - 2rem);
     margin: auto;
@@ -2704,8 +2772,18 @@
     max-height: calc(100dvh - 2rem);
     padding: clamp(1.25rem, 4vw, 2rem);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
     overflow: auto;
+}
+
+.webadmin .blogEditor__categoryDialogShell > header > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.webadmin .blogEditor__categoryDialogShell > header > button {
+    flex-shrink: 0;
 }
 
 .webadmin .blogEditor__categoryDialogShell > header {
@@ -2727,9 +2805,15 @@
     text-transform: uppercase;
 }
 
-.webadmin .blogEditor__categoryManagerFields {
-    grid-template-columns: minmax(0, 1fr);
+.webadmin :is(.blogEditor__categoryManagerFields, .blogEditor__categoryManagerRow form) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
     align-items: end;
+}
+
+.webadmin .blogEditor__categoryManagerFields :is(input, button),
+.webadmin .blogEditor__categoryManagerRow :is(input, button) {
+    min-width: 0;
+    max-width: 100%;
 }
 
 .webadmin .blogEditor__categoryManagerFields label,
@@ -2746,20 +2830,22 @@
 
 .webadmin .blogEditor__categoryManagerRow {
     min-width: 0;
-    padding: 1rem;
-    display: grid;
-    gap: 0.75rem;
-    border-block-start: 0.08rem solid var(--ls-webadmin-border);
-    background: var(--ls-webadmin-surface);
+    overflow-wrap: anywhere;
 }
 
-.webadmin .blogEditor__categoryManagerRow h4 {
-    margin: 0;
+.webadmin .blogEditor__categoryManagerRow > summary {
+    width: 100%;
+    justify-content: space-between;
+    text-align: start;
 }
 
-.webadmin .blogEditor__categoryManagerRow > button {
-    justify-self: start;
-    color: var(--ls-webadmin-danger);
+.webadmin .blogEditor__categoryManagerRow form {
+    margin-block: 1rem;
+}
+
+.webadmin .blogEditor__categoryManagerRow[open] {
+    padding-block-end: 1rem;
+    border-block-end: 1px solid var(--ls-webadmin-border);
 }
 
 .webadmin .blogEditor__categoryManagerEmpty {
@@ -6743,10 +6829,12 @@
 }
 
 .webadmin .blogEditorPreferences {
-    width: 100%;
+    width: min(100%, 64rem);
     min-width: 0;
+    margin-inline: auto;
     display: grid;
-    gap: 2rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
 }
 
 .webadmin .blogEditorPreferences__header {
@@ -6760,7 +6848,7 @@
 }
 
 .webadmin .blogEditorPreferences__header h1 {
-    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-size: clamp(1.65rem, 3.2vw, 2.2rem);
 }
 
 .webadmin .blogEditorPreferences__eyebrow {
@@ -6772,29 +6860,41 @@
 
 .webadmin .blogEditorPreferences__form {
     width: 100%;
+    margin: 0;
     display: grid;
-    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+}
+
+.webadmin .blogEditorPreferences__group > summary {
+    width: 100%;
+    justify-content: start;
+    text-align: start;
+    gap: 1rem;
+    padding-block: 0.85rem;
+}
+
+.webadmin .blogEditorPreferences__group > summary strong {
+    min-width: 2ch;
+}
+
+.webadmin .blogEditorPreferences .blogEditorPreferences__group > summary.webadminAction::after {
+    margin-inline-start: auto;
+}
+
+.webadmin .blogEditorPreferences__group[open] > summary {
+    --ls-webadmin-action-border: var(--ls-webadmin-accent);
+    --ls-webadmin-action-background: var(--ls-webadmin-accent-soft);
 }
 
 .webadmin .blogEditorPreferences__level {
     min-width: 0;
     margin: 0;
-    padding: clamp(1rem, 2vw, 1.5rem);
+    padding: clamp(0.75rem, 2vw, 1.25rem);
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
-    border: 1px solid var(--ls-webadmin-border);
-    border-radius: 0.75rem;
     background: var(--ls-webadmin-surface-strong);
-}
-
-.webadmin .blogEditorPreferences__level > legend {
-    padding-inline: 0.5rem;
-    font-weight: 700;
-}
-
-.webadmin .blogEditorPreferences__level > legend span {
-    margin-inline-end: 0.5rem;
-    color: var(--ls-webadmin-accent);
 }
 
 .webadmin .blogEditorPreferences__presetGrid {
@@ -6857,10 +6957,22 @@
 
 .webadmin .blogEditorPreferences__controls {
     min-width: 0;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-    align-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
     gap: 1rem;
+}
+
+.webadmin .blogEditorPreferences__controls > label:first-child {
+    width: min(100%, 6rem);
+}
+
+.webadmin .blogEditorPreferences__controls > label:nth-child(2) {
+    width: min(100%, 13rem);
+}
+
+.webadmin .blogEditorPreferences__controls > .blogEditorPreferences__choiceSet:first-of-type {
+    flex: 1 1 21rem;
 }
 
 .webadmin .blogEditorPreferences__control {
@@ -6894,7 +7006,7 @@
 }
 
 .webadmin .blogEditorPreferences__choice {
-    min-height: 2.6rem;
+    min-height: 2.75rem;
     padding: 0.45rem 0.65rem;
     position: relative;
     display: inline-flex;

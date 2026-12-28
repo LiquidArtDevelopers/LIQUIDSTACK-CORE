@@ -75,6 +75,9 @@ final class WebAdminDashboardTest extends TestCase
         $data=(new WebAdminDashboardService([$provider]))->summary(static fn()=>true,$this->now(),$this->zone());
         $html=(new WebAdminDashboardHtmlRenderer())->render('/gestor',$data,true,'<script>','UTC');
         self::assertStringContainsString('href="/gestor/blog/posts/new"', $html);
+        self::assertStringContainsString('webadminAction--secondary webadminAction--compact" href="/gestor/profile"', $html);
+        self::assertSame(substr_count($html, '<a '), substr_count($html, '<a class="webadminAction '));
+        self::assertSame(2, substr_count($html, '<summary class="webadminAction webadminAction--secondary webadminAction--compact">'));
         self::assertStringNotContainsString('<script>',$html);self::assertStringNotContainsString('<img src=x',$html);self::assertStringContainsString('&lt;img',$html);
         self::assertStringContainsString('/gestor/blog/editor',$html);self::assertStringContainsString('role="img"',$html);self::assertStringContainsString('nov 2026: 0',$html);self::assertStringContainsString('Ver los datos del gráfico',$html);self::assertStringNotContainsString('NaN',$html);
     }
@@ -110,7 +113,9 @@ final class WebAdminDashboardTest extends TestCase
         $html = $renderer->render('/gestor', $all, false, null, 'UTC');
         self::assertStringContainsString('Crear artículo', $html);
         self::assertSame(1, substr_count($html, 'webadminAction--primary'));
-        self::assertSame(1, substr_count($html, 'webadminAction--secondary'));
+        self::assertSame(4, substr_count($html, 'webadminAction--secondary'));
+        self::assertStringContainsString('webadminAction--compact" href="/gestor/blog"', $html);
+        self::assertStringContainsString('webadminAction--compact" href="/gestor/calendar"', $html);
         self::assertStringContainsString('Primer borrador', $html);
         self::assertStringNotContainsString('<figure', $html);
     }

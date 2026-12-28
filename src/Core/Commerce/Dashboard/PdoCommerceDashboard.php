@@ -21,7 +21,7 @@ final class PdoCommerceDashboard
 {
     public const PRODUCTS = [
         'id' => 'products', 'label' => 'Productos', 'path' => '/commerce',
-        'create_path' => '/commerce/products/new', 'create_label' => 'Añadir producto',
+        'editor_dialog' => true, 'create_path' => '/commerce/products/new', 'create_label' => 'Añadir producto',
         'open_label' => 'Ver catálogo', 'empty_label' => 'Aún no hay productos.',
         'view' => CommerceCapabilities::PRODUCTS_VIEW, 'write' => [CommerceCapabilities::PRODUCTS_EDIT],
     ];

@@ -46,22 +46,25 @@ final class BlogCategoryAdminHtmlRenderer
                 . '<code class="blogAdminPage__categorySlug">'
                 . $this->escape($category->draft()->slug()) . '</code>'
                 . ($canEdit
-                    ? '<a class="webadminAction webadminAction--secondary" href="'
+                    ? '<a class="webadminAction webadminAction--secondary" data-webadmin-dialog-url href="'
                         . $edit . '" aria-label="Editar ' . $name . '">Editar</a>'
                     : '<span class="blogAdminPage__readOnly">Solo lectura</span>')
                 . '</div></li>';
         }
         $tools = $canEdit
-            ? '<p><a class="webadminAction webadminAction--primary" href="'
+            ? '<div class="webadminActionGroup">'
+                . '<a class="webadminAction webadminAction--primary" data-webadmin-dialog-url href="'
                 . $this->path($basePath . '/new')
-                . '">Crear categor&iacute;a</a></p>'
-                . '<details class="blogAdminPage__help"><summary>'
+                . '">Crear categor&iacute;a</a>'
+                . '<details data-webadmin-dialog>'
+                . '<summary class="webadminAction webadminAction--secondary">'
                 . 'Asignar categor&iacute;as a un art&iacute;culo</summary>'
+                . '<div data-webadmin-dialog-body class="blogAdminPage__assignment">'
+                . '<h2>Asignar categor&iacute;as a un art&iacute;culo</h2>'
                 . '<form method="get" action="'
-                . $this->path($basePath . '/assign') . '"><fieldset>'
-                . '<legend class="webadmin-srOnly">Asignar categor&iacute;as a un art&iacute;culo</legend>'
-                . '<label for="category-post">ID p&uacute;blico del art&iacute;culo</label>'
-                . '<input id="category-post" name="post" type="text" required>'
+                . $this->path($basePath . '/assign') . '">'
+                . '<div><label for="category-post">ID p&uacute;blico del art&iacute;culo</label>'
+                . '<input id="category-post" name="post" type="text" required></div>'
                 . BlogLocaleHtmlRenderer::choices(
                     $localePublicPaths,
                     'category-locale',
@@ -69,7 +72,7 @@ final class BlogCategoryAdminHtmlRenderer
                 )
                 . '<button class="webadminAction webadminAction--primary" '
                 . 'type="submit">Gestionar asignaci&oacute;n</button>'
-                . '</fieldset></form></details>'
+                . '</form></div></details></div>'
             : '';
 
         return $this->page(
@@ -82,7 +85,7 @@ final class BlogCategoryAdminHtmlRenderer
                 ? '<p class="blogAdminPage__empty">No hay categor&iacute;as.</p>'
                 : '<ul class="blogAdminPage__posts" role="list" '
                 . 'aria-label="Traducciones de categor&iacute;as">' . $rows . '</ul>')
-            . $this->back($basePath) . '</article>',
+            . $this->back($basePath, true) . '</article>',
             $basePath,
             '/blog/categories',
             $shell
@@ -99,7 +102,8 @@ final class BlogCategoryAdminHtmlRenderer
     ): string {
         return $this->page(
             'Crear categor&iacute;a',
-            '<article class="blogAdminPage" aria-labelledby="category-create-title">'
+            '<article class="blogAdminPage blogAdminPage--categoryForm" data-webadmin-dialog-content '
+            . 'aria-labelledby="category-create-title">'
             . '<h1 id="category-create-title">'
             . ($categoryPublicId === null
                 ? 'Crear categor&iacute;a'
@@ -143,10 +147,11 @@ final class BlogCategoryAdminHtmlRenderer
 
         return $this->page(
             'Editar categor&iacute;a',
-            '<article class="blogAdminPage" aria-labelledby="category-edit-title">'
+            '<article class="blogAdminPage blogAdminPage--categoryForm" data-webadmin-dialog-content '
+            . 'aria-labelledby="category-edit-title">'
             . '<h1 id="category-edit-title">Editar categor&iacute;a</h1>'
-            . '<p>Idioma: <strong>' . BlogLocaleHtmlRenderer::badge($category->locale())
-            . '</strong>.</p><form method="post" action="'
+            . '<p>Idioma <strong>' . BlogLocaleHtmlRenderer::badge($category->locale())
+            . '</strong></p><form method="post" action="'
             . $this->path($basePath . '/save') . '">'
             . $this->csrf($csrf)
             . '<input type="hidden" name="category" value="'
@@ -158,7 +163,7 @@ final class BlogCategoryAdminHtmlRenderer
             . $this->draftFields($category)
             . '<button class="webadminAction webadminAction--primary" '
             . 'type="submit">Guardar cambios</button></form>'
-            . $localizationAction
+            . '<div class="webadminActionGroup">' . $localizationAction
             . '<form method="post" action="'
             . $this->path($basePath . '/delete') . '" '
             . 'data-blog-confirm-form '
@@ -173,7 +178,7 @@ final class BlogCategoryAdminHtmlRenderer
             . $category->lockVersion() . '">'
             . '<button class="webadminAction webadminAction--danger" '
             . 'type="submit">Eliminar categor&iacute;a en este idioma'
-            . '</button></form>'
+            . '</button></form></div>'
             . $this->back($basePath) . '</article>',
             $basePath,
             '/blog/categories/edit',
@@ -188,7 +193,7 @@ final class BlogCategoryAdminHtmlRenderer
     {
         return $this->page(
             'Idiomas de la categor&iacute;a',
-            '<article class="blogAdminPage" aria-labelledby="category-locales-title">'
+            '<article class="blogAdminPage blogAdminPage--categoryForm" aria-labelledby="category-locales-title">'
             . '<h1 id="category-locales-title">Idiomas de la categor&iacute;a</h1>'
             . '<p role="status">Esta categor&iacute;a ya est&aacute; traducida a '
             . 'todos los idiomas activos.</p>'
@@ -235,7 +240,7 @@ final class BlogCategoryAdminHtmlRenderer
 
         return $this->page(
             'Asignar categor&iacute;as',
-            '<article class="blogAdminPage" aria-labelledby="category-assign-title">'
+            '<article class="blogAdminPage blogAdminPage--categoryForm" aria-labelledby="category-assign-title">'
             . '<h1 id="category-assign-title">Asignar categor&iacute;as</h1>'
             . '<p>Idioma de presentaci&oacute;n: '
             . BlogLocaleHtmlRenderer::badge($locale) . '.</p><form method="post" action="'
@@ -267,7 +272,7 @@ final class BlogCategoryAdminHtmlRenderer
     {
         return $this->page(
             'Operaci&oacute;n completada',
-            '<article class="blogAdminPage" aria-labelledby="category-updated-title">'
+            '<article class="blogAdminPage blogAdminPage--categoryForm" aria-labelledby="category-updated-title">'
             . '<h1 id="category-updated-title">Operaci&oacute;n completada</h1>'
             . '<p role="status">Los cambios se han guardado correctamente.</p>'
             . $this->back($basePath) . '</article>',
@@ -280,15 +285,15 @@ final class BlogCategoryAdminHtmlRenderer
     private function draftFields(
         ?BlogCategoryLocalization $category
     ): string {
-        return '<label for="category-name">Nombre</label><input '
+        return '<div><label for="category-name">Nombre</label><input '
             . 'id="category-name" name="name" type="text" maxlength="'
             . BlogCategoryDraft::MAX_NAME_BYTES . '" value="'
             . $this->escape($category?->draft()->name() ?? '') . '" required>'
-            . '<label for="category-slug">Slug</label><input '
+            . '</div><div><label for="category-slug">Slug de la URL</label><input '
             . 'id="category-slug" name="slug" type="text" maxlength="'
             . BlogCategoryDraft::MAX_SLUG_BYTES . '" pattern="[a-z0-9]+'
             . '(?:-[a-z0-9]+)*" value="'
-            . $this->escape($category?->draft()->slug() ?? '') . '" required>';
+            . $this->escape($category?->draft()->slug() ?? '') . '" required></div>';
     }
 
     private function csrf(string $csrf): string
@@ -297,12 +302,15 @@ final class BlogCategoryAdminHtmlRenderer
             . $this->escape($csrf) . '">';
     }
 
-    private function back(string $basePath): string
+    private function back(string $basePath, bool $isIndex = false): string
     {
-        return '<p><a href="' . $this->path($basePath)
-            . '">Volver a categor&iacute;as</a> &middot; <a href="'
+        $categories = $isIndex ? '' : '<a class="webadminAction webadminAction--secondary" '
+            . 'data-webadmin-dialog-close href="' . $this->path($basePath) . '">Volver a categor&iacute;as</a>';
+
+        return '<div class="webadminActionGroup">' . $categories
+            . '<a data-webadmin-return class="webadminAction webadminAction--secondary" href="'
             . $this->path(substr($basePath, 0, -strlen('/categories')))
-            . '">Volver al Blog</a></p>';
+            . '">Volver al Blog</a></div>';
     }
 
     private function page(

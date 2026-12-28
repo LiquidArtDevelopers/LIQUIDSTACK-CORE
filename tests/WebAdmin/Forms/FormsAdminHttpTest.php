@@ -27,9 +27,13 @@ final class FormsAdminHttpTest extends TestCase
     {
         $this->f=new FormsFixture();$this->project=sys_get_temp_dir().'/forms-admin-'.bin2hex(random_bytes(8));mkdir($this->project.'/App/config/forms',0700,true);
         $d=FormExamples::contact();file_put_contents($this->project.'/App/config/forms/contact.json',json_encode($d,JSON_THROW_ON_ERROR));
+        $this->controller=$this->makeController(['contact']);
+    }
+    private function makeController(array $actions): FormsHttpController
+    {
         $files=new FileFormDefinitionProvider($this->project,['contact_basic'=>'App/config/forms/contact.json']);$config=WebAdminConfig::defaults();$tables=WebAdminTableNames::fromPdo($this->f->pdo,'wa_');
-        $runtime=new FormsHttpRuntime($config,new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($this->f->pdo,$tables),$config,$this->f->securityKey,$this->f->clock,new RandomUuidV4Generator()),new WebAdminAuthorizationService($this->f->pdo,$tables,$this->f->clock),$this->f->repository,$this->f->service,new WebAdminNavigationCatalog([new WebAdminNavigationItem('webadmin','Formularios','/forms','webadmin.forms.view')]),['es','eu'],['contact'],$files);
-        $this->controller=new FormsHttpController($runtime);
+        $runtime=new FormsHttpRuntime($config,new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($this->f->pdo,$tables),$config,$this->f->securityKey,$this->f->clock,new RandomUuidV4Generator()),new WebAdminAuthorizationService($this->f->pdo,$tables,$this->f->clock),$this->f->repository,$this->f->service,new WebAdminNavigationCatalog([new WebAdminNavigationItem('webadmin','Formularios','/forms','webadmin.forms.view')]),['es','eu'],$actions,$files);
+        return new FormsHttpController($runtime);
     }
     protected function tearDown():void
     {
@@ -52,6 +56,55 @@ final class FormsAdminHttpTest extends TestCase
             self::assertStringNotContainsString('<table', $body);
             self::assertSame($canManage ? 1 : 0, substr_count($body, '/manage/forms/new'));
         }
+    }
+
+    public function testWebAdminOnlyShowsSetupHelpWithoutRegisteredSendActions(): void
+    {
+        $body = $this->makeController([])->index($this->request('GET'))->body();
+        self::assertStringContainsString('Cómo activar el alta de formularios', $body);
+        self::assertStringContainsString('data-webadmin-dialog-body', $body);
+        self::assertStringNotContainsString('/admin/forms/new', $body);
+        self::assertStringContainsString('/admin/forms/edit?key=contact_basic', $body);
+
+        $body = $this->controller->index($this->request('GET'))->body();
+        self::assertStringContainsString('data-webadmin-dialog-url href="/admin/forms/new"', $body);
+        self::assertStringContainsString('forms-admin.js', $body);
+        self::assertStringNotContainsString('Cómo activar el alta', $body);
+
+        $renderer = new FormsHtmlRenderer();
+        $reader = $renderer->index('/manage', 'unused', [], false, new WebAdminShellContext('/manage', null), false);
+        self::assertStringNotContainsString('Cómo activar el alta', $reader);
+        self::assertStringNotContainsString('/manage/forms/new', $reader);
+    }
+
+    public function testCreateDialogReusesAuthorizedEditorAndKeepsAdoptionSeparate(): void
+    {
+        $renderer = new FormsHtmlRenderer();
+        $context = new WebAdminShellContext('/manage', null);
+        $listing = $renderer->index('/manage', 'csrf', [], true, $context);
+        self::assertStringContainsString('data-webadmin-dialog-url href="/manage/forms/new"', $listing);
+        self::assertStringNotContainsString('data-webadmin-dialog-url', $renderer->index('/manage', 'csrf', [], false, $context));
+        $html = $renderer->editor('/manage', 'fixture-token', null, ['es','eu'], ['contact'], true, true, [], $context);
+        self::assertStringContainsString('data-webadmin-dialog-content', $html);
+        self::assertStringContainsString('action="/manage/forms/save" data-forms-editor', $html);
+        self::assertStringContainsString('name="csrf" value="fixture-token"', $html);
+        self::assertStringContainsString('data-forms-history hidden', $html);
+        self::assertStringContainsString('class="formsAdmin-sticky" hidden', $html);
+        self::assertStringNotContainsString('action="/manage/forms/adopt"', $html);
+
+        $record = ['owner'=>'code','fingerprint'=>'fixture-hash','key'=>'contact','draft'=>[]];
+        foreach ([false,true] as $canPublish) {
+            $code = $renderer->editor('/manage', 'fixture-token', $record, ['es'], ['contact'], true, $canPublish, [], $context);
+            self::assertStringNotContainsString('data-webadmin-dialog-content', $code);
+            self::assertSame($canPublish, str_contains($code, '<details data-webadmin-dialog>'));
+            self::assertSame($canPublish, str_contains($code, 'name="confirm" value="adopt" required'));
+            self::assertSame($canPublish, str_contains($code, 'name="expected_hash" value="fixture-hash"'));
+        }
+        $record = ['owner'=>'admin','key'=>'contact','draft'=>[],'dirty'=>false,'lock_version'=>3];
+        $saved = $renderer->editor('/manage', 'fixture-token', $record, ['es'], ['contact'], true, true,
+            [['revision'=>2,'published_at'=>'2030-01-01']], $context);
+        self::assertStringContainsString('class="webadminAction webadminAction--compact" href="/manage/forms/export?key=contact&amp;revision=2"', $saved);
+        self::assertStringNotContainsString('data-forms-history hidden', $saved);
     }
 
     public function testListNamesEachActionAndKeepsOwnershipAndPublicationState(): void
