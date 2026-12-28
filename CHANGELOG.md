@@ -4,6 +4,17 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.50.0] - 2026-12-28
+
+### Añadido
+
+- Índice automático de páginas, Blog, Calendar, Commerce y catálogos mediante
+  proveedores locales. Exclusiones, compatibilidad de rutas y validación de
+  XML con comprobador de entrega para GitHub Actions.
+- Activación explícita en `App/config/sitemaps.php`. Revisar reglas y receptores
+  con [la guía de actualización](docs/sitemaps-1.50.md). Las configuraciones
+  anteriores conservan su comportamiento.
+
 ## [1.49.0] - 2026-12-28
 
 ### Añadido

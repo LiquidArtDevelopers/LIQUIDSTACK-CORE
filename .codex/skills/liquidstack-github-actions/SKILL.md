@@ -178,6 +178,31 @@ solo alcanza código y el rollback ha sido ensayado.
 
 ## Verificar la publicación real
 
+### Contrato común de sitemaps
+
+1. Registrar las URL canónicas, idiomas y fuentes antes de cambiar el
+   workflow. Inventariar otros orígenes, por ejemplo un blog independiente.
+   Revisar también el empaquetador, las reglas de servidor, el receptor
+   remoto y la lista de archivos retirados. Proteger los subdirectorios ajenos.
+2. Con CORE 1.50 y `mode => auto`, ejecutar el build dos veces sin DB real.
+   Exigir un único anuncio del índice en robots en producción y ninguno en
+   previos con `publish => false`. No exigir un número fijo de hijos, un
+   archivo físico para un endpoint dinámico ni mapas vacíos de módulos.
+   Un receptor que requiera una copia de entrega puede usar `snapshot` con
+   reescritura interna y comprobación del índice dinámico efectivo.
+3. En el job con el paquete resuelto, después de activar y antes de dar
+   por buena la entrega, usar un origen de confianza con
+   `python vendor/liquidstack/core/tools/check-sitemaps.py https://example.com`.
+   Añadir `--baseline urls.txt` con una URL pública esperada por línea y
+   `--require /catalog-sitemap.xml` para fuentes obligatorias con contenido.
+   Si el runner no incluye vendor, transferir la utilidad desde el mismo
+   artefacto validado o ejecutar controles equivalentes. Comprobar GET y
+   HEAD sin redirecciones, XML, duplicados, contenido, canónicas y robots.
+   Verificar de forma independiente los cambios de sesión, noindex y DNS.
+4. Ensayar alta de la primera entrada, retirada de la última y caída de
+   cada proveedor. Un 503 no equivale a catálogo vacío. Detener o revertir
+   la entrega si falla un mapa anunciado o hay pérdidas no justificadas.
+
 - Identificar por separado la etiqueta del paquete, el commit resuelto en
   `composer.lock` y la revisión del consumidor que produce el artefacto.
   Un cambio de CORE llega con la actualización del consumidor. Antes de

@@ -52,7 +52,7 @@ final class ApacheDiscoveryCachePolicySynchronizerTest extends TestCase
             )
         );
         self::assertStringContainsString(
-            '<FilesMatch "^(?:sitemap\\.xml|robots\\.txt)$">',
+            '<FilesMatch "^(?:sitemap(?:_index)?\\.xml|robots\\.txt)$">',
             $updated
         );
         self::assertStringContainsString('ExpiresActive Off', $updated);
@@ -103,7 +103,7 @@ final class ApacheDiscoveryCachePolicySynchronizerTest extends TestCase
 
         // The PHP front controller remains the final filename after routing
         // extensionless pages, Blog XML and private admin requests.
-        foreach (['index.php', 'page.html', 'fragment.htm', 'sitemap.xml', 'robots.txt'] as $filename) {
+        foreach (['index.php', 'page.html', 'fragment.htm', 'sitemap.xml', 'sitemap_index.xml', 'robots.txt'] as $filename) {
             self::assertTrue($this->matchesAny($matches[1], $filename), $filename);
         }
         foreach (['bundle.js', 'theme.css', 'cover.avif', 'logo.png', 'font.woff2', 'feed.xml', 'notes.txt'] as $filename) {

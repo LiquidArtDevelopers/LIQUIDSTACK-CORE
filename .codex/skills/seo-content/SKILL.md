@@ -30,6 +30,13 @@ No convertir datos de otro cliente ni valores dummy de templates en hechos del p
 
 ## Arquitectura SEO
 
+En proyectos con índice automático, mantener un inventario de las URL
+canónicas por origen e idioma. Comparar el HTML servido, sus cabeceras
+robots, los alternativos y los XML. Una ficha dinámica puede reemplazar los
+metadatos del JSON de su plantilla. Declarar la política efectiva en la ruta.
+Conservar los XML históricos como alias de transición sin anunciarlos en el
+índice. Verificar aparte las propiedades externas y Search Console.
+
 Cuando una URL o idioma no tenga directrices suficientes, definir o proponer primero cuatro vectores:
 
 - servicio, solución o producto

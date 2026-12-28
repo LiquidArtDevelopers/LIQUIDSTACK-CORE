@@ -142,8 +142,13 @@ description: "Configuración, revisión y validación de CI/CD y despliegues de 
 - No afirmar que una edición de copy cambia `<lastmod>`: comprobar primero si
   la versión instalada del generador lo emite. El contrato actual de CORE no
   incluye `lastmod` en el sitemap estático.
-- Validar el XML generado, el host de todas las URL, los alternates y que
-  robots anuncie tanto el sitemap estático como los sitemaps dinámicos activos.
+- Con `mode => auto`, robots anuncia solo el índice. El mapa de páginas se
+  compila y los proveedores dinámicos se consultan en cada lectura del índice.
+  Configurar `providers` para catálogos y `aliases` para migraciones, sin
+  duplicar controladores en el consumidor. Consultar la guía de CORE
+  `docs/sitemaps-1.50.md`. En el previo usar `publish => false` y noindex.
+- Validar XML, origen, alternativos y anuncios tras el último paso del build.
+  Probar también el receptor externo y la reversión de la entrega.
 
 ## Sitemap dinámico del Blog
 
@@ -156,7 +161,8 @@ description: "Configuración, revisión y validación de CI/CD y despliegues de 
   Retirarla debe eliminarla del sitemap.
 - Solo se anuncian variantes publicadas e indexables. `noindex`, Dummy, estados
   incompletos o retirados quedan fuera; cada locale se evalúa por separado.
-- El workflow sí debe conservar la línea del sitemap Blog en `robots.txt` y
+- El workflow debe validar el descubrimiento de Blog desde el índice cuando
+  haya artículos indexables (línea directa solo en proyectos heredados) y
   desplegar su configuración/ruta. La base de datos y, si se activa LKG, su
   storage privado deben ser persistentes y no borrarse con cada release.
 - La actualización del endpoint es inmediata tras la transacción de

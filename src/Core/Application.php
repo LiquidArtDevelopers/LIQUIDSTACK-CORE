@@ -5,6 +5,8 @@ namespace App\Core;
 use App\Core\Environment\ProjectEnvironmentLoader;
 use App\Core\Environment\ProjectEnvironmentLoadResult;
 use App\Core\Http\Request;
+use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Seo\SitemapEndpoint;
 use App\Core\Routing\DynamicProjectRoute;
 use App\Core\Routing\ModulePublicRouteDispatcher;
 use App\Core\Routing\ModuleRouteDispatcher;
@@ -59,7 +61,12 @@ class Application
             $this->coreRoot,
             $environmentResult->isUsable()
         );
-        $moduleResponse = $publicRouteDispatcher->dispatchBeforeLegacy(
+        $moduleResponse = SitemapEndpoint::dispatch(
+            $request,
+            new ModuleRuntimeContext($this->projectRoot, $environment, $environmentResult->isUsable()),
+            $publicRouteDispatcher,
+            $this->coreRoot
+        ) ?? $publicRouteDispatcher->dispatchBeforeLegacy(
             $request
         );
         if ($moduleResponse !== null) {

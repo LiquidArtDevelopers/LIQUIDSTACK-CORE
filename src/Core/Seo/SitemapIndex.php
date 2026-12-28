@@ -68,7 +68,7 @@ final class SitemapIndex
         }
     }
 
-    private static function validatePath(mixed $path): void
+    public static function validatePath(mixed $path): void
     {
         if (!is_string($path) || !preg_match('~\A/[a-zA-Z0-9][a-zA-Z0-9_-]*\.xml\z~', $path)) {
             throw new InvalidArgumentException('sitemap.invalid_path');
