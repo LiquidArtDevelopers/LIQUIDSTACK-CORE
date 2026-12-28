@@ -16,11 +16,12 @@ final class AccountsAccessCatalogLoader
         try {
             $data = (static fn(string $file): mixed => require $file)($path);
             $output = ob_get_clean();
-            if ($output !== '' || !is_array($data) || array_diff(array_keys($data), ['permissions', 'invitations']) !== [] || !is_array($data['permissions'] ?? null)) throw new RuntimeException();
-            if (!array_key_exists('invitations', $data)) return new AccountsAccessCatalog($data['permissions']);
+            if ($output !== '' || !is_array($data) || array_diff(array_keys($data), ['permissions', 'invitations', 'categories']) !== [] || !is_array($data['permissions'] ?? null)) throw new RuntimeException();
+            $categories = array_key_exists('categories', $data) ? $data['categories'] : [];
+            if (!array_key_exists('invitations', $data)) return new AccountsAccessCatalog($data['permissions'], [], $categories);
             $invitations = $data['invitations'];
             if (!is_array($invitations) || array_keys($invitations) !== ['permissions'] || !is_array($invitations['permissions']) || $invitations['permissions'] === []) throw new RuntimeException();
-            return new AccountsAccessCatalog($data['permissions'], $invitations['permissions']);
+            return new AccountsAccessCatalog($data['permissions'], $invitations['permissions'], $categories);
         } catch (Throwable) {
             while (ob_get_level() > $level) ob_end_clean();
             throw new RuntimeException('accounts.access_catalog_unavailable');

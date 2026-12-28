@@ -3,6 +3,8 @@ declare(strict_types=1);
 namespace Tests\Accounts;
 use App\Core\Accounts\AccountsRoleService;
 use App\Core\Accounts\AccountsService;
+use App\Core\Accounts\{AccountsCategories,AccountsProfileStore};
+use App\Core\Accounts\Persistence\AccountsProfileRepository;
 use App\Core\Accounts\Domain\{AccountsPolicy,AdmissionProvider,MailDelivery,ResetMessage};
 use App\Core\Accounts\Security\LocalCredentialVerifier;
 use App\Core\Accounts\Configuration\AccountsConfig;
@@ -59,7 +61,8 @@ final class AccountsAdminHttpTest extends TestCase
         $catalog = new AccountsAccessCatalog(['portal' => ['label' => 'Área de socios', 'description' => 'Acceso al portal', 'paths' => ['es' => ['/area-socio/', '/area-socio/segunda-zona/'], 'eu' => ['/eu/bazkide-gunea/', '/eu/bazkide-gunea/beste-gunea/']]], 'documents.read' => ['label' => 'Documentos', 'paths' => ['es' => '/area-socio/documentos-club/']], 'communications.read' => ['label' => 'Comunicados']]);
         $this->roles = new AccountsRoleService(new AccountsRoleRepository($this->pdo), $catalog->codes());
         $this->access = new AccountsAdminTestAccess($this->pdo);
-        $this->runtime = new AccountsAdminRuntime(WebAdminConfig::defaults(), new AccountsConfig(), $this->roles, $this->access, $catalog);
+        $this->runtime = new AccountsAdminRuntime(WebAdminConfig::defaults(), new AccountsConfig(), $this->roles, $this->access, $catalog,
+            categories: new AccountsCategories(new AccountsProfileRepository($this->pdo), ['Grupo A', 'Grupo B']));
         $this->controller = new AccountsAdminController($this->runtime);
     }
     private function request(string $method, string $path, array $form = [], array $query = [], array $headers = [], ?array $cookies = null): Request
@@ -71,6 +74,91 @@ final class AccountsAdminHttpTest extends TestCase
         return $this->controller->handle($operation, $this->request('POST', '/admin/accounts/action', ['csrf' => $this->access->csrf] + $input, headers: $json ? ['accept' => 'application/json', 'x-liquidstack-accounts-admin' => 'async'] : []));
     }
     private function role(string $code = 'socio', array $permissions = ['portal']): void { $this->roles->createRole($code, 'Socio', $permissions); }
+    public function testDistributionCategoriesPersistAndFilterWithoutChangingAnyGrant(): void
+    {
+        $other = '22222222-2222-4222-8222-222222222222';
+        $this->accounts->provision($other, 'other@example.invalid', 'Other', null, [], time());
+        $store = new AccountsProfileStore(new AccountsProfileRepository($this->pdo));
+        $store->put($this->id, 'consumer.profile', ['secret' => 'UNRELATED PROFILE'], 0);
+        $service = $this->runtime->categories;
+        [$group, $second] = array_keys($service->directory([])['labels']);
+        $get = fn(array $query = []) => $this->controller->handle('index', $this->request('GET', '/admin/accounts', query: $query))->body();
+        $detail = fn() => $this->controller->handle('user', $this->request('GET', '/admin/accounts/user', query: ['id' => $this->id]))->body();
+        self::assertStringContainsString('#accounts-categories', $get());
+        self::assertStringContainsString('action="/admin/accounts/users/categories"', $detail());
+        self::assertStringNotContainsString('UNRELATED PROFILE', $detail());
+        $before = $this->roles->accountRoles($this->id);
+        $input = ['id' => $this->id, 'revision' => '0', 'categories' => [$group], 'new_category' => '  Taller   &  música  '];
+        $result = $this->post('categories', $input);
+        self::assertSame(303, $result->status());
+        self::assertSame('/admin/accounts/user?id=' . $this->id . '&categories_saved=1', $result->headers()['Location']);
+        $fresh = new AccountsCategories(new AccountsProfileRepository($this->pdo));
+        $members = $fresh->memberships($this->id);
+        self::assertCount(2, $members);
+        self::assertStringContainsString('Taller &amp; música', $detail());
+        self::assertStringContainsString('name="categories[]" value="' . $group . '" checked', $detail());
+        self::assertStringNotContainsString($members[$group], $detail() . $get());
+        $filtered = $get(['category' => $group, 'status' => 'pending', 'q' => 'example']);
+        self::assertStringContainsString('1 cuenta encontrada', $filtered);
+        self::assertStringContainsString('value="' . $group . '" selected', $filtered);
+        self::assertStringContainsString('member@example.invalid', $filtered);
+        self::assertStringNotContainsString('other@example.invalid', $filtered);
+        self::assertStringContainsString('0 cuentas encontradas', $get(['category' => $second]));
+        $same = $this->post('categories', array_replace($input, ['revision' => '1', 'new_category' => 'TALLER & MÚSICA']), true);
+        self::assertSame(200, $same->status());
+        self::assertSame($members, $fresh->memberships($this->id));
+        self::assertSame(1, $store->get($this->id, AccountsCategories::PROFILE)->revision());
+        self::assertSame(303, $this->post('categories', array_replace($input, ['id' => $other, 'new_category' => '']))->status());
+        self::assertNotSame($members[$group], $fresh->memberships($other)[$group]);
+        $page = $this->roles->listAccounts(page: 2, perPage: 1, category: $group);
+        self::assertSame(2, $page->total());
+        self::assertSame($other, $page->items()[0]['id']);
+        self::assertSame(303, $this->post('categories', ['id' => $this->id, 'revision' => '1', 'new_category' => ''])->status());
+        self::assertSame([], $fresh->memberships($this->id));
+        self::assertSame(303, $this->post('categories', array_replace($input, ['revision' => '2']))->status());
+        self::assertNotSame($members[$group], $fresh->memberships($this->id)[$group]);
+        self::assertSame($before->authVersion(), $this->roles->accountRoles($this->id)->authVersion());
+        self::assertSame([], $this->roles->accountRoles($this->id)->effectivePermissions());
+        self::assertSame([], $this->roles->accountRoles($this->id)->roles());
+        self::assertSame(['secret' => 'UNRELATED PROFILE'], $store->get($this->id, 'consumer.profile')->data());
+        $this->roles->suspendAccount($this->id, $before->authVersion());
+        self::assertSame(303, $this->post('deleteAccount', [
+            'id' => $this->id, 'version' => (string)$this->roles->accountRoles($this->id)->authVersion(),
+            'confirm_email' => 'member@example.invalid', 'confirm' => 'delete',
+        ])->status());
+        self::assertSame([], $fresh->memberships($this->id));
+        self::assertCount(1, $fresh->memberships($other));
+    }
+
+    public function testCategoryMutationsRequireStrictFieldsCsrfRevisionAndOperatorInsideTransaction(): void
+    {
+        $service = $this->runtime->categories;
+        $group = array_key_first($service->directory([])['labels']);
+        $form = ['id' => $this->id, 'revision' => '0', 'new_category' => '', 'categories' => [$group]];
+        foreach ([
+            ['permissions' => ['portal']], ['revision' => '-1'], ['id' => 'invalid'], ['categories' => 'not-a-list'],
+            ['categories' => ['a' => $group]], ['categories' => [['bad']]], ['categories' => array_fill(0, 33, $group)],
+            ['categories' => ['portal']], ['new_category' => []],
+        ] as $invalid) self::assertSame(400, $this->post('categories', array_replace($form, $invalid))->status());
+        foreach ([
+            ['new_category' => '<script>'], ['new_category' => '   '], ['new_category' => str_repeat('a', 61)],
+            ['categories' => [$group, $group]], ['categories' => ['c' . str_repeat('a', 32)]],
+        ] as $invalid) self::assertSame(422, $this->post('categories', array_replace($form, $invalid))->status());
+        self::assertSame(403, $this->controller->handle('categories', $this->request('POST', '/admin/accounts/users/categories', $form + ['csrf' => 'wrong']))->status());
+        $this->access->manage = false;
+        self::assertSame(403, $this->post('categories', $form)->status());
+        self::assertSame(0, $this->access->mutations);
+        $this->access->manage = true;
+        $this->access->mutationAllowed = false;
+        self::assertSame(403, $this->post('categories', $form)->status());
+        self::assertSame(1, $this->access->mutations);
+        self::assertSame([], $service->memberships($this->id));
+        $this->access->mutationAllowed = true;
+        self::assertSame(303, $this->post('categories', $form)->status());
+        self::assertSame(409, $this->post('categories', array_replace($form, ['categories' => []]))->status());
+        self::assertSame([$group], array_keys($service->memberships($this->id)));
+        self::assertSame(400, $this->controller->handle('index', $this->request('GET', '/admin/accounts', query: ['category' => '$.memberships.*']))->status());
+    }
     public function testListFiltersPaginationEscapingAndNativeShell(): void
     {
         $response = $this->controller->handle('index', $this->request('GET', '/admin/accounts', query: ['q' => 'member', 'status' => 'pending']));

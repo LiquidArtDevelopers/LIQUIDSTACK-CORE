@@ -1,14 +1,16 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
+use App\Core\Accounts\AccountsCategories;
 use App\Core\Accounts\Configuration\AccountsConfig;
 use InvalidArgumentException;
 /** Project-declared access descriptions and optional direct grants for a new invitation. */
 final class AccountsAccessCatalog
 {
     /** @param array<string,array{label:string,description?:string,paths?:array<string,string|list<string>>}> $permissions */
-    public function __construct(private readonly array $permissions = [], private readonly array $invitationPermissions = [])
+    public function __construct(private readonly array $permissions = [], private readonly array $invitationPermissions = [], private readonly array $categories = [])
     {
+        AccountsCategories::defaults($categories);
         if (!array_is_list($invitationPermissions)) throw new InvalidArgumentException('accounts.access_catalog_invalid');
         $seen = [];
         foreach ($invitationPermissions as $code) {
@@ -34,6 +36,8 @@ final class AccountsAccessCatalog
     }
     /** @return list<string> */
     public function codes(): array { return array_keys($this->permissions); }
+    /** @return list<string> Internal suggestions, never permissions. */
+    public function categories(): array { return $this->categories; }
     /** @return list<string> An empty list disables manual invitations. */
     public function invitationPermissions(): array { return $this->invitationPermissions; }
     /** @return array<string,array{label:string,description?:string,paths?:array<string,string|list<string>>}> */

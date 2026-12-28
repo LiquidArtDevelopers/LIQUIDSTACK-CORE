@@ -58,6 +58,38 @@ identidad verificada no obtiene acceso por omisión. Si se declaran roles,
 la incorporación copia la asignación dentro de la transacción de alta;
 un esquema ausente o un rol desconocido hace fallar toda el alta.
 
+## Categorías de distribución
+
+En **Usuarios web**, el enlace bajo cada correo lleva a las categorías de
+esa cuenta. Selecciona varias o escribe un nombre nuevo. Al pulsar **Guardar
+categorías**, el nombre queda disponible para las demás cuentas. Desmarca
+una categoría para quitarla de la cuenta. El filtro del listado se combina
+con la búsqueda, el estado y la paginación.
+
+Las categorías son internas. Agrupar cuentas deja intactos sus roles,
+permisos, sesiones y datos de activación. Evita nombres de personas y datos
+sensibles. Cada cuenta admite hasta 32 categorías de 60 caracteres cada una.
+Las categorías creadas en la ficha desaparecen del selector al retirar su
+última asignación. Para mantener sugerencias incluso sin cuentas asignadas,
+añade la clave opcional `categories` en `App/config/accounts-access.php` junto
+a `permissions` e `invitations`. Acepta una lista de hasta 100 nombres distintos.
+Si se vuelve a una versión del paquete anterior a esta función, retira primero
+la clave de configuración. El catálogo anterior rechaza claves desconocidas.
+
+La integración nativa usa la migración existente
+`0002_accounts_roles_and_profiles` y reserva el perfil `accounts.distribution`.
+Al guardar en `POST /users/categories` bajo la ruta de Accounts en WebAdmin,
+se comprueban origen, CSRF, la revisión del perfil y la capacidad
+`webadmin.users.capabilities.manage` del operador en la misma transacción
+que protege la escritura. Un conflicto conserva los datos ya guardados.
+
+`AccountsCategories::memberships()` devuelve el identificador de cada
+pertenencia vigente por código de categoría. El código se deriva del nombre
+normalizado. El identificador de pertenencia se genera de nuevo tras salir y
+volver a entrar. Una selección por categoría carece de valor de autorización.
+El consumidor sigue obligado a verificar la sesión y los permisos efectivos
+en cada acceso. Esta función no publica archivos ni genera envíos.
+
 ## Eliminación definitiva de una cuenta web
 
 En **Usuarios web**, abre la ficha de la cuenta. **Suspender cuenta** cierra

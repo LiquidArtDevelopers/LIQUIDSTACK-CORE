@@ -54,6 +54,7 @@ final class AccountsAdminProviderTest extends TestCase
         $payload = ['csrf' => str_repeat('a', 43), 'code' => 'socio', 'revision' => '0', 'label' => 'Socio', 'permissions' => ['portal']];
         foreach ([
             $this->request('POST', '/admin/accounts/users/delete', ['id' => 'not-a-uuid', 'version' => '1']),
+            $this->request('POST', '/admin/accounts/users/categories', ['id' => '33333333-3333-4333-8333-333333333333', 'revision' => '0', 'new_category' => 'Example'], headers: ['origin' => 'null']),
             $this->request('POST', '/admin/accounts/users/delete', ['id' => '33333333-3333-4333-8333-333333333333', 'version' => '1'], headers: ['origin' => 'null']),
             $this->request('POST', '/admin/accounts/users/invite', ['email' => 'family@example.invalid', 'locale' => 'eu'], headers: ['origin' => 'null']),
             $this->request('POST', '/admin/accounts/users/invite', ['email' => 'family@example.invalid', 'locale' => 'es', 'permissions' => ['portal']]),
@@ -66,6 +67,7 @@ final class AccountsAdminProviderTest extends TestCase
         ] as $request) self::assertSame(400, $routes->dispatch($request)->status());
         self::assertSame(0, $spy->calls);
         self::assertSame(405, $routes->dispatch($this->request('GET', '/admin/accounts/users/delete'))->status());
+        self::assertSame(405, $routes->dispatch($this->request('GET', '/admin/accounts/users/categories'))->status());
         self::assertSame(405, $routes->dispatch($this->request('GET', '/admin/accounts/roles/save'))->status());
         $head = $routes->dispatch($this->request('HEAD', '/admin/accounts')); self::assertSame(303, $head->status()); self::assertSame('', $head->body());
     }

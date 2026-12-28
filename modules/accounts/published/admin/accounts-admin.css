@@ -116,6 +116,32 @@
     margin: 1.15rem 0;
 }
 .webadmin .accountsAdmin .accountsAdmin-search button { min-height: 2.875rem; }
+.webadmin .accountsAdmin .accountsAdmin-byCategory { grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, .85fr)) auto; }
+.webadmin .accountsAdmin .accountsAdmin-byCategory label,
+.webadmin .accountsAdmin .accountsAdmin-byCategory select { min-width: 0; }
+.webadmin .accountsAdmin .accountsAdmin-categoryLink {
+    display: inline-block;
+    padding-block: .4rem;
+    font-weight: 600;
+    font-size: .82rem;
+    color: var(--ac-key);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    overflow-wrap: anywhere;
+}
+.webadmin .accountsAdmin #accounts-categories { scroll-margin-block-start: 5rem; }
+.webadmin .accountsAdmin #accounts-categories .accountsAdmin-form { max-width: 100%; }
+.webadmin .accountsAdmin #accounts-categories :is(label:not(.accountsAdmin-check), button) { width: min(100%, 31rem); }
+.webadmin .accountsAdmin .accountsAdmin-categoryList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    gap: .35rem;
+    max-height: 17rem;
+    overflow-y: auto;
+    padding: .35rem;
+}
+.webadmin .accountsAdmin .accountsAdmin-categoryList label { padding: .6rem; border-radius: .5rem; background: #f5f7fb; overflow-wrap: anywhere; }
+.webadmin .accountsAdmin .accountsAdmin-categoryList label:has(:checked) { color: #075d45; background: #dcf4ea; }
 .webadmin .accountsAdmin-tableScroll { max-width: 100%; overflow-x: auto; container: accountsList / inline-size; }
 .webadmin .accountsAdmin table { display: table; overflow: visible; width: 100%; border-collapse: collapse; margin: 0; }
 .webadmin .accountsAdmin :is(th,td) {
@@ -254,6 +280,7 @@
     .webadmin .accountsAdmin .accountsAdmin-invite .accountsAdmin-fields { max-width: 28rem; }
     .webadmin .accountsAdmin .accountsAdmin-search { grid-template-columns: minmax(0,1fr) auto; }
     .webadmin .accountsAdmin .accountsAdmin-search label:first-child { grid-column: 1/-1; }
+    .webadmin .accountsAdmin .accountsAdmin-byCategory { grid-template-columns: minmax(0, 1fr); }
     .webadmin .accountsAdmin .accountsAdmin-tabs { width: 100%; }
     .webadmin .accountsAdmin .accountsAdmin-tabs a { padding-inline: .35rem; font-size: .84rem; gap: .35rem; }
     .webadmin .accountsAdmin .webadminActionGroup { flex-direction: column; align-items: stretch; }

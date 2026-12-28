@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
+use App\Core\Accounts\AccountsCategories;
+use App\Core\Accounts\Persistence\AccountsProfileRepository;
 use App\Core\Accounts\AccountsRoleService;
 use App\Core\Accounts\Configuration\AccountsConfigLoader;
 use App\Core\Accounts\Http\{AccountsProjectLoader,AccountsProviderContext};
@@ -65,7 +67,8 @@ final class AccountsAdminRuntimeFactory implements AccountsAdminRuntimeFactoryIn
                     return $loader->service($project, new AccountsRepository($pdo, $project->config()->tablePrefix()), $loader->policy($project));
                 };
             }
-            return new AccountsAdminRuntime($config, $accounts, new AccountsRoleService($roles, $catalog->codes()), new WebAdminAccountsAccess($config, $authentication, $authorization, $mutationGate, $navigation), $catalog, $invitations);
+            $categories = new AccountsCategories(new AccountsProfileRepository($pdo, $accounts->tablePrefix(), $roles), $catalog->categories());
+            return new AccountsAdminRuntime($config, $accounts, new AccountsRoleService($roles, $catalog->codes()), new WebAdminAccountsAccess($config, $authentication, $authorization, $mutationGate, $navigation), $catalog, $invitations, $categories);
         } catch (Throwable) { throw new RuntimeException('accounts.admin.runtime_unavailable'); }
     }
 }

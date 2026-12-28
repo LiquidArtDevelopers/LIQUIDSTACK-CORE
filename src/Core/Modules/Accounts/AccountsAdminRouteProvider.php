@@ -34,6 +34,7 @@ final class AccountsAdminRouteProvider implements ModuleRouteProviderInterface
             $routes->claimPrefix('accounts', $base, [$this, 'notFound'], [$this, 'methodNotAllowed']);
             $routes->add('accounts', 'POST', $base . '/users/invite', fn(Request $request): Response => $this->handle('invite', $request));
             $routes->add('accounts', 'POST', $base . '/users/alias', fn(Request $request): Response => $this->handle('alias', $request));
+            $routes->add('accounts', 'POST', $base . '/users/categories', fn(Request $request): Response => $this->handle('categories', $request));
             $routes->add('accounts', 'POST', $base . '/users/delete', fn(Request $request): Response => $this->handle('deleteAccount', $request));
             foreach ([['GET', $base, 'index'], ['GET', $base . '/user', 'user'], ['GET', $base . '/roles', 'roles'], ['POST', $base . '/users/roles', 'assign'], ['POST', $base . '/users/permissions', 'direct'], ['POST', $base . '/users/suspend', 'suspend'], ['POST', $base . '/users/resume', 'resume'], ['POST', $base . '/roles/save', 'saveRole'], ['POST', $base . '/roles/delete', 'deleteRole']] as [$method, $route, $operation]) $routes->add('accounts', $method, $route, fn(Request $request): Response => $this->handle($operation, $request));
             $this->context = $context; $this->config = $config;

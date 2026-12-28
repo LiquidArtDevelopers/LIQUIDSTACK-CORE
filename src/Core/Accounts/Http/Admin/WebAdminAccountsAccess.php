@@ -33,7 +33,7 @@ final class WebAdminAccountsAccess implements AccountsAdminAccess
             assets: new WebAdminPageAssets(
                 ['/assets/modules/accounts/accounts-admin.css'],
                 ['/assets/modules/accounts/accounts-admin.js'],
-                revision: 2
+                revision: 3
             )
         );
     }

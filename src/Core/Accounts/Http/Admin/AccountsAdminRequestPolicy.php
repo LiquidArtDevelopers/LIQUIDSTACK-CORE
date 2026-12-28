@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
+use App\Core\Accounts\AccountsCategories;
 use App\Core\Http\Request;
 final class AccountsAdminRequestPolicy
 {
@@ -9,13 +10,15 @@ final class AccountsAdminRequestPolicy
         if (!$request->isValid() || $request->bodySize() > 32768 || $request->uploadedFiles() !== [] || $request->isMultipartFormData()) return false;
         if (in_array($operation, ['index', 'user', 'roles'], true)) {
             if (!in_array($request->method(), ['GET', 'HEAD'], true) || $request->formParams() !== [] || $request->body() !== '') return false;
-            $allowed = match ($operation) { 'index' => ['q', 'status', 'page', 'deleted'], 'user' => ['id', 'saved', 'invited', 'alias_saved'], default => ['role', 'saved', 'deleted'] };
+            $allowed = match ($operation) { 'index' => ['q', 'status', 'category', 'page', 'deleted'], 'user' => ['id', 'saved', 'invited', 'alias_saved', 'categories_saved'], default => ['role', 'saved', 'deleted'] };
             if (array_diff(array_keys($request->queryParams()), $allowed) !== []) return false;
             foreach ($request->queryParams() as $key => $value) if (!is_string($value) || strlen($value) > ($key === 'q' ? 200 : 100)) return false;
             if ($operation === 'user' && !$this->uuid($request->query('id'))) return false;
             if ($operation === 'index' && $request->query('deleted') !== null && $request->query('deleted') !== '1') return false;
             if ($request->query('page') !== null && preg_match('/\A[1-9][0-9]{0,5}\z/', (string)$request->query('page')) !== 1) return false;
             if ($request->query('status') !== null && !in_array($request->query('status'), ['', 'active', 'pending', 'suspended'], true)) return false;
+            if ($request->query('category', '') !== '' && !AccountsCategories::validKey($request->query('category'))) return false;
+            if ($request->query('categories_saved') !== null && $request->query('categories_saved') !== '1') return false;
             if ($request->query('role') !== null && !$this->code($request->query('role'))) return false;
             return true;
         }
@@ -23,6 +26,7 @@ final class AccountsAdminRequestPolicy
         $allowed = match ($operation) {
             'invite' => ['csrf', 'email', 'locale', 'admin_alias'],
             'alias' => ['csrf', 'id', 'version', 'admin_alias'],
+            'categories' => ['csrf', 'id', 'revision', 'categories', 'new_category'],
             'assign' => ['csrf', 'id', 'version', 'roles'],
             'direct' => ['csrf', 'id', 'version', 'permissions'],
             'suspend', 'resume' => ['csrf', 'id', 'version'],
@@ -33,12 +37,17 @@ final class AccountsAdminRequestPolicy
         };
         if ($allowed === [] || array_diff(array_keys($request->formParams()), $allowed) !== []) return false;
         foreach ($request->formParams() as $key => $value) {
-            if (in_array($key, ['roles', 'permissions'], true)) {
+            if ($key === 'categories') {
+                if (!is_array($value) || !array_is_list($value) || count($value) > AccountsCategories::LIMIT) return false;
+                foreach ($value as $item) if (!AccountsCategories::validKey($item)) return false;
+            } elseif (in_array($key, ['roles', 'permissions'], true)) {
                 if (!is_array($value) || !array_is_list($value) || count($value) > 100) return false;
                 foreach ($value as $item) if (!$this->code($item)) return false;
-            } elseif (!is_string($value) || strlen($value) > match ($key) { 'email', 'confirm_email' => 254, 'label' => 160, 'admin_alias' => 480, default => 128 }) return false;
+            } elseif (!is_string($value) || strlen($value) > match ($key) { 'email', 'confirm_email' => 254, 'label' => 160, 'admin_alias' => 480, 'new_category' => 240, default => 128 }) return false;
         }
         if ($operation === 'alias' && $request->form('admin_alias') === null) return false;
+        if ($operation === 'categories' && (!$this->uuid($request->form('id'))
+            || !$this->version($request->form('revision'), true) || $request->form('new_category') === null)) return false;
         if (in_array($operation, ['alias', 'assign', 'direct', 'suspend', 'resume', 'deleteAccount'], true) && (!$this->uuid($request->form('id')) || !$this->version($request->form('version'), false))) return false;
         if (in_array($operation, ['saveRole', 'deleteRole'], true) && (!$this->code($request->form('code')) || !$this->version($request->form('revision'), $operation === 'saveRole'))) return false;
         return true;

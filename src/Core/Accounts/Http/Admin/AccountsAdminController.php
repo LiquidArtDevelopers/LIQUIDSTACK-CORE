@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace App\Core\Accounts\Http\Admin;
 use App\Core\Accounts\AccountsService;
+use App\Core\Accounts\Domain\{InvalidProfile,ProfileConflict};
 use App\Core\Accounts\Domain\{AccountRole,AdmissionConflict,InvalidAdminAlias,MailDeliveryFailed,RateLimitExceeded,RoleConflict,InvalidRole};
 use App\Core\Accounts\Http\AccountsHttpResponseFactory;
 use App\Core\Http\{Request,Response};
@@ -19,6 +20,7 @@ final class AccountsAdminController
         if ($actor instanceof Response) return $request->method() === 'HEAD' ? $actor->withoutBody() : $actor;
         if ($operation === 'invite' && !$this->runtime->invitationLocales()) return $this->responses->plain(404, 'Not found');
         if ($operation === 'alias' && !$this->runtime->tracksActivation()) return $this->responses->plain(404, 'Not found');
+        if (($operation === 'categories' || $request->query('category', '') !== '') && !$this->runtime->categories) return $this->responses->plain(404, 'Not found');
         if ($operation === 'invite' && !$this->runtime->tracksActivation() && $request->form('admin_alias') !== null) return $this->responses->plain(400, 'Bad request');
         if ($request->method() === 'HEAD') {
             try {
@@ -47,6 +49,10 @@ final class AccountsAdminController
                 case 'alias':
                     $this->runtime->roles->setAdminAlias($input['id'], $input['admin_alias'], (int)$input['version'], $guard);
                     $redirect = $this->userPath($input['id']) . '&alias_saved=1';
+                    break;
+                case 'categories':
+                    $this->runtime->categories->replace($input['id'], $input['categories'] ?? [], $input['new_category'], (int)$input['revision'], $guard);
+                    $redirect = $this->userPath($input['id']) . '&categories_saved=1';
                     break;
                 case 'assign':
                     $this->runtime->roles->assignRoles((string)$input['id'], $input['roles'] ?? [], (int)$input['version'], $guard);
@@ -95,6 +101,8 @@ final class AccountsAdminController
             [$status, $message] = match (true) {
                 $error instanceof AdmissionConflict => [409, 'Esa cuenta ya está activa o suspendida. Solo se puede reenviar una invitación pendiente.'],
                 $error instanceof InvalidAdminAlias => [422, 'Revisa el alias interno. Admite hasta 120 caracteres en una línea, sin etiquetas HTML.'],
+                $error instanceof ProfileConflict => [409, 'Otra persona ha cambiado las categorías. Revisa la versión guardada antes de continuar.'],
+                $error instanceof InvalidProfile => [422, 'Revisa las categorías. Elige hasta 32 y usa nombres de hasta 60 caracteres en una línea.'],
                 $error instanceof RateLimitExceeded => [429, 'Se han enviado demasiadas invitaciones a esta dirección. Vuelve a intentarlo más tarde.'],
                 $error instanceof MailDeliveryFailed => [503, 'El envío ha fallado. La cuenta sigue pendiente y el enlace no es válido. Puedes reenviar la invitación.'],
                 $operation === 'deleteAccount' && $error instanceof RoleConflict => [409, 'La cuenta ha cambiado o está en uso. Revisa su estado antes de continuar. Solo se puede eliminar una cuenta suspendida.'],
@@ -110,8 +118,10 @@ final class AccountsAdminController
         try {
             if ($operation === 'index') {
                 $search = (string)$request->query('q', ''); $status = (string)$request->query('status', '');
-                $page = $this->runtime->roles->listAccounts($search, $status, (int)$request->query('page', '1'), 30);
-                return $this->html(200, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), $page->page(), $page->perPage(), $search, $status, deleted: $request->query('deleted') === '1'));
+                $category = (string)$request->query('category', '');
+                $page = $this->runtime->roles->listAccounts($search, $status, (int)$request->query('page', '1'), 30, $category);
+                $directory = $this->runtime->categories?->directory(array_column($page->items(), 'id'));
+                return $this->html(200, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), $page->page(), $page->perPage(), $search, $status, deleted: $request->query('deleted') === '1', directory: $directory, category: $category));
             }
             if ($operation === 'user') {
                 if ($request->query('invited') === '1' && $this->runtime->invitationLocales() !== []) {
@@ -121,6 +131,7 @@ final class AccountsAdminController
                     }
                 }
                 $message = match (true) {
+                    $request->query('categories_saved') === '1' && $this->runtime->categories !== null => 'Categorías guardadas.',
                     $request->query('alias_saved') === '1' && $this->runtime->tracksActivation() => 'Alias interno guardado.',
                     $request->query('saved') === '1' => 'Cambios guardados. Las sesiones de la cuenta se han actualizado.',
                     default => '',
@@ -142,7 +153,8 @@ final class AccountsAdminController
         try {
             if ($operation === 'invite') {
                 $page = $this->runtime->roles->listAccounts('', '', 1, 30);
-                return $this->html($status, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), 1, 30, '', '', $input, $message));
+                $directory = $this->runtime->categories?->directory(array_column($page->items(), 'id'));
+                return $this->html($status, $this->renderer->index($this->runtime, $actor, $page->items(), $page->total(), 1, 30, '', '', $input, $message, directory: $directory));
             }
             if (!$roleOperation) return $this->userResponse($status, $actor, (string)($input['id'] ?? ''), $input, $message, false, $status === 409);
             $editing = (int)($input['revision'] ?? 0) > 0 ? $this->runtime->roles->role((string)($input['code'] ?? '')) : null;
@@ -155,6 +167,7 @@ final class AccountsAdminController
         if ($account === null) return $this->html(404, $this->renderer->failure($this->runtime, $actor, 404, 'La cuenta ya no está disponible.'));
         $state = $this->runtime->roles->accountRoles($id);
         $view = ['version' => $state->authVersion(), 'roles' => $state->roles(), 'direct_permissions' => $state->directPermissions(), 'effective_permissions' => $state->effectivePermissions()];
+        $view['categories'] = $this->runtime->categories?->directory([$id]);
         return $this->html($status, $this->renderer->user($this->runtime, $actor, $account, $view, $this->roles(), $input, $message, $success, $this->runtime->access->can($actor, AccountsAdminAccess::SUSPEND), $conflict));
     }
     private function roles(): array { return array_map($this->role(...), $this->runtime->roles->roles()); }

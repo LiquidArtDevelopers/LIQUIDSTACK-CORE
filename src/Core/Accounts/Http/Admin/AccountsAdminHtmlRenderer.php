@@ -5,26 +5,37 @@ use App\Core\WebAdmin\Http\WebAdminShellRenderer;
 final class AccountsAdminHtmlRenderer
 {
     public function __construct(private readonly WebAdminShellRenderer $shell = new WebAdminShellRenderer()) {}
-    public function index(AccountsAdminRuntime $runtime, AccountsAdminActor $actor, array $items, int $total, int $page, int $perPage, string $search, string $status, array $input = [], string $message = '', bool $deleted = false): string
+    public function index(AccountsAdminRuntime $runtime, AccountsAdminActor $actor, array $items, int $total, int $page, int $perPage, string $search, string $status, array $input = [], string $message = '', bool $deleted = false, ?array $directory = null, string $category = ''): string
     {
         $base = $runtime->basePath();
         $track = $runtime->tracksActivation();
         $searchLabel = $track ? 'Buscar por alias, nombre o correo' : 'Buscar por nombre o correo';
         $invite = $this->invitation($runtime, $actor, $input, message: $message);
-        $filtered = $search !== '' || $status !== '';
+        $filtered = $search !== '' || $status !== '' || $category !== '';
+        $labels = $directory['labels'] ?? [];
+        if ($category !== '' && !isset($labels[$category])) $labels[$category] = 'Categoría sin cuentas';
         $html = $this->heading($base, 'Usuarios web')
             . ($deleted ? $this->feedback('Cuenta web eliminada.', true) : '')
             . '<div class="accountsAdmin-layout' . ($invite === '' ? ' accountsAdmin-layout--single' : '') . '">'
             . $invite . '<section class="accountsAdmin-directory" aria-labelledby="accounts-list">'
             . '<div class="accountsAdmin-bar"><h2 id="accounts-list" tabindex="-1">Cuentas</h2>'
             . '<span class="accountsAdmin-count" role="status">' . $total . ($total === 1 ? ' cuenta encontrada' : ' cuentas encontradas') . '</span></div>'
-            . '<form class="accountsAdmin-search" action="' . $this->e($base) . '" method="get" role="search">'
+            . '<form class="accountsAdmin-search' . ($labels ? ' accountsAdmin-byCategory' : '') . '" action="' . $this->e($base) . '" method="get" role="search">'
             . '<label><span class="webadminShell-visuallyHidden">' . $searchLabel . '</span><input type="search" name="q" maxlength="200" placeholder="' . ($track ? 'Alias, nombre o correo' : 'Nombre o correo') . '" value="' . $this->e($search) . '"></label>'
             . '<label><span class="webadminShell-visuallyHidden">Estado</span><select name="status">';
         foreach (['' => 'Todos los estados', 'active' => 'Activo', 'pending' => 'Pendiente de activación', 'suspended' => 'Suspendido'] as $value => $label) {
             $html .= '<option value="' . $value . '"' . ($value === $status ? ' selected' : '') . '>' . $label . '</option>';
         }
-        $html .= '</select></label><button class="webadminAction" type="submit">' . $this->icon('search') . 'Buscar</button></form>';
+        $html .= '</select></label>';
+        if ($labels) {
+            $html .= '<label><span class="webadminShell-visuallyHidden">Categoría de distribución</span>'
+                . '<select name="category"><option value="">Todas las categorías</option>';
+            foreach ($labels as $key => $label) {
+                $html .= '<option value="' . $this->e($key) . '"' . ($key === $category ? ' selected' : '') . '>' . $this->e($label) . '</option>';
+            }
+            $html .= '</select></label>';
+        }
+        $html .= '<button class="webadminAction" type="submit">' . $this->icon('search') . 'Buscar</button></form>';
         if ($filtered) $html .= '<a class="accountsAdmin-textLink" href="' . $this->e($base) . '">Limpiar filtros</a>';
         if ($items === []) {
             $html .= '<p class="accountsAdmin-empty">' . ($filtered ? 'No hay cuentas para estos filtros.' : 'No hay cuentas todavía.') . '</p>';
@@ -36,11 +47,16 @@ final class AccountsAdminHtmlRenderer
                 $alias = $track ? ($item['admin_alias'] ?? '') : '';
                 $name = $item['display_name'] ?: $alias;
                 $url = $this->e($base . '/user?' . http_build_query(['id' => $item['id']]));
+                $assigned = $directory['accounts'][$item['id']]['selected'] ?? [];
+                $groups = implode(' · ', array_intersect_key($labels, array_flip($assigned)));
                 $html .= '<tr><td class="accountsAdmin-person">'
                     . ($name !== '' ? '<strong>' . $this->e($name) . '</strong>' : '')
                     . '<span>' . $this->e($item['email']) . '</span>'
                     . ($alias !== '' && $name !== $alias ? '<small>Alias · ' . $this->e($alias) . '</small>' : '')
                     . ($track && $item['roles'] ? '<small>Roles · ' . $this->e(implode(', ', $item['roles'])) . '</small>' : '')
+                    . ($directory === null ? '' : '<a class="accountsAdmin-categoryLink" href="' . $url . '#accounts-categories">'
+                        . '<span class="webadminShell-visuallyHidden">Editar categorías de ' . $this->e($item['email']) . ' </span>'
+                        . ($groups === '' ? 'Añadir categoría' : $this->e($groups)) . '</a>')
                     . '</td><td>' . $this->badge($item['status']) . '</td><td>'
                     . ($track ? $this->activity($runtime, $item) : $this->e(implode(', ', $item['roles']) ?: 'Sin roles'))
                     . '</td><td><a class="accountsAdmin-manage" href="' . $url . '">Gestionar<span class="webadminShell-visuallyHidden"> ' . $this->e($item['email']) . '</span>' . $this->icon('next') . '</a></td></tr>';
@@ -52,7 +68,7 @@ final class AccountsAdminHtmlRenderer
             foreach ([-1 => 'Anterior', 0 => 'Página ' . $page, 1 => 'Siguiente'] as $step => $label) {
                 if ($step === 0) $html .= '<span>' . $label . '</span>';
                 elseif ($step === -1 ? $page > 1 : $page * $perPage < $total) {
-                    $html .= '<a href="' . $this->e($base . '?' . http_build_query(['q' => $search, 'status' => $status, 'page' => $page + $step])) . '">' . $label . '</a>';
+                    $html .= '<a href="' . $this->e($base . '?' . http_build_query(['q' => $search, 'status' => $status, 'page' => $page + $step, 'category' => $category ?: null])) . '">' . $label . '</a>';
                 }
             }
             $html .= '</nav>';
@@ -99,6 +115,7 @@ final class AccountsAdminHtmlRenderer
                 . '<p class="accountsAdmin-hint">El último acceso indica cuándo se inició sesión. La sesión puede haberse cerrado desde entonces.</p>';
         }
         $html .= '<h3>Accesos efectivos</h3>' . $this->permissionSummary($runtime->catalog, $state['effective_permissions']) . '</section>';
+        if (isset($state['categories'])) $html .= $this->categories($base, $actor, $id, $state['categories'], $input);
         if ($account['status'] === 'pending') $html .= $this->invitation($runtime, $actor, ['email' => $account['email']], true);
         $html .= '<details class="accountsAdmin-fold"' . (isset($input['roles']) ? ' open' : '') . '><summary>' . $this->icon('users') . 'Roles de la cuenta</summary>';
         $html .= '<form class="accountsAdmin-form" data-accounts-admin-form action="' . $this->e($base . '/users/roles') . '" method="post">' . $this->identity($actor, $id, $version) . '<fieldset><legend class="webadminShell-visuallyHidden">Roles de la cuenta</legend><p>Los roles reúnen accesos que se pueden reutilizar en diferentes cuentas.</p>';
@@ -246,6 +263,32 @@ final class AccountsAdminHtmlRenderer
         }
         return $html . '</details>';
     }
+    private function categories(string $base, AccountsAdminActor $actor, string $id, array $directory, array $input): string
+    {
+        $current = $directory['accounts'][$id];
+        $editing = isset($input['new_category']);
+        $selected = $editing ? ($input['categories'] ?? []) : $current['selected'];
+        $revision = $editing ? $input['revision'] : $current['revision'];
+        $html = '<section class="accountsAdmin-summary" id="accounts-categories" tabindex="-1" aria-labelledby="accounts-category-title">'
+            . '<h2 id="accounts-category-title">Categorías de distribución</h2>'
+            . '<p>Son internas y sirven para agrupar cuentas. Los permisos se gestionan por separado.</p>'
+            . '<form class="accountsAdmin-form" data-accounts-admin-form method="post" action="' . $this->e($base . '/users/categories') . '">'
+            . $this->hidden('csrf', $actor->csrfToken()) . $this->hidden('id', $id) . $this->hidden('revision', (string)$revision);
+        if ($directory['labels']) {
+            $html .= '<fieldset><legend>Categorías de esta cuenta</legend><div class="accountsAdmin-categoryList">';
+            foreach ($directory['labels'] as $key => $label) {
+                $html .= '<label class="accountsAdmin-check"><input type="checkbox" name="categories[]" value="' . $this->e($key) . '"'
+                    . (in_array($key, $selected, true) ? ' checked' : '') . '><span>' . $this->e($label) . '</span></label>';
+            }
+            $html .= '</div></fieldset>';
+        }
+        return $html . '<label>Nueva categoría (opcional)<input name="new_category" maxlength="60" autocomplete="off"'
+            . ' aria-describedby="accounts-category-help" value="' . $this->e($input['new_category'] ?? '') . '"></label>'
+            . '<small id="accounts-category-help">Al guardar se asignará a esta cuenta y podrás elegirla en otras. Evita nombres y datos personales.</small>'
+            . '<button class="webadminAction webadminAction--primary" type="submit">Guardar categorías</button>'
+            . $this->formFeedback() . '</form></section>';
+    }
+
     private function icon(string $name): string
     {
         $path = match ($name) {

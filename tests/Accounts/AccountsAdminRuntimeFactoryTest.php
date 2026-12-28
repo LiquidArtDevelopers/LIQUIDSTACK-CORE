@@ -62,6 +62,19 @@ final class AccountsAdminRuntimeFactoryTest extends TestCase
         self::assertInstanceOf(AccountsAdminRuntime::class, $factory->create($this->context, WebAdminConfig::defaults()));
         self::assertSame(1, $this->reads('accounts')); self::assertSame(1, $this->reads('roles'));
     }
+    public function testOptionalCategoryLabelsAreAvailableEvenWithoutInvitations(): void
+    {
+        $path = $this->root . '/App/config/accounts-access.php';
+        file_put_contents($path, "<?php return ['permissions' => [], 'categories' => ['Club A', 'Club B']];");
+        $runtime = $this->factory()->create($this->context, WebAdminConfig::defaults());
+        self::assertSame(['Club A', 'Club B'], array_values($runtime->categories->directory([])['labels']));
+        self::assertSame([], $runtime->invitationLocales());
+        self::assertSame([], $runtime->roles->knownPermissions());
+        file_put_contents($path, "<?php return ['permissions' => [], 'categories' => ['Club A', ' club  a']];");
+        $this->expectException(\RuntimeException::class);
+        $this->factory()->create($this->context, WebAdminConfig::defaults());
+    }
+
     public function testActivationSchemaIsRequiredOnlyForProjectsTrackingInvitations(): void
     {
         $configPath = $this->root . '/App/config/modules/accounts.php';

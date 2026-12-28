@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace App\Core\Accounts\Persistence;
 use App\Core\Accounts\RoleSchemaInspector;
+use App\Core\Accounts\AccountsCategories;
 use App\Core\Accounts\Domain\{AccountProfile,AccountsStorageException,ProfileConflict,RolesUnavailable,InvalidProfile};
 use App\Core\Accounts\Support\AccountsTransaction;
 use DateTimeImmutable;
@@ -11,11 +12,22 @@ use PDOException;
 final class AccountsProfileRepository
 {
     private AccountsTableNames $tables;private AccountsTransaction $transactions;
-    public function __construct(private readonly PDO $pdo,string $prefix='ls_accounts_')
+    public function __construct(private readonly PDO $pdo,string $prefix='ls_accounts_',?AccountsRoleRepository $checked=null)
     {
-        new AccountsRepository($pdo,$prefix);
-        if(!(new RoleSchemaInspector())->isReady($pdo,$prefix)){throw new RolesUnavailable();}
+        if (!$checked?->checkedSchemaFor($pdo, $prefix)) {
+            new AccountsRepository($pdo,$prefix);
+            if(!(new RoleSchemaInspector())->isReady($pdo,$prefix)){throw new RolesUnavailable();}
+        }
         $this->tables=new AccountsTableNames($pdo,$prefix);$this->transactions=new AccountsTransaction($pdo,$prefix);
+    }
+    /** @return \Generator<int, AccountProfile> Only the private distribution namespace. */
+    public function categoryProfiles(): \Generator
+    {
+        try {
+            $query = $this->q('SELECT account_id,namespace,data_json,revision,updated_at FROM '
+                . $this->tables->table('profiles') . ' WHERE namespace=? ORDER BY account_id', [AccountsCategories::PROFILE]);
+            while ($row = $query->fetch(PDO::FETCH_ASSOC)) yield $this->dto($row);
+        } catch (PDOException) { throw new AccountsStorageException(); }
     }
     private function q(string $sql,array $values=[]):\PDOStatement{$stmt=$this->pdo->prepare($sql);$stmt->execute($values);return $stmt;}
     private function lock():string{return $this->tables->driver()==='mysql'?' FOR UPDATE':'';}

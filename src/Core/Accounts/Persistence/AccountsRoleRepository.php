@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\Accounts\Persistence;
+use App\Core\Accounts\AccountsCategories;
 use App\Core\Accounts\RoleSchemaInspector;
 use App\Core\Accounts\Domain\{AccountRole,AccountRoleState,AccountsPage,AccountsStorageException,RoleConflict,RolesUnavailable};
 use App\Core\Accounts\Support\AccountsTransaction;
@@ -18,6 +19,11 @@ final class AccountsRoleRepository
         if(!(new RoleSchemaInspector())->isReady($pdo,$prefix)){throw new RolesUnavailable();}
         $this->tables=new AccountsTableNames($pdo,$prefix);$this->transactions=new AccountsTransaction($pdo,$prefix);
         $this->activation = new AccountsActivation($pdo, $this->tables);
+    }
+    /** The roles gate already verified profiles on this exact connection and prefix. */
+    public function checkedSchemaFor(PDO $pdo, string $prefix): bool
+    {
+        return $this->pdo === $pdo && $this->tables->prefix() === $prefix;
     }
     public function requireActivationSchema(): void
     {
@@ -80,9 +86,9 @@ final class AccountsRoleRepository
             'last_login_at' => isset($row['last_login_at']) ? (int) $row['last_login_at'] : null,
         ];
     }
-    public function listAccounts(string $search,string $status,int $page,int $perPage):AccountsPage
+    public function listAccounts(string $search,string $status,int $page,int $perPage,string $category=''):AccountsPage
     {
-        return $this->read(function()use($search,$status,$page,$perPage){
+        return $this->read(function()use($search,$status,$page,$perPage,$category){
             $where=[];$values=[];
             $withActivation = $this->activation->available();
             [$fields, $tables] = $this->accountProjection($withActivation);
@@ -94,6 +100,13 @@ final class AccountsRoleRepository
                 $values = array_fill(0, count($parts), $needle);
             }
             if($status!==''){$where[]='a.status=?';$values[]=$status;}
+            if ($category !== '') {
+                if (!AccountsCategories::validKey($category)) throw new \InvalidArgumentException('Invalid category.');
+                $where[] = 'EXISTS (SELECT 1 FROM ' . $this->t('profiles')
+                    . ' p WHERE p.account_id=a.id AND p.namespace=? AND JSON_EXTRACT(p.data_json, ?) IS NOT NULL)';
+                $values[] = AccountsCategories::PROFILE;
+                $values[] = '$.memberships.' . $category . '.id';
+            }
             $clause=$where===[]?'':' WHERE '.implode(' AND ',$where);
             $total=(int)$this->q("SELECT COUNT(*) FROM $tables".$clause,$values)->fetchColumn();
             $sql="SELECT $fields FROM $tables".$clause.' ORDER BY a.email_canonical,a.id LIMIT '.(int)$perPage.' OFFSET '.(int)(($page-1)*$perPage);

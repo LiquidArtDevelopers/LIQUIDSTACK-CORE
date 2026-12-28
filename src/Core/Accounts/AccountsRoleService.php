@@ -30,10 +30,10 @@ final class AccountsRoleService
     private function code(string $code):void{$this->codes([$code]);}
     private function version(int $version):void{if($version<1){throw new InvalidRole();}}
     public function knownPermissions():array{return $this->known;}
-    public function listAccounts(string $search='',string $status='',int $page=1,int $perPage=30):AccountsPage
+    public function listAccounts(string $search='',string $status='',int $page=1,int $perPage=30,string $category=''):AccountsPage
     {
         if(strlen($search)>240||preg_match('//u',$search)!==1||!in_array($status,['','pending','active','suspended'],true)||$page<1||$page>1000000||$perPage<1||$perPage>100){throw new InvalidRole();}
-        return $this->repository->listAccounts(trim($search),$status,$page,$perPage);
+        return $this->repository->listAccounts(trim($search),$status,$page,$perPage,$category);
     }
     public function account(string $id):?array{return $this->repository->account($id);}
     public function setAdminAlias(string $id, string $alias, int $expectedAuthVersion, ?callable $guard = null): void
