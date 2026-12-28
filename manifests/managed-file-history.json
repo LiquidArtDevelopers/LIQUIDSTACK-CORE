@@ -1172,6 +1172,7 @@
         ],
         "resources/js/_gsapScroll.js": [
             "sha256:37b506a994f1b8438a59e8a4a16187c9da61e040fa8d9ecd98be0a433d6c9abe",
+            "sha256:45e4f36d699b65b9c53c356bf9869ef5851ad89eafde38fb00cdb4135b9e9179",
             "sha256:9ac0e367a44fd8d5906b35771c947a375b46cf8bd24c3b322b9fd7cc8780e2a3",
             "sha256:aa76e1b6696f4750793b1f7584a493ce58c4f259ad2bd8b56958e149285e1eb3",
             "sha256:f578ae8cb58ebedf3db59bb89b626bb4c39647d7c88cc39ad50fdf77db67a441"
@@ -1188,7 +1189,11 @@
             "sha256:787a74f2bf7cf5ccae7d137aa5b391f5571175377868d5c13d49afd169b51798"
         ],
         "resources/js/_heroSports01.js": [
-            "sha256:1e066780251afde84859ceb1f28f8afac50045b6320f59b2536050b99dbac58f"
+            "sha256:1e066780251afde84859ceb1f28f8afac50045b6320f59b2536050b99dbac58f",
+            "sha256:d2690d001ac78ca39cedf3c92ea9aec77700ae0b367a0a8613a89bc87c146fc2"
+        ],
+        "resources/js/_heroVideoCurtain.mjs": [
+            "sha256:c96f4c0641d703ba0122398f71706ec8de75da5f46043d83308f87ce2f2868ea"
         ],
         "resources/js/_inlineEditProviders.mjs": [
             "sha256:d2f2d23743da91e5ae180ae991cb21842847c6da184bbafda6bbabe5d903dd93"
@@ -1689,6 +1694,7 @@
             "sha256:f6c399903eff12e0a39627182f78e08e5d022b9fc5ca9be8442eb4eaf595be4e"
         ],
         "resources/scss/_heroSports01.scss": [
+            "sha256:732a46796411e112c95d6fda82add419f7d34a085e4a572f2a1b9b9ad282a17e",
             "sha256:a129028992fdc7d80f8e5ecfe6d0dc6474135b3c2edf0fd807f02b973a589720"
         ],
         "resources/scss/_moduleBirthCategory01.scss": [
@@ -1893,7 +1899,8 @@
             "sha256:e0cca77fca28bb5039005b5835c29460721e5a37b4082287779ddd10306059f4",
             "sha256:e10840489866908cacb4f59db838d8d73fe3c7f6366fb8d8a47d223354809e50",
             "sha256:e95b2cb9b254d8ddd95195374588c1cb64b9625c60cf64f8943f58ee14bbc92b",
-            "sha256:ea40d346381fc74f8ae2d8283fd9e219921e223a02919207c0cd0c638b36076c"
+            "sha256:ea40d346381fc74f8ae2d8283fd9e219921e223a02919207c0cd0c638b36076c",
+            "sha256:f1dcc8f2c809152da8166358cc328bf23db91b9c5487c50469467b6f88cfa4d6"
         ],
         "resources/scss/_navSide01.scss": [
             "sha256:c2cdc7f5f376d55ce138501305d4ec1bf3e0ae9ebbd1b61539ef689f34fa0454"
@@ -2399,7 +2406,8 @@
             "sha256:5f72d7508fb94365f309cd3fafdb414bab3a64f341f1a2ad31b494442cd887af"
         ],
         "stubs/App/controllers/heroSports01.php": [
-            "sha256:32109da8ebbeae7cefbed53470fa3fc27bd3df1e895eb5b8d2bcf5f8381f62f4"
+            "sha256:32109da8ebbeae7cefbed53470fa3fc27bd3df1e895eb5b8d2bcf5f8381f62f4",
+            "sha256:bc476c16078200fb128c4f2d3dd9806f857d836499186c32df2d6e2b4d72f7e1"
         ],
         "stubs/App/controllers/moduleBirthCategory01.php": [
             "sha256:e529801fa3c64794219dc5b22803a225993472b298d5da15b67fe3b28c9dff90"
@@ -3173,6 +3181,7 @@
             "sha256:8d2c05f7a4b817766767786e3fab8b66aa342c4a66cf9bf93877adce9f9fea96",
             "sha256:a20129e13381faba94bae92dfa15f71da7ccc2e60958c5526d997782be487c9e",
             "sha256:b6fd53ced6c07e9ec7bbb44b697e9038ad540973f77940f61ac3f04212716f23",
+            "sha256:be3719d9c939f7527e4efc97d33f441fcdab61790d710782d4a145c67139bd23",
             "sha256:c3a05ca97788455120c9b8877e19287db72e453f92a3ed1edbf65cff2e4a2208",
             "sha256:f9e36a929679a224d99722aa8d73d63d2e709fc9ba34d1f00140ef4384202754"
         ],

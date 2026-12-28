@@ -4,6 +4,33 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.51.0] - 2026-12-28
+
+### Añadido
+
+- `heroSports01` admite `'media' => 'video', 'video_curtain' => true`. La
+  salida al hacer scroll divide una única reproducción en franjas y deja
+  entrar el contenido siguiente en su posición natural. Admite
+  `curtain_columns` (7), `curtain_columns_mobile` (5) y `curtain_stagger`
+  (0.31). Se mantiene el vídeo sin efecto con movimiento reducido y las
+  llamadas existentes conservan el diseño y el comportamiento anteriores.
+- Actualizar con Composer y recompilar. Se distribuye el auxiliar
+  `_heroVideoCurtain.mjs` junto a `_heroSports01.js`. El ejemplo de vídeo de
+  la categoría de cabeceras usa la opción con las fuentes editables de la
+  biblioteca. No requiere dependencias, medios ni claves nuevas.
+
+### Corregido
+
+- Abrir `navMegamenu01` desde la hamburguesa ya no lleva al principio de la
+  página con ScrollSmoother. La casilla oculta conserva el foco dentro del
+  área visible.
+- Si fallan todas las fuentes de vídeo de `heroSports01`, se oculta el
+  control de reproducción hasta cargar una fuente válida. La pausa manual
+  se conserva al volver a habilitar el movimiento.
+- Al cambiar la preferencia de movimiento con una página abierta,
+  ScrollSmoother actualiza el contenedor y conserva la posición del
+  documento. Así evita duplicar el desplazamiento o dejarlo bloqueado.
+
 ## [1.50.2] - 2026-12-28
 
 ### Corregido

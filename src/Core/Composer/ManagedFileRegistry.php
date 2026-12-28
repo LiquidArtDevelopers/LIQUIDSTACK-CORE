@@ -207,6 +207,10 @@ final class ManagedFileRegistry
             return 'resource:navMegamenu01';
         }
 
+        if ($sourceId === 'resources/js/_heroVideoCurtain.mjs') {
+            return 'resource:heroSports01';
+        }
+
         if (in_array($sourceId, [
             'resources/js/_artSlider01Gallery.js',
             'stubs/App/controllers/_artSlider01Gallery.php',

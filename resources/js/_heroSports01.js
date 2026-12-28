@@ -1,4 +1,5 @@
 import gsap from 'gsap';
+import ScrollTrigger from 'gsap/ScrollTrigger';
 
 const cleanupKey = Symbol.for('liquidstack.heroSports01.motionCleanup');
 const playedKey = Symbol.for('liquidstack.heroSports01.motionPlayed');
@@ -15,6 +16,7 @@ function initHero(hero) {
   const desktopPhoto = window.matchMedia('(min-width: 800px) and (hover: hover) and (pointer: fine)');
   let context = null;
   let disposed = false;
+  let releaseCurtain;
 
   const restore = () => {
     context?.revert();
@@ -51,6 +53,10 @@ function initHero(hero) {
   hero.addEventListener('focusin', onFocus);
   const syncVideoLabel = () => {
     if (!videoToggle || !video) return;
+    // A media element with <source> children can exhaust every candidate
+    // without setting video.error. An inline replacement may recover later.
+    videoToggle.hidden = Boolean(video.error) ||
+      (video.networkState != null && video.networkState === video.NETWORK_NO_SOURCE);
     for (const kind of ['play', 'pause']) {
       const label = hero.querySelector(`[data-hero-video-label="${kind}"]`);
       if (label) videoToggle.dataset[kind + 'Label'] = label.textContent;
@@ -66,8 +72,16 @@ function initHero(hero) {
     const result = video.play();
     result?.catch(() => { if (!disposed) syncVideoLabel(); });
   };
-  const onVideoToggle = () => { if (video.paused) playVideo(); else video.pause(); };
-  const syncVideoMotion = () => { if (reducedMotion.matches) video?.pause(); else playVideo(); };
+  let pausedByUser = false;
+  const onVideoToggle = () => {
+    pausedByUser = !video.paused;
+    if (pausedByUser) video.pause();
+    else playVideo();
+  };
+  const syncVideoMotion = () => {
+    if (reducedMotion.matches || pausedByUser) video?.pause();
+    else playVideo();
+  };
   const sourceUrls = () => video ? Array.from(video.querySelectorAll('source'), source => source.src).join('\n') : '';
   let currentSources = sourceUrls();
   const syncPoster = () => {
@@ -105,21 +119,33 @@ function initHero(hero) {
   document.addEventListener('liquidstack:inlineupdated', onInlineUpdated);
   const unlistenVideoMotion = video ? listen(reducedMotion, syncVideoMotion) : () => {};
   if (video && videoToggle) {
-    videoToggle.hidden = false;
+    video.addEventListener('error', syncVideoLabel, true);
+    video.addEventListener('loadedmetadata', syncVideoLabel);
     video.addEventListener('play', syncVideoLabel); video.addEventListener('pause', syncVideoLabel);
     videoToggle.addEventListener('click', onVideoToggle);
     syncVideoLabel(); syncVideoMotion();
+    if (video.dataset?.heroCurtain) {
+      // Loading an optional effect must never block the native media or editor.
+      import('./_heroVideoCurtain.mjs').then(({default: mount}) => {
+        if (!disposed) releaseCurtain = mount(hero, video, gsap, ScrollTrigger, playVideo);
+      }).catch(error => {
+        if (!disposed) console.warn('heroSports01: video curtain unavailable', error);
+      });
+    }
   }
 
   const cleanup = () => {
     if (disposed) return;
     disposed = true;
+    releaseCurtain?.();
     unlistenMotion();
     unlistenDesktop();
     unlistenVideoMotion();
     window.removeEventListener('app:languagechange', onLanguageChange);
     document.removeEventListener('liquidstack:inlineupdated', onInlineUpdated);
     if (video && videoToggle) {
+      video.removeEventListener('error', syncVideoLabel, true);
+      video.removeEventListener('loadedmetadata', syncVideoLabel);
       video.removeEventListener('play', syncVideoLabel); video.removeEventListener('pause', syncVideoLabel);
       videoToggle.removeEventListener('click', onVideoToggle); video.pause(); videoToggle.hidden = true;
     }

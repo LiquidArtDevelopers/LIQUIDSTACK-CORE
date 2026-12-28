@@ -1,8 +1,11 @@
 @use '../config' as c;
 
 #toggle {
+  // Keep the clipped checkbox inside the viewport. The label transfers
+  // focus to it and ScrollSmoother scrolls to off-screen controls.
   position: fixed;
-  width: 1px; height: 1px; padding: 0; margin: -1px;
+  inset: 0 auto auto 0;
+  width: 1px; height: 1px; padding: 0; margin: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
 #toggleLabel {

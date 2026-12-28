@@ -99,6 +99,11 @@ echo controller('heroSports01', 0, [
 ]);
 echo controller('heroSports01', 1, [
     'media' => 'video',
+    // Opcional. Un reproductor comparte su fotograma entre las franjas.
+    'video_curtain' => true,
+    'curtain_columns' => 7,         // 3–15
+    'curtain_columns_mobile' => 5,  // 3–15
+    'curtain_stagger' => 0.31,      // 0.01–0.31
     '{content}' => controller('moduleH1Type04', 10, [
         'header_level' => 2,
         '{a-button-primary}' => controller('moduleButtonType02', 10),

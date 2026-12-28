@@ -5,11 +5,13 @@ import {readFile} from 'node:fs/promises';
 const js = await readFile(new URL('../../../resources/js/_heroSports01.js', import.meta.url), 'utf8');
 const {default: init} = await import('data:text/javascript;base64,' + Buffer.from(
   js.replace("import gsap from 'gsap';", 'const gsap = {};')
+    .replace("import ScrollTrigger from 'gsap/ScrollTrigger';", 'const ScrollTrigger = {};')
 ).toString('base64'));
 
 test('Reduced motion, explicit playback, language changes and inline poster updates survive remount', () => {
   const view = new EventTarget();
-  view.matchMedia = () => Object.assign(new EventTarget(), {matches: true});
+  const motion = Object.assign(new EventTarget(), {matches: true});
+  view.matchMedia = () => motion;
   globalThis.window = view;
   globalThis.document = new EventTarget();
   const video = Object.assign(new EventTarget(), {
@@ -49,6 +51,20 @@ test('Reduced motion, explicit playback, language changes and inline poster upda
     detail: {catalog: {pause: {text: 'Pausatu'}}},
   }));
   assert.equal(button.textContent, 'Pausatu');
+  video.NETWORK_NO_SOURCE = 3;
+  video.networkState = 3;
+  video.dispatchEvent(new Event('error'));
+  assert.equal(button.hidden, true);
+  video.networkState = 1;
+  video.dispatchEvent(new Event('loadedmetadata'));
+  assert.equal(button.hidden, false);
+  button.dispatchEvent(new Event('click'));
+  root[Symbol.for('liquidstack.heroSports01.motionPlayed')] = true;
+  motion.matches = false;
+  motion.dispatchEvent(new Event('change'));
+  assert.equal(video.paused, true);
+  button.dispatchEvent(new Event('click'));
+  assert.equal(video.paused, false);
   cleanup();
   button.dispatchEvent(new Event('click'));
   assert.equal(video.paused, true);

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Composer\ManagedFileRegistry;
 use App\Core\Support\Paths;
 use PHPUnit\Framework\TestCase;
 
@@ -109,6 +110,7 @@ final class EditorialShowroomContractTest extends TestCase
                 '//header[@data-inline-background-image-key="heroSports01_00_img"]//img[@data-lang="heroSports01_00_img"]',
                 '//video[@poster]//source[@data-lang="heroSports01_01_video_mp4"]',
                 '//video/source[@data-lang="heroSports01_01_video_webm"]',
+                '//video[@data-hero-curtain and @data-hero-curtain-mobile and @data-hero-curtain-stagger]',
                 '//*[@data-lang="heroSports01_01_video_pause"]',
             ],
             'common' => [
@@ -152,6 +154,56 @@ final class EditorialShowroomContractTest extends TestCase
         self::assertSame('', controller('moduleSportsFixtures01', 0, ['items' => 0]));
         self::assertSame('', controller('moduleBirthCategory01', 0, ['model' => []]));
         self::assertSame('', controller('sectionDocumentLibrary01', 0, ['groups' => []]));
+    }
+
+    public function testHeroVideoCurtainIsPreservedWithItsResource(): void
+    {
+        self::assertSame('resource:heroSports01', ManagedFileRegistry::groupForSource('resources/js/_heroVideoCurtain.mjs'));
+    }
+
+    public function testHeroVideoCurtainRequiresExplicitOptInAndAPlayableSource(): void
+    {
+        $this->loadCatalog('es');
+        $render = static fn (array $params): string => controller('heroSports01', 1, $params + [
+            'media' => 'video',
+            '{content}' => '<h2>Club deportivo</h2>',
+        ]);
+        $legacy = $render([]);
+        self::assertStringContainsString('<video ', $legacy);
+        self::assertStringNotContainsString('data-hero-curtain', $legacy);
+        foreach ([false, 'true', 1] as $disabled) {
+            self::assertSame($legacy, $render(['video_curtain' => $disabled, 'curtain_columns' => 11]));
+        }
+        $enabled = ['video_curtain' => true];
+        self::assertSame($render(['media' => 'image']), $render(['media' => 'image'] + $enabled));
+        $default = $render($enabled);
+        self::assertSame(1, substr_count($default, '<video '));
+        self::assertSame(1, substr_count($default, 'data-hero-video-toggle'));
+        self::assertStringContainsString('data-hero-curtain="7"', $default);
+        self::assertStringContainsString('data-hero-curtain-mobile="5"', $default);
+        self::assertStringContainsString('data-hero-curtain-stagger="0.31"', $default);
+        foreach ([[2, 16, 0.32], [16, 2, 0.0], [[], 4.5, NAN], ['8', '4', '0.2']] as [$cols, $mobile, $stagger]) {
+            self::assertSame($default, $render($enabled + [
+                'curtain_columns' => $cols,
+                'curtain_columns_mobile' => $mobile,
+                'curtain_stagger' => $stagger,
+            ]));
+        }
+        $GLOBALS['heroSports01_01_video_webm'] = (object) ['src' => ''];
+        $custom = $render($enabled + [
+            'curtain_columns' => 15,
+            'curtain_columns_mobile' => 3,
+            'curtain_stagger' => 0.01,
+        ]);
+        self::assertStringContainsString('data-hero-curtain="15"', $custom);
+        self::assertStringContainsString('data-hero-curtain-mobile="3"', $custom);
+        self::assertStringContainsString('data-hero-curtain-stagger="0.01"', $custom);
+        $GLOBALS['heroSports01_01_video_mp4'] = (object) ['src' => '../invalid.mp4'];
+        self::assertStringNotContainsString('data-hero-curtain', $render($enabled));
+        $_ENV['DEV_MODE'] = 'true';
+        $editable = $render($enabled);
+        self::assertStringContainsString('data-lang="heroSports01_01_video_mp4"', $editable);
+        self::assertStringNotContainsString('data-hero-curtain', $editable);
     }
 
     public function testConditionalExampleIsIndependentOfMailAndWebAdmin(): void
@@ -234,9 +286,9 @@ final class EditorialShowroomContractTest extends TestCase
     public function testBrowserModulesHandleUpdatesAndCleanup(): void
     {
         $files = [
-            'birth-category', 'contacts-inline', 'image-grid-inline', 'hero-sports',
+            'birth-category', 'contacts-inline', 'image-grid-inline', 'hero-sports', 'hero-video-curtain',
             'accounts-language-privacy', 'art-slider01', 'photo-frame', 'language-media',
-            'nav-context', 'reactive-language', 'form-birth-policy',
+            'nav-context', 'reactive-language', 'form-birth-policy', 'scroll-motion',
         ];
         $paths = array_map(static fn (string $file): string =>
             escapeshellarg(__DIR__ . '/fixtures/' . $file . '.test.mjs'), $files);

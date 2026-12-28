@@ -3,6 +3,7 @@
  * Copy: slot {content}, 1 titular de 3–14 palabras y CTA opcional de 2–5 palabras.
  * Imagen principal: ALT vacío si es decorativa; emblema/icono, ALT de 2–10 palabras.
  * Header fotográfico: panel oscuro de lectura y marca opcional, sin branding propio.
+ * Con media=video, video_curtain=true habilita la salida por franjas al hacer scroll.
  */
 function controller_heroSports01(int $i = 0, array $params = []): string
 {
@@ -61,11 +62,13 @@ function controller_heroSports01(int $i = 0, array $params = []): string
             . ' alt="' . $image['alt'] . '" title="' . $image['title'] . '" width="' . $image['width'] . '" height="' . $image['height'] . '" fetchpriority="high" decoding="async">';
     }
     $videoSources = '';
+    $hasVideo = false;
     if (($params['media'] ?? 'image') === 'video') {
         foreach (['webm' => 'video/webm', 'mp4' => 'video/mp4'] as $format => $mime) {
             $sourceKey = "heroSports01_{$pad}_video_{$format}";
             $source = $GLOBALS[$sourceKey] ?? null;
             $url = $asset(is_object($source) ? ($source->src ?? '') : '');
+            $hasVideo = $hasVideo || $url !== '';
             if ($url !== '' || $dev) $videoSources .= '<source data-lang-format="text" data-lang="' . $sourceKey . '"'
                 . ($dev ? ' data-inline-local-extensions="' . $format . '"' : '')
                 . ($url === '' ? '' : ' src="' . $escape($url) . '"') . ' type="' . $mime . '">';
@@ -78,7 +81,18 @@ function controller_heroSports01(int $i = 0, array $params = []): string
             return is_object($value) && is_string($value->text ?? null) && trim($value->text) !== '' ? $value->text : $fallback;
         };
         $play = $label('play', 'Reproducir vídeo'); $pause = $label('pause', 'Pausar vídeo');
-        $media .= '<video class="heroSports01-video" data-hero-video muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" width="1920" height="1080"'
+        $curtain = '';
+        if ($hasVideo && ($params['video_curtain'] ?? false) === true) {
+            $columns = static fn (mixed $n, int $default): int =>
+                is_int($n) && $n >= 3 && $n <= 15 ? $n : $default;
+            $stagger = $params['curtain_stagger'] ?? null;
+            // The sine envelope stays monotonic up to 1/pi.
+            if (!is_float($stagger) || !($stagger >= 0.01 && $stagger <= 0.31)) $stagger = 0.31;
+            $curtain = ' data-hero-curtain="' . $columns($params['curtain_columns'] ?? null, 7) . '"'
+                . ' data-hero-curtain-mobile="' . $columns($params['curtain_columns_mobile'] ?? null, 5) . '"'
+                . ' data-hero-curtain-stagger="' . $stagger . '"';
+        }
+        $media .= '<video class="heroSports01-video" data-hero-video' . $curtain . ' muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1" width="1920" height="1080"'
             . ($image === null ? '' : ' poster="' . $image['src'] . '"') . '>' . $videoSources . '</video>'
             . '<button class="heroSports01-video-toggle" type="button" data-hero-video-toggle hidden aria-pressed="false" data-lang-format="text"'
             . ' data-play-label="' . $escape($play) . '" data-pause-label="' . $escape($pause) . '"'

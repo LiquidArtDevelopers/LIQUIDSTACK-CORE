@@ -54,7 +54,17 @@ function disableNativeSmoothScroll() {
 }
 
 // Keep native scroll immediate when reduced motion is enabled, including later changes.
-const syncReducedMotion = () => smoother.smooth(reducedMotionQuery.matches ? 0 : defaultSmoothDuration);
+const syncReducedMotion = () => {
+  // smooth() changes only the scrub duration. Switch the wrapper between
+  // fixed and flow layout too, otherwise an anchor can scroll twice or freeze.
+  const y = window.scrollY;
+  const duration = reducedMotionQuery.matches || ScrollTrigger.isTouch === 1 ? 0 : defaultSmoothDuration;
+  smoother.smooth(duration);
+  smoother.wrapper(smoother.wrapper());
+  if (!duration) gsap.set(smoother.content(), {clearProps: 'transform'});
+  ScrollTrigger.refresh();
+  smoother.scrollTo(y, false);
+};
 if (typeof reducedMotionQuery.addEventListener === 'function') {
   reducedMotionQuery.addEventListener('change', syncReducedMotion);
 } else {
