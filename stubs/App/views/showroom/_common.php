@@ -45,6 +45,13 @@ echo controller('art26', 0, [
 ]);
 
 echo controller('art29', 0);
+
+// moduleWaveDivider01 · @use './resources/moduleWaveDivider01' en la vista.
+// Asigna un índice distinto a cada transición. No necesita JavaScript.
+echo controller('moduleWaveDivider01', 0, [
+    'reverse' => false,
+    'animated' => true,
+]);
 ?>
 </section>
 

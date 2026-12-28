@@ -31,6 +31,11 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 - `moduleImageGrid01` abre las imágenes en un visor nativo, con encuadre completo, navegación táctil y por teclado, cierre y recuperación del foco. El enlace original sigue disponible sin JavaScript. Los modos de destino y las tarjetas de navegación mantienen sus enlaces. Para conservar la navegación directa en una galería se admite `'viewer' => false`. Importar el SCSS e inicializar el JS del módulo y trasladar las tres claves compartidas `moduleImageGrid01_viewer_*` del showroom al catálogo global del cliente. El título y el contenido de las tarjetas se desplazan juntos.
 - `moduleButtonType02` permite solicitar la descarga de archivos del mismo origen con `'download' => true`. El valor predeterminado conserva la navegación habitual.
+- `moduleWaveDivider01` separa dos superficies con tres ondas SVG. La capa
+  frontal cubre la unión incluso con desplazamiento fraccionario. Admite
+  varias instancias, invierte el sentido de los colores con `reverse` y
+  respeta el movimiento reducido. El ejemplo de `/showroom/common` incluye
+  el snippet. Solo requiere el [parcial SCSS](docs/moduleWaveDivider01.md).
 
 ## [1.51.0] - 2026-12-28
 

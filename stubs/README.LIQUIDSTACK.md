@@ -5,6 +5,23 @@
 
 Todos los comandos se ejecutan desde la raíz del stack.
 
+## Jornadas de Calendar y marca del correo
+
+Para usar **Calendario → Jornadas**, revisa el plan de migraciones de
+WebAdmin, aplica la migración aditiva `0009_webadmin_calendar_days` en el
+entorno previsto y recompila los recursos del sitio. La agenda general y
+cada colección de `App/config/calendar-collections.php` tienen horarios
+independientes. Los eventos existentes siguen disponibles mientras la
+migración está pendiente. Consulta la guía de jornadas y plantillas en
+`vendor/liquidstack/core/docs/webadmin-calendar.md`.
+
+Los mensajes generados con `TransactionalEmail` admiten un logotipo de
+proyecto opcional. Coloca el PNG en `public/assets/mail/` y configura su
+nombre de archivo, texto alternativo y ancho en
+`App/config/transactional-email.php`. Si omites la configuración se conserva
+el nombre en texto. Verifica los adjuntos CID con `preSend()` siguiendo
+`vendor/liquidstack/core/docs/transactional-email.md`.
+
 ## Incorporar los cambios de 1.37
 
 WebAdmin incluye Calendar y Forms sin activar Blog ni Commerce. Las migraciones
