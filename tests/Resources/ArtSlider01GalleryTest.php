@@ -99,6 +99,21 @@ final class ArtSlider01GalleryTest extends TestCase
         self::assertStringContainsString('artSlider01-playback', $many);
     }
 
+    public function testPhotoViewersShareADistributedGeometryModule(): void
+    {
+        $root = dirname(__DIR__, 2) . '/';
+        $module = 'resources/js/_photoFrame.mjs';
+        self::assertFileExists($root . $module);
+        self::assertSame(ManagedFileRegistry::POLICY_MANAGED, ManagedFileRegistry::policyForSource($module));
+        foreach (['_artSlider01Gallery.js', '_sectionSkewGallery01.js'] as $viewer) {
+            $source = file_get_contents($root . 'resources/js/' . $viewer);
+            self::assertMatchesRegularExpression(
+                '~import\s*\{\s*photoFrame,\s*pointerRatio\s*\}\s*from\s*[\'"]\./_photoFrame\.mjs[\'"]~',
+                $source, $viewer
+            );
+        }
+    }
+
     public function testAuxiliariesAreDistributedWithTheirSlider(): void
     {
         foreach ([

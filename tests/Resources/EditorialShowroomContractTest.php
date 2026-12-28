@@ -235,7 +235,7 @@ final class EditorialShowroomContractTest extends TestCase
     {
         $files = [
             'birth-category', 'contacts-inline', 'image-grid-inline', 'hero-sports',
-            'accounts-language-privacy', 'art-slider01', 'language-media',
+            'accounts-language-privacy', 'art-slider01', 'photo-frame', 'language-media',
             'nav-context', 'reactive-language', 'form-birth-policy',
         ];
         $paths = array_map(static fn (string $file): string =>

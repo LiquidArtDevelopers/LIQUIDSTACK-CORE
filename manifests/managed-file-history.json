@@ -1109,7 +1109,8 @@
             "sha256:be1c27d1ea349ad09c69c53fa8564af0c9cb52273c37e39249f9b9adebf0677a"
         ],
         "resources/js/_artSlider01Gallery.js": [
-            "sha256:2204f951195d4c2b791af1a6d0d55c45eadee43d96b4350a9b7b8729f1b76fef"
+            "sha256:2204f951195d4c2b791af1a6d0d55c45eadee43d96b4350a9b7b8729f1b76fef",
+            "sha256:50d425597c0cc7a89d1c1815c36f39eb435c8721637c8279aededfa2908a7931"
         ],
         "resources/js/_artSlider02.js": [
             "sha256:0aa124582c3977ec7fad96dff0a3e7297e48354beb8296a5a241dd79b58dba17",
@@ -1292,6 +1293,9 @@
         "resources/js/_navSide01.js": [
             "sha256:1f0ba297a2425f80c58e2187369625703751c9869a547bca995f8db6fb8647e1"
         ],
+        "resources/js/_photoFrame.mjs": [
+            "sha256:4ec667dc799d3ac764473d66454e7e39158bc275b240c2e37c103d218e3377c9"
+        ],
         "resources/js/_sectTabs01.js": [
             "sha256:282c5b11d662cab5713ad34bb063ab627109bcf768570366705b3d3b91805e16",
             "sha256:85a6d4afb6dc1271fb9d61f1656aac0dc14be500a5eca9dffa3944f18110ed17"
@@ -1315,7 +1319,8 @@
             "sha256:8eb92207985c29bdc3e8ac87bced8cd131ae3b2b4ee6972b3559de075bd75055"
         ],
         "resources/js/_sectionSkewGallery01.js": [
-            "sha256:007b23fe35b0ecfabf8a6b987bd2c12fd3e4f08608b949fb26c86d8ac8cb6e38"
+            "sha256:007b23fe35b0ecfabf8a6b987bd2c12fd3e4f08608b949fb26c86d8ac8cb6e38",
+            "sha256:5ffa63e0934bfe5d02fb49ba5ca858c93a3edcda715531b9bd9fae94b0861341"
         ],
         "resources/js/_showPassword.js": [
             "sha256:187f6a3ebf4e749e3ec43006f83d6cd54e528439a856dea0903e6e88c0e7ad34",

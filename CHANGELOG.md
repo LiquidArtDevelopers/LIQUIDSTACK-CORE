@@ -4,6 +4,18 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.50.2] - 2026-12-28
+
+### Corregido
+
+- El visor de `sectionSkewGallery01` comparte con `artSlider01Gallery` el
+  cálculo de la imagen ampliada en modo `cover`. Se alcanzan las cuatro
+  esquinas con el ratón, las flechas o el arrastre táctil, incluso al cambiar
+  de orientación. El recurso libera sus eventos y animaciones al desmontarse.
+- Actualizar Core y sincronizar los recursos con Composer antes de compilar.
+  Incluir `_photoFrame.mjs` junto a los dos visores. Se conserva el zoom de
+  cada galería y el diseño del marco queda en el proyecto.
+
 ## [1.50.1] - 2026-12-28
 
 ### Corregido

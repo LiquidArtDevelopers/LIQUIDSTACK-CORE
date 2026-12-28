@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {photoFrame, pointerRatio} from '../../../resources/js/_photoFrame.mjs';
 
 // Keep the real resource lifecycle. Replace only browser layout and the
 // external animation engine, so no frame, network or browser session is used.
 const script = readFileSync(new URL('../../../resources/js/_artSlider01.js', import.meta.url), 'utf8')
   .replace(/^import .*;$/gm, '').replace('export default function', 'function');
 const galleryScript = readFileSync(new URL('../../../resources/js/_artSlider01Gallery.js', import.meta.url), 'utf8')
-  .replace(/^import .*;$/gm, '').replace(/export (default )?function/g, 'function');
+  .replace(/^import .*;$/gm, '').replace(/^export \{\s*photoFrame\s*\};$/gm, '')
+  .replace(/export (default )?function/g, 'function');
 
 function slider(heights) {
   const element = () => {
@@ -104,6 +106,7 @@ test('photo galleries isolate the modal, pan in both axes and dispose without br
   const reduced = Object.assign(new EventTarget(), {matches: true});
   const controls = [];
   const runtime = {
+    photoFrame, pointerRatio,
     AbortController, window: Object.assign(new EventTarget(), {matchMedia: () => reduced}),
     document: {createElement: () => Object.assign(new EventTarget(), {
       removeAttribute(key) { delete this[key]; }, remove() { this.removed = true; },
@@ -132,7 +135,9 @@ test('photo galleries isolate the modal, pan in both axes and dispose without br
   assert.equal(a.dialog.photo.alt, 'first');
   assert.equal(b.dialog.open, false);
   const photo = a.dialog.photo;
+  assert.deepEqual([photo.width, photo.height], [1106, 1475]);
   assert.equal(photo.x * -2, photo.width - a.dialog.clientWidth);
+  assert.equal(photo.y * -2, photo.height - a.dialog.clientHeight);
   a.dialog.dispatchEvent(Object.assign(new Event('pointermove'), {
     pointerType: 'mouse', pointerId: 1, clientX: 1024, clientY: 640,
   }));
@@ -150,6 +155,15 @@ test('photo galleries isolate the modal, pan in both axes and dispose without br
   a.dialog.dispatchEvent(Object.assign(new Event('pointermove'), {
     pointerType: 'touch', pointerId: 2, clientX: 900, clientY: 3000,
   }));
+  assert.ok(photo.x === 0 && photo.y === 0);
+  // The actual file may differ from the thumbnail. Rotating the viewport
+  // must recompute the crop from the loaded photo without losing the corner.
+  Object.assign(photo, {naturalWidth: 1200, naturalHeight: 900});
+  photo.dispatchEvent(new Event('load'));
+  assert.deepEqual([photo.width, photo.height], [1106, 830]);
+  Object.assign(a.dialog, {clientWidth: 640, clientHeight: 1024});
+  runtime.window.dispatchEvent(new Event('resize'));
+  assert.deepEqual([photo.width, photo.height], [1475, 1106]);
   assert.ok(photo.x === 0 && photo.y === 0);
   a.button.dispatchEvent(click());
   assert.equal(a.dialog.open, false);

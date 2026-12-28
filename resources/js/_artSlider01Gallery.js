@@ -1,5 +1,8 @@
 import gsap from 'gsap';
 import { Draggable } from 'gsap/all';
+import { photoFrame, pointerRatio } from './_photoFrame.mjs';
+
+export { photoFrame };
 
 // Al parar artSlider01 se destruye también su Draggable. En pausa usamos
 // el patrón de moduleGlassCards01 para arrastrar la misma pista sin autoplay.
@@ -132,18 +135,7 @@ export default function initGallery(root, startLoop) {
   };
 }
 
-// El recorrido incluye todo el recorte de la foto, incluso con una foto
-// vertical en una pantalla panorámica. El pequeño aumento permite mover ambos ejes.
-export function photoFrame(width, height, photoWidth, photoHeight) {
-  const scale = 1.08 * Math.max(width / photoWidth, height / photoHeight);
-  const w = Math.ceil(photoWidth * scale);
-  const h = Math.ceil(photoHeight * scale);
-  return { width: w, height: h, dx: w - width, dy: h - height };
-}
-
 const clamp = value => Math.max(0, Math.min(1, value));
-// Alcanzar el borde de la imagen antes de que el ratón salga del visor.
-const pointerRatio = (value, size) => (value / size - .04) / .92;
 
 export function initPhotoViewer(root, track, onChange = () => {}) {
   const dialog = root.querySelector('.artSlider01-viewer');

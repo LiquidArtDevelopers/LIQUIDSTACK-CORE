@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import ScrollTrigger from 'gsap/ScrollTrigger';
 import ScrollSmoother from 'gsap/ScrollSmoother';
+import { photoFrame, pointerRatio } from './_photoFrame.mjs';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -91,6 +92,14 @@ function initSkew(section) {
   };
 
   gsap.ticker.add(tick);
+  return () => {
+    gsap.ticker.remove(tick);
+    inputTarget.removeEventListener('wheel', markInput);
+    inputTarget.removeEventListener('touchmove', markInput);
+    inputTarget.removeEventListener('touchstart', markInput);
+    window.removeEventListener('keydown', onKey);
+    setters.forEach(set => set(0));
+  };
 }
 
 function initLightbox(section) {
@@ -99,12 +108,16 @@ function initLightbox(section) {
   const image = section.querySelector('[data-skew-lightbox-img]');
   const cursor = section.querySelector('[data-skew-cursor]');
   const openButtons = Array.from(section.querySelectorAll('[data-skew-open]'));
-  const closeTargets = Array.from(section.querySelectorAll('[data-skew-close]'));
 
   if (!lightbox || !media || !image || !cursor || openButtons.length === 0) {
     return;
   }
 
+  const parent = lightbox.parentNode;
+  const next = lightbox.nextSibling;
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!lightbox.dataset.portalized) {
     document.body.appendChild(lightbox);
     lightbox.dataset.portalized = 'true';
@@ -112,56 +125,62 @@ function initLightbox(section) {
 
   const zoom = clamp(parseFloatSafe(section.dataset.skewZoom, 1.1), 1, 1.3);
   let isOpen = false;
-  let bounds = { maxX: 0, maxY: 0 };
-  let targetX = 0;
-  let targetY = 0;
+  let frame;
+  let x = 0.5;
+  let y = 0.5;
+  let drag;
+  let dragged = false;
+  media.style.touchAction = 'none';
+  Object.assign(image.style, {
+    position: 'absolute', top: '0', left: '0', maxWidth: 'none', maxHeight: 'none', objectFit: 'cover',
+  });
 
   const cursorX = gsap.quickTo(cursor, 'x', { duration: 0.18, ease: 'power3.out' });
   const cursorY = gsap.quickTo(cursor, 'y', { duration: 0.18, ease: 'power3.out' });
   const imageX = gsap.quickTo(image, 'x', { duration: 0.35, ease: 'power3.out' });
   const imageY = gsap.quickTo(image, 'y', { duration: 0.35, ease: 'power3.out' });
 
+  const pan = (left, top, animate = true) => {
+    x = clamp(left, 0, 1);
+    y = clamp(top, 0, 1);
+    if (!frame) return;
+    if (animate && !reduced.matches) {
+      imageX(-frame.dx * x);
+      imageY(-frame.dy * y);
+    } else {
+      imageX.tween.pause();
+      imageY.tween.pause();
+      gsap.set(image, { x: -frame.dx * x, y: -frame.dy * y });
+    }
+  };
+
+  // Dimensionar el elemento con el tamaño real de la foto en cover. Si se
+  // recorta antes de desplazarlo, se pierden los extremos en el eje largo.
   const syncBounds = () => {
-    if (!isOpen) {
-      return;
-    }
-    const rect = media.getBoundingClientRect();
-    const scale = Math.max(1, zoom);
-    bounds = {
-      maxX: Math.max(0, (rect.width * (scale - 1)) / 2),
-      maxY: Math.max(0, (rect.height * (scale - 1)) / 2),
-    };
-    targetX = clamp(targetX, -bounds.maxX, bounds.maxX);
-    targetY = clamp(targetY, -bounds.maxY, bounds.maxY);
-    imageX(targetX);
-    imageY(targetY);
+    if (!isOpen || !image.complete || !image.naturalWidth || !image.naturalHeight) return;
+    const { width, height } = media.getBoundingClientRect();
+    if (!width || !height) return;
+    frame = photoFrame(width, height, image.naturalWidth, image.naturalHeight, zoom);
+    image.style.width = frame.width + 'px';
+    image.style.height = frame.height + 'px';
+    pan(x, y, false);
   };
 
-  const updateTarget = (event) => {
-    if (!isOpen) {
-      return;
+  const onPointerMove = event => {
+    if (!isOpen) return;
+    if (event.pointerType === 'mouse') {
+      const rect = media.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      pan(pointerRatio(event.clientX - rect.left, rect.width), pointerRatio(event.clientY - rect.top, rect.height));
+      cursorX(event.clientX);
+      cursorY(event.clientY);
+    } else if (frame && drag?.id === event.pointerId) {
+      const dx = drag.left - event.clientX;
+      const dy = drag.top - event.clientY;
+      if (!dragged && Math.hypot(dx, dy) < 5) return;
+      dragged = true;
+      pan(frame.dx ? drag.x + dx / frame.dx : x, frame.dy ? drag.y + dy / frame.dy : y, false);
     }
-    const rect = media.getBoundingClientRect();
-    if (!rect.width || !rect.height) {
-      return;
-    }
-    const relX = (event.clientX - rect.left) / rect.width;
-    const relY = (event.clientY - rect.top) / rect.height;
-    const offsetX = (relX - 0.5) * 2;
-    const offsetY = (relY - 0.5) * 2;
-    targetX = -offsetX * bounds.maxX;
-    targetY = -offsetY * bounds.maxY;
-    imageX(targetX);
-    imageY(targetY);
-    cursorX(event.clientX);
-    cursorY(event.clientY);
-  };
-
-  const onPointerMove = (event) => {
-    if (event.pointerType && event.pointerType !== 'mouse') {
-      return;
-    }
-    updateTarget(event);
   };
 
   const openLightbox = (button) => {
@@ -173,25 +192,15 @@ function initLightbox(section) {
     const title = button.dataset.skewTitle || '';
     image.src = src;
     image.alt = alt || title;
-    image.style.width = '100%';
-    image.style.height = '100%';
-    image.style.maxWidth = 'none';
-    image.style.maxHeight = 'none';
-    image.style.objectFit = 'cover';
-    image.style.objectPosition = '50% 50%';
-    gsap.set(image, { scale: zoom, x: 0, y: 0, transformOrigin: 'center' });
-    targetX = 0;
-    targetY = 0;
+    frame = null;
+    x = y = 0.5;
+    dragged = false;
     isOpen = true;
     lightbox.classList.add('is-open');
     lightbox.setAttribute('aria-hidden', 'false');
     document.body.classList.add('is-skew-gallery-open');
     gsap.set(cursor, { scale: 1, opacity: 1 });
-    if (image.complete) {
-      requestAnimationFrame(syncBounds);
-    } else {
-      image.addEventListener('load', () => requestAnimationFrame(syncBounds), { once: true });
-    }
+    syncBounds();
   };
 
   const closeLightbox = (withShrink = false) => {
@@ -199,6 +208,7 @@ function initLightbox(section) {
       return;
     }
     isOpen = false;
+    drag = null;
     const finalize = () => {
       lightbox.classList.remove('is-open');
       lightbox.setAttribute('aria-hidden', 'true');
@@ -213,54 +223,55 @@ function initLightbox(section) {
     finalize();
   };
 
-  openButtons.forEach((button) => {
-    button.addEventListener('click', () => openLightbox(button));
+  openButtons.forEach(button => {
+    button.addEventListener('click', () => openLightbox(button), options);
   });
 
-  closeTargets.forEach((el) => {
-    if (el === cursor) {
-      return;
+  lightbox.addEventListener('click', event => {
+    const onCursor = cursor.contains(event.target);
+    if (!onCursor && dragged) return;
+    closeLightbox(onCursor && !reduced.matches);
+  }, options);
+
+  lightbox.addEventListener('pointerdown', event => {
+    if (!event.isPrimary) return;
+    dragged = false;
+    if (event.pointerType === 'mouse' || !media.contains(event.target)) return;
+    drag = { id: event.pointerId, left: event.clientX, top: event.clientY, x, y };
+    media.setPointerCapture(event.pointerId);
+  }, options);
+  media.addEventListener('lostpointercapture', event => {
+    if (drag?.id === event.pointerId) drag = null;
+  }, options);
+  lightbox.addEventListener('pointermove', onPointerMove, options);
+  image.addEventListener('load', syncBounds, options);
+  const resize = new ResizeObserver(syncBounds);
+  resize.observe(media);
+  window.addEventListener('keydown', event => {
+    if (!isOpen) return;
+    switch (event.key) {
+      case 'Escape': closeLightbox(); break;
+      case 'ArrowLeft': pan(x - 0.125, y); break;
+      case 'ArrowRight': pan(x + 0.125, y); break;
+      case 'ArrowUp': pan(x, y - 0.125); break;
+      case 'ArrowDown': pan(x, y + 0.125); break;
+      default: return;
     }
-    el.addEventListener('click', () => closeLightbox(false));
-  });
+    event.preventDefault();
+  }, options);
 
-  if (cursor) {
-    cursor.addEventListener('click', (event) => {
-      event.stopPropagation();
-      closeLightbox(true);
-    });
-  }
-
-  lightbox.addEventListener('click', (event) => {
-    if (!isOpen) {
-      return;
+  return () => {
+    controller.abort();
+    resize.disconnect();
+    gsap.killTweensOf([cursor, image]);
+    if (lightbox.classList.contains('is-open')) {
+      lightbox.classList.remove('is-open');
+      lightbox.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('is-skew-gallery-open');
     }
-    if (event.target === cursor) {
-      return;
-    }
-    closeLightbox(false);
-  });
-
-  lightbox.addEventListener('pointermove', onPointerMove);
-  lightbox.addEventListener('pointerleave', () => {
-    if (!isOpen) {
-      return;
-    }
-    targetX = 0;
-    targetY = 0;
-    imageX(targetX);
-    imageY(targetY);
-  });
-
-  window.addEventListener('resize', () => {
-    syncBounds();
-  });
-
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-      closeLightbox();
-    }
-  });
+    parent.insertBefore(lightbox, next?.parentNode === parent ? next : null);
+    delete lightbox.dataset.portalized;
+  };
 }
 
 export default function initSectionSkewGallery01() {
@@ -272,15 +283,20 @@ export default function initSectionSkewGallery01() {
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const disposers = [];
   sections.forEach((section) => {
     if (section.dataset.skewInit === 'true') {
       return;
     }
     section.dataset.skewInit = 'true';
 
-    if (!prefersReducedMotion) {
-      initSkew(section);
-    }
-    initLightbox(section);
+    const stopSkew = prefersReducedMotion ? null : initSkew(section);
+    const stopLightbox = initLightbox(section);
+    disposers.push(() => {
+      stopSkew?.();
+      stopLightbox?.();
+      delete section.dataset.skewInit;
+    });
   });
+  return () => disposers.splice(0).forEach(dispose => dispose());
 }
