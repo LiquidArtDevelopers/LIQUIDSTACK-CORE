@@ -20,7 +20,7 @@ final class CommerceWebAdminNavigationProvider implements
     {
         return new WebAdminNavigationItem(
             self::moduleId(),
-            'Gestionar comercio',
+            'Productos',
             '/commerce',
             CommerceCapabilities::PRODUCTS_VIEW
         );

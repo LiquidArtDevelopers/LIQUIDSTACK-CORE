@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\Http;
 
+use App\Core\Support\Paths;
 use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
 
@@ -60,7 +61,8 @@ final class WebAdminShellContextFactory
             ),
             moduleNavigation: $visible,
             trustedInspectorHtml: $trustedInspectorHtml,
-            assets: $assets
+            assets: $assets,
+            brand: WebAdminBrand::forProject(Paths::projectRoot())
         );
     }
 }

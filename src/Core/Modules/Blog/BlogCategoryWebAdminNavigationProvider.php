@@ -20,7 +20,7 @@ final class BlogCategoryWebAdminNavigationProvider implements
     {
         return new WebAdminNavigationItem(
             self::moduleId(),
-            'Gestionar categorías',
+            'Categorías',
             '/blog/categories',
             'blog.categories.view'
         );

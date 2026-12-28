@@ -49,7 +49,7 @@ final class BlogEditorPreferencesHtmlRenderer
             . '<p class="blogEditorPreferences__eyebrow">Configuraci&oacute;n editorial</p>'
             . '<h1 id="blog-editor-preferences-title">Estilo de los t&iacute;tulos</h1>'
             . '<p>Elige la apariencia inicial de cada nivel. Se aplicar&aacute; '
-            . 'a los t&iacute;tulos nuevos; los art&iacute;culos ya guardados conservan '
+            . 'a los t&iacute;tulos nuevos. Los art&iacute;culos ya guardados conservan '
             . 'su dise&ntilde;o.</p></header>'
             . '<form class="blogEditorPreferences__form" method="post" action="'
             . $this->escape(rtrim($blogBasePath, '/') . '/settings/presentation')
@@ -68,7 +68,7 @@ final class BlogEditorPreferencesHtmlRenderer
             . 'webadminActionGroup">'
             . '<button class="webadminAction webadminAction--primary" '
             . 'type="submit">Guardar estilo editorial</button>'
-            . '<a href="' . $this->escape($blogBasePath)
+            . '<a class="webadminAction webadminAction--secondary" href="' . $this->escape($blogBasePath)
             . '">Volver a los art&iacute;culos</a></footer></form></article>';
 
         return $this->shellRenderer->render(
@@ -83,9 +83,12 @@ final class BlogEditorPreferencesHtmlRenderer
         BlogHeadingDefaultStyle $style
     ): string {
         $upper = strtoupper($level);
-        $html = '<fieldset class="blogEditorPreferences__level">'
-            . '<legend><span>' . $upper . '</span> '
-            . $this->levelDescription($level) . '</legend>'
+        $description = $this->levelDescription($level);
+        $html = '<details class="blogEditorPreferences__group">'
+            . '<summary class="webadminAction webadminAction--secondary">'
+            . '<strong>' . $upper . '</strong> ' . $description . '</summary>'
+            . '<fieldset class="blogEditorPreferences__level">'
+            . '<legend class="webadmin-srOnly">' . $upper . ' ' . $description . '</legend>'
             . '<div class="blogEditorPreferences__presetGrid" '
             . 'role="radiogroup" aria-label="Dise&ntilde;o visual de '
             . $upper . '">';
@@ -133,7 +136,7 @@ final class BlogEditorPreferencesHtmlRenderer
             )
             . $this->colorChoices($level, $style->textColor())
             . $this->alignmentChoices($level, $style->textAlign())
-            . '</div></fieldset>';
+            . '</div></fieldset></details>';
 
         return $html;
     }
@@ -204,7 +207,7 @@ final class BlogEditorPreferencesHtmlRenderer
                 . $id . '"><input id="' . $id . '" type="radio" name="'
                 . $level . '_text_align" value="' . $value . '"'
                 . ($selected === $value ? ' checked' : '')
-                . '><span aria-hidden="true">' . $icon
+                . '><span aria-hidden="true" title="' . $label . '">' . $icon
                 . '</span><span class="webadmin-srOnly">' . $label
                 . '</span></label>';
         }

@@ -86,7 +86,7 @@ final class BlogStructuredPrivateHtmlRenderer
             if (!$summary instanceof BlogEditorRevisionSummary) {
                 throw new InvalidArgumentException('Invalid revision list.');
             }
-            $items .= '<li><a href="' . $this->query(
+            $items .= '<li><a class="webadminAction webadminAction--secondary" href="' . $this->query(
                 $basePath . '/editor/revisions',
                 [
                     'post' => $variant->postPublicId(),
@@ -94,12 +94,12 @@ final class BlogStructuredPrivateHtmlRenderer
                     'revision' => $summary->revisionPublicId(),
                 ]
             ) . '">Revisi&oacute;n ' . $summary->revisionNumber()
-                . '</a>, versi&oacute;n editorial '
+                . '</a> <span>Versi&oacute;n editorial '
                 . $summary->variantLockVersion() . ', <time datetime="'
                 . $this->escape($summary->createdAt()->format(DATE_ATOM))
                 . '">' . $this->escape(
                     $summary->createdAt()->format('Y-m-d H:i')
-                ) . ' UTC</time></li>';
+                ) . ' UTC</time></span></li>';
         }
         if ($items === '') {
             $items = '<li>No hay revisiones guardadas.</li>';
@@ -113,7 +113,7 @@ final class BlogStructuredPrivateHtmlRenderer
                 ) . '. Idioma: ' . $this->escape($variant->locale()) . '.</p>'
                 . '<section aria-labelledby="blog-revisions-list-title">'
                 . '<h2 id="blog-revisions-list-title">Versiones guardadas</h2>'
-                . '<ol>' . $items . '</ol></section>'
+                . '<ol class="blogAdminPage__revisions">' . $items . '</ol></section>'
                 . $this->backToEditor($basePath, $variant)
                 . '</article>';
 
@@ -337,7 +337,7 @@ final class BlogStructuredPrivateHtmlRenderer
         string $basePath,
         BlogPostVariant $variant
     ): string {
-        return '<p><a href="' . $this->query($basePath . '/editor', [
+        return '<p><a class="webadminAction webadminAction--secondary" href="' . $this->query($basePath . '/editor', [
             'post' => $variant->postPublicId(),
             'locale' => $variant->locale(),
         ]) . '">Volver al editor</a></p>';
@@ -347,7 +347,7 @@ final class BlogStructuredPrivateHtmlRenderer
         string $basePath,
         BlogPostVariant $variant
     ): string {
-        return '<p><a href="' . $this->query(
+        return '<p><a class="webadminAction webadminAction--secondary" href="' . $this->query(
             $basePath . '/editor/revisions',
             [
                 'post' => $variant->postPublicId(),
@@ -367,7 +367,7 @@ final class BlogStructuredPrivateHtmlRenderer
         }
 
         return '<details class="blogAdminPage__revisionRestore">'
-            . '<summary>Restaurar esta revisi&oacute;n</summary>'
+            . '<summary class="webadminAction webadminAction--secondary">Restaurar esta revisi&oacute;n</summary>'
             . '<p>Se crear&aacute; una nueva revisi&oacute;n editable con este '
             . 'contenido. El historial existente se conservar&aacute;.</p>'
             . '<form method="post" action="'

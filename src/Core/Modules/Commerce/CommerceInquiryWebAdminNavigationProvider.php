@@ -20,7 +20,7 @@ final class CommerceInquiryWebAdminNavigationProvider implements
     {
         return new WebAdminNavigationItem(
             self::moduleId(),
-            'Solicitudes comerciales',
+            'Solicitudes',
             '/commerce/inquiries',
             CommerceCapabilities::INQUIRIES_VIEW
         );

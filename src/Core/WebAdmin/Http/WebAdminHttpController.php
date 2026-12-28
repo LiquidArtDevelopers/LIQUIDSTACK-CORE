@@ -6,6 +6,7 @@ namespace App\Core\WebAdmin\Http;
 
 use App\Core\Http\Request;
 use App\Core\Http\Response;
+use App\Core\Support\Paths;
 
 /**
  * Stable route-facing facade for WebAdmin HTTP operations.
@@ -27,7 +28,11 @@ final class WebAdminHttpController
         ?WebAdminHtmlRenderer $renderer = null
     ) {
         $requestPolicy ??= new WebAdminHttpRequestPolicy();
-        $renderer ??= new WebAdminHtmlRenderer();
+        $renderer ??= new WebAdminHtmlRenderer(
+            authRenderer: new WebAdminAuthHtmlRenderer(
+                brand: WebAdminBrand::forProject(Paths::projectRoot())
+            )
+        );
         $responses = new WebAdminHttpResponseFactory($runtime->config());
         $shells = new WebAdminShellContextFactory(
             $responses->rootPath(),

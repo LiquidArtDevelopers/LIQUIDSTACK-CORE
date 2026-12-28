@@ -30,7 +30,8 @@ final class WebAdminShellContext
         private readonly bool $showUsersLink = false,
         array $moduleNavigation = [],
         private readonly ?string $trustedInspectorHtml = null,
-        ?WebAdminPageAssets $assets = null
+        ?WebAdminPageAssets $assets = null,
+        public readonly ?WebAdminBrand $brand = null
     ) {
         if (
             $activePath !== ''

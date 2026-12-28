@@ -45,6 +45,7 @@ use App\Core\WebAdmin\Dashboard\WebAdminDashboardService;
 use App\Core\WebAdmin\Dashboard\CallbackDashboardProvider;
 use App\Core\WebAdmin\Calendar\PdoCalendarDashboardProvider;
 use App\Core\Blog\Dashboard\PdoBlogDashboardProvider;
+use App\Core\Commerce\Dashboard\PdoCommerceDashboard;
 use App\Core\Blog\Configuration\BlogConfigLoader;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -246,7 +247,7 @@ final class WebAdminHttpRuntimeFactory implements
                 $navigation,
                 $profileService,
                 new WebAdminDashboardService([
-                    new PdoCalendarDashboardProvider($pdo, $tables),
+                    ...PdoCommerceDashboard::providers($pdo, $registry, $context, $config),
                     ...($registry->isEnabled('blog') ? [new CallbackDashboardProvider(
                         PdoBlogDashboardProvider::DEFINITION,
                         static function (DateTimeImmutable $now, DateTimeZone $zone) use ($pdo, $context, $registry, $config): array {
@@ -257,6 +258,7 @@ final class WebAdminHttpRuntimeFactory implements
                             return (new PdoBlogDashboardProvider($pdo, MigrationScope::forTablePrefix('blog', $blog->tablePrefix()), $tombstones))->snapshot($now, $zone);
                         }
                     )] : []),
+                    new PdoCalendarDashboardProvider($pdo, $tables),
                 ])
             );
         } catch (WebAdminHttpRuntimeException $exception) {

@@ -25,6 +25,31 @@ final class CommerceAdminRequestPolicy
         return $this->webAdmin->acceptsSafeNavigation($request);
     }
 
+    public function acceptsListing(Request $request, bool $searchable = false): bool
+    {
+        if (!$request->isValid()
+            || !in_array($request->method(), ['GET', 'HEAD'], true)
+            || $request->formParams() !== []
+            || $request->bodySize() !== 0
+        ) {
+            return false;
+        }
+        foreach ($request->queryParams() as $key => $value) {
+            if ($key === 'page' && is_string($value)
+                && preg_match('/\A[1-9][0-9]{0,5}\z/', $value) === 1
+            ) {
+                continue;
+            }
+            if ($searchable && $key === 'q' && $this->text($value, 240, true)
+                && preg_match('/\p{Cc}/u', $value) === 0
+            ) {
+                continue;
+            }
+            return false;
+        }
+        return true;
+    }
+
     public function acceptsEdit(Request $request): bool
     {
         if (!$request->isValid()

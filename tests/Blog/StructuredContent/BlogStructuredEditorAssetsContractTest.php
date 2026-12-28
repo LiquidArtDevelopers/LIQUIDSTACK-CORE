@@ -111,6 +111,12 @@ final class BlogStructuredEditorAssetsContractTest extends TestCase
             "redirect: 'error'",
             'function renderCategoryChoices(',
             'function renderCategoryManager(',
+            "element('details', 'blogEditor__categoryManagerRow')",
+            "'Editar ' + category.name",
+            "'webadminAction webadminAction--danger', 'Borrar'",
+            'focusCategoryManager(state, payload.category.category_public_id)',
+            'if (!state.dialog.open)',
+            'function focusCategoryManager(state, categoryId)',
             'function readHeaderCatalog(',
             'function readHeaderSelection(',
             'function renderHeaderControls(',
@@ -872,7 +878,8 @@ JS;
     {
         foreach ([
             '.webadmin .blogAdminPage',
-            '.webadmin .blogAdminPage table',
+            '.webadmin .blogAdminPage__posts',
+            '.webadmin .blogAdminPage__postMain',
             '.webadmin .blogEditor',
             '.webadmin .blogEditor__metadataGrid',
             '.webadmin .blogEditor__blockToolbar',

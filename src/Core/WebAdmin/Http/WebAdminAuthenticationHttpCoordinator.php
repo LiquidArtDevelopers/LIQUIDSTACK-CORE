@@ -87,6 +87,10 @@ final class WebAdminAuthenticationHttpCoordinator
             summary: $summary,
             viewerName: $profile?->displayName(),
             timeZone: $zone->getName()
+        ), allowEditorRequests: (bool) array_filter(
+            $summary,
+            static fn (array $section): bool => $section['available'] && $section['editable']
+                && ($section['definition']['editor_dialog'] ?? false)
         ));
     }
 

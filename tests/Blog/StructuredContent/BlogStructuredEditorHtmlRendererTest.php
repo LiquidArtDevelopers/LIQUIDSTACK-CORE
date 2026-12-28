@@ -47,11 +47,13 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
 
         self::assertStringStartsWith('<!doctype html><html lang="es">', $html);
         self::assertStringContainsString(
-            '<link rel="stylesheet" href="/assets/modules/webadmin/webadmin.css">',
+            '<link rel="stylesheet" href="/assets/modules/webadmin/webadmin.css?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.css'), 0, 12) . '">',
             $html
         );
         self::assertStringContainsString(
-            '<link rel="stylesheet" href="/assets/modules/blog/blog-admin.css">',
+            '<link rel="stylesheet" href="/assets/modules/blog/blog-admin.css?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/blog/published/assets/blog-admin.css'), 0, 12) . '">',
             $html
         );
         self::assertStringContainsString(
@@ -63,11 +65,13 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
             strpos($html, '/assets/modules/blog/blog-admin.css')
         );
         self::assertStringContainsString(
-            '<script src="/assets/modules/webadmin/webadmin.js" defer></script>',
+            '<script src="/assets/modules/webadmin/webadmin.js?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.js'), 0, 12) . '" defer></script>',
             $html
         );
         self::assertStringContainsString(
-            '<script src="/assets/modules/blog/blog-editor.js" defer></script>',
+            '<script src="/assets/modules/blog/blog-editor.js?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/blog/published/assets/blog-editor.js'), 0, 12) . '" defer></script>',
             $html
         );
         self::assertSame(1, substr_count($html, '<h1'));
@@ -140,11 +144,12 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
         );
         self::assertStringContainsString('name="locale" value="es"', $html);
         self::assertStringContainsString(
-            'class="blogEditor__entryLocale"><img '
-                . 'src="/assets/modules/blog/flags/es.svg"',
+            'class="blogEditor__entryLocale"><span class="blogAdminPage__locale" '
+                . 'title="Español"><img src="/assets/modules/blog/flags/es.svg?v=',
             $html
         );
-        self::assertStringContainsString('<span>ES</span>', $html);
+        self::assertStringContainsString('<span class="webadmin-srOnly">Español</span>', $html);
+        self::assertStringNotContainsString('<span>ES</span>', $html);
         self::assertStringContainsString('name="lock_version" value="7"', $html);
         self::assertStringContainsString(
             'name="document_json" value="{&quot;schema&quot;:&quot;liquidstack.blog.document&quot;',
@@ -539,6 +544,14 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
         self::assertStringContainsString(
             'data-blog-category-manager aria-labelledby="'
                 . 'blog-editor-category-manager-title"',
+            $html
+        );
+        self::assertStringContainsString(
+            'class="blogEditor__categoryManagerOpen webadminAction webadminAction--secondary"',
+            $html
+        );
+        self::assertStringContainsString(
+            'class="webadminAction webadminAction--secondary" type="submit">Guardar categor&iacute;as',
             $html
         );
         self::assertStringContainsString(

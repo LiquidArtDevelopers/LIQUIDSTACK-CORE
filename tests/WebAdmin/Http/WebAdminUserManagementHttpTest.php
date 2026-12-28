@@ -180,7 +180,7 @@ final class WebAdminUserManagementHttpTest extends TestCase
         );
         self::assertSame(200, $allowed->status());
         self::assertStringContainsString('Listado de editores', $allowed->body());
-        $this->assertHtmlResponse($allowed);
+        $this->assertHtmlResponse($allowed, allowEditorRequests: true);
 
         $denied = $this->controller->users(
             $this->get('/admin/users', $editorToken)
@@ -359,7 +359,7 @@ final class WebAdminUserManagementHttpTest extends TestCase
         ));
         $cursor = rawurldecode($cursorMatch[1]);
         self::assertNotSame('', $cursor);
-        $this->assertHtmlResponse($first);
+        $this->assertHtmlResponse($first, allowEditorRequests: true);
 
         $second = $this->controller->users($this->get(
             '/admin/users',
@@ -1299,11 +1299,13 @@ final class WebAdminUserManagementHttpTest extends TestCase
         return $matches[1];
     }
 
-    private function assertHtmlResponse(Response $response): void
+    private function assertHtmlResponse(Response $response, bool $allowEditorRequests = false): void
     {
         $this->assertCommonSecurityHeaders($response);
         self::assertSame(
-            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; "
+            . ($allowEditorRequests ? "connect-src 'self'; " : '')
+            . "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
             $response->headers()['Content-Security-Policy']
         );
         self::assertSame(

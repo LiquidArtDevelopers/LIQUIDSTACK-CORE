@@ -19,7 +19,7 @@ final class BlogWebAdminNavigationProvider implements
     {
         return new WebAdminNavigationItem(
             self::moduleId(),
-            'Gestionar Blog',
+            'Artículos',
             '/blog',
             'blog.articles.view'
         );

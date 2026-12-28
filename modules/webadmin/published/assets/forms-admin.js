@@ -1,12 +1,19 @@
 /* Native WebAdmin form builder. Definitions are data; no executable Admin input. */
-(() => {
+((bind) => {
   'use strict';
-  const form = document.querySelector('[data-forms-editor]');
-  if (!form) return;
+  document.addEventListener('webadmin:dialog-open', event => bind(event.target));
+  bind(document);
+})(function bindFormsEditor(root) {
+  'use strict';
+  const form = root.querySelector('[data-forms-editor]');
+  if (!form || form.dataset.formsReady) return;
+  form.dataset.formsReady = '1';
+  const editor = form.closest('.formsAdmin-editor');
+  const dialog = editor.closest('dialog');
   const hidden = name => form.querySelector(`input[name="${name}"]`);
   const workspace = form.querySelector('[data-forms-workspace]');
   const status = form.querySelector('[data-forms-status]');
-  const simulator = document.querySelector('[data-forms-simulator]');
+  const simulator = editor.querySelector('[data-forms-simulator]');
   const locales = JSON.parse(hidden('locales').value);
   const actions = JSON.parse(hidden('actions').value);
   const readonly = form.dataset.readonly === '1';
@@ -112,19 +119,74 @@
     const matching=[...scope.querySelectorAll('input,select,textarea,button')].filter(node=>node.tagName===focus.tag&&(focus.label?node.closest('label')?.querySelector('span')?.textContent===focus.label:node.textContent===focus.text)&&(node.closest('.formsAdmin-locale')?.querySelector(':scope > summary')?.textContent || '')===focus.locale);
     const target=matching[Math.max(0,focus.index)];if(target&&!target.disabled)target.focus({preventScroll:true});
   }
+  function renderCreateDialog() {
+    // The full editor stays available via the ordinary GET and after the first save.
+    data = profile();
+    const starter = el('div', {class:'formsAdmin-start'});
+    const chooseProfile = value => {
+      const next = profile(value === 'conditional');
+      next.key = data.key;
+      next.action = data.action;
+      locales.forEach(locale => { next.copy[locale].title = data.copy[locale].title; });
+      data = next;
+    };
+    const languages = {es:'castellano',eu:'euskera',en:'inglés',fr:'francés'};
+    starter.append(
+      el('p',{text:'Guarda un borrador y ábrelo desde la lista para ajustar sus campos y reglas antes de publicarlo.'}),
+      select('Plantilla', 'contact', {contact:'Contacto',conditional:'Contacto con reglas por edad'}, chooseProfile),
+      el('div',{},
+        control('Identificador', '', value=>{data.key=value.trim();hidden('key').value=data.key;},
+          {placeholder:'contacto_general',pattern:'[a-z][a-z0-9_]{0,63}',maxlength:64,required:true,'aria-describedby':'forms-key-help'}),
+        el('small',{id:'forms-key-help',text:'Usa letras minúsculas, números y guiones bajos. Empieza por una letra.'})
+      ),
+      el('div',{class:'formsAdmin-grid'},...locales.map(locale=>control(
+        'Título en '+(languages[locale] || locale),data.copy[locale].title,
+        value=>{data.copy[locale].title=value;},{required:true}
+      ))),
+      select('Acción de envío', data.action, Object.fromEntries(actions.map(id=>[id,id])), value=>{data.action=value;})
+    );
+    workspace.append(starter);
+    const sticky = form.querySelector('.formsAdmin-sticky');
+    sticky.hidden = false;
+    sticky.querySelector('[data-forms-publish]')?.remove();
+    sticky.querySelector('[data-forms-save-state]')?.remove();
+    sticky.append(el('button',{type:'button',class:'webadminAction','data-webadmin-dialog-close':'',text:'Cancelar'}));
+  }
   function render() {
     const saved=captureWorkspace();
     workspace.replaceChildren();
     if (!data) {
-      workspace.append(el('section',{class:'formsAdmin-card'},el('h2',{text:'Elige un punto de partida'}),el('p',{text:'Ambos perfiles usan los mismos campos y controles reutilizables. Podrás adaptarlos a cada actividad.'}),button('Contacto',()=>{data=profile();changed();render();},false),button('Contacto con contenido condicional',()=>{data=profile(true);changed();render();},false)));
+      if (readonly || !actions.length) {
+        workspace.append(el('p',{class:'formsAdmin-notice',text:readonly
+          ? 'Necesitas permiso de edición para crear un formulario.'
+          : 'Para crear formularios hay que configurar primero una acción de envío en este proyecto.'}));
+        return;
+      }
+      if (dialog) {
+        renderCreateDialog();
+        return;
+      }
+      const start = conditional => {
+        data=profile(conditional);
+        changed();
+        render();
+        workspace.querySelector('input')?.focus();
+      };
+      workspace.append(el('section',{class:'formsAdmin-card formsAdmin-start'},
+        el('h2',{text:'Elige una plantilla'}),
+        el('p',{text:'Podrás ajustar los campos y las reglas antes de publicar.'}),
+        el('div',{class:'formsAdmin-toolbar'},button('Contacto',()=>start(false)),button('Contacto con reglas por edad',()=>start(true)))));
       return;
     }
-    const metadata = el('fieldset',{},el('legend',{text:'Identidad y envío'}));
+    const sticky = form.querySelector('.formsAdmin-sticky');
+    if(sticky)sticky.hidden=false;
+    simulator.closest('section').hidden=false;
+    const metadata = el('fieldset',{class:'formsAdmin-grid'},el('legend',{text:'Identidad y envío'}));
     metadata.append(control('Identificador del formulario',data.key,value=>{data.key=value.trim();hidden('key').value=data.key;},{disabled:readonly || Number(hidden('lock_version').value)>0,pattern:'[a-z][a-z0-9_]{0,63}',maxlength:64,required:true}));
-    metadata.append(select('Acción registrada en el backend',data.action,Object.fromEntries(actions.map(id=>[id,id])),value=>{data.action=value;}));
+    metadata.append(select('Acción de envío',data.action,Object.fromEntries(actions.map(id=>[id,id])),value=>{data.action=value;}));
     if (!actions.length) metadata.append(el('p',{class:'formsAdmin-error',text:'No hay acciones de envío registradas. Un desarrollador debe configurar el backend antes de publicar.'}));
-    metadata.append(control('Zona horaria IANA',data.timezone,value=>{data.timezone=value;},{maxlength:64}));
-    workspace.append(metadata,el('p',{text:'Los identificadores no se traducen ni dependen de tarifas. Los rangos por nacimiento se calculan con el año natural; no hace falta editar los años cada enero.'}),button('Descargar copia de los cambios de esta pantalla',()=>{const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const link=el('a',{href:url,download:`${data.key || 'formulario-borrador'}.json`});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},false));
+    metadata.append(control('Zona horaria',data.timezone,value=>{data.timezone=value;},{maxlength:64}));
+    workspace.append(metadata,el('p',{text:'El identificador es único y se mantiene en todos los idiomas.'}),button('Descargar copia local',()=>{const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const link=el('a',{href:url,download:`${data.key || 'formulario-borrador'}.json`});document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);},false));
     const textSection = el('section',{},el('h2',{text:'Textos del formulario'}));
     localized('Textos',locale=>el('div',{class:'formsAdmin-grid'},...['title','intro','submit','success'].map(name=>control(({title:'Título',intro:'Introducción',submit:'Botón de envío',success:'Confirmación'})[name],data.copy[locale][name],value=>{data.copy[locale][name]=value;},{kind:['intro','success'].includes(name)?'textarea':'text'})))).forEach(item=>textSection.append(item));
     const sections = [textSection, renderFields(), renderBlocks(), renderRules()];
@@ -136,7 +198,7 @@
       const id = ['identity','copy','fields','blocks','rules','simulator'][index];
       target.id = 'forms-section-' + id;
       target.tabIndex = -1;
-      jump.append(el('a', {href:'#' + target.id, text}));
+      jump.append(el('a', {class:'webadminAction webadminAction--compact', href:'#' + target.id, text}));
     });
     workspace.prepend(jump);
     restoreWorkspace(saved);
@@ -287,16 +349,27 @@
     if (readonly || busy || !data) return;
     if(!idPattern.test(data.key)){message('Indica un identificador válido para el formulario.',true);return;}
     if(publish && localChanges){message('Guarda primero el borrador. Publicar utiliza únicamente la versión guardada.',true);return;}
-    if(!publish && !confirm('Guardar este borrador no cambia la web hasta su publicación. ¿Continuar?'))return;
+    if(!dialog && !publish && !confirm('Guardar este borrador no cambia la web hasta su publicación. ¿Continuar?'))return;
     if(publish && !confirm('¿Publicar el borrador guardado para todos los visitantes?'))return;
     setBusy(true);message(publish?'Publicando…':'Guardando borrador…');
     try {
       const result=await request(publish?'publish':'save',{key:data.key,lock_version:hidden('lock_version').value,...(!publish?{definition:JSON.stringify(data)}:{})});
       data=result.definition;hidden('key').value=result.key;hidden('lock_version').value=result.lock_version;hidden('definition').value=JSON.stringify(data);localChanges=false;
+      if (dialog) {
+        window.location.assign(base);
+        return;
+      }
       history.replaceState(null,'',result.edit_url);
-      const heading=form.closest('.formsAdmin')?.querySelector('header h1');if(heading)heading.textContent=`Formulario: ${result.key}`;
-      const revisions=document.querySelector('[data-forms-history] ol');
-      if(revisions)revisions.replaceChildren(...(result.history || []).map(revision=>el('li',{},`Versión ${revision.revision} · ${revision.published_at} · `,el('a',{href:`${base}/export?${new URLSearchParams({key:result.key,revision:revision.revision})}`,text:'Descargar esta versión'}))));
+      const heading=form.closest('.formsAdmin')?.querySelector('header h1');if(heading)heading.textContent=`Formulario ${result.key}`;
+      const revisions=editor.querySelector('[data-forms-history] ol');
+      if(revisions) {
+        const published = result.history || [];
+        revisions.closest('[data-forms-history]').hidden = published.length === 0;
+        revisions.replaceChildren(...published.map(revision=>el('li',{},
+          el('span',{text:'Versión '+revision.revision+' · '+revision.published_at}),
+          el('a',{class:'webadminAction webadminAction--compact',href:base+'/export?'+new URLSearchParams({key:result.key,revision:revision.revision}),
+            'aria-label':'Descargar versión '+revision.revision,text:'Descargar'}))));
+      }
       const state=form.querySelector('[data-forms-save-state]');if(state)state.textContent=result.dirty?'Borrador pendiente de publicación':`Versión ${result.revision} publicada`;
       message(result.message);render();
     }catch(error){message(error.message,true);}finally{setBusy(false);}
@@ -359,6 +432,13 @@
   simulator?.addEventListener('input',event=>{event.stopPropagation();});
   form.addEventListener('submit',event=>{event.preventDefault();save();});
   form.querySelector('[data-forms-publish]')?.addEventListener('click',()=>save(true));
-  window.addEventListener('beforeunload',event=>{if(localChanges&&!readonly){event.preventDefault();event.returnValue='';}});
+  const beforeUnload = event=>{if(localChanges&&!readonly){event.preventDefault();event.returnValue='';}};
+  window.addEventListener('beforeunload',beforeUnload);
+  if(dialog) {
+    editor.addEventListener('webadmin:dialog-before-close',event=>{
+      if(busy || (localChanges && !confirm('¿Descartar los cambios sin guardar?')))event.preventDefault();
+    });
+    dialog.addEventListener('close',()=>window.removeEventListener('beforeunload',beforeUnload),{once:true});
+  }
   render();
-})();
+});

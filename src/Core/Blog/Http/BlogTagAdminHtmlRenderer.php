@@ -76,7 +76,7 @@ final class BlogTagAdminHtmlRenderer
             . 'aria-labelledby="blog-tag-recovery-title">'
             . '<h1 id="blog-tag-recovery-title">Revisar etiquetas</h1>'
             . '<p role="alert">' . $this->escape($message) . '</p>'
-            . $field . '<p><a href="' . $editorUrl
+            . $field . '<p><a class="webadminAction webadminAction--secondary" href="' . $editorUrl
             . '">Volver al editor</a></p></article>';
         $shell ??= new WebAdminShellContext(
             basePath: $this->webAdminBasePath($basePath),

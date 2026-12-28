@@ -96,9 +96,18 @@ final class BlogEditorPreferencesHtmlRendererTest extends TestCase
                 . '" webadminAction--primary ")]')->length
         );
         self::assertSame(
-            0,
-            $xpath->query('//a[contains(concat(" ", normalize-space(@class), '
-                . '" "), " webadminAction ")]')->length
+            1,
+            $xpath->query('//footer/a[@href="/admin/blog" and contains(concat(" ", '
+                . 'normalize-space(@class), " "), " webadminAction ")]')->length
+        );
+        self::assertSame(
+            5,
+            $xpath->query('//details[not(@open) and contains(@class, "blogEditorPreferences__group")]'
+                . '/summary[contains(@class, "webadminAction")]')->length
+        );
+        self::assertSame(
+            5,
+            $xpath->query('//details/fieldset/legend[contains(@class, "webadmin-srOnly")]')->length
         );
     }
 

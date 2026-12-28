@@ -111,6 +111,28 @@ final class CommerceAdminHttpTest extends TestCase
         self::assertSame('POST', $wrong?->headers()['Allow'] ?? null);
     }
 
+    public function testOnlyListRoutesAcceptTheirOwnBoundedQueriesBeforeAuthentication(): void
+    {
+        foreach ([
+            ['/admin/commerce', ['q' => 'Furgoneta', 'page' => '2'], 303],
+            ['/admin/commerce', ['q' => ''], 303],
+            ['/admin/commerce/inquiries', ['page' => '1'], 303],
+            ['/admin/commerce', ['q' => str_repeat('Q', 241)], 400],
+            ['/admin/commerce', ['q' => "bad\nvalue"], 400],
+            ['/admin/commerce', ['page' => '0'], 400],
+            ['/admin/commerce', ['page' => '-1'], 400],
+            ['/admin/commerce', ['page' => '1000000'], 400],
+            ['/admin/commerce', ['q' => 'x', 'extra' => '1'], 400],
+            ['/admin/commerce/products/new', ['q' => 'x'], 400],
+            ['/admin/commerce/taxonomies', ['page' => '1'], 400],
+            ['/admin/commerce/settings', ['q' => 'x'], 400],
+            ['/admin/commerce/inquiries', ['q' => 'x'], 400],
+        ] as [$path, $query, $status]) {
+            self::assertSame($status, $this->routes->dispatch($this->get($path, $query))?->status(), $path);
+        }
+        self::assertSame(0, $this->factory->calls);
+    }
+
     public function testValidCookieBuildsRuntimeButMalformedInputDoesNot(): void
     {
         $pending = $this->routes->dispatch($this->get(

@@ -4,6 +4,27 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### WebAdmin
+
+- El acceso, la recuperación y las invitaciones muestran la identidad del sitio
+  junto a la de Liquid Art Developers. Al sincronizar WebAdmin se incluyen
+  el imagotipo L17s y el fondo. Se conservan las rutas y los formularios Auth02.
+- El menú admite la marca del sitio a través de la configuración opcional
+  `App/config/webadmin-brand.php`. El resumen muestra accesos según los
+  permisos y los módulos activos. Los recursos de administración se renuevan
+  al cambiar su contenido.
+- Blog muestra las banderas con nombres accesibles, edición directa y
+  estadísticas desplegables. Comercio permite buscar por título o SKU.
+  Los listados se adaptan al móvil y Media permite filtrar por etiqueta.
+- Botones y diálogos compartidos para altas breves y edición. Commerce
+  presenta portadas según permisos, organiza la ficha por secciones y
+  separa las categorías, etiquetas y atributos. Forms explica cuándo faltan
+  acciones y conserva su editor completo. El logo admite raíz pública separada.
+- La skill de operaciones de módulos incluye la verificación de WebAdmin
+  con distintas combinaciones de módulos, permisos y marca del consumidor.
+- Actualizar el paquete y sincronizar los archivos gestionados. Sin cambios
+  de esquema ni de permisos. Véase [WebAdmin](docs/webadmin-identidad.md).
+
 ## [1.51.0] - 2026-12-28
 
 ### Añadido

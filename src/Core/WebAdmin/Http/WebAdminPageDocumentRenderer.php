@@ -18,6 +18,23 @@ final class WebAdminPageDocumentRenderer
     public const STYLESHEET_PATH = '/assets/modules/webadmin/webadmin.css';
     public const SCRIPT_PATH = '/assets/modules/webadmin/webadmin.js';
 
+    /** Only validated module paths can reach this method. Vite already fingerprints project CSS. */
+    private static function assetUrl(string $path, ?int $revision = null): string
+    {
+        if ($revision !== null) {
+            return $path . '?v=' . $revision;
+        }
+        if (!str_starts_with($path, '/assets/modules/')) {
+            return $path;
+        }
+
+        [$module, $asset] = explode('/', substr($path, strlen('/assets/modules/')), 2);
+        $source = dirname(__DIR__, 4) . '/modules/' . $module . '/published/assets/' . $asset;
+        $hash = is_file($source) && is_readable($source) ? hash_file('sha256', $source) : false;
+
+        return $hash === false ? $path : $path . '?v=' . substr($hash, 0, 12);
+    }
+
     public function render(
         string $title,
         string $body,
@@ -25,24 +42,22 @@ final class WebAdminPageDocumentRenderer
     ): string
     {
         $assets ??= new WebAdminPageAssets();
-        // Version only the feature's assets. The strict same-origin path validation stays unchanged.
-        $revision = $assets->revision === null ? '' : '?v=' . $assets->revision;
         $stylesheets = '<link rel="stylesheet" href="'
-            . self::STYLESHEET_PATH . '">';
+            . self::assetUrl(self::STYLESHEET_PATH) . '">';
         foreach ($assets->stylesheets() as $stylesheet) {
             if ($stylesheet === self::STYLESHEET_PATH) {
                 continue;
             }
             $stylesheets .= '<link rel="stylesheet" href="'
-                . $stylesheet . $revision . '">';
+                . self::assetUrl($stylesheet, $assets->revision) . '">';
         }
-        $scripts = '<script src="' . self::SCRIPT_PATH
+        $scripts = '<script src="' . self::assetUrl(self::SCRIPT_PATH)
             . '" defer></script>';
         foreach ($assets->scripts() as $script) {
             if ($script === self::SCRIPT_PATH) {
                 continue;
             }
-            $scripts .= '<script src="' . $script . $revision . '" defer></script>';
+            $scripts .= '<script src="' . self::assetUrl($script, $assets->revision) . '" defer></script>';
         }
 
         return '<!doctype html><html lang="es"><head><meta charset="utf-8">'
