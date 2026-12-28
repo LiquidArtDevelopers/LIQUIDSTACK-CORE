@@ -14,6 +14,8 @@ use Throwable;
 /** Bounded read model for the private Commerce screens. */
 final class CommerceAdminReadRepository
 {
+    public const PAGE_SIZE = 25;
+
     public function __construct(
         private readonly PDO $pdo,
         private readonly CommerceTableNames $tables,
@@ -23,8 +25,20 @@ final class CommerceAdminReadRepository
     }
 
     /** @return list<array<string, mixed>> */
-    public function products(string $locale, string $primaryLocale): array
-    {
+    public function products(
+        string $locale,
+        string $primaryLocale,
+        string $search = '',
+        ?int $page = null
+    ): array {
+        $params = ['locale' => $locale, 'primary_locale' => $primaryLocale];
+        $filter = '';
+        if ($search !== '') {
+            $filter = "WHERE (INSTR(LOWER(COALESCE(NULLIF(l.title, ''), s.title)), LOWER(:title)) > 0 "
+                . "OR INSTR(LOWER(COALESCE(p.sku, '')), LOWER(:sku)) > 0) ";
+            $params += ['title' => $search, 'sku' => $search];
+        }
+
         return $this->all(
             'SELECT p.public_id, p.sku, l.locale, p.editorial_status, '
             . 'p.availability_status, p.price_minor, p.currency, '
@@ -35,8 +49,8 @@ final class CommerceAdminReadRepository
             . 'ON l.product_id = p.id AND l.locale = :locale INNER JOIN '
             . $this->tables->table('product_localizations') . ' s '
             . 'ON s.product_id = p.id AND s.locale = :primary_locale '
-            . 'ORDER BY p.updated_at DESC, p.id DESC LIMIT 200',
-            ['locale' => $locale, 'primary_locale' => $primaryLocale]
+            . $filter . 'ORDER BY p.updated_at DESC, p.id DESC' . $this->limit($page),
+            $params
         );
     }
 
@@ -80,7 +94,7 @@ final class CommerceAdminReadRepository
     }
 
     /** @return list<array<string, mixed>> */
-    public function inquiries(): array
+    public function inquiries(?int $page = null): array
     {
         return $this->all(
             'SELECT i.public_id, i.locale, i.contact_name, i.email, i.phone, '
@@ -89,7 +103,7 @@ final class CommerceAdminReadRepository
             . $this->tables->table('inquiry_lines') . ' l '
             . 'ON l.inquiry_id = i.id GROUP BY i.id, i.public_id, i.locale, '
             . 'i.contact_name, i.email, i.phone, i.message, i.created_at '
-            . 'ORDER BY i.created_at DESC, i.id DESC LIMIT 200'
+            . 'ORDER BY i.created_at DESC, i.id DESC' . $this->limit($page)
         );
     }
 
@@ -324,7 +338,7 @@ final class CommerceAdminReadRepository
     }
 
     /** @return list<array<string, mixed>> */
-    public function mediaAssets(): array
+    public function mediaAssets(?string $product = null): array
     {
         if (!$this->webAdminTables instanceof WebAdminTableNames) {
             return [];
@@ -337,6 +351,13 @@ final class CommerceAdminReadRepository
             ? 'AND q.asset_id IS NULL '
             : '';
 
+        // A save replaces the entire gallery. Never drop older selections beyond the library window.
+        $priority = $product === null ? ''
+            : 'CASE WHEN a.public_id IN (SELECT pm.media_asset_public_id FROM '
+                . $this->tables->table('product_media') . ' pm INNER JOIN '
+                . $this->tables->table('products') . ' p ON p.id = pm.product_id '
+                . 'WHERE p.public_id = :product) THEN 0 ELSE 1 END, ';
+
         return $this->all(
             'SELECT a.public_id, a.label, MIN(v.width) AS thumbnail_width '
             . 'FROM ' . $this->webAdminTables->table('media_assets') . ' a '
@@ -344,8 +365,21 @@ final class CommerceAdminReadRepository
             . ' v ON v.asset_id = a.id' . $quarantineJoin
             . "WHERE v.mime = 'image/avif' " . $quarantineWhere
             . 'GROUP BY a.id, a.public_id, a.label, a.created_at '
-            . 'ORDER BY a.created_at DESC, a.id DESC LIMIT 200'
+            . 'ORDER BY ' . $priority . 'a.created_at DESC, a.id DESC LIMIT 200',
+            $product === null ? [] : ['product' => $product]
         );
+    }
+
+    /** A paginated read includes one extra row to detect the next page without a count query. */
+    private function limit(?int $page): string
+    {
+        if ($page === null) {
+            return ' LIMIT 200';
+        }
+        if ($page < 1 || $page > 999999) {
+            throw new CommercePersistenceException();
+        }
+        return ' LIMIT ' . (self::PAGE_SIZE + 1) . ' OFFSET ' . (($page - 1) * self::PAGE_SIZE);
     }
 
     /** @param array<string, string> $parameters @return list<array<string, mixed>> */

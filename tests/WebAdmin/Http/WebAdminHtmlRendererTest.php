@@ -55,11 +55,13 @@ final class WebAdminHtmlRendererTest extends TestCase
         self::assertSame(1, substr_count($html, '<link rel="icon" href="/favicon.ico" type="image/x-icon">'));
         self::assertStringContainsString(
             '<link rel="stylesheet" href="'
-                . WebAdminPageDocumentRenderer::STYLESHEET_PATH . '">',
+                . WebAdminPageDocumentRenderer::STYLESHEET_PATH . '?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.css'), 0, 12) . '">',
             $html
         );
         self::assertStringContainsString(
-            '<script src="' . WebAdminPageDocumentRenderer::SCRIPT_PATH
+            '<script src="' . WebAdminPageDocumentRenderer::SCRIPT_PATH . '?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.js'), 0, 12)
                 . '" defer></script>',
             $html
         );
@@ -203,7 +205,8 @@ final class WebAdminHtmlRendererTest extends TestCase
             self::assertStringContainsString('<h1 id="', $html);
             self::assertStringEndsWith(
                 '<script src="'
-                    . WebAdminPageDocumentRenderer::SCRIPT_PATH
+                    . WebAdminPageDocumentRenderer::SCRIPT_PATH . '?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.js'), 0, 12)
                     . '" defer></script></body></html>',
                 $html
             );
@@ -447,6 +450,7 @@ final class WebAdminHtmlRendererTest extends TestCase
         $html = $this->renderer->editorList('/', [], null, false);
 
         self::assertStringContainsString('No hay editores para mostrar.', $html);
+        self::assertStringNotContainsString('<table', $html);
         self::assertStringNotContainsString('Invitar editor', $html);
         self::assertStringNotContainsString('rel="next"', $html);
         self::assertStringNotContainsString('<form', $html);

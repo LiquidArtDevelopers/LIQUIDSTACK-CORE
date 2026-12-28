@@ -7,7 +7,7 @@ namespace App\Core\Blog\StructuredContent\Rendering;
 use App\Core\Blog\BlogDraft;
 use App\Core\Blog\BlogPostVariant;
 use App\Core\Blog\Configuration\BlogConfig;
-use App\Core\Blog\Http\BlogLocalePresentation;
+use App\Core\Blog\Http\BlogLocaleHtmlRenderer;
 use App\Core\Blog\StructuredContent\Document\BlogDocument;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentCodec;
 use App\Core\Blog\StructuredContent\Document\BlogHeadingLevelPolicy;
@@ -497,7 +497,7 @@ final class BlogStructuredEditorHtmlRenderer
             . 'aria-labelledby="blog-editor-tags-title">'
             . '<h3 id="blog-editor-tags-title">Etiquetas</h3>'
             . '<p>Se guardan para <strong>'
-            . $this->escape(strtoupper($variant->locale()))
+            . $this->entryLocale($variant->locale())
             . '</strong>. Quitar una etiqueta solo la desasigna de este '
             . 'art&iacute;culo.</p><form method="post" action="'
             . $this->path($basePath . '/tags/assign') . '" '
@@ -539,7 +539,7 @@ final class BlogStructuredEditorHtmlRenderer
             . 'aria-labelledby="blog-editor-tags-title">'
             . '<h3 id="blog-editor-tags-title">Etiquetas</h3>'
             . '<p>Asignadas para <strong>'
-            . $this->escape(strtoupper($variant->locale()))
+            . $this->entryLocale($variant->locale())
             . '</strong>. Vista de solo lectura.</p>'
             . '<ul class="blogEditor__tagList" '
             . 'aria-label="Etiquetas asignadas">' . $items . '</ul></div>';
@@ -600,15 +600,8 @@ final class BlogStructuredEditorHtmlRenderer
 
     private function entryLocale(string $locale): string
     {
-        $asset = BlogLocalePresentation::flagAsset($locale);
-        $visual = $asset === null
-            ? '<span class="blogEditor__entryLocaleFallback" '
-                . 'aria-hidden="true">&#9673;</span>'
-            : '<img src="' . $this->escape($asset)
-                . '" alt="" aria-hidden="true" width="24" height="18">';
-
-        return '<span class="blogEditor__entryLocale">' . $visual . '<span>'
-            . $this->escape(strtoupper($locale)) . '</span></span>';
+        return '<span class="blogEditor__entryLocale">'
+            . BlogLocaleHtmlRenderer::badge($locale) . '</span>';
     }
 
     /** @return array{value: string, label: string} */
@@ -659,7 +652,7 @@ final class BlogStructuredEditorHtmlRenderer
             . $this->escape($locale) . '">'
             . '<h3 id="blog-editor-categories-title">Categor&iacute;as</h3>'
             . '<p>Se muestran las categor&iacute;as de <strong>'
-            . $this->escape(strtoupper($locale))
+            . $this->entryLocale($locale)
             . '</strong>. El idioma de esta entrada no cambia aqu&iacute;.</p>'
             . '<form method="post" action="'
             . $this->path($basePath . '/categories/assign') . '" '
@@ -703,7 +696,7 @@ final class BlogStructuredEditorHtmlRenderer
             . 'blog-editor-category-manager-title"><div '
             . 'class="blogEditor__categoryDialogShell"><header><div><p '
             . 'class="blogEditor__categoryDialogEyebrow">Idioma '
-            . $this->escape(strtoupper($locale)) . '</p><h3 id="'
+            . $this->entryLocale($locale) . '</p><h3 id="'
             . 'blog-editor-category-manager-title">Gestionar categor&iacute;as'
             . '</h3></div><button type="button" '
             . 'data-blog-category-manager-close aria-label="Cerrar gestor">'

@@ -872,7 +872,8 @@ JS;
     {
         foreach ([
             '.webadmin .blogAdminPage',
-            '.webadmin .blogAdminPage table',
+            '.webadmin .blogAdminPage__posts',
+            '.webadmin .blogAdminPage__postMain',
             '.webadmin .blogEditor',
             '.webadmin .blogEditor__metadataGrid',
             '.webadmin .blogEditor__blockToolbar',

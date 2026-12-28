@@ -299,15 +299,18 @@ final class WebAdminShellAssetContractTest extends TestCase
     {
         foreach ([
             '.webadmin .webadminMedia {',
-            '.webadmin .webadminMedia > section > form {',
+            '.webadmin .webadminMedia [data-webadmin-media-upload] {',
+            '.webadmin .webadminMedia__filter:not([hidden]) {',
             '.webadmin .webadminMedia [data-webadmin-media-catalog] {',
-            'repeat(auto-fit, minmax(min(100%, 15rem), 1fr))',
+            'repeat(auto-fill, minmax(min(100%, 15rem), 1fr))',
+            'repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr))',
             '.webadmin .webadminMedia [data-webadmin-media-catalog] > li > article {',
             'aspect-ratio: 4 / 3;',
+            'object-fit: contain;',
             '.webadmin .webadminMedia__usage--used {',
             '.webadmin .webadminMedia__usage--unused {',
             '.webadmin .webadminMedia__usage--unknown {',
-            "nav[aria-label='Paginaci&oacute;n']",
+            '[data-webadmin-media-catalog-region] nav',
         ] as $contract) {
             self::assertStringContainsString($contract, $this->css);
         }

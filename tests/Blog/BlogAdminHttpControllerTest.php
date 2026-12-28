@@ -721,7 +721,7 @@ final class BlogAdminHttpControllerTest extends TestCase
             $trashPage->body()
         );
         self::assertStringContainsString(
-            '<th scope="col">Estado</th>',
+            'aria-label="Borradores eliminados"',
             $trashPage->body()
         );
         self::assertStringContainsString(
@@ -1095,15 +1095,15 @@ final class BlogAdminHttpControllerTest extends TestCase
         ));
         self::assertSame(200, $new->status());
         self::assertStringContainsString(
-            '<option value="" selected disabled>Selecciona un idioma</option>',
+            '<legend>Idioma y ruta pública</legend>',
             $new->body()
         );
         self::assertStringContainsString(
-            '<option value="es">es &mdash; /es/noticias</option>',
+            'name="locale" value="es" required aria-label="Español — /es/noticias"',
             $new->body()
         );
         self::assertStringContainsString(
-            '<option value="eu">eu &mdash; /eu/albisteak</option>',
+            'name="locale" value="eu" required aria-label="Euskera — /eu/albisteak"',
             $new->body()
         );
 
@@ -1133,11 +1133,11 @@ final class BlogAdminHttpControllerTest extends TestCase
         ));
         self::assertSame(200, $translation->status());
         self::assertStringNotContainsString(
-            '<option value="es">',
+            'name="locale" value="es"',
             $translation->body()
         );
         self::assertStringContainsString(
-            '<option value="eu">eu &mdash; /eu/albisteak</option>',
+            'name="locale" value="eu" required aria-label="Euskera — /eu/albisteak"',
             $translation->body()
         );
 
@@ -1570,7 +1570,7 @@ final class BlogAdminHttpControllerTest extends TestCase
 
         $first = $this->controller->index($this->get('/admin/blog'));
         self::assertSame(200, $first->status());
-        self::assertSame(21, substr_count($first->body(), '<tr>'));
+        self::assertSame(20, substr_count($first->body(), '<li class="blogAdminPage__post">'));
         self::assertSame(
             20,
             substr_count($first->body(), 'role="meter"')
@@ -1590,7 +1590,7 @@ final class BlogAdminHttpControllerTest extends TestCase
             ['offset' => '40']
         ));
         self::assertSame(200, $last->status());
-        self::assertSame(12, substr_count($last->body(), '<tr>'));
+        self::assertSame(11, substr_count($last->body(), '<li class="blogAdminPage__post">'));
         self::assertStringContainsString(
             'rel="prev" href="/admin/blog?offset=20"',
             $last->body()
@@ -1643,7 +1643,7 @@ final class BlogAdminHttpControllerTest extends TestCase
         ]));
         self::assertSame(200, $last->status());
         self::assertStringContainsString('Matrix 51', $last->body());
-        self::assertStringNotContainsString('Matrix 40</th>', $last->body());
+        self::assertStringNotContainsString('Matrix 40</span>', $last->body());
         self::assertStringContainsString(
             'rel="prev" href="/admin/blog?q=Matrix&amp;status=draft'
                 . '&amp;locale=es&amp;offset=20"',
@@ -1655,7 +1655,7 @@ final class BlogAdminHttpControllerTest extends TestCase
         ]));
         self::assertSame(200, $bySlug->status());
         self::assertStringContainsString('Matrix 51', $bySlug->body());
-        self::assertStringNotContainsString('Matrix 50</th>', $bySlug->body());
+        self::assertStringNotContainsString('Matrix 50</span>', $bySlug->body());
 
         foreach ([['q' => 'x'], ['locale' => 'fr']] as $invalidQuery) {
             self::assertSame(400, $this->controller->index($this->get(
@@ -1682,11 +1682,11 @@ final class BlogAdminHttpControllerTest extends TestCase
         );
         for ($index = 1; $index <= 6; ++$index) {
             self::assertStringNotContainsString(
-                '>Matrix ' . $index . '</th>',
+                '>Matrix ' . $index . '</span>',
                 $first->body()
             );
         }
-        self::assertStringContainsString('>Matrix 7</th>', $first->body());
+        self::assertStringContainsString('>Matrix 7</span>', $first->body());
 
         // This is the same native GET consumed by the progressive-enhancement
         // fetch path; filtering, sorting, offsets and its result sentinel all
@@ -1711,7 +1711,7 @@ final class BlogAdminHttpControllerTest extends TestCase
         );
         foreach (['Matrix 30', 'Matrix 7', 'Matrix 8', 'Matrix 9'] as $title) {
             self::assertStringContainsString(
-                '>' . $title . '</th>',
+                '>' . $title . '</span>',
                 $reactiveGet->body()
             );
         }
@@ -1965,7 +1965,7 @@ final class BlogAdminHttpControllerTest extends TestCase
             $report->to?->format('Y-m-d H:i:s')
         );
         self::assertStringContainsString('Rebote del Blog', $response->body());
-        self::assertStringContainsString('>42</td>', $response->body());
+        self::assertStringContainsString('>42</dd>', $response->body());
         self::assertStringContainsString(
             '<option value="7" selected>',
             $response->body()

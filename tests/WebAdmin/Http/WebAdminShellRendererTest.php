@@ -18,7 +18,8 @@ final class WebAdminShellRendererTest extends TestCase
         $html = (new \App\Core\WebAdmin\Http\WebAdminPageDocumentRenderer())->render('Usuarios', '', $assets);
         self::assertStringContainsString('accounts-admin.css?v=2"', $html);
         self::assertStringContainsString('accounts-admin.js?v=2"', $html);
-        self::assertStringNotContainsString('webadmin.css?v=', $html);
+        self::assertMatchesRegularExpression('/webadmin\.css\?v=[0-9a-f]{12}"/', $html);
+        self::assertStringNotContainsString('webadmin.css?v=2"', $html);
         $this->expectException(InvalidArgumentException::class);
         new WebAdminPageAssets(['/assets/modules/accounts/accounts-admin.css?v=2']);
     }

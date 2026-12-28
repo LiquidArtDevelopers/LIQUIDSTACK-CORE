@@ -310,6 +310,63 @@
         setMediaUploadSubmitting(form, false);
     }
 
+    function normalizeMediaLabel(value) {
+        return value.trim().toLowerCase().normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+    }
+
+    // The filter belongs to the library page, outside its replaceable catalog.
+    // Keep searches local to the rendered labels and never submit them.
+    function bindMediaFilter(root) {
+        var filter = root.querySelector('[data-webadmin-media-filter]');
+        if (!(filter instanceof HTMLElement)) {
+            return;
+        }
+        var input = filter.querySelector('[data-webadmin-media-filter-input]');
+        var clear = filter.querySelector('[data-webadmin-media-filter-clear]');
+        var status = filter.querySelector('[data-webadmin-media-filter-status]');
+        if (!(input instanceof HTMLInputElement)
+            || !(clear instanceof HTMLButtonElement)
+            || !(status instanceof HTMLElement)) {
+            return;
+        }
+
+        function applyFilter() {
+            var cards = root.querySelectorAll('[data-webadmin-media-catalog] > [data-webadmin-media-card]');
+            var query = normalizeMediaLabel(input.value);
+            var visible = 0;
+            cards.forEach(function (card) {
+                var heading = card.querySelector('h3');
+                var label = normalizeMediaLabel(heading ? heading.textContent : '');
+                card.hidden = !label.includes(query);
+                if (!card.hidden) visible += 1;
+            });
+            clear.disabled = input.value.length === 0;
+            if (cards.length === 0) {
+                status.textContent = '';
+            } else if (query === '') {
+                status.textContent = cards.length === 1
+                    ? '1 imagen en esta página.'
+                    : cards.length + ' imágenes en esta página.';
+            } else {
+                status.textContent = visible === 0
+                    ? 'No hay coincidencias en esta página.'
+                    : visible + ' de ' + cards.length + (cards.length === 1 ? ' imagen.' : ' imágenes.');
+            }
+        }
+
+        if (filter.hidden) {
+            input.addEventListener('input', applyFilter);
+            clear.addEventListener('click', function () {
+                input.value = '';
+                applyFilter();
+                input.focus();
+            });
+            filter.hidden = false;
+        }
+        applyFilter();
+    }
+
     function bindMediaDelete(root) {
         if (
             !(root instanceof HTMLElement)
@@ -533,6 +590,7 @@
                     throw new Error('invalid_catalog');
                 }
                 currentRegion.replaceWith(nextRegion);
+                bindMediaFilter(root);
                 if (
                     Number.isInteger(body.page)
                     && body.page > 0
@@ -944,7 +1002,7 @@
     }
 
     function init() {
-        document.querySelectorAll('.webadminShell-main :is(.formsAdmin-table, .calendarAdmin-list, .accountsAdmin-tableScroll, .blogAdminPage__tableViewport)')
+        document.querySelectorAll('.webadminShell-main :is(.formsAdmin-table, .calendarAdmin-list, .accountsAdmin-tableScroll)')
             .forEach(bindTableViewport);
         document.querySelectorAll('[data-auth-password-toggle]')
             .forEach(bindPasswordToggle);
@@ -957,12 +1015,16 @@
         document.querySelectorAll('[data-webadmin-media-upload]')
             .forEach(bindMediaUploadForm);
         document.querySelectorAll('.webadminMedia')
-            .forEach(bindMediaDelete);
+            .forEach(function (root) {
+                bindMediaFilter(root);
+                bindMediaDelete(root);
+            });
         document.querySelectorAll('[data-webadmin-profile-time-zone]')
             .forEach(bindProfileTimeZone);
     }
 
     window.addEventListener('pageshow', function () {
+        document.querySelectorAll('.webadminMedia').forEach(bindMediaFilter);
         document.querySelectorAll('[data-webadmin-media-upload]')
             .forEach(function (form) {
                 if (form instanceof HTMLFormElement) {

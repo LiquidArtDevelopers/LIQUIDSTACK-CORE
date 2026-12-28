@@ -7,15 +7,51 @@ use App\Core\WebAdmin\Http\WebAdminShellRenderer;
 final class FormsHtmlRenderer
 {
     public function __construct(private readonly WebAdminShellRenderer $shell=new WebAdminShellRenderer()) {}
-    public function index(string $base,string $csrf,array $records,bool $manage,WebAdminShellContext $shell): string
+
+    public function index(string $base, string $csrf, array $records, bool $manage, WebAdminShellContext $shell): string
     {
-        $h='<section class="formsAdmin"><header><h1>Formularios</h1><p>Un formulario, una fuente de contenido. Los borradores no cambian la web hasta que los publiques.</p></header>';
-        if($manage)$h.='<p><a class="webadminAction webadminAction--primary" href="'.$this->e($base.'/forms/new').'">Crear formulario</a></p>';
-        $h.='<div class="formsAdmin-table" role="region" aria-label="Lista de formularios" tabindex="0"><table><thead><tr><th scope="col">Formulario</th><th scope="col">Propietario</th><th scope="col">Publicación</th><th scope="col">Acciones</th></tr></thead><tbody>';
-        foreach($records as $r){$d=$r['draft'];$c=$d['copy']['es']??reset($d['copy']);$h.='<tr><td>'.$this->e($c['title']??$r['key']).'<br><code>'.$this->e($r['key']).'</code></td><td>'.($r['owner']==='code'?'Archivo del proyecto':'Administración').'</td><td>'.($r['owner']==='code'?'Versión del archivo':($r['published']===null?'Sin publicar':'Versión '.$r['published_revision'].($r['dirty']?' · borrador pendiente':''))).'</td><td><a href="'.$this->e($base.'/forms/edit?'.http_build_query(['key'=>$r['key']])).'">Abrir</a> · <a href="'.$this->e($base.'/forms/export?'.http_build_query(['key'=>$r['key']])).'">Exportar</a></td></tr>';}
-        if($records===[])$h.='<tr><td colspan="4">Todavía no hay formularios.</td></tr>';
-        return $this->shell->render('Formularios',$h.'</tbody></table></div></section>',$shell);
+        $create = $manage
+            ? '<a class="webadminAction webadminAction--primary" href="' . $this->e($base . '/forms/new')
+                . '"><span aria-hidden="true">+</span>Crear formulario</a>'
+            : '';
+        $html = '<section class="formsAdmin formsAdmin-index" aria-labelledby="forms-title">'
+            . '<header><h1 id="forms-title">Formularios</h1>';
+        if ($records === []) {
+            $html .= '</header><p>Todavía no hay formularios.</p>'
+                . ($manage ? '<p>Puedes guardar un borrador antes de publicarlo.</p>' . $create : '');
+        } else {
+            $html .= $create . '</header><ul class="formsAdmin-list" role="list" aria-label="Lista de formularios">';
+            foreach ($records as $record) {
+                $html .= $this->listingItem($base, $record);
+            }
+            $html .= '</ul>';
+        }
+
+        return $this->shell->render('Formularios', $html . '</section>', $shell);
     }
+
+    private function listingItem(string $base, array $record): string
+    {
+        $copy = $record['draft']['copy'] ?? [];
+        $localized = $copy['es'] ?? reset($copy);
+        $key = $record['key'];
+        $title = $this->e($localized['title'] ?? $key);
+        $file = $record['owner'] === 'code';
+        $publication = $file ? 'Versión del archivo' : 'Sin publicar';
+        if (!$file && $record['published'] !== null) {
+            $publication = 'Versión ' . (int) $record['published_revision']
+                . ($record['dirty'] ? ' · borrador pendiente' : '');
+        }
+        $query = '?' . http_build_query(['key' => $key]);
+        return '<li><div><h2>' . $title . '</h2><code>' . $this->e($key) . '</code></div>'
+            . '<dl><div><dt>Propietario</dt><dd>' . ($file ? 'Archivo del proyecto' : 'Administración') . '</dd></div>'
+            . '<div><dt>Publicación</dt><dd>' . $publication . '</dd></div></dl>'
+            . '<div class="formsAdmin-listActions"><a class="webadminAction webadminAction--compact" href="'
+            . $this->e($base . '/forms/edit' . $query) . '" aria-label="Abrir ' . $title . '">Abrir</a>'
+            . '<a class="webadminAction webadminAction--compact" href="'
+            . $this->e($base . '/forms/export' . $query) . '" aria-label="Exportar ' . $title . '">Exportar</a></div></li>';
+    }
+
     public function editor(string $base,string $csrf,?array $record,array $locales,array $actions,bool $manage,bool $publish,array $history,WebAdminShellContext $shell): string
     {
         $code=($record['owner']??null)==='code';$h='<section class="formsAdmin"><header><h1>'.($record===null?'Crear formulario':'Formulario: '.$this->e($record['key'])).'</h1><p><a href="'.$this->e($base.'/forms').'">Volver a formularios</a></p></header>';

@@ -4,6 +4,18 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### WebAdmin
+
+- El menú admite la marca del sitio a través de la configuración opcional
+  `App/config/webadmin-brand.php`. El resumen muestra accesos según los
+  permisos y los módulos activos. Los recursos de administración se renuevan
+  al cambiar su contenido.
+- Blog muestra las banderas con nombres accesibles, edición directa y
+  estadísticas desplegables. Comercio permite buscar por título o SKU.
+  Los listados se adaptan al móvil y Media permite filtrar por etiqueta.
+- Actualizar el paquete y sincronizar los archivos gestionados. Sin cambios
+  de esquema ni de permisos. Véase [WebAdmin](docs/webadmin-identidad.md).
+
 ## [1.50.0] - 2026-12-28
 
 ### Añadido

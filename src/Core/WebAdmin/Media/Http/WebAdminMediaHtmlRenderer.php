@@ -53,9 +53,11 @@ final class WebAdminMediaHtmlRenderer
             ? ''
             : ' La entrada AVIF se habilitar&aacute; al completar la actualizaci&oacute;n '
                 . 'del esquema de medios.';
+        $hasImages = $page->items() !== [];
         $form = $canUpload
-            ? '<section aria-labelledby="media-upload-title"><h2 id="media-upload-title">'
-                . 'Subir una imagen</h2><p id="media-upload-help">'
+            ? '<details class="webadminMedia__upload"' . ($hasImages ? '' : ' open') . '>'
+                . '<summary><h2 id="media-upload-title">Subir una imagen</h2></summary>'
+                . '<p id="media-upload-help">'
                 . $sourceFormats . $avifAvailability . ' '
                 . 'M&aacute;ximo 12 MiB, 12.000 px por lado y 40 megap&iacute;xeles. '
                 . 'Se convertir&aacute; a AVIF y el original temporal no se conservar&aacute;. '
@@ -87,13 +89,28 @@ final class WebAdminMediaHtmlRenderer
                 . '<span></span><span></span><span></span></span>'
                 . '<span class="webadminLoader__text">Procesando</span></span>'
                 . '</button>'
-                . '</form></section>'
+                . '</form></details>'
             : '';
-        $deleteDialog = $canDelete
+        $jump = $canUpload && $hasImages
+            ? '<a href="#media-list-title">Ir a las im&aacute;genes <span aria-hidden="true">&darr;</span></a>'
+            : '';
+        $filter = $hasImages
+            ? '<div class="webadminMedia__filter" data-webadmin-media-filter hidden>'
+                . '<label for="media-filter">Filtrar por etiqueta en esta p&aacute;gina</label>'
+                . '<input type="search" id="media-filter" autocomplete="off" maxlength="120" '
+                . 'aria-controls="media-catalog" data-webadmin-media-filter-input>'
+                . '<button class="webadminAction webadminAction--secondary webadminAction--compact" '
+                . 'type="button" data-webadmin-media-filter-clear disabled>Limpiar</button>'
+                . '<p role="status" aria-live="polite" aria-atomic="true" data-webadmin-media-filter-status></p>'
+                . '</div>'
+            : '';
+        $deleteFeedback = $canDelete
             ? '<p class="webadminMedia__deleteFeedback" role="status" '
                 . 'aria-live="polite" tabindex="-1" '
                 . 'data-webadmin-media-delete-status></p>'
-                . '<dialog class="webadminMedia__deleteDialog" '
+            : '';
+        $deleteDialog = $canDelete
+            ? '<dialog class="webadminMedia__deleteDialog" '
                 . 'data-webadmin-media-delete-dialog '
                 . 'aria-labelledby="media-delete-title" '
                 . 'aria-describedby="media-delete-description">'
@@ -123,11 +140,11 @@ final class WebAdminMediaHtmlRenderer
 
         return $this->shellRenderer->render(
             'Biblioteca de medios',
-            '<article class="webadminMedia" aria-labelledby="media-title"><h1 id="media-title">'
-            . 'Biblioteca de medios</h1><p>Im&aacute;genes privadas reutilizables '
-            . 'por los editores de la web.</p>' . $form
-            . '<section aria-labelledby="media-list-title"><h2 id="media-list-title">'
-            . 'Im&aacute;genes disponibles</h2>' . $catalogRegion
+            '<article class="webadminMedia" aria-labelledby="media-title"><header><h1 id="media-title">'
+            . 'Biblioteca de medios</h1>' . $jump . '</header>' . $form
+            . '<section aria-labelledby="media-list-title"><h2 id="media-list-title" tabindex="-1">'
+            . 'Im&aacute;genes disponibles</h2>' . $filter . $deleteFeedback
+            . '<div id="media-catalog">' . $catalogRegion . '</div>'
             . '</section>' . $deleteDialog . '</article>',
             $shell
         );
@@ -218,19 +235,20 @@ final class WebAdminMediaHtmlRenderer
                 . $this->escape((string) $item['public_id'])
                 . '"><article><img src="' . $source . '" alt="" '
                 . 'loading="lazy" decoding="async"><h3>'
-                . $this->escape((string) $item['label']) . '</h3><dl>'
+                . $this->escape((string) $item['label']) . '</h3>'
+                . '<p><span class="webadminShell-visuallyHidden">Estado de uso </span>'
+                . '<span class="webadminMedia__usage webadminMedia__usage--'
+                . $usageModifier . '">' . $usageLabel . '</span></p>'
+                . '<details><summary>Detalles</summary><dl>'
                 . '<div><dt>Dimensiones de origen</dt><dd>'
                 . (int) $item['source_width'] . ' &times; '
                 . (int) $item['source_height'] . ' px</dd></div>'
                 . '<div><dt>Dimensiones disponibles</dt><dd><ul>'
                 . $variantItems . '</ul></dd></div>'
-                . '<div><dt>Estado de uso</dt><dd><span class="'
-                . 'webadminMedia__usage webadminMedia__usage--'
-                . $usageModifier . '">' . $usageLabel . '</span></dd></div>'
                 . '<div><dt>Creada</dt><dd><time datetime="'
                 . $this->escape((string) $item['created_at']) . '">'
                 . $this->escape(substr((string) $item['created_at'], 0, 10))
-                . '</time></dd></div></dl>' . $deleteAction
+                . '</time></dd></div></dl>' . $deleteAction . '</details>'
                 . '</article></li>';
         }
         if ($cards === '') {

@@ -7,6 +7,7 @@ namespace Tests\WebAdmin\Media;
 use App\Core\WebAdmin\Media\Http\WebAdminMediaHtmlRenderer;
 use App\Core\WebAdmin\Media\MediaAssetPage;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
 
 final class WebAdminMediaHtmlRendererTest extends TestCase
 {
@@ -48,6 +49,15 @@ final class WebAdminMediaHtmlRendererTest extends TestCase
             $html
         );
         self::assertStringContainsString('enctype="multipart/form-data"', $html);
+        self::assertStringContainsString('href="#media-list-title"', $html);
+        self::assertStringContainsString('id="media-list-title" tabindex="-1"', $html);
+        self::assertStringContainsString('<details class="webadminMedia__upload"><summary>', $html);
+        self::assertStringContainsString('<details><summary>Detalles</summary><dl>', $html);
+        self::assertStringContainsString('data-webadmin-media-filter hidden', $html);
+        self::assertStringContainsString('Filtrar por etiqueta en esta p&aacute;gina', $html);
+        self::assertStringContainsString('aria-controls="media-catalog"', $html);
+        self::assertStringContainsString('id="media-catalog"', $html);
+        self::assertStringContainsString('aria-atomic="true" data-webadmin-media-filter-status', $html);
         self::assertStringContainsString(
             'accept="image/jpeg,image/png,image/webp,image/avif"',
             $html
@@ -103,6 +113,8 @@ final class WebAdminMediaHtmlRendererTest extends TestCase
         self::assertStringNotContainsString('<form', $html);
         self::assertStringNotContainsString('csrf-secret', $html);
         self::assertStringContainsString('No hay im&aacute;genes', $html);
+        self::assertStringNotContainsString('data-webadmin-media-filter', $html);
+        self::assertStringNotContainsString('href="#media-list-title"', $html);
     }
 
     public function testAvifIsNotOfferedUntilItsSchemaMigrationIsReady(): void
@@ -121,6 +133,7 @@ final class WebAdminMediaHtmlRendererTest extends TestCase
             $html
         );
         self::assertStringNotContainsString('image/avif', $html);
+        self::assertStringContainsString('<details class="webadminMedia__upload" open>', $html);
         self::assertStringContainsString(
             'entrada AVIF se habilitar&aacute;',
             $html
@@ -215,5 +228,29 @@ final class WebAdminMediaHtmlRendererTest extends TestCase
             'data-webadmin-media-delete-dialog',
             $withoutCapability
         );
+        self::assertStringContainsString('data-webadmin-media-filter hidden', $withoutCapability);
+        self::assertStringNotContainsString('href="#media-list-title"', $withoutCapability);
+        self::assertStringNotContainsString('<form', $withoutCapability);
+
+        $fragment = (new WebAdminMediaHtmlRenderer())->catalogRegionFragment(
+            '/gestion', 'csrf-secret', new MediaAssetPage($items, 2, true), true
+        );
+        self::assertStringNotContainsString('data-webadmin-media-filter', $fragment);
+        self::assertStringContainsString('rel="prev" href="/gestion/media?page=1"', $fragment);
+        self::assertStringContainsString('rel="next" href="/gestion/media?page=3"', $fragment);
+    }
+
+    public function testPageFilterMatchesLabelsAndSurvivesCatalogReplacement(): void
+    {
+        $process = new Process([
+            'node',
+            __DIR__.'/fixtures/webadmin-media-library-harness.mjs',
+            dirname(__DIR__, 3).'/modules/webadmin/published/assets/webadmin.js',
+        ]);
+        $process->run();
+        if ($process->getExitCode() === 9009) {
+            self::markTestSkipped('Node.js no está disponible.');
+        }
+        self::assertTrue($process->isSuccessful(), $process->getErrorOutput().$process->getOutput());
     }
 }

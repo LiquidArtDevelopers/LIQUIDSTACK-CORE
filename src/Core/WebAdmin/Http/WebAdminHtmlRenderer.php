@@ -81,7 +81,12 @@ final class WebAdminHtmlRenderer
         $dashboardShell = new WebAdminShellContext(
             $shell->basePath(), $shell->logoutCsrf(), $shell->activePath(),
             $shell->showUsersLink(), $shell->moduleNavigation(), $shell->inspectorHtml(),
-            new WebAdminPageAssets([...$assets->stylesheets(), '/assets/modules/webadmin/webadmin-dashboard.css'], $assets->scripts())
+            new WebAdminPageAssets(
+                [...$assets->stylesheets(), '/assets/modules/webadmin/webadmin-dashboard.css'],
+                $assets->scripts(),
+                $assets->revision
+            ),
+            $shell->brand
         );
         return $this->shellRenderer->render('Gestión web',
             (new WebAdminDashboardHtmlRenderer())->render($basePath, $summary, $showProfileLink, $viewerName, $timeZone),
@@ -174,9 +179,12 @@ final class WebAdminHtmlRenderer
                 . '">Gestionar editor</a></td></tr>';
         }
 
-        if ($rows === '') {
-            $rows = '<tr><td colspan="4">No hay editores para mostrar.</td></tr>';
-        }
+        $listing = $rows === ''
+            ? '<section aria-label="Listado de editores"><p>No hay editores para mostrar.</p></section>'
+            : '<table class="webadminEditors"><caption>Listado de editores</caption><thead><tr>'
+                . '<th scope="col">Nombre</th><th scope="col">Correo</th>'
+                . '<th scope="col">Estado</th><th scope="col">Acciones</th>'
+                . '</tr></thead><tbody>' . $rows . '</tbody></table>';
 
         $inviteLink = $canInvite
             ? '<p><a class="webadminAction webadminAction--primary" href="'
@@ -206,10 +214,7 @@ final class WebAdminHtmlRenderer
             . '<h1 id="webadmin-users-title">Editores</h1>'
             . '<p>Consulta y gestiona las personas con acceso editorial.</p>'
             . $inviteLink
-            . '<table><caption>Listado de editores</caption><thead><tr>'
-            . '<th scope="col">Nombre</th><th scope="col">Correo</th>'
-            . '<th scope="col">Estado</th><th scope="col">Acciones</th>'
-            . '</tr></thead><tbody>' . $rows . '</tbody></table>'
+            . $listing
             . $nextLink
             . $this->backToDashboard($basePath)
             . '</article>',

@@ -23,3 +23,59 @@
 .formsAdmin [id^="forms-section-"] { scroll-margin-block-start: 6rem; }
 .formsAdmin [id^="forms-section-"]:focus-visible,
 .formsAdmin-table:focus-visible { outline: 2px solid var(--ls-webadmin-accent); outline-offset: .25rem; }
+
+.formsAdmin-index {
+    container: formsIndex / inline-size;
+    width: 100%;
+    padding: clamp(1rem, 2.5vw, 2rem);
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius);
+    background: var(--ls-webadmin-surface);
+    color: var(--ls-webadmin-text);
+    box-shadow: var(--ls-webadmin-card-shadow);
+    overflow-wrap: anywhere;
+}
+.formsAdmin-index header,
+.formsAdmin-listActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    margin: 0;
+}
+.formsAdmin-index :is(h1, h2, dl, dd) { margin: 0; }
+.formsAdmin-index > .webadminAction { margin-top: .75rem; }
+.formsAdmin-list {
+    display: grid;
+    gap: 1rem;
+    padding: 0;
+    margin: 1.5rem 0 0;
+    list-style: none;
+}
+.formsAdmin-list li {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius-sm);
+}
+.webadmin .formsAdmin-list h2 { font-size: 1rem; }
+.formsAdmin-list :is(code, dt) {
+    font-size: .8125rem;
+    color: #53627a;
+    white-space: normal;
+}
+.formsAdmin-list dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    gap: .75rem;
+}
+.formsAdmin-listActions a { flex: 1 1 auto; }
+@container formsIndex (min-width: 52rem) {
+    .formsAdmin-list li {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+    }
+}

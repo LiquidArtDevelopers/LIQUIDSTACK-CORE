@@ -7,7 +7,9 @@ use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
 use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Forms\Http\FormsHtmlRenderer;
 use App\Core\WebAdmin\Forms\Http\FormsHttpController;
+use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Forms\Http\FormsHttpRuntime;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
@@ -39,6 +41,43 @@ final class FormsAdminHttpTest extends TestCase
     }
     private function post(array $extra):Request{return $this->request('POST',['csrf'=>$this->f->csrf]+$extra);}
     private function own(array $d):array{$this->f->service->save($d['key'],0,$d,$this->f->sid,$this->f->csrf);return $this->f->service->publish($d['key'],1,$this->f->sid,$this->f->csrf);}
+    public function testEmptyListHasNoHorizontalScrollRegionAndRespectsCreatePermission(): void
+    {
+        $renderer = new FormsHtmlRenderer();
+        $context = new WebAdminShellContext('/manage', null);
+        foreach ([false, true] as $canManage) {
+            $body = $renderer->index('/manage', 'unused', [], $canManage, $context);
+            self::assertStringContainsString('Todavía no hay formularios.', $body);
+            self::assertStringNotContainsString('formsAdmin-table', $body);
+            self::assertStringNotContainsString('<table', $body);
+            self::assertSame($canManage ? 1 : 0, substr_count($body, '/manage/forms/new'));
+        }
+    }
+
+    public function testListNamesEachActionAndKeepsOwnershipAndPublicationState(): void
+    {
+        $records = [
+            ['key' => 'contact', 'draft' => ['copy' => ['eu' => ['title' => 'Kaixo <3>']]], 'owner' => 'code'],
+            ['key' => 'pending', 'draft' => ['copy' => ['es' => ['title' => 'Datos "A"']]],
+                'owner' => 'admin', 'published' => [], 'published_revision' => 3, 'dirty' => true],
+            ['key' => 'new_form', 'draft' => ['copy' => []], 'owner' => 'admin', 'published' => null],
+        ];
+        $body = (new FormsHtmlRenderer())->index('/manage', 'unused', $records, false, new WebAdminShellContext('/manage', null));
+        self::assertStringNotContainsString('<table', $body);
+        self::assertStringNotContainsString('/manage/forms/new', $body);
+        self::assertStringContainsString('aria-label="Abrir Kaixo &lt;3&gt;"', $body);
+        self::assertStringContainsString('aria-label="Exportar Datos &quot;A&quot;"', $body);
+        self::assertStringContainsString('Archivo del proyecto', $body);
+        self::assertStringContainsString('Administración', $body);
+        self::assertStringContainsString('Versión del archivo', $body);
+        self::assertStringContainsString('Versión 3 · borrador pendiente', $body);
+        self::assertStringContainsString('Sin publicar', $body);
+        foreach ($records as $record) {
+            self::assertStringContainsString('/manage/forms/edit?key=' . $record['key'], $body);
+            self::assertStringContainsString('/manage/forms/export?key=' . $record['key'], $body);
+        }
+    }
+
     public function testSsrNativeShellBuilderEscapingAndReadOnlyCodeOwnership():void
     {
         $response=$this->controller->index($this->request('GET'));self::assertSame(200,$response->status());self::assertStringContainsString('data-webadmin-shell',$response->body());self::assertStringContainsString('/admin/forms/edit?key=contact_basic',$response->body());

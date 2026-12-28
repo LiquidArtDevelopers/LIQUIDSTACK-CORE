@@ -249,11 +249,8 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             'class="blogAdminPage blogAdminPage--categories"',
             $get->body()
         );
-        self::assertStringContainsString(
-            'class="blogAdminPage__tableViewport" tabindex="0" '
-                . 'role="region" aria-label="Traducciones de categor&iacute;as"',
-            $get->body()
-        );
+        self::assertStringContainsString('No hay categor&iacute;as.', $get->body());
+        self::assertStringNotContainsString('blogAdminPage__tableViewport', $get->body());
         self::assertSame(1, substr_count($get->body(), '<main'));
         self::assertStringContainsString('data-webadmin-shell', $get->body());
         self::assertStringContainsString(
@@ -265,7 +262,8 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             $get->body()
         );
         self::assertStringContainsString(
-            '<script src="/assets/modules/blog/blog-admin-list.js" defer></script>',
+            '<script src="/assets/modules/blog/blog-admin-list.js?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/blog/published/assets/blog-admin-list.js'), 0, 12) . '" defer></script>',
             $get->body()
         );
         self::assertStringContainsString(
@@ -277,15 +275,15 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             $get->headers()['Content-Security-Policy']
         );
         self::assertStringContainsString(
-            '<option value="" selected disabled>Selecciona un idioma</option>',
+            '<legend>Idioma y ruta pública</legend>',
             $get->body()
         );
         self::assertStringContainsString(
-            '<option value="es">es &mdash; /blog</option>',
+            'name="locale" value="es" required aria-label="Español — /blog"',
             $get->body()
         );
         self::assertStringContainsString(
-            '<option value="en">en &mdash; /en/blog</option>',
+            'name="locale" value="en" required aria-label="Inglés — /en/blog"',
             $get->body()
         );
         self::assertStringContainsString(
@@ -317,15 +315,31 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         );
     }
 
+    public function testCategoryRowsKeepTheirLanguageAndAccessibleList(): void
+    {
+        $this->insertCategory(700);
+        $html = $this->controller->index($this->get('/admin/blog/categories'))->body();
+        self::assertStringContainsString(
+            'class="blogAdminPage__posts" role="list" aria-label="Traducciones de categor&iacute;as"',
+            $html
+        );
+        self::assertStringContainsString(
+            '<span class="blogAdminPage__locale" title="Español">',
+            $html
+        );
+        self::assertStringNotContainsString('blogAdminPage__tableViewport', $html);
+        self::assertStringContainsString('aria-label="Editar ', $html);
+    }
+
     public function testLocalizationFormOnlyOffersMissingActiveLanguages(): void
     {
         $newCategory = $this->controller->newCategory(
             $this->get('/admin/blog/categories/new')
         );
         self::assertSame(200, $newCategory->status());
-        self::assertSame(3, substr_count($newCategory->body(), '<option '));
+        self::assertSame(3, substr_count($newCategory->body(), 'type="radio" name="locale"'));
         self::assertStringContainsString(
-            '<option value="es" selected>es</option>',
+            'name="locale" value="es" checked required',
             $newCategory->body()
         );
         self::assertStringContainsString(
@@ -340,17 +354,17 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             ['category' => $category]
         ));
         self::assertSame(200, $addLanguage->status());
-        self::assertSame(2, substr_count($addLanguage->body(), '<option '));
+        self::assertSame(2, substr_count($addLanguage->body(), 'type="radio" name="locale"'));
         self::assertStringNotContainsString(
-            '<option value="es"',
+            'name="locale" value="es"',
             $addLanguage->body()
         );
         self::assertStringContainsString(
-            '<option value="en" selected>en</option>',
+            'name="locale" value="en" checked required',
             $addLanguage->body()
         );
         self::assertStringContainsString(
-            '<option value="eu">eu</option>',
+            'name="locale" value="eu" required',
             $addLanguage->body()
         );
 
@@ -409,10 +423,10 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             if ($locale === 'en') {
                 self::assertSame(1, substr_count(
                     $remaining->body(),
-                    '<option '
+                    'type="radio" name="locale"'
                 ));
                 self::assertStringContainsString(
-                    '<option value="eu" selected>eu</option>',
+                    'name="locale" value="eu" checked required',
                     $remaining->body()
                 );
             } else {

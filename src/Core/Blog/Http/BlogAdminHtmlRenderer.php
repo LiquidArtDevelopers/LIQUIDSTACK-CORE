@@ -23,7 +23,7 @@ use InvalidArgumentException;
 
 final class BlogAdminHtmlRenderer
 {
-    private const TABLE_STATUS_DELETED = 'deleted';
+    private const STATUS_DELETED = 'deleted';
 
     private readonly WebAdminShellRenderer $shellRenderer;
     private readonly BlogPublicationDateFormatter $dateFormatter;
@@ -169,17 +169,18 @@ final class BlogAdminHtmlRenderer
                 . ' aria-describedby="'
                 . $rowTitleId . '">' . $this->actionIcon('view', $viewLabel)
                 . '</a>';
+            $heading = '<span id="' . $rowTitleId . '">'
+                . $this->escape($summary->h1()) . '</span>';
             $canOpenEditor = $canEdit && $canViewMedia;
             if ($canOpenEditor) {
                 $edit = $this->pathWithQuery($basePath, '/editor', [
                     'post' => $summary->postPublicId(),
                     'locale' => $summary->locale(),
                 ]);
-                $actions .= '<a class="blogAdminPage__action '
-                    . 'blogAdminPage__action--edit" href="' . $edit
-                    . '" title="Editar" aria-label="Editar'
-                    . '" aria-describedby="' . $rowTitleId
-                    . '">' . $this->actionIcon('edit', 'Editar') . '</a>';
+                $heading = '<a class="blogAdminPage__editTitle" href="' . $edit
+                    . '" title="Editar">' . $heading
+                    . '<span class="blogAdminPage__action blogAdminPage__action--edit">'
+                    . $this->actionIcon('edit', 'Editar') . '</span></a>';
             } else {
                 $actions .= '<span class="blogAdminPage__readOnly">'
                     . 'Solo lectura</span>';
@@ -251,7 +252,7 @@ final class BlogAdminHtmlRenderer
             }
             $actions .= '</div>';
 
-            $analyticsCells = '';
+            $analyticsDetails = '';
             if ($showAnalytics) {
                 $metric = $analyticsByLocalization[
                     $summary->localizationPublicId()
@@ -264,7 +265,7 @@ final class BlogAdminHtmlRenderer
                         'Invalid Blog analytics presentation.'
                     );
                 }
-                $analyticsCells = $this->analyticsCells($metric);
+                $analyticsDetails = $this->analyticsDetails($metric);
             }
             $seoScore = $seoScoresByLocalization[
                 $summary->localizationPublicId()
@@ -282,38 +283,31 @@ final class BlogAdminHtmlRenderer
                     (string) $summary->lockVersion(),
                     $this->requestIds->generateV4(),
                 ]);
-                $bulkCell = '<td class="blogAdminPage__bulkSelect"><input '
+                $bulkCell = '<label class="blogAdminPage__bulkSelect"><input '
                     . 'type="checkbox" name="items[]" form="blog-admin-bulk-form" '
                     . 'value="' . $this->escape($bulkValue) . '" '
                     . 'aria-label="Seleccionar ' . $this->escape($summary->h1())
                     . '" aria-describedby="' . $rowTitleId
-                    . '" data-blog-bulk-item></td>';
+                    . '" data-blog-bulk-item></label>';
             }
-            $rows .= '<tr>' . $bulkCell . '<th id="' . $rowTitleId
-                . '" scope="row">'
-                . $this->escape($summary->h1()) . '</th><td>'
-                . $this->localeBadge($summary->locale()) . '</td><td>'
-                . $this->tableStatus($summary->status()) . '</td><td>'
-                . $this->authorCell($summary) . '</td><td>'
-                . $this->categoryCell($summary) . '</td><td>'
-                . $this->seoScoreCell($seoScore) . '</td><td>'
-                . $this->robotsCell($summary) . '</td>'
-                . $analyticsCells
-                . '<td>'
-                . $this->escape($this->adminDate(
-                    $summary->updatedAt(),
-                    $viewerProfile
-                ))
-                . '</td><td>' . $actions . '</td></tr>';
-        }
-        if ($rows === '') {
-            $columns = ($showAnalytics ? 14 : 9) + ($bulkEnabled ? 1 : 0);
-            $rows = '<tr><td colspan="' . $columns
-                . '">'
-                . ($catalogQuery->hasFilters()
-                    ? 'No hay art&iacute;culos que coincidan con los filtros.'
-                    : 'No hay art&iacute;culos.')
-                . '</td></tr>';
+            $rows .= '<li class="blogAdminPage__post">'
+                . $this->postSummary(
+                    $summary,
+                    $bulkCell . '<h2>' . $heading . '</h2>',
+                    $actions,
+                    $viewerProfile,
+                    $summary->status()
+                )
+                . '<details class="blogAdminPage__postDetails">'
+                . '<summary aria-describedby="' . $rowTitleId . '">'
+                . ($showAnalytics ? 'Detalles y m&eacute;tricas' : 'Detalles')
+                . '</summary><dl>'
+                . '<div><dt>Autor</dt><dd>' . $this->authorCell($summary) . '</dd></div>'
+                . '<div><dt>Categor&iacute;as</dt><dd>' . $this->categoryCell($summary)
+                . '</dd></div><div><dt>SEO</dt><dd>' . $this->seoScoreCell($seoScore)
+                . '</dd></div><div><dt>Index / Follow</dt><dd>'
+                . $this->robotsCell($summary) . '</dd></div>'
+                . $analyticsDetails . '</dl></details></li>';
         }
         $create = $canEdit && $canViewMedia
             ? '<p class="blogAdminPage__primaryAction"><a class="'
@@ -338,20 +332,6 @@ final class BlogAdminHtmlRenderer
         if ($showAnalytics) {
             $preservedQuery['period'] = (string) $analyticsPeriodDays;
         }
-        $analyticsHeaders = $showAnalytics
-            ? $this->compactMetricHeader('views', 'Vistas')
-                . $this->compactMetricHeader(
-                    'unique-visitors',
-                    'Visitantes únicos'
-                )
-                . $this->compactMetricHeader('returning', 'Habituales')
-                . '<th scope="col" title="No ordenable: la m&eacute;trica se '
-                . 'calcula para la p&aacute;gina visible">Interacci&oacute;n media</th>'
-                . '<th scope="col" title="No ordenable: la m&eacute;trica se '
-                . 'calcula para la p&aacute;gina visible" '
-                . 'aria-describedby="blog-analytics-bounce-help">'
-                . 'Rebote del Blog</th>'
-            : '';
         $bulkToolbar = $bulkEnabled
             ? $this->bulkToolbar(
                 $basePath,
@@ -361,9 +341,9 @@ final class BlogAdminHtmlRenderer
             )
             : '';
         $bulkHeader = $bulkEnabled
-            ? '<th class="blogAdminPage__bulkSelect" scope="col"><input '
+            ? '<label class="blogAdminPage__bulkSelect"><input '
                 . 'type="checkbox" data-blog-bulk-select-all '
-                . 'aria-label="Seleccionar todos los art&iacute;culos visibles"></th>'
+                . 'aria-label="Seleccionar todos los art&iacute;culos visibles">Todos</label>'
             : '';
 
         return $this->page(
@@ -372,75 +352,21 @@ final class BlogAdminHtmlRenderer
             . 'aria-labelledby="blog-admin-title">'
             . '<header class="blogAdminPage__header"><div>'
             . '<p class="blogAdminPage__eyebrow">Publicaciones</p>'
-            . '<h1 id="blog-admin-title">Art&iacute;culos del Blog</h1>'
-            . '<p>Escribe, revisa y publica. Gestiona cada idioma y encuentra '
-            . 'r&aacute;pidamente el art&iacute;culo que necesitas.</p></div>'
+            . '<h1 id="blog-admin-title">Art&iacute;culos del Blog</h1></div>'
             . '<div class="blogAdminPage__headerActions">' . $create
             . $trash . '</div></header>'
-            . '<details class="blogAdminPage__help"><summary>'
-            . 'Publicar, retirar y recuperar art&iacute;culos</summary>'
-            . '<p><strong>Retirar</strong> despublica y conserva contenido, '
-            . 'revisiones y opci&oacute;n de republicar. <strong>Borrar</strong> '
-            . 'solo mueve un borrador a una papelera recuperable.</p></details>'
             . $filter
             . '<p data-blog-admin-filter-status role="status" '
             . 'aria-live="polite" hidden></p>'
             . '<div id="blog-admin-results" data-blog-admin-results '
             . 'data-blog-admin-result-count="' . count($summaries) . '">'
-            . $bulkToolbar
-            . '<div class="blogAdminPage__tableViewport" tabindex="0" '
-            . 'role="region" aria-label="Variantes editoriales">'
-            . '<table><caption>Variantes editoriales</caption><thead><tr>'
-            . $bulkHeader
-            . $this->sortableHeading(
-                $basePath,
-                'T&iacute;tulo',
-                BlogAdminCatalogQuery::SORT_TITLE,
-                $catalogQuery,
-                $preservedQuery
-            )
-            . $this->sortableHeading(
-                $basePath,
-                'Idioma',
-                BlogAdminCatalogQuery::SORT_LOCALE,
-                $catalogQuery,
-                $preservedQuery
-            )
-            . $this->sortableHeading(
-                $basePath,
-                'Estado',
-                BlogAdminCatalogQuery::SORT_STATUS,
-                $catalogQuery,
-                $preservedQuery
-            )
-            . $this->sortableHeading(
-                $basePath,
-                'Autor',
-                BlogAdminCatalogQuery::SORT_AUTHOR,
-                $catalogQuery,
-                $preservedQuery
-            )
-            . '<th scope="col" title="No ordenable: un art&iacute;culo puede '
-            . 'pertenecer a varias categor&iacute;as">Categor&iacute;as</th>'
-            . '<th scope="col" title="No ordenable: la puntuaci&oacute;n se '
-            . 'calcula para la versi&oacute;n guardada">SEO</th>'
-            . $this->sortableHeading(
-                $basePath,
-                'Index / Follow',
-                BlogAdminCatalogQuery::SORT_ROBOTS,
-                $catalogQuery,
-                $preservedQuery
-            )
-            . $analyticsHeaders
-            . $this->sortableHeading(
-                $basePath,
-                'Actualizado',
-                BlogAdminCatalogQuery::SORT_UPDATED,
-                $catalogQuery,
-                $preservedQuery
-            )
-            . '<th scope="col">Acciones</th></tr></thead><tbody>'
-            . $rows . '</tbody></table></div>'
+            . ($rows === ''
+                ? $this->emptyCatalog($catalogQuery, $create !== '')
+                : '<div class="blogAdminPage__listTools">'
+                . $bulkHeader . $bulkToolbar
+                . $this->sorting($basePath, $catalogQuery, $preservedQuery)
+                . '</div><div role="region" aria-label="Variantes editoriales" tabindex="-1">'
+                . '<ul class="blogAdminPage__posts" role="list">' . $rows . '</ul></div>')
             . $this->pagination(
                 $basePath,
                 $offset,
@@ -502,7 +428,7 @@ final class BlogAdminHtmlRenderer
             $items .= '<li class="blogAdminPage__bulkResult '
                 . 'blogAdminPage__bulkResult--' . $result['state'] . '">'
                 . '<strong>' . $this->escape($result['title']) . '</strong> '
-                . '<span>(' . $this->escape($result['locale']) . ')</span>'
+                . BlogLocaleHtmlRenderer::badge($result['locale'])
                 . '<p>' . $this->escape($result['message']) . '</p>'
                 . $link . '</li>';
         }
@@ -521,6 +447,26 @@ final class BlogAdminHtmlRenderer
             '/blog',
             $shell
         );
+    }
+
+    private function emptyCatalog(BlogAdminCatalogQuery $query, bool $canCreate): string
+    {
+        if ($query->hasFilters()) {
+            $heading = 'No hay art&iacute;culos que coincidan con los filtros.';
+            $hint = 'Prueba con otro t&iacute;tulo o limpia los filtros.';
+        } elseif ($query->offset() > 0) {
+            $heading = 'No hay art&iacute;culos en esta p&aacute;gina.';
+            $hint = 'Vuelve a la p&aacute;gina anterior.';
+        } else {
+            $heading = 'No hay art&iacute;culos.';
+            $hint = $canCreate
+                ? 'Pulsa «Crear art&iacute;culo» para empezar un borrador.'
+                : 'Aqu&iacute; aparecer&aacute;n los art&iacute;culos que puedas consultar.';
+        }
+
+        return '<div class="blogAdminPage__empty" role="region" tabindex="-1" '
+            . 'aria-labelledby="blog-empty-title"><h2 id="blog-empty-title">'
+            . $heading . '</h2><p>' . $hint . '</p></div>';
     }
 
     private function bulkActionOptions(
@@ -580,7 +526,11 @@ final class BlogAdminHtmlRenderer
         string $actionOptions,
         array $publicPaths
     ): string {
-        return '<form id="blog-admin-bulk-form" '
+        return '<details class="blogAdminPage__bulkActions">'
+            . '<summary>Acciones en lote <span class="blogAdminPage__bulkCount" '
+            . 'role="status" aria-live="polite">(<strong data-blog-bulk-count>0</strong>'
+            . '<span class="webadmin-srOnly"> seleccionados</span>)</span></summary>'
+            . '<form id="blog-admin-bulk-form" '
             . 'class="blogAdminPage__bulkToolbar" method="post" action="'
             . $this->path($basePath, '/posts/bulk')
             . '" data-blog-bulk-form>'
@@ -589,10 +539,14 @@ final class BlogAdminHtmlRenderer
             . 'selecci&oacute;n</label><select id="blog-bulk-action" '
             . 'name="action" data-blog-bulk-action>' . $actionOptions
             . '</select></div>'
-            . '<div data-blog-bulk-locale><label for="blog-bulk-locale">'
-            . 'Idioma que se a&ntilde;adir&aacute;</label><select '
-            . 'id="blog-bulk-locale" name="destination_locale">'
-            . $this->localeOptions($publicPaths) . '</select></div>'
+            . '<div data-blog-bulk-locale>'
+            . BlogLocaleHtmlRenderer::choices(
+                $publicPaths,
+                'blog-bulk-locale',
+                'Idioma que se añadirá',
+                selected: array_key_first($publicPaths),
+                name: 'destination_locale'
+            ) . '</div>'
             . '<fieldset data-blog-bulk-robots><legend>Directivas '
             . 'robots</legend><div><label for="blog-bulk-index">'
             . 'Indexaci&oacute;n</label><select id="blog-bulk-index" '
@@ -602,12 +556,10 @@ final class BlogAdminHtmlRenderer
             . '<select id="blog-bulk-follow" name="robots_follow">'
             . '<option value="1">Follow</option><option value="0">'
             . 'Nofollow</option></select></div></fieldset>'
-            . '<p class="blogAdminPage__bulkCount" role="status" '
-            . 'aria-live="polite"><strong data-blog-bulk-count>0</strong> '
-            . 'seleccionados</p><button class="webadminAction '
+            . '<button class="webadminAction '
             . 'webadminAction--primary" type="submit" '
             . 'data-blog-bulk-submit>Aplicar acci&oacute;n</button>'
-            . '</form>';
+            . '</form></details>';
     }
 
     /** @param list<BlogPostSummary> $summaries */
@@ -647,23 +599,16 @@ final class BlogAdminHtmlRenderer
                 'Restaurar',
                 'blogAdminPage__action--edit'
             );
-            $rows .= '<tr><th id="blog-row-title-'
-                . $summary->localizationPublicId() . '" scope="row">'
-                . $this->escape($summary->h1()) . '</th><td>'
-                . $this->localeBadge($summary->locale()) . '</td><td>'
-                . $this->tableStatus(self::TABLE_STATUS_DELETED) . '</td><td>'
-                . $this->escape($this->adminDate(
-                    $summary->updatedAt(),
-                    $viewerProfile
-                ))
-                . '</td><td><div class="blogAdminPage__rowActions">'
-                . $restore . '</div></td></tr>';
+            $rows .= '<li class="blogAdminPage__post">'
+                . $this->postSummary(
+                    $summary,
+                    '<h2 id="blog-row-title-' . $summary->localizationPublicId()
+                        . '">' . $this->escape($summary->h1()) . '</h2>',
+                    '<div class="blogAdminPage__rowActions">' . $restore . '</div>',
+                    $viewerProfile,
+                    self::STATUS_DELETED
+                ) . '</li>';
         }
-        if ($rows === '') {
-            $rows = '<tr><td colspan="5">La papelera est&aacute; vac&iacute;a.'
-                . '</td></tr>';
-        }
-
         return $this->page(
             'Papelera del Blog',
             '<article class="blogAdminPage blogAdminPage--index" '
@@ -671,13 +616,10 @@ final class BlogAdminHtmlRenderer
             . '<h1 id="blog-trash-title">Papelera del Blog</h1>'
             . '<p>Los borradores eliminados no se muestran en la web ni en '
             . 'el listado editorial y pueden recuperarse desde aqu&iacute;.</p>'
-            . '<div class="blogAdminPage__tableViewport" tabindex="0" '
-            . 'role="region" aria-label="Borradores eliminados">'
-            . '<table><caption>Borradores eliminados</caption><thead><tr>'
-            . '<th scope="col">T&iacute;tulo</th><th scope="col">Idioma</th>'
-            . '<th scope="col">Estado</th><th scope="col">Actualizado</th>'
-            . '<th scope="col">Acciones</th>'
-            . '</tr></thead><tbody>' . $rows . '</tbody></table></div>'
+            . ($rows === ''
+                ? '<p class="blogAdminPage__empty">La papelera est&aacute; vac&iacute;a.</p>'
+                : '<ul class="blogAdminPage__posts" role="list" '
+                . 'aria-label="Borradores eliminados">' . $rows . '</ul>')
             . $this->paginationForPath(
                 $basePath . '/trash',
                 $offset,
@@ -689,6 +631,23 @@ final class BlogAdminHtmlRenderer
             '/blog/trash',
             $shell
         );
+    }
+
+    private function postSummary(
+        BlogPostSummary $summary,
+        string $heading,
+        string $actions,
+        ?WebAdminPublicProfile $viewerProfile,
+        string $status
+    ): string {
+        return '<div class="blogAdminPage__postMain">'
+            . '<div class="blogAdminPage__postHeading">' . $heading . '</div>'
+            . '<div class="blogAdminPage__postMeta">'
+            . BlogLocaleHtmlRenderer::badge($summary->locale())
+            . $this->postStatus($status)
+            . '<span><span class="webadmin-srOnly">Actualizado </span>'
+            . $this->escape($this->adminDate($summary->updatedAt(), $viewerProfile))
+            . '</span></div>' . $actions . '</div>';
     }
 
     private function adminDate(
@@ -707,24 +666,6 @@ final class BlogAdminHtmlRenderer
             'es',
             $viewerProfile
         );
-    }
-
-    private function localeBadge(string $locale, ?string $id = null): string
-    {
-        $label = BlogLocalePresentation::label($locale);
-        $asset = BlogLocalePresentation::flagAsset($locale);
-        $idAttribute = $id === null
-            ? ''
-            : ' id="' . $this->escape($id) . '"';
-        $visual = $asset === null
-            ? '<span class="blogAdminPage__localeFallback" aria-hidden="true">'
-                . '&#9673;</span>'
-            : '<img src="' . $this->escape($asset)
-                . '" alt="" aria-hidden="true" width="24" height="18">';
-
-        return '<span class="blogAdminPage__locale"' . $idAttribute . '>'
-            . $visual . '<span>'
-            . $this->escape($label) . '</span></span>';
     }
 
     private function publicArticlePath(string $publicPath, string $slug): string
@@ -857,7 +798,6 @@ final class BlogAdminHtmlRenderer
             } elseif ($alreadyExists) {
                 $help = 'Ya existe una variante activa o en la Papelera; '
                     . 'rest&aacute;urala si procede.';
-                $outcome = 'Este idioma ya existe en el artículo.';
                 $outcome = 'Este idioma ya tiene una variante activa o en '
                     . 'la Papelera.';
                 $submitLabel = 'Variante ya existente';
@@ -874,7 +814,9 @@ final class BlogAdminHtmlRenderer
             $nameId = 'blog-language-name-' . $flowId . '-'
                 . str_replace('-', '_', $locale);
             $operationId = $this->requestIds->generateV4();
-            $options .= '<label class="blogAdminPage__languageOption">'
+            $state = $isIndependentPost ? 'source' : ($alreadyExists ? 'existing' : 'missing');
+            $options .= '<label class="blogAdminPage__languageOption" '
+                . 'data-translation="' . $state . '" title="' . $this->escape($label) . '">'
                 . '<input type="radio" name="destination_locale" value="'
                 . $this->escape($locale) . '" required aria-labelledby="'
                 . $nameId . '" aria-describedby="' . $helpId
@@ -885,7 +827,7 @@ final class BlogAdminHtmlRenderer
                 . 'data-blog-language-operation-id="'
                 . $this->escape($operationId) . '"'
                 . ($enabled ? '' : ' disabled') . '>'
-                . $this->localeBadge($locale, $nameId)
+                . BlogLocaleHtmlRenderer::badge($locale, $nameId)
                 . '<small id="' . $helpId . '">' . $help . '</small>'
                 . '</label>';
         }
@@ -940,7 +882,35 @@ final class BlogAdminHtmlRenderer
     }
 
     /** @param array<string, string> $preservedQuery */
-    private function sortableHeading(
+    private function sorting(
+        string $basePath,
+        BlogAdminCatalogQuery $query,
+        array $preservedQuery
+    ): string {
+        $labels = [
+            BlogAdminCatalogQuery::SORT_TITLE => 'T&iacute;tulo',
+            BlogAdminCatalogQuery::SORT_LOCALE => 'Idioma',
+            BlogAdminCatalogQuery::SORT_STATUS => 'Estado',
+            BlogAdminCatalogQuery::SORT_AUTHOR => 'Autor',
+            BlogAdminCatalogQuery::SORT_ROBOTS => 'Index / Follow',
+            BlogAdminCatalogQuery::SORT_UPDATED => 'Actualizado',
+        ];
+        $links = '';
+        foreach ($labels as $sort => $label) {
+            $links .= $this->sortLink($basePath, $label, $sort, $query, $preservedQuery);
+        }
+
+        $ascending = $query->direction() === BlogAdminCatalogQuery::DIRECTION_ASC;
+        return '<details class="blogAdminPage__sorting"><summary>Ordenar por '
+            . $labels[$query->sort()] . ' <span aria-hidden="true">'
+            . ($ascending ? '&#8593;' : '&#8595;') . '</span>'
+            . '<span class="webadmin-srOnly">'
+            . ($ascending ? ' ascendente' : ' descendente')
+            . '</span></summary><div>' . $links . '</div></details>';
+    }
+
+    /** @param array<string, string> $preservedQuery */
+    private function sortLink(
         string $basePath,
         string $label,
         string $sort,
@@ -960,27 +930,17 @@ final class BlogAdminHtmlRenderer
         unset($parameters['offset']);
         $parameters['sort'] = $sort;
         $parameters['dir'] = $direction;
-        $ariaSort = $active
-            ? ' aria-sort="' . ($query->direction()
-                === BlogAdminCatalogQuery::DIRECTION_ASC
-                    ? 'ascending'
-                    : 'descending') . '"'
-            : '';
-        $plainLabel = html_entity_decode($label, ENT_QUOTES | ENT_HTML5);
-        $title = 'Ordenar por ' . $plainLabel;
-        $indicator = $active
-            ? ($query->direction() === BlogAdminCatalogQuery::DIRECTION_ASC
-                ? '&#9650;'
-                : '&#9660;')
-            : '&#8645;';
+        $ascending = $direction === BlogAdminCatalogQuery::DIRECTION_ASC;
+        $title = 'Ordenar por ' . html_entity_decode($label, ENT_QUOTES | ENT_HTML5)
+            . ($ascending ? ' ascendente' : ' descendente');
 
-        return '<th scope="col"' . $ariaSort . '><a class="'
-            . 'blogAdminPage__sort" href="'
+        return '<a class="blogAdminPage__sort" href="'
             . $this->pathWithQuery($basePath, '', $parameters)
             . '" data-blog-admin-sort title="' . $this->escape($title)
-            . '" aria-label="' . $this->escape($title) . '">'
+            . '" aria-label="' . $this->escape($title) . '"'
+            . ($active ? ' aria-current="true"' : '') . '>'
             . '<span>' . $label . '</span><span aria-hidden="true">'
-            . $indicator . '</span></a></th>';
+            . ($ascending ? '&#8593;' : '&#8595;') . '</span></a>';
     }
 
     /** @param array<string, string> $publicPaths */
@@ -1003,20 +963,6 @@ final class BlogAdminHtmlRenderer
                 . $label . '</option>';
         }
 
-        $localeOptions = '<option value=""'
-            . ($query->locale() === null ? ' selected' : '')
-            . '>Todos</option>';
-        foreach ($publicPaths as $locale => $publicPath) {
-            if (!is_string($locale) || !is_string($publicPath)) {
-                throw new InvalidArgumentException(
-                    'Invalid Blog locale filter presentation.'
-                );
-            }
-            $localeOptions .= '<option value="' . $this->escape($locale) . '"'
-                . ($query->locale() === $locale ? ' selected' : '') . '>'
-                . $this->escape(strtoupper($locale)) . '</option>';
-        }
-
         $analyticsField = '';
         $analyticsNotices = '';
         if ($showAnalytics) {
@@ -1027,10 +973,12 @@ final class BlogAdminHtmlRenderer
                     . $days . ' d&iacute;as</option>';
             }
             $analyticsField = '<div><label for="blog-analytics-period">'
-                . 'M&eacute;tricas de los &uacute;ltimos</label>'
+                . 'M&eacute;tricas</label>'
                 . '<select id="blog-analytics-period" name="period">'
                 . $periodOptions . '</select></div>';
-            $analyticsNotices = '<p class="blogAdminPage__analyticsNotice">'
+            $analyticsNotices = '<details class="blogAdminPage__help">'
+                . '<summary>C&oacute;mo se miden las visitas</summary>'
+                . '<p class="blogAdminPage__analyticsNotice">'
                 . 'Datos propios de visitantes que han aceptado la '
                 . 'medici&oacute;n anal&iacute;tica. La identificaci&oacute;n es '
                 . 'seud&oacute;nima por navegador; no se guarda la IP.</p>'
@@ -1038,7 +986,7 @@ final class BlogAdminHtmlRenderer
                 . 'id="blog-analytics-bounce-help"><strong>Rebote del '
                 . 'Blog:</strong> sesiones de entrada sin m&aacute;s de 10 '
                 . 'segundos de interacci&oacute;n ni una segunda p&aacute;gina '
-                . 'vista.</p>';
+                . 'vista.</p></details>';
         }
 
         $pageSizeOptions = '';
@@ -1064,12 +1012,16 @@ final class BlogAdminHtmlRenderer
             . '<select id="blog-admin-status" name="status" '
             . 'aria-controls="blog-admin-results">' . $statusOptions
             . '</select></div>'
-            . '<div><label for="blog-admin-locale">Idioma</label>'
-            . '<select id="blog-admin-locale" name="locale" '
-            . 'aria-controls="blog-admin-results">' . $localeOptions
-            . '</select></div>'
-            . '<div><label for="blog-admin-page-size">Resultados por '
-            . 'p&aacute;gina</label><select id="blog-admin-page-size" '
+            . BlogLocaleHtmlRenderer::choices(
+                $publicPaths,
+                'blog-admin-locale',
+                'Idioma',
+                selected: $query->locale(),
+                filter: true,
+                showPaths: false
+            )
+            . '<div><label for="blog-admin-page-size">Por p&aacute;gina</label>'
+            . '<select id="blog-admin-page-size" '
             . 'name="per_page" aria-controls="blog-admin-results">'
             . $pageSizeOptions . '</select></div>'
             . '<input type="hidden" name="sort" value="'
@@ -1077,26 +1029,25 @@ final class BlogAdminHtmlRenderer
             . '<input type="hidden" name="dir" value="'
             . $this->escape($query->direction()) . '">'
             . $analyticsField
+            . '<div class="blogAdminPage__filterActions">'
             . '<button class="webadminAction webadminAction--primary" '
             . 'type="submit">Aplicar filtros</button>'
             . '<a class="webadminAction webadminAction--secondary" href="'
             . $this->path($basePath, '')
-            . '" data-blog-admin-filter-reset>Limpiar filtros</a></form>'
-            . $analyticsNotices;
+            . '" data-blog-admin-filter-reset>Limpiar filtros</a></div></form>'
+            . '<div class="blogAdminPage__guides">'
+            . '<details class="blogAdminPage__help"><summary>'
+            . 'Publicar, retirar y recuperar art&iacute;culos</summary>'
+            . '<p><strong>Retirar</strong> despublica y conserva contenido, '
+            . 'revisiones y opci&oacute;n de republicar. <strong>Borrar</strong> '
+            . 'solo mueve un borrador a una papelera recuperable.</p></details>'
+            . $analyticsNotices . '</div>';
     }
 
-    private function analyticsCells(
-        ?BlogArticleAnalyticsSummary $metric
-    ): string {
+    private function analyticsDetails(?BlogArticleAnalyticsSummary $metric): string
+    {
         if ($metric === null) {
-            return str_repeat(
-                '<td class="blogAdminPage__compactCell"><span '
-                    . 'aria-label="Sin datos">&mdash;</span></td>',
-                3
-            ) . str_repeat(
-                '<td><span aria-label="Sin datos">&mdash;</span></td>',
-                2
-            );
+            return '<div><dt>M&eacute;tricas</dt><dd>Sin datos</dd></div>';
         }
 
         $bounce = $metric->landingSessions() === 0
@@ -1108,16 +1059,13 @@ final class BlogAdminHtmlRenderer
                 ''
             )) . '%';
 
-        return '<td class="blogAdminPage__compactCell">'
-            . $metric->pageViews() . '</td>'
-            . '<td class="blogAdminPage__compactCell">'
-            . $metric->uniqueVisitors() . '</td>'
-            . '<td class="blogAdminPage__compactCell">'
-            . $metric->returningVisitors() . '</td><td>'
-            . $this->formatDuration(
-                $metric->averageEngagementMilliseconds()
-            ) . '</td><td>'
-            . $bounce . '</td>';
+        return '<div><dt>Vistas</dt><dd>' . $metric->pageViews() . '</dd></div>'
+            . '<div><dt>Visitantes únicos</dt><dd>' . $metric->uniqueVisitors() . '</dd></div>'
+            . '<div><dt>Habituales</dt><dd>' . $metric->returningVisitors() . '</dd></div>'
+            . '<div><dt>Interacci&oacute;n media</dt><dd>'
+            . $this->formatDuration($metric->averageEngagementMilliseconds())
+            . '</dd></div><div><dt aria-describedby="blog-analytics-bounce-help">'
+            . 'Rebote del Blog</dt><dd>' . $bounce . '</dd></div>';
     }
 
     private function authorCell(BlogPostSummary $summary): string
@@ -1240,37 +1188,6 @@ final class BlogAdminHtmlRenderer
             . '</span>';
     }
 
-    private function compactMetricHeader(string $icon, string $label): string
-    {
-        $drawing = match ($icon) {
-            'views' => '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/>'
-                . '<circle cx="12" cy="12" r="2.5"/>',
-            'unique-visitors' => '<circle cx="9" cy="8" r="3"/>'
-                . '<path d="M3.5 19c.5-4 2.3-6 5.5-6s5 2 5.5 6"/>'
-                . '<circle cx="17" cy="9" r="2"/>'
-                . '<path d="M15.5 14c3.2-.2 4.8 1.5 5 4"/>',
-            'returning' => '<path d="M7 7H3v-4"/>'
-                . '<path d="M3.5 7.5A9 9 0 1 1 3 16"/>'
-                . '<path d="M12 7v5l3 2"/>',
-            default => throw new InvalidArgumentException(
-                'Invalid Blog metric icon.'
-            ),
-        };
-        $escapedLabel = $this->escape($label);
-
-        return '<th class="blogAdminPage__compactHeading" scope="col" '
-            . 'title="No ordenable: la m&eacute;trica se calcula para la '
-            . 'p&aacute;gina visible">'
-            . '<span class="blogAdminPage__metricLabel" tabindex="0" '
-            . 'title="' . $escapedLabel . '">'
-            . '<svg viewBox="0 0 24 24" width="20" height="20" '
-            . 'fill="none" stroke="currentColor" stroke-width="1.8" '
-            . 'stroke-linecap="round" stroke-linejoin="round" '
-            . 'focusable="false" aria-hidden="true">' . $drawing . '</svg>'
-            . '<span class="webadmin-srOnly">' . $escapedLabel
-            . '</span></span></th>';
-    }
-
     private function formatDuration(int $milliseconds): string
     {
         $seconds = intdiv(max(0, $milliseconds), 1000);
@@ -1292,8 +1209,6 @@ final class BlogAdminHtmlRenderer
         bool $failed = false,
         ?WebAdminShellContext $shell = null
     ): string {
-        $localeOptions = $this->localeOptions($localePublicPaths);
-
         return $this->page(
             $postPublicId === null
                 ? 'Crear art&iacute;culo'
@@ -1319,11 +1234,11 @@ final class BlogAdminHtmlRenderer
             . $this->csrfInput($csrf)
             . '<input type="hidden" name="post" value="'
             . $this->escape($postPublicId ?? '') . '">'
-            . '<div><label for="blog-locale">Idioma y ruta p&uacute;blica</label>'
-            . '<select '
-            . 'id="blog-locale" name="locale" required>'
-            . '<option value="" selected disabled>Selecciona un idioma</option>'
-            . $localeOptions . '</select></div>'
+            . BlogLocaleHtmlRenderer::choices(
+                $localePublicPaths,
+                'blog-locale',
+                'Idioma y ruta pública'
+            )
             . $this->creationFields()
             . '<button class="webadminAction webadminAction--primary" '
             . 'type="submit">Crear borrador y abrir editor</button>'
@@ -1423,7 +1338,7 @@ final class BlogAdminHtmlRenderer
             'Editar art&iacute;culo',
             '<article class="blogAdminPage" aria-labelledby="blog-edit-title">'
             . '<h1 id="blog-edit-title">Editar art&iacute;culo</h1>'
-            . '<p>Idioma: <strong>' . $this->escape($variant->locale())
+            . '<p>Idioma: <strong>' . BlogLocaleHtmlRenderer::badge($variant->locale())
             . '</strong>. Estado: ' . $this->statusLabel($variant->status())
             . '.</p>' . $this->formError($failed)
             . $preview
@@ -1616,7 +1531,7 @@ final class BlogAdminHtmlRenderer
             . 'guardado.</strong> Es una representaci&oacute;n textual sin '
             . 'medios ni estilos p&uacute;blicos. No crea una URL p&uacute;blica '
             . 'ni modifica el art&iacute;culo. Idioma: '
-            . $this->escape($variant->locale()) . '. Estado: '
+            . BlogLocaleHtmlRenderer::badge($variant->locale()) . '. Estado: '
             . $this->statusLabel($variant->status()) . '.</p>'
             . '<article lang="' . $this->escape($variant->locale())
             . '" aria-labelledby="blog-preview-title">'
@@ -1757,40 +1672,6 @@ final class BlogAdminHtmlRenderer
             . '<input type="hidden" name="body_text" value="">';
     }
 
-    /** @param array<string, string> $localePublicPaths */
-    private function localeOptions(array $localePublicPaths): string
-    {
-        $options = '';
-        $seenPaths = [];
-        foreach ($localePublicPaths as $locale => $publicPath) {
-            if (
-                !is_string($locale)
-                || preg_match(
-                    '/\A[a-z]{2,3}(?:-[a-z0-9]{2,8})*\z/',
-                    $locale
-                ) !== 1
-                || !is_string($publicPath)
-                || preg_match('/\A\/[^\x00-\x20?#]*\z/u', $publicPath) !== 1
-                || isset($seenPaths[$publicPath])
-            ) {
-                throw new InvalidArgumentException(
-                    'Invalid Blog language presentation.'
-                );
-            }
-            $seenPaths[$publicPath] = true;
-            $options .= '<option value="' . $this->escape($locale) . '">'
-                . $this->escape($locale) . ' &mdash; '
-                . $this->escape($publicPath) . '</option>';
-        }
-        if ($options === '') {
-            throw new InvalidArgumentException(
-                'Blog needs at least one presentation language.'
-            );
-        }
-
-        return $options;
-    }
-
     private function identityFields(BlogPostVariant $variant): string
     {
         return '<input type="hidden" name="post" value="'
@@ -1872,12 +1753,12 @@ final class BlogAdminHtmlRenderer
         };
     }
 
-    private function tableStatus(string $status): string
+    private function postStatus(string $status): string
     {
         [$modifier, $label] = match ($status) {
             BlogPostVariant::DRAFT => ['draft', 'Borrador'],
             BlogPostVariant::PUBLISHED => ['published', 'Publicado'],
-            self::TABLE_STATUS_DELETED => ['deleted', 'Eliminado'],
+            self::STATUS_DELETED => ['deleted', 'Eliminado'],
             default => throw new InvalidArgumentException(
                 'Invalid Blog table status presentation.'
             ),
@@ -1977,7 +1858,7 @@ final class BlogAdminHtmlRenderer
                 . '">P&aacute;gina siguiente</a></li>';
         }
 
-        if ($items === '' && !$reactive) {
+        if ($items === '') {
             return '';
         }
 
@@ -1985,7 +1866,7 @@ final class BlogAdminHtmlRenderer
             . 'aria-label="Paginaci&oacute;n de art&iacute;culos"'
             . ($reactive ? ' data-blog-admin-pagination' : '')
             . '><p>P&aacute;gina ' . (intdiv($offset, $pageSize) + 1)
-            . '</p>' . ($items === '' ? '' : '<ul>' . $items . '</ul>')
+            . '</p><ul>' . $items . '</ul>'
             . '</nav>';
     }
 

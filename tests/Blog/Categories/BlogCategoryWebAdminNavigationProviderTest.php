@@ -15,7 +15,7 @@ final class BlogCategoryWebAdminNavigationProviderTest extends TestCase
             ->webAdminNavigationItem();
 
         self::assertSame('blog', $item->module());
-        self::assertSame('Gestionar categorías', $item->label());
+        self::assertSame('Categorías', $item->label());
         self::assertSame('/blog/categories', $item->suffix());
         self::assertSame(
             'blog.categories.view',

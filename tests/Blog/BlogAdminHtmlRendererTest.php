@@ -115,7 +115,15 @@ final class BlogAdminHtmlRendererTest extends TestCase
             canViewMedia: true
         );
 
-        self::assertStringContainsString('<table>', $html);
+        self::assertStringContainsString('<ul class="blogAdminPage__posts" role="list">', $html);
+        self::assertStringNotContainsString('blogAdminPage__tableViewport', $html);
+        self::assertStringNotContainsString('data-blog-admin-pagination', $html);
+        self::assertStringNotContainsString('P&aacute;gina 1', $html);
+        self::assertSame(1, substr_count($html, 'href="/admin/blog/editor?'));
+        self::assertStringContainsString('<h2><a class="blogAdminPage__editTitle"', $html);
+        self::assertSame(6, substr_count($html, 'data-blog-admin-sort'));
+        self::assertStringContainsString('<details class="blogAdminPage__postDetails">', $html);
+        self::assertStringNotContainsString('Detalles y m&eacute;tricas', $html);
         self::assertStringContainsString(
             'Matrix &amp; &quot;agents&quot;',
             $html
@@ -133,7 +141,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
         self::assertStringNotContainsString('target="_blank"', $html);
         self::assertStringContainsString('/admin/blog/editor?', $html);
         self::assertStringContainsString('Vista previa', $html);
-        self::assertStringContainsString('aria-label="Editar"', $html);
+        self::assertStringContainsString('title="Editar"', $html);
         self::assertStringContainsString(
             '<span class="webadmin-srOnly">Editar</span>',
             $html
@@ -153,7 +161,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
             $html
         );
         self::assertStringContainsString(
-            'blogAdminPage__tableViewport',
+            'role="region" aria-label="Variantes editoriales" tabindex="-1"',
             $html
         );
         self::assertStringContainsString('/admin/blog/posts/new', $html);
@@ -235,12 +243,12 @@ final class BlogAdminHtmlRendererTest extends TestCase
         );
 
         self::assertStringContainsString(
-            'calcula para la versi&oacute;n guardada">SEO</th>',
+            '<dt>SEO</dt>',
             $html
         );
         self::assertLessThan(
-            strpos($html, 'Index / Follow'),
-            strpos($html, '>SEO</th>')
+            strpos($html, '<dt>Index / Follow</dt>'),
+            strpos($html, '<dt>SEO</dt>')
         );
         foreach ([
             ['green', 82, 9, 'Bien'],
@@ -281,23 +289,26 @@ final class BlogAdminHtmlRendererTest extends TestCase
         );
     }
 
-    public function testListSeoColumnKeepsEmptyTableColspans(): void
+    public function testEmptyListsShowUsefulGuidanceWithoutAScrollableTable(): void
     {
         $renderer = new BlogAdminHtmlRenderer();
-
-        self::assertStringContainsString(
-            '<td colspan="9">No hay art&iacute;culos.</td>',
-            $renderer->index('/admin/blog', [], false)
-        );
-        self::assertStringContainsString(
-            '<td colspan="14">No hay art&iacute;culos.</td>',
-            $renderer->index(
+        foreach ([true, false] as $analytics) {
+            $html = $renderer->index(
                 '/admin/blog',
                 [],
                 false,
-                showAnalytics: true
-            )
-        );
+                showAnalytics: $analytics
+            );
+            self::assertStringContainsString('No hay art&iacute;culos.', $html);
+            self::assertStringNotContainsString('blogAdminPage__tableViewport', $html);
+            self::assertStringNotContainsString('/posts/new', $html);
+            self::assertSame($analytics, str_contains($html, 'C&oacute;mo se miden las visitas'));
+            self::assertSame($analytics, str_contains($html, 'blog-analytics-bounce-help'));
+        }
+
+        $html = $renderer->index('/admin/blog', [], true, canViewMedia: true);
+        self::assertStringContainsString('para empezar un borrador.', $html);
+        self::assertStringContainsString('href="/admin/blog/posts/new"', $html);
     }
 
     public function testListRejectsAnInvalidSeoScoreProjection(): void
@@ -529,17 +540,18 @@ final class BlogAdminHtmlRendererTest extends TestCase
             ]
         );
         self::assertStringContainsString('name="post" value=""', $new);
-        self::assertSame(3, substr_count($new, '<option'));
+        self::assertSame(2, substr_count($new, 'type="radio" name="locale"'));
+        self::assertStringNotContainsString(' checked', $new);
         self::assertStringContainsString(
-            '<option value="" selected disabled>Selecciona un idioma</option>',
+            '<legend>Idioma y ruta pública</legend>',
             $new
         );
         self::assertStringContainsString(
-            '<option value="es">es &mdash; /es/noticias</option>',
+            'name="locale" value="es" required aria-label="Español — /es/noticias"',
             $new
         );
         self::assertStringContainsString(
-            '<option value="en">en &mdash; /international/insights</option>',
+            'name="locale" value="en" required aria-label="Inglés — /international/insights"',
             $new
         );
         self::assertStringContainsString(
@@ -560,7 +572,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
         );
         self::assertStringNotContainsString('value="es"', $existing);
         self::assertStringContainsString(
-            '<option value="eu">eu &mdash; /eu/albisteak</option>',
+            'name="locale" value="eu" required aria-label="Euskera — /eu/albisteak"',
             $existing
         );
     }
@@ -588,6 +600,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
         );
 
         self::assertStringContainsString('Solo lectura', $html);
+        self::assertStringNotContainsString('blogAdminPage__editTitle', $html);
         self::assertStringContainsString('/editor/preview', $html);
         self::assertStringNotContainsString('/editor?', $html);
         self::assertStringNotContainsString('/posts/new', $html);
@@ -779,10 +792,14 @@ final class BlogAdminHtmlRendererTest extends TestCase
             $html,
             'action="/admin/blog/posts/unpublish"'
         ));
-        self::assertSame(5, substr_count(
+        // Two bulk choices and two destinations in each of the two copy dialogs.
+        self::assertSame(6, substr_count(
             $html,
             'name="destination_locale"'
         ));
+        self::assertStringContainsString('data-translation="source"', $html);
+        self::assertStringContainsString('data-translation="existing"', $html);
+        self::assertStringContainsString('data-translation="missing"', $html);
         self::assertSame(4, preg_match_all(
             '/data-blog-language-operation-id="([0-9a-f]{8}-[0-9a-f]{4}-4'
                 . '[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})"/',
@@ -796,11 +813,11 @@ final class BlogAdminHtmlRendererTest extends TestCase
         );
         $draftRowStart = strpos(
             $html,
-            '<th id="blog-row-title-22222222-2222-4222-8222-222222222222"'
+            '<span id="blog-row-title-22222222-2222-4222-8222-222222222222"'
         );
         $publishedRowStart = strpos(
             $html,
-            '<th id="blog-row-title-44444444-4444-4444-8444-444444444444"'
+            '<span id="blog-row-title-44444444-4444-4444-8444-444444444444"'
         );
         self::assertIsInt($draftRowStart);
         self::assertIsInt($publishedRowStart);
@@ -835,7 +852,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
         self::assertMatchesRegularExpression(
             '/<input type="radio"[^>]+aria-labelledby="([^"]+)" '
                 . 'aria-describedby="([^"]+)"[^>]*>.*?'
-                . '<span class="blogAdminPage__locale" id="\\1">.*?'
+                . '<span class="blogAdminPage__locale" id="\\1" title="[^"]+">.*?'
                 . '<small id="\\2">/s',
             $html
         );
@@ -986,7 +1003,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
         );
         self::assertStringContainsString('aria-label="Restaurar"', $html);
         self::assertStringContainsString(
-            '<th scope="col">Estado</th>',
+            'aria-label="Borradores eliminados"',
             $html
         );
         self::assertStringContainsString(
@@ -1003,7 +1020,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
         self::assertStringContainsString('12:00 · 01/08/2026', $html);
     }
 
-    public function testEmptyTrashKeepsTheFiveColumnTableContract(): void
+    public function testEmptyTrashOmitsTheScrollableTable(): void
     {
         $html = (new BlogAdminHtmlRenderer())->trash(
             '/admin/blog',
@@ -1013,9 +1030,9 @@ final class BlogAdminHtmlRendererTest extends TestCase
             'csrf-trash'
         );
 
-        self::assertStringContainsString('<th scope="col">Estado</th>', $html);
+        self::assertStringNotContainsString('blogAdminPage__tableViewport', $html);
         self::assertStringContainsString(
-            '<td colspan="5">La papelera est&aacute; vac&iacute;a.</td>',
+            '<p class="blogAdminPage__empty">La papelera est&aacute; vac&iacute;a.</p>',
             $html
         );
     }
@@ -1106,20 +1123,17 @@ final class BlogAdminHtmlRendererTest extends TestCase
             'aria-label="Index desactivado"',
             'aria-label="Follow desactivado"',
             'blogAdminPage__statusIcon--disabled',
-            'title="Vistas"',
-            '<span class="webadmin-srOnly">Vistas</span>',
-            'title="Visitantes únicos"',
-            'title="Habituales"',
-            'Vistas',
-            'Visitantes únicos',
-            'Habituales',
+            'Detalles y m&eacute;tricas',
+            '<dt>Vistas</dt>',
+            '<dt>Visitantes únicos</dt>',
+            '<dt>Habituales</dt>',
             'Interacci&oacute;n media',
             'Rebote del Blog',
-            '>125</td>',
-            '>80</td>',
-            '>21</td>',
-            '>1 min 05 s</td>',
-            '>24,0%</td>',
+            '>125</dd>',
+            '>80</dd>',
+            '>21</dd>',
+            '>1 min 05 s</dd>',
+            '>24,0%</dd>',
             'visitantes que han aceptado',
             'no se guarda la IP',
             'id="blog-analytics-bounce-help"',
@@ -1167,7 +1181,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
             'aria-label="Sin sesiones de entrada">&mdash;',
             $html
         );
-        self::assertStringNotContainsString('>0,0%</td>', $html);
+        self::assertStringNotContainsString('>0,0%</dd>', $html);
     }
 
     public function testPublishedVariantMustBeWithdrawnBeforeEditing(): void
@@ -1268,7 +1282,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
             $html
         );
         self::assertStringContainsString(
-            '<option value="eu" selected>EU</option>',
+            'name="locale" value="eu" checked data-blog-locale-filter',
             $html
         );
         self::assertStringContainsString(
@@ -1284,17 +1298,34 @@ final class BlogAdminHtmlRendererTest extends TestCase
             '<input type="hidden" name="dir" value="asc">',
             $html
         );
-        self::assertStringContainsString(
-            '<th scope="col" aria-sort="ascending"><a class="'
-                . 'blogAdminPage__sort"',
-            $html
+        self::assertStringNotContainsString('blogAdminPage__tableViewport', $html);
+        $withArticle = (new BlogAdminHtmlRenderer())->index(
+            '/admin/blog',
+            [new BlogPostSummary(
+                '11111111-1111-4111-8111-111111111111',
+                '22222222-2222-4222-8222-222222222222',
+                'eu',
+                'matrix',
+                'Matrix',
+                BlogPostVariant::DRAFT,
+                null,
+                2,
+                new DateTimeImmutable('2026-08-01T10:00:00Z')
+            )],
+            false,
+            offset: 40,
+            publicPaths: ['eu' => '/eu/albisteak'],
+            catalogQuery: $query
         );
+        self::assertStringContainsString('Ordenar por T&iacute;tulo', $withArticle);
+        self::assertStringContainsString(' ascendente</span></summary>', $withArticle);
         self::assertStringContainsString(
-            'title="No ordenable: un art&iacute;culo puede pertenecer a varias '
-                . 'categor&iacute;as">Categor&iacute;as</th>',
-            $html
+            'aria-label="Ordenar por Título descendente" aria-current="true"',
+            $withArticle
         );
-        self::assertStringNotContainsString('sort=categories', $html);
+        self::assertStringContainsString('sort=title&amp;dir=desc', $withArticle);
+        self::assertStringContainsString('<dt>Categor&iacute;as</dt>', $withArticle);
+        self::assertStringNotContainsString('sort=categories', $withArticle);
         self::assertStringContainsString(
             'data-blog-admin-results data-blog-admin-result-count="0"',
             $html

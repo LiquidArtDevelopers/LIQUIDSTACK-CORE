@@ -1,7 +1,7 @@
 flag-icons 7.5.0
 https://github.com/lipis/flag-icons
 
-The redistributed files es.svg, es-pv.svg and gb.svg come from the 4x3
+The redistributed files es-pv.svg and gb.svg come from the 4x3
 collection in flag-icons 7.5.0.
 
 The MIT License (MIT)
