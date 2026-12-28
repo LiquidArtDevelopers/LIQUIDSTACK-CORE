@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\SchoolPress;
+
+use App\Core\Environment\ProjectRuntimeProfile;
+use App\Core\Http\Request;
+use App\Core\Http\Response;
+use App\Core\Modules\ModuleRuntimeContext;
+use RuntimeException;
+use Throwable;
+
+/** One newspaper per school, with its own private, persistent data directory. */
+final class SchoolPress
+{
+    private readonly array $config;
+    private readonly string $origin;
+    private const UI = __DIR__ . '/../../../resources/schoolpress/ui/index.html';
+
+    public function __construct(private readonly ModuleRuntimeContext $context)
+    {
+        $this->config = require $context->projectRoot() . '/App/config/schoolpress.php';
+        $this->origin = ProjectRuntimeProfile::fromEnvironment($context->environment())->origin();
+    }
+
+    private function storage(bool $create = false): ?string
+    {
+        $media = $this->context->environment()['LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT'] ?? null;
+        $root = realpath($this->context->projectRoot());
+        $parent = is_string($media) && $media !== '' ? realpath(dirname($media)) : false;
+        if (!$root || !$parent || dirname($parent) === $parent) {
+            if (!$create) return null;
+            throw new RuntimeException('Missing private storage');
+        }
+        $dir = $parent . DIRECTORY_SEPARATOR . 'schoolpress';
+        if (is_link($dir) || is_link($dir . '/schoolpress.sqlite')
+            || str_starts_with(strtolower($dir . DIRECTORY_SEPARATOR), strtolower($root . DIRECTORY_SEPARATOR))) {
+            throw new RuntimeException('Invalid private storage');
+        }
+        if (!is_dir($dir)) {
+            if (!$create) return null;
+            if (!@mkdir($dir, 0700) && !is_dir($dir)) throw new RuntimeException('Storage unavailable');
+        }
+        return $dir;
+    }
+
+    public static function sitemap(ModuleRuntimeContext $context): array
+    {
+        $entries = [['path' => '/egunkaria/']];
+        if (!$context->environmentIsUsable()) return $entries;
+        $press = new self($context);
+        foreach ($press->read(null)['issues'] as $issue) {
+            $entries[] = ['path' => $issue['url']];
+        }
+        return $entries;
+    }
+
+    private function display(array $identity): array
+    {
+        $initial = $this->config['identity'];
+        $identity['drawnBadge'] = $identity['shortName'] === $initial['shortName'] ? ($this->config['badge'] ?? '') : '';
+        $identity['drawnTitle'] = $identity['name'] === $initial['name'] && $identity['theme'] === $initial['theme']
+            ? ($this->config['title'] ?? '') : '';
+        return $identity;
+    }
+
+    private function read(?int $number): array
+    {
+        $dir = $this->storage();
+        $initial = $this->config['identity'];
+        if ($dir && is_file($dir . '/schoolpress.sqlite')) {
+            return (new Classroom($dir, $initial))->publication($number);
+        }
+        if ($number !== null) throw new RequestError('missing', 404);
+        return ['issues' => [], 'identity' => $initial + ['logo' => '', 'version' => 1]];
+    }
+
+    public static function response(int $status, string $body = '', string $type = 'text/plain; charset=utf-8', bool $index = false): Response
+    {
+        $headers = [
+            'Content-Type' => $type, 'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'same-origin',
+            'Content-Security-Policy' => "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'",
+        ];
+        if (!$index) $headers['X-Robots-Tag'] = 'noindex, nofollow';
+        return new Response($status, $body, $headers);
+    }
+
+    private static function json(array $data, int $status = 200): Response
+    {
+        return self::response($status, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'application/json; charset=utf-8');
+    }
+
+    public function studio(): Response
+    {
+        return self::response(200, (string) file_get_contents(self::UI), 'text/html; charset=utf-8');
+    }
+
+    public function reader(Request $request): Response
+    {
+        if (!$request->isValid()) return self::response(400);
+        if (!in_array($request->method(), ['GET', 'HEAD'], true)) {
+            return self::response(405)->withAddedHeader('Allow', 'GET, HEAD');
+        }
+        $path = $request->path();
+        if (preg_match('~^/egunkaria/identity-logo/([a-f0-9]{64})$~D', $path, $match)) {
+            $dir = $this->storage();
+            $logo = $dir && is_file($dir . '/schoolpress.sqlite')
+                ? (new Classroom($dir, $this->config['identity']))->identityLogo($match[1]) : null;
+            return $logo === null ? self::response(404) : self::response(200, $logo, 'image/webp');
+        }
+        if ($path === '/egunkaria/weather') {
+            try {
+                return self::json(Weather::forecast($this->storage(true), $this->config['latitude'], $this->config['longitude']));
+            } catch (Throwable) {
+                return self::json(['error' => 'forecast'], 503);
+            }
+        }
+        if (!preg_match('~^/egunkaria(?:/([1-9][0-9]{0,17}))?/?$~D', $path, $match)) return self::response(404);
+        if (!str_ends_with($path, '/')) return self::response(301)->withAddedHeader('Location', $path . '/');
+        $number = isset($match[1]) ? (int) $match[1] : null;
+        $data = $this->read($number);
+        $data['identity'] = $this->display($data['identity']);
+        $html = Publication::render($data, (string) file_get_contents(self::UI), $this->origin . $path);
+        return self::response(200, $html, 'text/html; charset=utf-8', true);
+    }
+
+    public function api(Request $request, ?array $teacher = null): Response
+    {
+        try {
+            $post = null;
+            if ($request->method() === 'POST') {
+                if ($request->header('origin') !== $this->origin || $request->header('sec-fetch-site') === 'cross-site') {
+                    throw new RequestError('csrf', 403);
+                }
+                if (strtolower(trim(explode(';', (string) $request->header('content-type'))[0])) !== 'application/json') {
+                    throw new RequestError('invalid', 415);
+                }
+                if ($request->bodySize() > 573440) throw new RequestError('invalid', 413);
+                $post = json_decode($request->body(), true, 12);
+                if (!is_array($post) || !is_string($post['action'] ?? null)) throw new RequestError('invalid', 400);
+                if ($request->bodySize() > 131072 && (!$teacher || $post['action'] !== 'identity')) {
+                    throw new RequestError('invalid', 413);
+                }
+            }
+            $dir = $this->storage(true);
+            $room = new Classroom($dir, $this->config['identity'], $teacher);
+            $csrf = (string) $request->header('X-CSRF');
+            if ($teacher !== null) {
+                $idle = $teacher['idleSeconds'];
+                $data = $room->request($teacher, $post, $csrf);
+                $data['idleSeconds'] = $idle;
+            } else {
+                $data = $this->pupil($dir, $request, $room, $post, $csrf);
+            }
+            $data['identity'] = $this->display($data['identity']);
+            return self::json($data);
+        } catch (RequestError $e) {
+            $error = self::json(['error' => $e->getMessage(), 'retryAfter' => $e->retryAfter], $e->getCode());
+            return $e->retryAfter ? $error->withAddedHeader('Retry-After', (string) $e->retryAfter) : $error;
+        } catch (Throwable) {
+            return self::json(['error' => 'server'], 503);
+        }
+    }
+
+    private function pupil(string $dir, Request $request, Classroom $room, ?array $post, string $csrf): array
+    {
+        if (session_status() !== PHP_SESSION_NONE) throw new RuntimeException('Session conflict');
+        session_name('SCHOOLPRESS');
+        if (!session_start([
+            'save_handler' => 'files', 'save_path' => $dir, 'use_strict_mode' => 1,
+            'use_only_cookies' => 1, 'cookie_path' => '/egunkaria/ikasleak/api',
+            'cookie_secure' => $request->isSecureTransport(), 'cookie_httponly' => 1,
+            'cookie_samesite' => 'Strict', 'cache_limiter' => '', 'gc_maxlifetime' => 900,
+        ])) throw new RuntimeException('Session unavailable');
+        try {
+            $before = $_SESSION['csrf'] ?? null;
+            if ($post === null && isset($request->queryParams()['entry'])) $_SESSION = [];
+            $data = $room->request($_SESSION, $post, $csrf);
+            if ($before !== null && $before !== $data['csrf'] && !session_regenerate_id(true)) {
+                $_SESSION = [];
+                throw new RuntimeException('Session rotation failed');
+            }
+            return $data;
+        } finally {
+            session_write_close();
+        }
+    }
+}

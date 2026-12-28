@@ -1,0 +1,97 @@
+/* Mesa de revisión. Los trabajos y las páginas tienen decisiones independientes. */
+.review-heading,.audit-open,.review-inbox h2,.unlock-profile,.review-count{
+  display:flex;align-items:center;gap:.55rem
+}
+.review-heading{gap:1rem;margin-bottom:1.55rem}
+.review-heading img{width:clamp(54px,8vw,95px);transform:rotate(-8deg)}
+.audit-open,.unlock-profile{
+  color:var(--green);min-height:44px;font-weight:850;font-size:.95rem
+}
+.audit-open{margin-left:auto}
+.audit-open .icon{width:2em;height:2em}
+.audit-open:hover,.unlock-profile:hover,.review-inbox [data-review-issue]:hover{color:var(--red)}
+.review-inbox{display:grid;grid-template-columns:1.22fr 1fr;gap:clamp(.85rem,3vw,2rem);align-items:start}
+.review-inbox section,.review-inbox .row>*{min-width:0}
+.review-inbox h2{
+  font-size:clamp(1.75rem,3.8vw,2.1rem);margin-bottom:.55rem;
+  padding-bottom:.42rem;border-bottom:3px double #34291770
+}
+.review-inbox h2 .icon{width:1em;height:1em}
+.review-inbox h2 b{
+  background:#ffe298;border-radius:49% 45% 51% 47%;padding:.08em .4em;
+  font:700 1.48rem/1.1 var(--hand);transform:rotate(-5deg)
+}
+.review-inbox .issue-inbox{
+  margin:0;padding:0;transform:none;background:transparent
+}
+.review-inbox section p{padding:.75rem 0;color:var(--muted)}
+.review-inbox .row,.review-inbox [data-review-issue]{
+  display:grid;grid-template-columns:48px minmax(0,1fr) 34px;
+  gap:.35rem .7rem;width:100%;padding:.7rem .45rem;align-items:center
+}
+.review-inbox .row>.portrait,.review-inbox .row>.sketch-arrow{grid-row:span 2;width:100%}
+.review-inbox .row>.sketch-arrow{grid-column:3;grid-row:1/3;display:block}
+.review-inbox .row .badge{justify-self:start;grid-column:2;padding:.22rem .55rem;font-size:.78rem}
+.review-inbox [data-review-issue]{
+  grid-template-columns:minmax(0,1fr) 34px;background:#fff0c1;
+  margin:.6rem 0;padding:1rem;border-radius:.32rem .15rem .65rem .16rem
+}
+.review-inbox [data-review-issue] .icon{width:100%}
+.review-inbox [data-review-issue] small{display:block;margin-top:.5rem}
+.review-inbox button strong{font:700 1.18rem/1.23 var(--serif)}
+.review-desk .section-title{margin-top:1.05em;font-size:clamp(1.8rem,3vw,2.15rem)}
+.article-dialog .review small{display:block;font-weight:650;color:var(--muted)}
+.issue-dialog .return-note textarea{font:600 1rem/1.45 Nunito,sans-serif}
+.issue-dialog .unseen-page{padding:.75rem .95rem .3rem;margin:.9rem 0;background:#fff0c1}
+.review-count{justify-content:center;margin:.15rem 0 .65rem;color:var(--green);font-weight:800}
+.edition [data-page][data-seen]:not([aria-current]){background:#d9ecda;color:#155339}
+.edition [data-page][data-seen]:not([aria-current])::before{
+  content:"";position:absolute;inset:auto .4rem .3rem;height:3px;
+  background:currentColor;border-radius:50%;transform:rotate(-4deg)
+}
+.profile-slot{min-width:0}
+.unlock-profile{margin:.25rem auto 0}
+.audit-dialog{width:min(94%,690px);padding:clamp(1rem,3vw,2rem)}
+.audit-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+.audit-dialog h2{color:var(--green);padding-right:2.85rem}
+.audit-dialog [role=group]{display:flex;gap:.35rem;flex-wrap:wrap;margin:.9rem 0 .5rem}
+.audit-dialog [role=group] button{
+  min-height:44px;padding:.3rem .85rem;color:var(--green);border-radius:1.5rem
+}
+.audit-dialog [role=group] button:hover{background:#ffe5a0}
+.audit-dialog [role=group] [aria-pressed=true]{background:var(--green);color:white}
+.audit-dialog ol{padding:0 .4rem 0 0;margin:0;overflow:auto;list-style:none}
+.audit-dialog li{
+  display:grid;grid-template-columns:1.85rem minmax(0,1fr);gap:.6rem;
+  padding:.8rem 0;border-top:1px dashed #7e755e65;overflow-wrap:anywhere
+}
+.audit-dialog li .icon{margin-top:.1rem}
+.audit-dialog li strong{display:block;font:700 1.1rem/1.25 var(--serif);margin:.14rem 0}
+.audit-dialog li small{font-weight:850;color:var(--green)}
+.audit-dialog li p{
+  margin:.5rem 0;background:#fff0c1;white-space:pre-wrap;
+  padding:.44rem .7rem;font-size:.95rem
+}
+.audit-dialog footer,.audit-dialog [role=status]{font-size:.87rem;color:var(--muted);margin-top:.42rem}
+@media(max-width:730px){
+  .review-inbox{grid-template-columns:minmax(0,1fr)}
+  .review-heading{gap:.55rem;margin-bottom:1.15rem}
+  .review-heading h1{font-size:clamp(1.88rem,7.3vw,2.6rem)}
+  .review-inbox .issue-inbox{grid-row:1}
+  .review-inbox .issue-inbox:not(:has(button)){grid-row:auto}
+  .review-inbox [data-review-issue]{padding:.7rem .85rem}
+}
+@media(max-width:480px){
+  .review-heading img{display:none}
+  .audit-dialog [role=group] button{font-size:.85rem;padding-inline:.54rem}
+  .review-inbox .row{padding-inline:0}
+}
+
+.press-access{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;border-block:1px dashed #898472;padding:1rem 0;margin:1.5rem 0}
+.press-access>div{flex:1 1 24rem}
+.press-access h2,.press-access p{margin:0}
+.press-access button{display:inline-flex;align-items:center;gap:.7rem;min-height:48px}
+.press-access button span{width:3.3rem;height:1.85rem;border:2px solid currentColor;border-radius:46% 52% 45% 50% / 80% 75% 82% 72%;display:flex;align-items:center;padding:2px}
+.press-access button span::before{content:"";width:1.25rem;height:1.25rem;background:currentColor;border-radius:52% 45% 49% 53%}
+.press-access button[aria-checked=true]{color:white;background:#225c4f}
+.press-access button[aria-checked=true] span{justify-content:flex-end}

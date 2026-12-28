@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220">
+  <defs>
+    <linearGradient id="shell" x1=".2" y1=".1" x2=".7" y2=".95">
+      <stop stop-color="#fffdf3"/><stop offset=".55" stop-color="#e2f5ff"/><stop offset="1" stop-color="#8cbad5"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" x2=".8" y1=".85" y2=".25">
+      <stop stop-color="#50c5e0" stop-opacity=".36"/><stop offset=".32" stop-color="#a7e8f7" stop-opacity=".03"/>
+      <stop offset=".78" stop-color="#fff" stop-opacity=".025"/><stop offset="1" stop-color="#c1edff" stop-opacity=".42"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#14284c" stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
+    <!-- Antena, aro del cuello y cierres. El centro de la escafandra es transparente. -->
+    <path d="M37 78L23 22" fill="none" stroke="#adccde" stroke-width="6"/>
+    <path d="M37 78L23 22" fill="none" stroke-width="2"/>
+    <circle cx="23" cy="21" r="8" fill="#ff8753" stroke-width="3"/>
+    <path d="M21 19l2-1" stroke="#fff9cc" stroke-width="3"/>
+    <path d="M51 174L45 198C76 218 144 218 175 198L169 174Z" fill="#567bae"/>
+    <path d="M49 190C78 209 142 209 171 190" fill="none" stroke="#98dbff" stroke-width="3"/>
+    <path fill="url(#shell)" fill-rule="evenodd" d="M110 8C174 8 203 48 203 110S164 197 110 197S17 172 17 110S46 8 110 8Z
+      M110 28C57 28 30 55 30 107S62 181 110 181S190 159 190 107S163 28 110 28Z"/>
+    <path d="M38 52Q55 22 97 17M167 29Q187 42 195 71" fill="none" stroke="#fff" stroke-width="5"/>
+    <path d="M76 17L80 25M144 17L140 25M98 17H122" fill="none" stroke="#759cb7" stroke-width="3"/>
+    <path d="M102 19H118" fill="none" stroke="#ff764e" stroke-width="4"/>
+    <path d="M110 28C57 28 30 55 30 107S62 181 110 181S190 159 190 107S163 28 110 28Z" fill="url(#glass)" stroke-width="6"/>
+    <path d="M34 118C40 160 69 178 112 178Q157 178 176 151" fill="none" stroke="#4284a3" stroke-width="3"/>
+    <g id="ear">
+      <path d="M26 73Q20 70 11 76C1 82 3 133 11 140L26 143Q21 110 26 73Z" fill="#ff9052"/>
+      <path d="M20 79L21 136Q13 136 12 131L10 93Z" fill="#e55434" stroke="none"/>
+      <path d="M18 88V103" fill="none" stroke="#ffdf94" stroke-width="5"/>
+      <path d="M23 127L14 125V149L31 152L34 142L28 136Z" fill="#d2e6f0" stroke-width="3"/>
+    </g>
+    <use href="#ear" transform="translate(220 0) scale(-1 1)"/>
+    <path d="M54 183C78 195 144 196 166 183" fill="none" stroke="#4a7197" stroke-width="2.5"/>
+    <path d="M81 183Q109 188 139 183L137 199Q109 204 83 199Z" fill="#f3f5ec" stroke-width="3"/>
+    <path d="M91 191L99 192M108 192H113" stroke="#277f98" stroke-width="4"/>
+    <circle cx="127" cy="191" r="3.5" stroke="none" fill="#ef5f3d"/>
+    <!-- Reflejos laterales, lejos de los ojos y los rasgos del retrato. -->
+    <g fill="none" stroke="white">
+      <path d="M46 76Q50 56 72 46" opacity=".92" stroke-width="8"/>
+      <path d="M42 96L43 88" opacity=".92" stroke-width="5"/>
+      <path d="M179 86Q185 119 171 138" opacity=".65" stroke-width="4"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,130 @@
+/* Controles del taller. El borde de lápiz no altera la caja táctil ni el foco. */
+.icon{width:1.55em;height:1.55em;pointer-events:none;overflow:visible}
+.icon.sketch-arrow{color:#2e2a23;width:2.55em;height:1.46em}
+.primary .icon.sketch-arrow,.tools [data-drag] .icon{filter:drop-shadow(0 1px 0 #fff5cd80)}
+.top .link .icon,nav .icon,.guide-button .icon{width:1.78rem;height:1.78rem;transform:rotate(-5deg)}
+nav .icon{transform:rotate(3deg)}
+.icon.sketch-send{transform:rotate(-4deg);width:1.72em;height:1.72em}
+.icon.sketch-tick{width:1.24em;height:1.24em}
+.icon.sketch-down{width:1.25em;height:1.25em}
+.icon.sketch-save{transform:rotate(-6deg)}
+.icon.sketch-plus{transform:rotate(6deg)}
+.choices .icon.sketch-arrow{width:clamp(48px,5.1vw,69px)}
+.row .sketch-arrow{width:2.8rem;height:1.6rem}
+.stories .badge{display:flex;align-items:center;gap:.32rem;border-radius:49% 39% 47% 28% / 30% 44% 34% 50%}
+.stories .badge .icon{width:1.6em;height:1.6em}
+.row .icon,.choices .icon,.primary .icon,.secondary .icon,nav .icon,.link .icon,.guide-button .icon{
+  transition:transform .19s ease-out
+}
+:is(.row,.choices button,.primary,.secondary,.issue-archive):enabled:hover .sketch-arrow,
+.issue-archive:hover .sketch-arrow{transform:translateX(3px) rotate(4deg)}
+.story-nav .prev:hover .sketch-arrow{transform:translateX(-3px) rotate(-4deg)}
+button:enabled:hover .sketch-send{transform:translate(2px,-3px) rotate(5deg)}
+button:enabled:hover :is(.sketch-pen,.sketch-key,.sketch-undo,.sketch-help,.sketch-save){transform:rotate(-13deg)}
+button:enabled:hover :is(.sketch-eye,.sketch-page,.sketch-plus){transform:rotate(5deg) scale(1.09)}
+
+:where(.story-nav,.arrange,.small,.actions,.language-options,.issue-dialog) :is(.primary,.secondary),
+.choose-guest .secondary,.talk-actions button,.edition .tools button,.edition .add-strip button,.choices button{
+  position:relative;isolation:isolate
+}
+:where(.story-nav,.arrange,.small,.actions,.language-options,.issue-dialog) .secondary:not(:focus-visible){
+  outline:none
+}
+:where(.story-nav,.arrange,.small,.actions,.language-options,.issue-dialog) :is(.primary,.secondary)::before,
+.choose-guest .secondary::before,.talk-actions button::before,.edition .tools button::before,.edition .add-strip button::before,
+.choices button::before{
+  content:'';position:absolute;inset:1px -1px -1px 1px;border:2px solid var(--pencil-color,currentColor);
+  border-left-width:2.5px;border-bottom-width:2.5px;opacity:.88;
+  border-radius:1.65rem 1.94rem 1.54rem 1.97rem / 1.93rem 1.47rem 1.94rem 1.59rem;
+  transform:rotate(-.85deg);filter:url(#azm-pencil-small);pointer-events:none;z-index:-1
+}
+.primary{--pencil-color:#153d2d}
+.secondary{--pencil-color:#746038}
+:is(.primary,.secondary,.talk-actions button,.tools button,.add-strip button,.choices button):nth-child(even)::before{transform:rotate(.8deg)}
+:is(.story-nav,.arrange,.talk-actions,.add-strip,.actions,.small) :is(.primary,.secondary,button.pair,button.add-farewell,.select,.widgets,.weather-add)::after{
+  content:'';position:absolute;inset:4px 5px 3px 4px;pointer-events:none;border:1.5px solid var(--pencil-color,currentColor);
+  border-radius:2rem;clip-path:polygon(0 66%,0 0,26% 0,10% 27%,100% 83%,100% 20%,100% 100%,69% 100%,90% 82%,8% 37%);
+  opacity:.56;filter:url(#azm-pencil-small)
+}
+.primary::after{--pencil-color:#ffe8b5}
+.choices button::before{inset:1px -2px -1px 2px;border-radius:inherit;opacity:.69}
+.choices button{font-weight:700}
+.tools button[data-drag]{--pencil-color:#1b3d30}
+.edition .tools button:not([data-transfer],[data-regenerate])::before{border-radius:49% 55% 52% 50% / 48% 54% 46% 52%;opacity:.62}
+.edition .tools button:is([data-back],[data-next]){display:grid;place-items:center;background:transparent}
+.edition .tools button:is([data-back],[data-next])::before{display:none}
+.edition .tools button:is([data-back],[data-next]):enabled:hover{background:#ffedc7}
+.edition .tools .sketch-arrow{width:100%;height:auto}
+.edition .tools :is([data-back],[data-next]):disabled{filter:grayscale(1)}
+.edition .tools [data-drag] .icon{width:1.85rem;height:1.85rem}
+.edition .tools [data-drag]:active .icon{transform:scale(1.09)}
+.edition .tools [data-transfer] .icon{width:1.65em;height:1.65em}
+.edition .arrange .issue-submit{--pencil-color:var(--green)}
+.edition .arrange .ink[aria-pressed=true]{--pencil-color:#333}
+.edition .add-strip button::before{border-radius:inherit;opacity:.76}
+.edition .add-strip button:enabled:is(:hover,[aria-expanded=true]):not(:focus-visible){outline:0}
+.edition .add-strip button[aria-expanded=true]::before{border-width:3px;opacity:1}
+.edition .shelf-items button svg{filter:url(#azm-pencil-small)}
+.edition .work-items .icon,.dialogue .pair .icon{background:none;padding:0;width:1.8rem;height:1.8rem}
+.dialogue .speaker .icon,.guests .icon{padding:.12rem;background:var(--sheet);box-shadow:0 1px 3px #372b1c3d}
+.dialogue button.speaker:hover .icon,.guests .icon{background:#fff7ce}
+.dialogue .remove-turn .icon,.dialogue .remove-farewell .icon{width:1.35rem}
+.sheet .text-btn[data-image]{text-decoration:none;padding:.2rem .3rem}
+.sheet .text-btn[data-image]:hover{text-decoration:underline}
+.sheet .text-btn[data-image][aria-pressed=true]{background:linear-gradient(177deg,transparent 58%,#ffde84 59% 78%,transparent 80%)}
+.sheet :is(.album,.mounts) button{border-radius:.7rem .45rem .8rem .35rem;position:relative}
+.sheet :is(.album,.mounts) button[aria-pressed=true]{box-shadow:none;background:#fff0c1}
+.sheet :is(.album,.mounts) button[aria-pressed=true]::after{
+  content:'';position:absolute;inset:2px;border:2.5px solid var(--green);transform:rotate(-1.3deg);border-radius:inherit;filter:url(#azm-pencil-small)
+}
+.issue-archive .icon{width:2.35em}
+#colophon .issue-archive .icon{width:1.7em}
+.public-paper .issue-archive::before,.archive-list a span::after{
+  content:'';display:inline-block;width:2.35rem;height:1.9rem;
+  background:url('/assets/egunkaria/art/plane.svg') center/contain no-repeat;vertical-align:middle
+}
+.public-paper .issue-archive::before{transform:scaleX(-1)}
+.archive-list span::after{margin-left:.5rem}
+@media(max-width:730px){
+  .story-nav :is(.primary,.secondary){padding-inline:.6rem;gap:.35rem}
+  .story-nav .icon.sketch-arrow{width:2.2em}
+  .stories .badge{padding:.35rem .58rem}
+  .stories .badge .icon{width:1.4em}
+  .public-paper .issue-archive{flex-direction:column;gap:0}
+}
+@media(max-width:610px){
+  .top .link .icon,nav .icon{width:1.55rem;height:1.55rem}
+  .edition .add-strip button::after{display:none}
+  .choices .icon.sketch-arrow{width:1.6em}
+  .choices button{gap:.42rem}
+  .stories .row{display:grid;grid-template-columns:48px minmax(0,1fr) 35px;gap:.28rem .7rem;padding-block:.85rem}
+  .stories .row>img,.stories .row>.portrait{grid-row:1/3}
+  .stories .row>.badge{grid-column:2;grid-row:2;justify-self:start}
+  .stories .row>.sketch-arrow{display:block;grid-column:3;grid-row:1/3;width:35px}
+  .editor .story-nav{display:grid;grid-template-columns:1fr 1.08fr 1fr;gap:.35rem .45rem;align-items:stretch}
+  .editor .story-nav .saved{grid-area:2/1/3/-1;font-size:.81rem;min-height:1.1rem;line-height:1}
+  .editor .story-nav .saved:empty{visibility:hidden}
+  .editor .story-nav .saved .icon{display:block;height:1.05rem}
+  .editor .story-nav .submit-story{grid-column:span 2;max-width:none;padding-inline:.6rem}
+  .editor .story-nav button .icon{display:block}
+  .editor .story-nav .next{flex-direction:column-reverse}
+  .editor .story-nav :is(.prev,.save){flex-direction:column}
+  .editor .story-nav button:not(.submit-story){padding:.23rem .12rem .32rem;gap:.05rem;min-height:52px}
+  .editor .story-nav button .icon.sketch-arrow{height:1.57em;width:2.85em}
+  .editor .story-nav button .sketch-save{height:1.57em;width:1.7em}
+  .editor .story-nav button{font-size:clamp(.8rem,3.8vw,.94rem)}
+  .editor :is(input,textarea,.exchange,.sheet button){scroll-margin-top:6.5rem}
+  .edition .tools :is([data-transfer],[data-regenerate]) .icon{display:block}
+  .issue-links .issue-archive .icon{width:1.85em}
+}
+@media(max-width:380px){
+  .editor .story-nav .prev,.editor .story-nav .next,.editor .story-nav .save{white-space:normal}
+  .issue-links .issue-archive{font-size:.82rem}
+  .edition .grid .tools{gap:.23rem}
+  .edition .tools [data-transfer]{padding-inline:.34rem}
+  .edition .tools [data-transfer] .icon{width:1.25em}
+  .choices button img{width:45px}
+}
+@media(forced-colors:active){
+  .primary,.secondary,.tools button,.choices button{border:2px solid ButtonText}
+}

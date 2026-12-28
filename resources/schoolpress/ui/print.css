@@ -1,0 +1,75 @@
+.print-issue{position:absolute;top:0;right:110vw;width:182mm;font:11pt/1.35 Nunito,sans-serif;background:#fff;color:#191917}
+.print-issue .leaf+.leaf{break-before:page}
+.print-issue .leaf>header{break-inside:avoid;break-after:avoid}
+.print-issue .masthead{width:93mm}
+.print-issue .leaf+.leaf .masthead{width:60mm}
+.print-issue .folio{display:flex;justify-content:space-between;border-block:1pt solid currentColor;padding:2mm 0;margin:3mm 0 0;font:700 10pt var(--serif)}
+.print-issue .folio>*{display:block}
+.print-issue article{break-inside:avoid;padding:4mm 0;border-bottom:.65pt dotted #666;max-width:none}
+/* Una apertura larga puede continuar en otra hoja sin dejar sola la cabecera. */
+.print-issue .leaf>header+article.story{break-inside:auto}
+.print-issue .story>.kicker{break-after:avoid}
+.print-issue article:last-child{border-bottom:0}
+.print-issue article:after{content:'';display:block;clear:both}
+.print-issue .story h2,.print-issue .forecast h2{font:700 18pt/1.15 var(--serif);break-after:avoid}
+.print-issue :is(.pastime-info,.challenge) h2{font-size:18pt;color:inherit;break-after:avoid}
+.print-issue .story .lead{font-size:11pt;margin-top:1.75mm}
+.print-issue .story .print{width:55mm;margin:6mm 0 3mm 6mm;float:right;box-shadow:none;padding:1mm;transform:rotate(0)}
+.print-issue .story .print img.shot{height:auto;max-height:42mm}
+.print-issue .story:has(.dialogue) .print{width:44mm;margin:1mm 0 2mm 6mm}
+.print-issue .story:has(.dialogue) .print img.shot{max-height:31mm}
+.print-issue .prose{font-size:11pt;line-height:1.45;margin-top:3mm;orphans:3;widows:3}
+.print-issue .dialogue{--face:12mm;--tail:3mm;clear:both}
+.print-issue .dialogue .exchange{gap:1mm;break-inside:avoid}
+.print-issue .dialogue.prose .farewell{break-inside:avoid;break-before:avoid;margin-top:1mm}
+.print-issue .dialogue .exchange+.exchange{padding-top:2mm;margin-top:2mm}
+.print-issue .dialogue .turn{max-width:90%}
+.print-issue .dialogue .speech{padding:2mm 4mm;--fill:white;--line:#57524b;--pressure:1.55}
+.print-issue .dialogue azm-speech{--tip:11px}
+.print-issue .dialogue azm-speech g{filter:none}
+.print-issue .portrait:before{filter:none}
+.print-issue .dialogue .turn-title{font-size:13pt}
+.print-issue .dialogue.prose .speech p{font-size:13pt;margin-top:1mm;line-height:1.33}
+.print-issue .exercise-tools,.print-issue .forecast button{display:none}
+.print-issue .challenge p{font-size:10pt;margin:1mm auto}
+.print-issue .counting .sums{grid-template-columns:repeat(4,1fr);margin:4mm auto;gap:3mm}
+.print-issue .counting .sums label{font-size:15pt;gap:1mm;color:inherit}
+.print-issue .counting input[type=text]{min-height:8mm;width:12mm;border:1pt solid #555}
+.print-issue .copy-words{grid-template-columns:repeat(3,minmax(0,1fr));margin:1.5mm auto 0;gap:7mm}
+.print-issue .copy-words label{grid-template-columns:1fr;gap:.5mm}
+.print-issue .copy-words label .portrait{grid-area:auto;width:20mm;background:none}
+.print-issue .copy-words b{font-size:16pt;line-height:1.1;color:inherit}
+.print-issue .copy-words input[type=text]{
+  grid-area:auto;height:11mm;min-height:0;padding:0;border-radius:0;
+  border-bottom:.8pt solid #555;background:none
+}
+.print-issue .copy-words i{display:none}
+.print-issue article:has(.differences){padding-block:2.5mm}
+.print-issue .both-scenes{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none;gap:3mm;margin:1.75mm 0 0}
+.print-issue .scene .spot svg{filter:none}
+.print-issue .pastime[data-pastime="widget-maze"] .pastime-inner{grid-template-columns:1fr 2.15fr}
+.print-issue .pastime[data-pastime="widget-maze"] .maze-board{width:100%;max-width:122mm}
+.print-issue .pastime[data-pastime="widget-sudoku"] .sudoku-grid{width:clamp(55mm,calc(12.7mm * var(--side)),92mm);max-width:100%}
+.print-issue .ws-game .ws-board{width:104mm}
+.print-issue .ws-game .ws-board button{box-shadow:inset 0 0 0 .2pt #ccc}
+.print-issue .forecast ol{grid-template-columns:repeat(7,minmax(0,1fr));gap:0;margin:2mm auto}
+.print-issue .forecast :is(b,li,footer){font-size:8pt}
+.print-issue .forecast strong{font-size:10pt}
+.print-issue .forecast .sky{width:15mm}
+.print-issue .forecast a{text-decoration:none}
+.print-issue .forecast a:after{content:' · open-meteo.com'}
+.print-issue.mono .leaf>header,.print-issue.mono article{filter:grayscale(1)}
+@page{size:A4 portrait;margin:13mm 14mm 16mm;@bottom-center{content:counter(page);font:10pt Georgia}}
+@media print{
+ body:has(.print-issue),html:has(.print-issue){background:white;margin:0;padding:0}
+ body:has(.print-issue)>:not(.print-issue),body:has(.print-issue)::after{display:none!important}
+ .print-issue{position:static;width:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+
+.print-issue .story:has(.long-talk){break-inside:auto}
+.print-issue .long-talk{--face:8mm}
+.print-issue .long-talk .speech{padding:1.3mm 3mm}
+.print-issue .dialogue.long-talk .speech p{font-size:11.5pt;line-height:1.35}
+.print-issue .long-talk .turn-title{font-size:12pt}
+.print-issue .long-talk .turn{max-width:96%}
+.print-issue .long-talk .exchange+.exchange{padding-top:.6mm;margin-top:.7mm;border:0}

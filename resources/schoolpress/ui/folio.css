@@ -1,0 +1,119 @@
+/* Filetes, fecha y pie del ejemplar. La misma cabecera viaja al papel. */
+.folio:has(>.folio-meta){
+  display:block;container:folio / inline-size;border:0;padding:0;
+  margin:clamp(.65rem,1.8vw,1.2rem) auto 0;color:var(--ink);
+  font:700 clamp(.87rem,1.55vw,1.04rem)/1.2 var(--serif);letter-spacing:.015em
+}
+.folio .folio-rule{display:block;width:100%;height:.42em;pointer-events:none}
+.folio .folio-rule:last-child{transform:rotate(180deg)}
+.folio .folio-special{
+  text-align:center;font:700 clamp(1.55rem,4cqi,2rem)/1.1 var(--hand);color:var(--red);
+  margin:-.15em auto .4em;max-width:90%;text-wrap:balance;overflow-wrap:anywhere
+}
+.folio .folio-meta,.print-issue .folio .folio-meta{
+  display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;
+  grid-template-areas:"number date school page";align-items:center;
+  padding:.55em .25em;gap:.45em 1.15em
+}
+.folio .folio-number{grid-area:number;color:var(--red);white-space:nowrap}
+.folio .folio-meta time{grid-area:date;font-style:italic;white-space:nowrap}
+.folio .folio-page{grid-area:page;text-align:end;color:var(--red);white-space:nowrap}
+.folio .folio-meta .folio-school{
+  display:flex;grid-area:school;justify-content:center;align-items:center;gap:.68em;
+  font-variant:small-caps;font-size:1.14em;letter-spacing:.045em;min-width:0;text-align:center
+}
+.folio .folio-meta .folio-school>span{display:block;overflow-wrap:anywhere;text-wrap:balance}
+.folio .folio-sprig{display:block;width:2.45em;height:1.16em;flex:none}
+.folio .folio-sprig:last-child{transform:scaleX(-1)}
+@container folio (min-width:880px){
+  .folio .folio-meta{
+    grid-template-columns:auto auto minmax(0,1fr) 27%;
+    font-size:.95em;column-gap:.8em
+  }
+  .folio .folio-meta .folio-school{font-size:1.08em}
+}
+@container folio (max-width:800px){
+  .folio .folio-meta{font-size:.92em;column-gap:.7em}
+  .folio .folio-sprig{width:1.85em}
+}
+@container folio (max-width:690px){
+  .folio .folio-meta{
+    grid-template-columns:auto 1fr auto;grid-template-areas:"school school school" "number date page";
+    gap:.38em .55em;text-align:center;padding:.5em 0
+  }
+  .folio .folio-meta .folio-school{font-size:1.22em}
+}
+@container folio (max-width:355px){
+  .folio .folio-meta{
+    grid-template-columns:1fr 1fr;grid-template-areas:"school school" "date date" "number page";
+    font-size:1em;row-gap:.3em
+  }
+  .folio .folio-meta .folio-school{gap:.42em;font-size:1.04em;letter-spacing:.025em}
+  .folio .folio-sprig{width:1.5em}
+  .folio .folio-number{text-align:start}
+}
+@container folio (max-width:238px){
+  .folio .folio-sprig{display:none}
+  .folio .folio-meta .folio-school{white-space:normal}
+  .folio .folio-meta{grid-template-columns:1fr;grid-template-areas:"school" "date" "number" "page"}
+  .folio .folio-number,.folio .folio-page{text-align:center}
+}
+
+/* Las flechas conservan el tamaño táctil en los dos extremos. */
+.page-bar .page-list .round:is(.prev-page,.next-page){
+  width:clamp(54px,7vw,72px);min-height:48px;color:var(--green);background:none;border-radius:4px
+}
+/* El mismo trazo con bucle que en la agenda de la escuela. */
+.page-arrow{
+  display:block;width:clamp(54px,7vw,72px);aspect-ratio:92/44;flex:none;pointer-events:none;
+  background:currentColor;mask:url('/assets/egunkaria/art/gezia.svg') center / contain no-repeat
+}
+.page-arrow-back{scale:-1 1}
+:is(.turns,.page-bar) button:disabled .page-arrow{color:var(--ink)}
+@media(forced-colors:active){
+  .page-arrow{forced-color-adjust:none;background:ButtonText}
+  button:disabled .page-arrow{background:GrayText}
+}
+@media(prefers-reduced-motion:no-preference){
+  .page-arrow{transition:translate .19s ease-out,rotate .19s ease-out}
+  :is(.turn-back,.prev-page):enabled:hover .page-arrow{translate:-4px;rotate:4deg}
+  :is(.turn-next,.next-page):enabled:hover .page-arrow{translate:4px;rotate:-4deg}
+}
+.newspaper .turns{
+  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+  gap:.45rem;padding-top:1rem;color:var(--ink)
+}
+.newspaper .turns button{
+  display:flex;justify-content:center;align-items:center;min-height:50px;
+  gap:.58rem;color:var(--green);font:700 clamp(1rem,2vw,1.28rem)/1.15 var(--serif)
+}
+.newspaper .turn-back{justify-self:start}
+.newspaper .turn-next{justify-self:end}
+.newspaper .turns .turn-count{
+  display:flex;justify-content:center;align-items:center;gap:.7em;
+  font:700 clamp(1rem,2.1vw,1.2rem)/1 var(--serif);white-space:nowrap;color:var(--green)
+}
+.turn-count::before,.turn-count::after{
+  content:"";width:clamp(24px,6vw,88px);height:.48em;background:currentColor;
+  clip-path:polygon(0 53%,85% 40%,92% 0,100% 50%,92% 100%,85% 61%)
+}
+.turn-count::after{transform:scaleX(-1)}
+@media(max-width:730px){
+  .newspaper .turns button{flex-direction:column;gap:.18rem}
+  .newspaper .turns .turn-next{flex-direction:column-reverse}
+}
+@media(max-width:445px){
+  .turn-count::before,.turn-count::after{display:none}
+}
+
+.print-issue .leaf header .folio{margin-top:2.25mm;font-size:10pt;letter-spacing:normal}
+.print-issue .leaf header .folio-meta{
+  grid-template-columns:auto auto minmax(0,1fr) auto;
+  grid-template-areas:"number date school page";padding:1.3mm .5mm;gap:2.8mm;font-size:10pt
+}
+.print-issue .leaf header .folio-school{
+  font-size:11.5pt;letter-spacing:.035em;gap:2mm
+}
+.print-issue .leaf header .folio-sprig{display:block;width:8mm;height:4mm}
+.print-issue .leaf header .folio-rule{height:1.3mm}
+.print-issue .leaf header .folio-special{font-size:15pt;margin:0 auto 1.8mm}

@@ -1,0 +1,93 @@
+/* Laberinto y sudoku. El HTML de partida es también la versión de papel. */
+.pastime{container:pastime / inline-size;width:100%;min-width:0;break-inside:avoid;color:var(--ink,#242622)}
+.pastime-inner{display:grid;grid-template-columns:minmax(0, .87fr) minmax(0, 1.25fr);align-items:center;
+  gap:clamp(1rem,3cqw,2rem);max-width:970px;margin-inline:auto;padding-block:.5rem}
+.pastime h2 small{display:inline-block;background:linear-gradient(transparent 62%,#ffe297 62% 89%,transparent 89%);
+  font:700 .85em/1 var(--hand,cursive);transform:rotate(-4deg);white-space:nowrap;letter-spacing:0}
+.pastime .pastime-info p{margin:.65em 0 0;line-height:1.42;text-wrap:pretty}
+.pastime .pastime-live p{color:var(--muted,#50483a);font-size:.92em}
+.pastime .pastime-live .pastime-status:not(.maze-progress){font-weight:800;color:var(--green,#245d4b)}
+.pastime .pastime-status:empty{display:none}
+.pastime .maze-progress{position:absolute;overflow:hidden;white-space:nowrap;width:1px;height:1px;clip-path:inset(50%)}
+.pastime-controls,.maze-arrows{display:flex;align-items:center;justify-content:flex-start;gap:.45rem;flex-wrap:wrap}
+.pastime-controls{margin-top:1rem}
+.maze-arrows{gap:.3rem}
+.pastime-controls .maze-arrows button{
+  display:grid;place-items:center;width:clamp(46px,6cqi,52px);aspect-ratio:1;
+  padding:0;border:0;background:transparent;color:#253f36;border-radius:50%
+}
+.maze-arrows svg{display:block;width:100%;height:100%;pointer-events:none;filter:url(#azm-pencil-small)}
+.maze-ring{fill:#fff9e7}
+.maze-arrows button:is(:hover,:focus-visible) .maze-ring{fill:#ffe492}
+.maze-arrows button:active .maze-ring{fill:#f4be56}
+.maze-arrows button:active svg{transform:scale(.94)}
+.maze-board{display:block;width:100%;max-width:545px;height:auto;justify-self:center;overflow:visible}
+.maze-board[tabindex]{touch-action:none;user-select:none;cursor:crosshair}
+.maze-board:focus-visible{outline:3px dashed var(--blue,#28428c);outline-offset:3px}
+.sudoku-levels{border:0;padding:0;min-width:0;margin:1.05rem 0;container:levels / inline-size}
+.sudoku-levels legend{padding:0;margin-bottom:.5rem;font:700 1.5rem/1.1 var(--hand)}
+.sudoku-levels>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.2rem}
+.sudoku-levels button{
+  position:relative;isolation:isolate;color:#4b402a;font-size:clamp(.78rem,4cqi,.92rem);
+  padding:.8rem 0;line-height:1.2;white-space:nowrap;border-radius:13%
+}
+.sudoku-levels b{display:block;font:700 clamp(1rem,5cqi,1.23rem)/1.2 var(--round);white-space:nowrap}
+.sudoku-levels svg{
+  position:absolute;display:block;stroke-linecap:round;stroke-linejoin:round;
+  filter:url(#azm-pencil-small);pointer-events:none
+}
+.sudoku-levels .level-frame{inset:0;width:100%;height:100%;z-index:-1;stroke:#675540;stroke-width:1.9;fill:none}
+.level-frame path{vector-effect:non-scaling-stroke}
+.level-frame .level-paper{fill:#fff9e9}
+.level-frame .level-fold{fill:#f4d28a}
+.sudoku-levels .level-chosen{display:none;width:1.42rem;right:-.14rem;top:-.45rem}
+.sudoku-levels button:is(:hover,:focus-visible) .level-paper{fill:#ffedb9}
+.sudoku-levels button[aria-pressed=true]{color:#284535;transform:rotate(-2deg)}
+.sudoku-levels button[aria-pressed=true] .level-frame{stroke:#254a3b;stroke-width:2.5}
+.sudoku-levels button[aria-pressed=true] .level-paper{fill:#ffdc76}
+.sudoku-levels button[aria-pressed=true] .level-chosen{display:block}
+@container levels (max-width:18rem){
+  .sudoku-levels>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.sudoku-grid{border-collapse:collapse;table-layout:fixed;width:min(100%,calc(var(--side)*3.2rem),456px);aspect-ratio:1/1;
+  border:3px solid currentColor;justify-self:center;font:700 clamp(1rem,calc(40cqi / var(--side)),1.78rem)/1 var(--round,sans-serif);
+  font-variant-numeric:tabular-nums}
+.sudoku-grid td{padding:0;width:calc(100% / var(--side));height:calc(100% / var(--side));border:1px solid currentColor;
+  text-align:center;vertical-align:middle;position:relative}
+.sudoku-grid[data-size="4"] td:nth-child(2n),
+.sudoku-grid:is([data-size="6"],[data-size="9"]) td:nth-child(3n),
+.sudoku-grid[data-size="10"] td:nth-child(5n){border-inline-end-width:3px}
+.sudoku-grid:not([data-size="9"]) tr:nth-child(2n) td,
+.sudoku-grid[data-size="9"] tr:nth-child(3n) td{border-block-end-width:3px}
+.sudoku-grid td:not(:empty):not(:has(input)){background:#f4edda}
+.sudoku-grid input[data-cell]{position:absolute;inset:0;width:100%;height:100%;min-width:0;
+  min-height:0;border:0;border-radius:0;padding:0;text-align:center;color:var(--blue,#28428c);
+  background:transparent;font:700 1.12em/1 var(--hand,cursive);caret-color:currentColor}
+.sudoku-grid input[data-cell]:focus{outline:3px solid var(--blue,#28428c);outline-offset:-3px;background:#fff2c4}
+.sudoku-grid input[aria-invalid=true]{color:var(--red,#b64022);text-decoration:underline wavy 2px;text-underline-offset:.1em}
+
+@container pastime (max-width: 35rem){
+  .pastime-inner{grid-template-columns:minmax(0,1fr);gap:.9rem}
+  .pastime-info,.pastime-live{display:contents}
+  .pastime .pastime-info p,.pastime-controls{margin-top:0}
+  .pastime .maze-board,.pastime .sudoku-grid{grid-row:3}
+  .pastime .sudoku-grid{font-size:clamp(1rem,calc(70cqi / var(--side)),1.78rem)}
+  .pastime .sudoku-levels{margin:0}
+  .pastime .pastime-inner:has(.sudoku-levels) .sudoku-grid{grid-row:4}
+  .pastime-controls{justify-content:center}
+  .pastime-live p{text-align:center}
+}
+
+.print-issue .pastime :is(.pastime-live,.maze-pen,.sudoku-levels,input){display:none!important}
+.print-issue .pastime{color:#161616}
+.print-issue .pastime-inner{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.36fr);gap:4mm;padding:2mm 0}
+.print-issue .pastime-info{display:block}
+.print-issue .pastime-info p{font-size:10pt;margin-top:2mm}
+.print-issue .sudoku-grid{grid-row:auto;width:min(100%,65mm);font-size:16pt}
+.print-issue .maze-board{grid-row:auto;width:min(100%,96mm)}
+@media print{
+  .pastime :is(.pastime-live,.maze-pen,.sudoku-levels,input){display:none!important}
+  .pastime,.pastime .sudoku-grid,.pastime .maze-board{color:#111;break-inside:avoid}
+  .pastime .sudoku-grid{max-width:65mm;font-size:16pt}
+  .pastime .maze-board{max-width:96mm}
+}

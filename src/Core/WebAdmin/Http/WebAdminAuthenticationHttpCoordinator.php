@@ -65,6 +65,18 @@ final class WebAdminAuthenticationHttpCoordinator
             );
         }
 
+        // Only a registered, fixed WebAdmin destination is eligible for a return after sign-in.
+        if ($request->cookie('LS_PRESS_RETURN') === '1') {
+            foreach ($this->runtime->navigation()->items() as $item) {
+                if ($item->module() === 'webadmin' && $item->suffix() === '/schoolpress') {
+                    $base = $this->runtime->config()->basePath();
+                    return $this->responses->redirect($base . $item->suffix())
+                        ->withAddedHeader('Set-Cookie', 'LS_PRESS_RETURN=; Path=' . $base
+                            . '; Max-Age=0; HttpOnly; SameSite=Lax' . ($request->isSecureTransport() ? '; Secure' : ''));
+                }
+            }
+        }
+
         $profile = null;
         if ($this->runtime->profilesReady()) {
             try { $profile = $this->runtime->profiles()->current($token); } catch (Throwable) { /* Profile is optional. */ }

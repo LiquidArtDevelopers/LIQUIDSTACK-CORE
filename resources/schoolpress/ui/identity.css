@@ -1,0 +1,62 @@
+/* La marca y el tema se aplican al centro entero. La composición de las páginas es independiente. */
+#bar .mark,.paper-id,.paper-id>*{min-width:0;overflow-wrap:anywhere}
+#bar .mark{color:inherit}
+#bar .mark img[src^="/egunkaria/identity-logo/"]{object-fit:contain;max-height:3.9rem}
+.paper-initials{flex:none;display:inline-block;max-width:7ch;overflow-wrap:anywhere;font:900 clamp(1.3rem,3vw,2.2rem)/1 var(--serif);
+  letter-spacing:-.04em;color:inherit;transform:rotate(-3deg)}
+.masthead.custom-title{position:relative;display:block;aspect-ratio:auto;overflow:visible;text-wrap:balance;
+  font:900 clamp(2.6rem,6.6vw,5.5rem)/1 var(--serif);letter-spacing:-.045em;overflow-wrap:anywhere}
+.newspaper .masthead.custom-title{width:100%;text-align:center;font-size:clamp(2rem,5.6vw,4.35rem)}
+.paper-logo{max-width:min(42%,15rem);max-height:5rem;object-fit:contain;margin:.35rem auto .7rem}
+.entry .overline{overflow-wrap:anywhere}
+#colophon{flex-wrap:wrap}
+#colophon span:first-child{white-space:normal}
+#colophon>span:last-child{overflow-wrap:anywhere}
+.archive-list a .archive-name{font:900 1.8rem/1.1 var(--serif);overflow-wrap:anywhere}
+.archive-list a .paper-logo{max-height:4rem;margin:0 auto}
+.archive-list a .archive-name::after{display:none}
+.archive-list a .archive-name{color:inherit}
+.print-issue .masthead.custom-title{width:100%;font-size:26pt;text-align:center}
+.print-issue .leaf+.leaf .masthead.custom-title{width:100%;font-size:18pt}
+.print-issue .paper-logo{max-height:13mm;margin:0 auto 2mm}
+dialog.identity-dialog{width:min(94%,710px);padding:clamp(1rem,3vw,2.1rem);background:var(--sheet);color:var(--ink)}
+.identity-dialog h2{color:var(--green);font-size:clamp(1.85rem,4vw,2.35rem);padding-right:2rem}
+.identity-dialog form>p{font-size:.92rem;margin:.5rem 0 1.1rem;color:var(--muted)}
+.identity-fields{display:grid;grid-template-columns:2fr 1fr;gap:.72rem .95rem}
+.identity-fields label{min-width:0}
+.identity-fields label:nth-child(n+3){grid-column:1/-1}
+.identity-dialog label,.identity-dialog legend{font-weight:850;font-size:.95rem}
+.identity-dialog input:not([type=radio]){font-size:1rem;margin-top:.18rem;padding:.48rem .7rem;min-height:44px}
+.identity-image{display:grid;align-items:center;grid-template-columns:23% minmax(0,1fr);margin:1rem 0;gap:1rem}
+.identity-logo{display:grid;place-items:center;min-height:5rem;background:#fff;border-radius:6px;transform:rotate(-2deg);box-shadow:0 2px 6px #35250916}
+.identity-logo :is(img,canvas){display:block;max-height:72px;width:90%;object-fit:contain}
+.identity-image .file-choice{display:flex;width:fit-content;align-items:center;gap:.45rem;position:relative;
+  background:#deebdc;border-radius:1.6rem;color:#194631;padding:.4rem .9rem;min-height:44px;margin-top:.25rem}
+.identity-image .file-choice:is(:hover,:focus-within){background:#ffe5a1}
+.identity-image .file-choice:has(:focus-visible){outline:3px solid #264396;outline-offset:3px}
+.identity-image .file-choice :is(svg,img){width:1.4rem;height:1.4rem}
+.identity-image .file-choice input[type=file]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.identity-image .text-btn{min-height:36px;font-size:.9rem}
+.identity-image small{font-weight:650;color:var(--muted)}
+.identity-dialog fieldset{margin:0;border:none;padding:0;min-width:0}
+.theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin-top:.34rem}
+.theme-options label{position:relative;display:grid;gap:.25rem;place-items:center;border:2px solid transparent;
+  padding:.55rem .24rem .35rem;border-radius:.72rem;font-weight:850;cursor:pointer}
+.theme-options img{width:2.55rem;height:2.55rem;object-fit:contain}
+.theme-options input[type=radio]{appearance:auto;position:absolute;top:.35rem;left:.35rem;margin:0;width:17px;height:17px;accent-color:#24634e}
+.theme-options label:has(:checked){border-color:#295943;box-shadow:0 0 0 2px #f4c450}
+.theme-options label:hover{transform:rotate(-1.5deg)}
+.theme-baserri{color:#284732;background:#e6ecd4}
+.theme-space{color:#fff;background:#153456}
+.theme-press{color:#2c2421;background:#ede8df}
+.identity-dialog .actions{margin:1.15rem 0 0}
+@media(max-width:520px){
+  .identity-dialog .identity-fields{grid-template-columns:1fr;gap:.55rem}
+  .theme-options{gap:.42rem}
+  .theme-options label{font-size:.82rem}
+  .theme-options img{width:2.1rem;margin-top:.55rem}
+  .identity-image{gap:.55rem}
+  .identity-image small{display:block}
+  .identity-logo .paper-initials{font-size:.85rem}
+  #bar .mark .paper-initials{font-size:1.1rem;max-width:4ch}
+}

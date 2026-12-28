@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="45" height="55" viewBox="0 0 90 110" fill="none" stroke="#382f29" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(1.7 0) rotate(-35 45 55)">
+    <path d="M32.5 44.6 36.3 111c.6 4.5 16.9 4.4 17.4-.2l4.4-66.5Z" fill="#494644" stroke-width="2.8"/>
+    <path d="m47.6 67.7 8.6-.4-3.1 42.8-7.5 1.4Z" fill="#282829" stroke="none"/>
+    <path d="m36.2 69.1 2.4 37.2m1.6-26.8 1.8 22.8" stroke="#85837c" stroke-width="1.7"/>
+    <path d="M36.4 107.4q7.8 2.4 17.1-.1m-15.1 3.8q5.5 1.5 10 0" stroke-width="1.53"/>
+    <path d="m45 74 5.7.1-.5 15.1-5.3-.1Z" fill="#242327" stroke-width="1.8"/>
+    <path d="M45 75h5.1v6.2l-5 .3Z" fill="#b9b6aa" stroke-width="1.1"/>
+    <path d="M45.8 78h3.5m-4.1 2.5 4.3-.2" stroke-width="1.3"/>
+    <path d="M30 42.4 31.7 53q12.5 4.6 27-.1l1.2-11.2Z" fill="#5c5b5a" stroke-width="2.4"/>
+    <path d="M32.3 48.5q6.7 2.8 16.3 2.2m2-.1 5-.9" stroke="#c0bdb3" stroke-width="1.96"/>
+    <path d="m27.9 50.3 31.5 1 4.8 2.2-1 13.3-5.3 2.7-29.1-1.6Z" fill="#f3b443" stroke-width="2.65"/>
+    <path d="m27.9 50.3 30 1.1-.8 18.1-28.3-1.7Z" fill="#ffe5a0" stroke-width="2.05"/>
+    <path d="M30.6 53.1 54 54m-22.6 2.2.3 7.9" stroke="#fff9da" stroke-width="2.1"/>
+    <path d="M30.3 62.3 56 63.5m2.8-.2 3.1-1.7" stroke="#c9492c" stroke-width="2.92"/>
+    <path d="m60.4 54-.7 5m2.3-3.9-.6 2.2m-13.2 8.5 6.7.3" stroke="#9d602d" stroke-width="1.1"/>
+    <path d="M31.8 44.9C22.7 40.1 18 27.1 21.6 15.3 25.3 2.8 36.5-2.6 49.3-.9c11.8 1.6 19.8 9.9 20.1 23.2.2 9.5-3.5 18.9-10.7 22.5-6.1 3.2-20.4 3.5-26.9.1Z" fill="#e55433" stroke-width="2.9"/>
+    <path d="M29 40.9c14.8 7.7 34.8-3 32-27.8C59.9 7 55.8 4 52.3 1.5c18.9 4.1 20.4 30.5 6 41.3-7.1 4.2-22.5 4.1-29.3-1.9Z" fill="#b33823" stroke="none"/>
+    <path d="M24.9 28c-2.8-15.8 10.2-28.1 24.7-24.6-11.5 2-17.5 10.8-19.7 19.5Z" fill="#f98652" stroke="none"/>
+    <path d="M28.7 16Q32 8.7 39.1 7m-12 13.7-.5 2" stroke="#ffdaa4" stroke-width="3.1"/>
+    <g stroke="#ffb57d" stroke-width="1.82">
+      <path d="M31.3 21.5 33 18m2.9-4.8 2.7-1.6m-4.3 13.9.1-.5m-5.5 3.5.8 1.2m13-24.6 1.5-.3m3.3 4.4h.3"/>
+    </g>
+    <path d="M36 40.9q6.6-1.1 8.6-2.7m-1 4.3q10.1-4.3 13.9-10.9m-6 10.5q8.5-5.5 11.7-13.5m-4.6 11.9q4.5-4.5 5.9-8.3m-2.4-6.4 1.2-4.8M25.6 37q4 8.3 14.4 9.9" stroke="#812e23" stroke-width="1.16"/>
+    <path d="m33 35 .6.6m5.9-6.1.2-.2m1.9 4.5.5-.8m4-13.9.3-.6m3.7 10.7.6-1m4.5-6.5.4 1m.1-8.7.4.4M48 36.8l1.4-1.1m13.3-23.3.8 1.9m2.2 6.2v1.7" stroke="#9e3222" stroke-width="2" opacity=".8"/>
+  </g>
+</svg>

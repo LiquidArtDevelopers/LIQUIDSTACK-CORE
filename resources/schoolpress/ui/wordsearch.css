@@ -1,0 +1,81 @@
+/* Pasatiempo de AZM. Cada tablero responde al ancho de su propia pieza. */
+.ws-game{container-type:inline-size;min-width:0;margin:auto;max-width:52rem;text-align:start;color:var(--ink);padding:.8rem 0}
+.ws-layout{display:grid;grid-template-columns:minmax(0,1fr);margin:auto}
+.ws-intro{min-width:0}
+.ws-game .ws-heading{display:flex;align-items:center;gap:.5rem;padding:.2rem 0 .45rem;color:var(--green)}
+.ws-game .ws-heading:after{content:'';flex:1;order:1;border-top:3px double #62584291}
+.ws-game h2.ws-title{text-wrap:balance}
+.ws-heading strong{font:700 clamp(1.45rem,6.6cqi,2rem)/1.07 var(--hand)}
+.ws-game .ws-goals{display:flex;flex-wrap:wrap;gap:.28em .8em;list-style:none;padding:0;margin:.72rem 0 .9rem;
+  font:850 clamp(.83rem,3.8cqi,1rem)/1.4 Nunito,sans-serif;letter-spacing:.045em}
+.ws-goals li{position:relative;display:flex;align-items:center;gap:.32rem;overflow-wrap:anywhere}
+.ws-goals li:before{content:'';border:1.5px solid #645d50;border-radius:49% 53% 48% 51%;
+  width:.74em;height:.74em;display:grid;place-items:center;flex:none}
+.ws-goals .is-found:before{content:'✓';background:var(--ws-tone);border-color:var(--green);color:#15281d;line-height:.7}
+.ws-goals .is-found:after{content:'';position:absolute;inset:51% -.15em auto 1em;
+  border-top:2px solid currentColor;transform:rotate(-4deg);opacity:.74}
+.ws-game .ws-guide{margin:.4rem 0 .82rem;font:650 clamp(.87rem,3.65cqi,.98rem)/1.36 Nunito,sans-serif;color:var(--muted)}
+.ws-board{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-template-rows:repeat(12,minmax(0,1fr));aspect-ratio:1;width:100%;margin:auto;container-type:inline-size;user-select:none;-webkit-user-select:none;
+  background-color:#fffdf6;background-image:linear-gradient(to right,#48759724 1px,transparent 1px),
+    linear-gradient(#48759724 1px,transparent 1px);background-size:calc(100% / 12) calc(100% / 12);
+  outline:1.5px solid #6f6a58;outline-offset:0;box-shadow:2px 3px 0 #cabf9b4a}
+.ws-game .ws-board,.ws-board button{touch-action:none;-webkit-touch-callout:none}
+.ws-board button{display:grid;place-content:center;position:relative;min-width:0;min-height:0;
+  padding:0;background:none;color:var(--ink);font:850 clamp(.84rem,4.9cqi,1.34rem)/1 Nunito,sans-serif}
+.ws-board button:focus-visible{outline:2.5px solid var(--blue);outline-offset:-1px;border-radius:19%;z-index:1}
+@media(hover:hover){
+  .ws-board button:hover{background:#ffca492f}
+}
+.ws-tone-0{--ws-tone:#ffd662}
+.ws-tone-1{--ws-tone:#74c9a0}
+.ws-tone-2{--ws-tone:#ffa697}
+.ws-tone-3{--ws-tone:#81bef4}
+.ws-tone-4{--ws-tone:#c5a5ef}
+.ws-board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ws-board line{stroke:var(--ws-tone);stroke-linecap:round;stroke-width:.79;opacity:.73;mix-blend-mode:multiply}
+.ws-game .ws-feedback{display:grid;justify-items:center;align-content:center;gap:.35rem;margin-top:.7rem;min-width:0}
+.ws-game .ws-score{width:min(100%,21rem)}
+.ws-game .ws-feedback p{margin:0;color:var(--green);font:800 .91rem/1.25 Nunito,sans-serif;text-align:center;text-wrap:balance}
+.ws-game .ws-feedback p:empty{position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+.ws-game.is-complete .ws-feedback p{font:700 1.48rem/1.05 var(--hand)}
+@container (max-width:19rem){
+  .ws-heading strong{font-size:1.26rem}
+}
+@container (min-width:26rem) and (max-width:35.99rem){
+  .ws-game .ws-feedback{grid-template-columns:minmax(0,1fr) auto;column-gap:1rem}
+  .ws-game .ws-feedback p{grid-column:1/-1;grid-row:2}
+}
+
+@container (min-width:36rem){
+  .ws-layout{grid-template-columns:1fr 54%;grid-template-rows:1fr auto;column-gap:5%;align-items:center}
+  .ws-game .ws-board{grid-column:2;grid-row:1 / 3}
+  .ws-game .ws-heading{padding-bottom:.8rem}
+  .ws-game .ws-guide{margin:.85rem 0 1.2rem}
+  .ws-game .ws-goals{gap:.52rem 1rem;font-size:clamp(.85rem,1.96cqi,1rem)}
+}
+@container (min-width:48rem){
+  .ws-game .ws-goals{display:grid;grid-template-columns:1fr 1fr}
+}
+
+/* La edición para papel siempre sale sin resolver, aunque se haya jugado antes. */
+.print-issue .ws-game{color:black;break-inside:avoid;max-width:100%;padding:0}
+.print-issue .ws-game .ws-layout{display:block}
+.print-issue .ws-game h2.ws-title{color:black;font-size:clamp(12pt,6cqi,19pt);text-align:center}
+.print-issue .ws-game .ws-board{width:min(100%,95mm)}
+.print-issue .ws-game .ws-heading,.print-issue .ws-game .ws-guide,
+.print-issue .ws-game .ws-feedback,.print-issue .ws-board svg,
+.print-issue .ws-goals li:before,.print-issue .ws-goals li:after{display:none!important}
+.print-issue .ws-game .ws-goals{display:flex;justify-content:center;color:black;font:700 clamp(8pt,3.9cqi,11pt)/1.25 var(--serif)}
+.print-issue .ws-game .ws-board{background:white;box-shadow:none;outline:1pt solid black}
+.print-issue .ws-game .ws-board button{display:grid!important;visibility:visible;color:black;
+  background:white!important;border:none;outline:none;cursor:default;pointer-events:none;
+  font:700 clamp(8pt,5cqi,14pt)/1 Nunito,sans-serif}
+@media print{
+  .ws-game{break-inside:avoid}
+  .ws-game :is(.ws-heading,.ws-feedback,.ws-guide,.ws-board svg),
+  .ws-game .ws-goals li:before,.ws-game .ws-goals li:after{display:none!important}
+  .ws-game .ws-board{background:white;box-shadow:none;outline:1pt solid black}
+  .ws-game .ws-board button{display:grid!important;color:black;outline:none;background:white!important}
+  .ws-game .ws-goals{color:black}
+}

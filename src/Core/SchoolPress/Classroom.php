@@ -1,0 +1,455 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\SchoolPress;
+
+use PDO;
+use RuntimeException;
+use Throwable;
+
+final class Classroom
+{
+    private const SCHEMA_VERSION = 1;
+    private const PUPIL_IDLE_SECONDS = 900;
+
+    // El primer idioma es el principal y siempre está disponible.
+    private const AVAILABLE_LANGUAGES = ['eu', 'es'];
+    // Las ilustraciones de las entrevistas son independientes de las cuentas y sus permisos.
+    private const INTERVIEW_GUESTS = [
+        'donkey', 'goat', 'hedgehog', 'pony', 'dog', 'duck',
+        'pony-blue', // Compatibilidad con los borradores del primer selector.
+        'fox', 'owl', 'badger', 'hare', 'bear', 'cat', 'eagle', 'sheep', 'cow', 'hen',
+    ];
+
+    private PDO $db;
+    private Issues $issues;
+    private Identity $identity;
+    private PupilAttempts $attempts;
+    private EditorialAudit $audit;
+
+    public function __construct(string $dir, array $identity, private readonly ?array $teacher = null)
+    {
+        $this->db = new PDO('sqlite:' . $dir . '/schoolpress.sqlite', null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $this->db->exec('PRAGMA busy_timeout = 3000');
+        $this->db->exec('PRAGMA foreign_keys = ON');
+        $this->issues = new Issues($this->db);
+        $this->identity = new Identity($this->db, $identity);
+        $this->attempts = new PupilAttempts($this->db);
+        $this->audit = new EditorialAudit($this->db);
+    }
+
+    private function migrate(): void
+    {
+        $version = (int) $this->db->query('PRAGMA user_version')->fetchColumn();
+        if ($version === self::SCHEMA_VERSION) return;
+        if ($version !== 0) throw new RuntimeException('Unexpected SchoolPress schema');
+        $this->db->exec(<<<'SQL'
+            CREATE TABLE settings (
+                id INTEGER PRIMARY KEY CHECK(id=1), access_open INTEGER NOT NULL CHECK(access_open IN (0,1))
+            );
+            INSERT INTO settings VALUES (1, 0);
+            CREATE TABLE profiles (
+                id TEXT PRIMARY KEY, password TEXT, enabled INTEGER NOT NULL DEFAULT 0,
+                layoutAllowed INTEGER NOT NULL DEFAULT 0, epoch INTEGER NOT NULL DEFAULT 1,
+                CHECK(enabled = 0 OR password IS NOT NULL)
+            );
+            CREATE TABLE stories (
+                id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES profiles(id),
+                kind TEXT NOT NULL, title TEXT NOT NULL, lead TEXT NOT NULL, body TEXT NOT NULL,
+                image TEXT NOT NULL, fastener TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
+                note TEXT NOT NULL DEFAULT '', version INTEGER NOT NULL DEFAULT 1,
+                pairs TEXT, guest TEXT, farewell TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE extra_student_languages (code TEXT NOT NULL PRIMARY KEY);
+            SQL);
+        $insert = $this->db->prepare('INSERT INTO profiles (id) VALUES (?)');
+        foreach (['fox','owl','badger','hare','bear','cat','eagle','sheep','cow','hen'] as $animal) {
+            $insert->execute([$animal]);
+        }
+        $this->issues->install();
+        $this->identity->install();
+        $this->attempts->install();
+        $this->audit->install();
+        $this->db->exec('PRAGMA user_version = 1');
+    }
+
+    private function accessOpen(): bool
+    {
+        return (bool) $this->db->query('SELECT access_open FROM settings WHERE id=1')->fetchColumn();
+    }
+
+    private function transaction(callable $work): array|RequestError
+    {
+        $this->db->exec('BEGIN IMMEDIATE');
+        try {
+            $this->migrate();
+            $result = $work();
+            $this->db->exec('COMMIT');
+            return $result;
+        } catch (Throwable $e) {
+            $this->db->exec('ROLLBACK');
+            throw $e;
+        }
+    }
+
+    /** Archivo y número público. No iniciar sesión ni bloquear escrituras si la base ya está actualizada. */
+    public function publication(?int $number): array
+    {
+        if ((int) $this->db->query('PRAGMA user_version')->fetchColumn() !== self::SCHEMA_VERSION) {
+            $this->transaction(static fn (): array => []);
+        }
+        $publication = $this->issues->publication($number);
+        $publication['identity'] = $this->identity->current();
+        return $publication;
+    }
+
+    /** El router sirve los bytes de la cabecera sin instalar el aula ni abrir sesión. */
+    public function identityLogo(string $hash): ?string
+    {
+        return (int) $this->db->query('PRAGMA user_version')->fetchColumn() === self::SCHEMA_VERSION
+            ? $this->identity->logo($hash)
+            : null;
+    }
+
+    /** GET sin datos. Un POST comprueba permisos y versiones y aplica la acción en una sola transacción. */
+    public function request(array &$session, ?array $post = null, string $csrf = ''): array
+    {
+        if ($post !== null && (!isset($session['csrf']) || !hash_equals($session['csrf'], $csrf))) {
+            throw new RequestError('csrf', 403);
+        }
+        $result = $this->transaction(function () use ($session, $post): array|RequestError {
+            // El cierre se verifica dentro de la misma transacción que cada escritura.
+            $closed = $this->teacher === null && !$this->accessOpen();
+            if ($closed && $post !== null && ($post['action'] ?? '') !== 'logout') {
+                throw new RequestError('expired', 401);
+            }
+            $user = $this->teacher !== null
+                ? ['id'=>'teacher','enabled'=>true,'epoch'=>1]
+                : $this->profile($session['actor'] ?? '');
+            if ($this->teacher === null && ($closed || !$user || !$user['enabled'] || $user['epoch'] !== ($session['epoch'] ?? null)
+                || ($session['activeAt'] ?? 0) <= time() - self::PUPIL_IDLE_SECONDS)) {
+                $user = null;
+            }
+            $extra = [];
+            $issueId = $session['issueId'] ?? null;
+            if ($post !== null) {
+                $action = $post['action'] ?? '';
+                if ($this->teacher !== null && in_array($action, ['login','logout'], true)) {
+                    throw new RequestError('forbidden', 403);
+                } elseif ($action === 'login') {
+                    $user = $this->profile($post['id'] ?? '');
+                    $pin = $post['password'] ?? null;
+                    if (!$user || !$user['enabled']) {
+                        throw new RequestError('credentials', 401);
+                    }
+                    $wait = $this->attempts->retryAfter($user['id']);
+                    if ($wait) return new RequestError('locked', 429, $wait);
+                    if (!self::validPin($pin) || !password_verify($pin, $user['password'])) {
+                        // Persistir el intento fallido antes de propagar el error.
+                        $wait = $this->attempts->fail($user['id']);
+                        return $wait ? new RequestError('locked', 429, $wait) : new RequestError('credentials', 401);
+                    }
+                    $this->attempts->reset($user['id']);
+                } elseif ($action === 'logout') {
+                    $user = null;
+                } elseif ($user === null) {
+                    if (!empty($session['actor'])) throw new RequestError('expired', 401);
+                    throw new RequestError('forbidden', 403);
+                } else {
+                    $extra = $this->change($user, $action, $post, $issueId);
+                    $this->audit->record($post, $issueId, $this->teacher, $user['id']);
+                }
+            }
+            $rotate = $this->teacher === null && (($session['actor'] ?? null) !== ($user['id'] ?? null)
+                || in_array($post['action'] ?? null, ['login', 'logout'], true));
+            $token = $rotate ? bin2hex(random_bytes(24)) : ($session['csrf'] ?? bin2hex(random_bytes(24)));
+            $response = $this->state($user, $rotate ? null : $issueId) + $extra + ['csrf' => $token];
+            return [$response, [
+                'actor' => $user['id'] ?? null, 'epoch' => $user['epoch'] ?? null,
+                'csrf' => $token, 'issueId' => $response['issue']['id'] ?? null, 'activeAt' => time(),
+            ]];
+        });
+        if ($result instanceof RequestError) throw $result;
+        [$response, $session] = $result;
+        return $response;
+    }
+
+    private function profile(mixed $id): ?array
+    {
+        if (!is_string($id) || $id === '' || $id === 'teacher') {
+            return null;
+        }
+        $stmt = $this->db->prepare('SELECT * FROM profiles WHERE id = ?');
+        $stmt->execute([$id]);
+        return $stmt->fetch() ?: null;
+    }
+
+    private function state(?array $user, ?int $issueId): array
+    {
+        $actor = $user['id'] ?? null;
+        $role = match ($actor) {
+            null => 'guest', 'teacher' => 'teacher', default => 'student',
+        };
+        $profiles = $this->db->query(
+            "SELECT id, enabled, layoutAllowed FROM profiles WHERE id <> 'teacher' ORDER BY rowid"
+        )->fetchAll();
+        $locks = $this->teacher ? $this->attempts->locks() : [];
+        foreach ($profiles as &$p) {
+            $p['enabled'] = (bool) $p['enabled'];
+            $p['layoutAllowed'] = (bool) $p['layoutAllowed'];
+            if (isset($locks[$p['id']])) {
+                $p['lockedUntil'] = gmdate('c', time() + $locks[$p['id']]);
+            }
+        }
+        unset($p);
+        $canLayout = $role === 'teacher' || !empty($user['layoutAllowed']);
+        $edition = $canLayout
+            ? $this->issues->selection($issueId)
+            : ['layout' => [], 'pages' => [[]], 'layoutVersion' => 0];
+        $stories = [];
+        if ($user !== null) {
+            foreach ($this->db->query('SELECT * FROM stories ORDER BY rowid DESC') as $story) {
+                if ($role !== 'teacher' && $story['owner'] !== $actor) {
+                    // La bandeja incluye textos aprobados aunque todavía no estén en ninguna página.
+                    if (!$canLayout || $story['status'] !== 'approved') {
+                        continue;
+                    }
+                    $story['note'] = '';
+                }
+                if ($story['kind'] === 'interview') {
+                    $story['pairs'] = Interview::read($story);
+                } else {
+                    unset($story['pairs'], $story['guest'], $story['farewell']);
+                }
+                $stories[] = $story;
+            }
+        }
+        $availableLanguages = self::AVAILABLE_LANGUAGES;
+        $studentLanguages = $this->studentLanguages();
+        $identity = $this->identity->current();
+        if ($this->teacher) {
+            $edition['audit'] = $this->audit->recent();
+            $edition['failedAccess'] = $this->attempts->history();
+        } elseif ($user) {
+            $edition['idleSeconds'] = self::PUPIL_IDLE_SECONDS;
+        }
+        if (isset($edition['issue']) && $edition['issue']['status'] === 'draft') {
+            $note = $this->audit->note($edition['issue']['id']);
+            if ($note !== '') $edition['issue']['note'] = $note;
+        }
+        $accessOpen = $this->accessOpen();
+        if ($role !== 'teacher') {
+            $profiles = $accessOpen ? array_values(array_filter($profiles, static fn(array $p): bool => $p['enabled'])) : [];
+        }
+        return compact('accessOpen', 'role', 'actor', 'profiles', 'stories', 'availableLanguages', 'studentLanguages', 'identity') + $edition;
+    }
+
+    private function studentLanguages(): array
+    {
+        $extras = $this->db->query('SELECT code FROM extra_student_languages')->fetchAll(PDO::FETCH_COLUMN);
+        return array_values(array_intersect(self::AVAILABLE_LANGUAGES, [self::AVAILABLE_LANGUAGES[0], ...$extras]));
+    }
+
+    private function change(array $user, mixed $action, array $post, ?int &$issueId): array
+    {
+        $teacher = $user['id'] === 'teacher';
+        if ($teacher && $action === 'access') {
+            if (!is_bool($post['open'] ?? null)) throw new RequestError('invalid');
+            if ($post['open'] !== $this->accessOpen()) {
+                $this->db->prepare('UPDATE settings SET access_open=? WHERE id=1')->execute([(int) $post['open']]);
+                // Ninguna sesión anterior vuelve a servir al abrir de nuevo el aula.
+                $this->db->exec('UPDATE profiles SET epoch=epoch+1');
+            }
+        } elseif ($teacher && $action === 'profile') {
+            $this->changeProfile($post);
+        } elseif ($teacher && $action === 'unlock') {
+            $profile = $this->profile($post['id'] ?? '');
+            if (!$profile) throw new RequestError('invalid');
+            $this->attempts->reset($profile['id']);
+        } elseif ($teacher && $action === 'identity') {
+            $this->identity->change($post['identity'] ?? null);
+        } elseif ($teacher && $action === 'languages') {
+            $this->changeLanguages($post['studentLanguages'] ?? null);
+        } elseif ($teacher && $action === 'review') {
+            $this->review($post);
+        } elseif (!$teacher && $action === 'save' && is_array($post['story'] ?? null)) {
+            return ['savedId' => $this->save($user['id'], $post['story'])];
+        } elseif (!$teacher && $action === 'submit') {
+            $story = $this->story($post, $user['id']);
+            if (trim($story['title']) === '' || trim($story['body']) === '') {
+                throw new RequestError('incomplete');
+            }
+            if ($story['kind'] === 'interview' && $story['pairs'] !== null) {
+                $pairs = Interview::forReview(Interview::read($story));
+                $story['body'] = Interview::body($pairs, $story['farewell']);
+                $story['pairs'] = json_encode($pairs, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            }
+            $this->db->prepare("UPDATE stories SET status='sent', body=?, pairs=?, version=version+1 WHERE id=?")
+                ->execute([$story['body'], $story['pairs'], $story['id']]);
+        } elseif ($teacher || $user['layoutAllowed']) {
+            $issueId = $this->issues->change($post, $teacher, $this->studentLanguages());
+        } else {
+            throw new RequestError('forbidden', 403);
+        }
+        return [];
+    }
+
+    private function changeLanguages(mixed $languages): void
+    {
+        if (!is_array($languages) || !array_is_list($languages)
+            || ($languages[0] ?? null) !== self::AVAILABLE_LANGUAGES[0]) {
+            throw new RequestError('invalid');
+        }
+        $seen = [];
+        foreach ($languages as $code) {
+            if (!in_array($code, self::AVAILABLE_LANGUAGES, true) || isset($seen[$code])) {
+                throw new RequestError('invalid');
+            }
+            $seen[$code] = true;
+        }
+        $this->db->exec('DELETE FROM extra_student_languages');
+        $insert = $this->db->prepare('INSERT INTO extra_student_languages (code) VALUES (?)');
+        foreach (array_slice($languages, 1) as $code) {
+            $insert->execute([$code]);
+        }
+    }
+
+    private static function validPin(mixed $pin): bool
+    {
+        return is_string($pin) && preg_match('/\A[0-9]{4}\z/', $pin) === 1;
+    }
+
+    private function changeProfile(array $post): void
+    {
+        $profile = $this->profile($post['id'] ?? null);
+        if (!$profile || $profile['id'] === 'teacher' || !is_bool($post['enabled'] ?? null)) {
+            throw new RequestError('invalid');
+        }
+        $layout = $post['layoutAllowed'] ?? (bool) $profile['layoutAllowed'];
+        if (!is_bool($layout)) {
+            throw new RequestError('invalid');
+        }
+        $pin = $post['password'] ?? '';
+        $hash = $profile['password'];
+        if ($pin !== '') {
+            if (!self::validPin($pin)) {
+                throw new RequestError('password');
+            }
+            $hash = password_hash($pin, PASSWORD_DEFAULT);
+        }
+        if ($post['enabled'] && $hash === null) {
+            throw new RequestError('password');
+        }
+        // Desactivar o cambiar el PIN revoca también las sesiones abiertas en otras pestañas o equipos.
+        if (!$post['enabled'] || $pin !== '') $this->attempts->reset($profile['id']);
+        $this->db->prepare('UPDATE profiles SET enabled=?, layoutAllowed=?, password=?, epoch=epoch+? WHERE id=?')
+            ->execute([(int) $post['enabled'], (int) $layout, $hash, (int) (!$post['enabled'] || $pin !== ''), $profile['id']]);
+    }
+
+    private function story(array $input, ?string $owner): array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM stories WHERE id = ?');
+        $stmt->execute([self::text($input, 'id', 48)]);
+        $story = $stmt->fetch();
+        if (!$story || ($owner !== null && $story['owner'] !== $owner)) {
+            throw new RequestError('forbidden', 403);
+        }
+        if ($story['version'] !== ($input['version'] ?? null)) {
+            throw new RequestError('conflict', 409);
+        }
+        $editable = $owner === null ? ['sent'] : ['draft', 'returned'];
+        if (!in_array($story['status'], $editable, true)) {
+            throw new RequestError('forbidden', 403);
+        }
+        return $story;
+    }
+
+    private static function text(array $data, string $key, int $limit): string
+    {
+        $value = $data[$key] ?? null;
+        if (!is_string($value) || str_contains($value, "\0") || mb_strlen($value, 'UTF-8') > $limit) {
+            throw new RequestError('invalid');
+        }
+        return $value;
+    }
+
+    private function save(string $owner, array $data): string
+    {
+        $id = self::text($data, 'id', 48);
+        if (!in_array($data['kind'] ?? null, ['news', 'interview'], true)
+            || !in_array($data['image'] ?? null, ['', 'bridge', 'garden', 'river', 'book', 'school', 'kite'], true)
+            || !in_array($data['fastener'] ?? null, ['tape', 'peg', 'pin', 'stitch'], true)) {
+            throw new RequestError('invalid');
+        }
+        $previous = $id === '' ? null : $this->story($data, $owner);
+        $guest = null;
+        $farewell = '';
+        if ($data['kind'] === 'interview') {
+            $guest = array_key_exists('guest', $data) ? $data['guest'] : ($previous['guest'] ?? 'donkey');
+            if (!in_array($guest, self::INTERVIEW_GUESTS, true)) {
+                throw new RequestError('invalid');
+            }
+            $previousFarewell = $previous['farewell'] ?? '';
+            $farewell = array_key_exists('farewell', $data) ? self::text($data, 'farewell', 6000) : $previousFarewell;
+            if (!array_key_exists('pairs', $data)) {
+                if (isset($previous['pairs']) && ($data['body'] ?? null) === $previous['body']) {
+                    // Clientes anteriores que solo han cambiado el título o la imagen.
+                    $data['pairs'] = Interview::read($previous);
+                } elseif ($previousFarewell !== '' || $farewell !== '') {
+                    $data['pairs'] = Interview::legacyPairs($data['body'] ?? null, $previousFarewell, $farewell);
+                }
+            }
+        }
+        $pairsJson = null;
+        if ($data['kind'] === 'interview' && array_key_exists('pairs', $data)) {
+            // Si el texto heredado tenía más de 50 parejas, permitir conservarlas sin añadir otras.
+            $limit = Interview::MAX_PAIRS;
+            if (($previous['kind'] ?? '') === 'interview') {
+                $limit = max($limit, count(Interview::read($previous)));
+            }
+            $pairs = Interview::draft($data['pairs'], $limit, $farewell);
+            $body = Interview::body($pairs, $farewell);
+            $pairsJson = json_encode($pairs, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        } else {
+            $body = self::text($data, 'body', 6000);
+        }
+        $values = [
+            $data['kind'], self::text($data, 'title', 140), self::text($data, 'lead', 500),
+            $body, $pairsJson, $guest, $farewell, $data['image'], $data['fastener'],
+        ];
+        if ($id === '') {
+            if (($data['version'] ?? null) !== 0) {
+                throw new RequestError('invalid');
+            }
+            $id = bin2hex(random_bytes(12));
+            $this->db->prepare(
+                'INSERT INTO stories (kind, title, lead, body, pairs, guest, farewell, image, fastener, id, owner)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([...$values, $id, $owner]);
+        } else {
+            $this->db->prepare(
+                "UPDATE stories SET kind=?, title=?, lead=?, body=?, pairs=?, guest=?, farewell=?, image=?, fastener=?, status='draft',
+                 version=version+1 WHERE id=?"
+            )->execute([...$values, $id]);
+        }
+        return $id;
+    }
+
+    private function review(array $post): void
+    {
+        $story = $this->story($post, null);
+        if (!is_bool($post['approve'] ?? null)) {
+            throw new RequestError('invalid');
+        }
+        $note = trim(self::text($post, 'note', 1000));
+        if (!$post['approve'] && $note === '') {
+            throw new RequestError('note');
+        }
+        $this->db->prepare('UPDATE stories SET status=?, note=?, version=version+1 WHERE id=?')
+            ->execute([$post['approve'] ? 'approved' : 'returned', $note, $story['id']]);
+    }
+}

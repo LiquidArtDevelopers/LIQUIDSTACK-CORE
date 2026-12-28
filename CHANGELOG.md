@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.52.0] - 2026-12-28
+
+### SchoolPress y Accounts
+
+- [SchoolPress](docs/schoolpress.md) incorpora el periódico escolar opcional con revisión docente, maquetación compartida, hemeroteca, impresión y proveedor de sitemap. El acceso del alumnado empieza cerrado y sin PIN configurados.
+- Usuarios web permite asignar y filtrar categorías internas en Accounts. Las categorías no conceden permisos. Se pueden sugerir etiquetas con la clave opcional `categories` en `App/config/accounts-access.php`. Sincronizar los recursos de administración.
+
 ### Calendar
 
 - WebAdmin permite definir tipos de jornada con color, símbolo, horario y notas

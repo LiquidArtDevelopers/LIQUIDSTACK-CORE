@@ -1,0 +1,264 @@
+import {L,h,locale,applyLanguage,languagesFor,languageNames,animals,animal,face,icon,brand,markLogo,applyIdentity,message} from './text.js';
+import {customize} from './identity.js';
+import {desk, editStory, profiles, storyDialog} from './desk.js';
+import {edition} from './edition.js';
+
+const byId = id => document.getElementById(id);
+const main = byId('stage'), bar = byId('bar'), popup = byId('popup'), notice = byId('notice');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let state, view = 'home', detail = null, timer, navigating = false, life;
+// Al cambiar de perfil en un equipo compartido, retira de las demás pestañas la vista anterior.
+const deskPath=location.pathname.replace(/\/$/,'');
+const teacherDesk=deskPath.endsWith('/schoolpress');
+const adminBase=teacherDesk?deskPath.slice(0,-'/schoolpress'.length):'';
+const profilesChannel=!teacherDesk && typeof BroadcastChannel==='function'?new BroadcastChannel('schoolpress-pupils'):null;
+profilesChannel?.addEventListener('message',()=>{
+  life?.destroy?.();
+  life=null;
+  popup.close();
+  main.replaceChildren();
+  bar.replaceChildren();
+  location.reload();
+});
+const teacher = () => state.role === 'teacher';
+const logged = () => state.role !== 'guest';
+let idleTimer, expiry=0;
+function clearDesk(){
+  life?.destroy?.();
+  life=null;
+  popup.close();
+  main.replaceChildren();
+  bar.replaceChildren();
+  location.replace(teacherDesk?adminBase+'/login':'/egunkaria/ikasleak/');
+}
+function setExpiry(seconds){
+  clearTimeout(idleTimer);
+  expiry=seconds?Date.now()+seconds*1000:0;
+  if(expiry)idleTimer=setTimeout(clearDesk,seconds*1000);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden && expiry && Date.now()>=expiry)clearDesk();
+});
+function notify(text, error = false) {
+  clearTimeout(timer);
+  notice.textContent = text;
+  notice.className = text ? (error ? 'show error' : 'show') : '';
+  timer = setTimeout(()=> notice.className='', error ? 7200 : 3200);
+}
+async function request(payload, {refreshState=true,entry=false}={}) {
+  const options = payload ? {
+    method:'POST', headers:{'Content-Type':'application/json','X-CSRF':state.csrf},body:JSON.stringify(payload)
+  } : {};
+  if(teacherDesk && state?.issue?.id)options.headers={...options.headers,'X-Issue':String(state.issue.id)};
+  const endpoint=teacherDesk?deskPath+'/api':'/egunkaria/ikasleak/api'+(entry?'?entry=1':'');
+  const response = await fetch(endpoint, { ...options,cache:'no-store' });
+  const result = await response.json();
+  if(result.error==='expired')clearDesk();
+  if(result.error==='locked')throw Object.assign(new Error('locked'),{wait:result.retryAfter});
+  if (!response.ok || result.error) throw new Error(result.error || 'network');
+  if(refreshState)state = result;
+  setExpiry(result.idleSeconds);
+  if (payload && ['login','logout'].includes(payload.action)) profilesChannel?.postMessage('changed');
+  return result;
+}
+function celebrate() {
+  if (reduced.matches || !window.gsap) return;
+  const plane = Object.assign(new Image(),{src:'/assets/egunkaria/art/plane.svg',className:'sent-plane',alt:''});
+  document.body.append(plane);
+  gsap.timeline({onComplete:()=>plane.remove()})
+    .fromTo(plane,{autoAlpha:0,x:0,y:0,scale:.5,rotation:-14},{autoAlpha:1,x:'12vw',y:'-14vh',scale:1.1,rotation:10,duration:.5,ease:'power2.out'})
+    .to(plane,{x:'55vw',y:'-70vh',autoAlpha:0,scale:.7,rotation:-8,duration:.85,ease:'power2.in'});
+}
+function modal(content, extra = '') {
+  popup.className = extra;
+  popup.innerHTML = `<button type="button" class="round close" aria-label="${L('Itxi','Cerrar')}">${icon('close')}</button>${content}
+    <p class="form-error" role="alert"></p>`;
+  popup.querySelector('.close').onclick = () => popup.close();
+  if (!popup.open) popup.showModal();
+  popup.querySelector('[autofocus]')?.focus();
+  popup.scrollTop=0;
+  if (!reduced.matches && window.gsap) gsap.fromTo(popup,{scale:.96,opacity:0},{scale:1,opacity:1,duration:.22,overwrite:true});
+  return popup;
+}
+function onForm(d, callback) {
+  const form = d.querySelector('form');
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (form.inert) return;
+    form.inert = true;
+    const err = d.querySelector('.form-error');
+    err.textContent = '';
+    try { await callback(new FormData(form),ev.submitter); }
+    catch (e) {
+      err.textContent = e.wait?L(`Saiatu berriro ${Math.ceil(e.wait/60)} minutu barru edo eskatu laguntza irakasleari.`,
+        `Espera ${Math.ceil(e.wait/60)} min o pide ayuda a tu profe.`):message(e.message);
+      form.inert = false;
+      const pin = form.querySelector('input[type=password]');
+      if (pin) { pin.select(); pin.focus(); }
+    } finally { form.inert = false; }
+  };
+}
+async function go(next = 'home', args = null, options = {}) {
+  if (navigating) return;
+  navigating = true;
+  try {
+    if (life?.flush && !options.discard) await life.flush();
+    if (next === 'logout') {
+      if(teacherDesk) {
+        const form=document.createElement('form');
+        form.action=adminBase+'/logout';
+        form.method='post';
+        form.innerHTML=`<input type="hidden" name="csrf" value="${h(state.csrf)}">`;
+        document.body.append(form);
+        form.submit();
+        return;
+      }
+      await request({action:'logout'});
+      next='home';
+    }
+    const cycle = next === 'language';
+    if (cycle) { next=view; args=detail; }
+    if (options.refresh || cycle) await request(null,{entry:!logged()});
+    if (!logged() || next==='edition' && !state.layoutVersion || next==='profiles' && !teacher()) next='home';
+    // Al consultar nuevas aprobaciones, mantener la hoja que se está maquetando.
+    if(next==='edition' && view===next && !args && life?.issueId===state.issue?.id) args=life.position;
+    popup.close();
+    life?.destroy?.();
+    view=next;
+    detail=args;
+    render(cycle);
+  } catch(e) { notify(message(e.message),true); }
+  finally { navigating=false; }
+}
+const ctx = { celebrate,get data(){return state;},teacher,main,modal,request,notify,go,onForm,read:s=>storyDialog(ctx,s),
+  customize:()=>{if(teacher())customize(ctx,()=>life?.flush?.());} };
+function header() {
+  const home = view === 'home';
+  const allowed = languagesFor(state);
+  const next = allowed[(allowed.indexOf(locale)+1) % allowed.length];
+  const lang = allowed.length < 2 ? '' : `<button class="lang" data-do="lang" aria-label="${languageNames[next]}">${
+    allowed.map(code=>`<span class="${code===locale?'current':''}">${code.toUpperCase()}</span>`).join('<i>/</i>')
+  }</button>`;
+  const i=state.identity;
+  const logo = `${markLogo(i)}
+    <span class="paper-id" lang="eu"><strong>${h(i.name)}</strong><span>${h(i.tagline||i.school)}</span></span>`;
+  bar.innerHTML = `<div class="top">
+    ${logged()?`<button class="mark" data-do="home" aria-label="${h([i.shortName,i.name,i.tagline||i.school,L('Erredakzioa','Redacción')].join(' · '))}">${logo}</button>`:`<span class="mark">${logo}</span>`}
+    <div class="controls">${lang}
+      ${logged()? `<button class="link" data-do="logout">${icon('exit')}${L('Irten','Salir')}</button>` : ''}
+    </div></div>`;
+  if (logged()) bar.innerHTML += `<nav aria-label="${L('Erredakzioa','Redacción')}">
+    <strong>${teacher()?icon('pen'):face(state.actor)} ${teacher()?L('Irakaslea','Docente'):animal(state.actor)}</strong>
+    <button data-do="home" ${home?'aria-current="page"':''}>${icon('pen')}${teacher()?L('Berrikusi','Revisar'):L('Nire lanak','Mis textos')}</button>
+    ${state.layoutVersion ? `<button data-do="edition" ${view==='edition'?'aria-current="page"':''}>${icon('page')}${L('Egunkaria','Periódico')}</button>`:''}
+    ${teacher()?`<button data-do="profiles" ${view==='profiles'?'aria-current="page"':''}>${icon('team')}${L('Taldea','Equipo')}</button>`:''}
+  </nav>`;
+}
+function how() {
+  const steps = [
+    ['pencil', L('Aukeratu zure animalia eta idatzi lau zenbakiko gakoa.','Elige tu animal y escribe tu clave de cuatro cifras.')],
+    ['notebook', L('Idatzi albiste bat edo egin elkarrizketa bat. Elkarrizketan, aukeratu nork erantzungo duen.','Escribe una noticia o haz una entrevista. En la entrevista, elige quién va a responder.')],
+    ['plane', L('Bidali irakasleari. Itzultzen badizu, irakurri oharra eta saiatu berriro.','Envíala al profe. Si te la devuelve, lee su nota y vuelve a intentarlo.')]
+  ];
+  modal(`<h2 id="modal-heading">${L('Nola hasi?','¿Cómo empiezo?')}</h2>
+    <ol class="guide">${steps.map(([src,text])=>`<li><img src="/assets/egunkaria/art/${src}.svg" alt="">${text}</li>`).join('')}</ol>
+    <p class="hint">${privacy()}</p>`);
+}
+function privacy() {return L('Ez idatzi benetako izenik edo datu pertsonalik.','Evita los nombres reales y los datos personales.');}
+function login(id) {
+  const d=modal(`<form class="login">
+    ${face(id)}
+    <h2 id="modal-heading">${animal(id)}</h2>
+    <label for="key">${L('Idatzi zure gakoa','Escribe tu clave')}</label>
+    <input autofocus type="password" inputmode="numeric" name="pin" id="key" pattern="[0-9]{4}" required maxlength="4" autocomplete="off" placeholder="····">
+    <button class="primary">${L('Sartu','Entrar')} ${icon('arrow')}</button>
+    <p class="hint">${L('Ez dakizu gakoa? Galdetu irakasleari.','¿No sabes la clave? Pregunta a tu profe.')}</p>
+    </form>`,'small');
+  onForm(d,async data=>{
+    await request({action:'login',id,password:data.get('pin')});
+    await go();
+  });
+}
+function landing() {
+  const active = Object.keys(animals).filter(id=>state.profiles.some(p=>p.id===id && p.enabled));
+  const attachments = ['tape','pin','peg','stitch','pin','tape'];
+  const items = active.map((id,index)=>{
+    const fastener = attachments[index % attachments.length];
+    return `<button class="reporter ${h(id)}" data-id="${h(id)}" aria-haspopup="dialog">
+      <span class="mini-print">
+        <img alt="" class="fastener ${fastener}" src="/assets/egunkaria/art/${fastener}.svg">
+        ${face(id)}
+        <strong>${animal(id)}</strong>
+      </span></button>`;
+  });
+  main.innerHTML=`<div class="entry ${active.length>3?'large-team':''}">
+    <h1>${brand(state.identity)}</h1>
+    <p class="overline" lang="eu"><span>${h(state.identity.tagline||state.identity.school)}</span></p>
+    ${!state.accessOpen?`<section class="choose">
+      <img src="/assets/egunkaria/art/notebook.svg" width="116" height="96" alt="">
+      <h2>${L('Erredakzioa itxita dago','La redacción está cerrada')}</h2>
+      <p>${L('Irakasleak irekiko duenean, zure animalia aukeratu ahal izango duzu.','Cuando tu profe la abra podrás elegir tu animal.')}</p>
+      <a class="issue-archive" href="/egunkaria/">${L('Irakurri egunkaria','Leer el periódico')}</a>
+    </section>`:`<section class="choose">
+      <h2>${L('Zein kazetari zara?','¿Qué periodista eres?')}</h2>
+      <p>${active.length?L('Aukeratu zure animalia erredakzioan sartzeko.','Elige tu animal para entrar en la redacción.'):
+        L('Irakasleak taldea prestatu behar du.','Tu profe tiene que preparar el equipo.')}</p>
+      <div class="casting">${items.join('')}</div>
+    </section>
+    <button class="guide-button" data-do="help">${icon('help')} ${L('Nola hasi?','¿Cómo empiezo?')}</button>`}
+    <aside aria-hidden="true" class="margins">
+      <span class="flight"><img src="/assets/egunkaria/art/plane.svg" alt=""><svg viewBox="0 0 174 124" fill="none"><path d="M3 121C42 90 91 122 95 78C98 44 43 74 75 82C123 93 120 30 170 6" stroke="currentColor" stroke-dasharray="6 6" stroke-linecap="round" stroke-width="2"/></svg></span>
+      <img class="pencil" src="/assets/egunkaria/art/pencil.svg" alt=""><img class="camera" src="/assets/egunkaria/art/camera.svg" alt="">
+      <img class="boat" src="/assets/egunkaria/art/paperboat.svg" alt="">
+    </aside>
+  </div>`;
+  if (reduced.matches || !window.gsap) return;
+  const anim = gsap.context(()=>{
+    gsap.from('.reporter',{opacity:0,y:28,scale:.94,duration:.54,ease:'back.out(1.7)',stagger:.09,clearProps:'transform,opacity'});
+    gsap.from('.flight',{x:-25,y:18,opacity:0,duration:.8,ease:'power2.out'});
+    gsap.to('.flight img',{y:-6,rotation:4,repeat:-1,yoyo:true,duration:3,ease:'sine.inOut'});
+    gsap.to('.boat',{rotation:7,repeat:-1,yoyo:true,duration:2.9,ease:'sine.inOut'});
+  },main);
+  return {destroy:()=>anim.revert()};
+}
+function render(cycle=false) {
+  clearTimeout(timer);
+  notice.replaceChildren();
+  notice.className='';
+  applyLanguage(state,cycle);
+  applyIdentity(state.identity);
+  header();
+  main.removeAttribute('aria-busy');
+  main.className=view;
+  byId('colophon').innerHTML=`<span>LiquidStack · Liquid Art Developers</span>
+    ${logged()?'':`<a href="/egunkaria/" class="issue-archive">${icon('page')}${L('Hemeroteka','Hemeroteca')}</a>`}
+    <span>${privacy()}</span>`;
+  life = !logged()?landing():view==='edition'?edition(ctx,detail):view==='profiles'?profiles(ctx):
+    view==='edit'?editStory(ctx,detail):desk(ctx);
+  if (logged() && !reduced.matches && window.gsap) {
+    const entrants=main.querySelectorAll('.choices button, .welcome .portrait, .roster .row, .sheet');
+    if(entrants.length) gsap.from(entrants,{y:13,opacity:0,duration:.32,stagger:.045,ease:'power2.out',clearProps:'opacity,transform'});
+  }
+  main.focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+byId('press').addEventListener('click',e=>{
+  const action=e.target.closest('[data-do]')?.dataset.do;
+  if(action==='help') how();
+  else if(action==='lang') go('language');
+  else if(action==='logout') go('logout');
+  else if(['home','edition','profiles'].includes(action)) go(action,null,{refresh:true});
+  const reporter=e.target.closest('.reporter');
+  if(reporter) login(reporter.dataset.id);
+});
+window.addEventListener('beforeunload',event=>{
+  if(life?.dirty?.()) {event.preventDefault();event.returnValue=true;}
+});
+window.addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });
+request(null,{entry:!teacherDesk}).then(()=>{
+  render();
+}).catch(()=>{
+  main.removeAttribute('aria-busy');
+  main.innerHTML=`<p>${message('connection')}</p><button class="primary">${L('Berriro','Reintentar')}</button>`;
+  main.querySelector('button').onclick=()=>location.reload();
+});

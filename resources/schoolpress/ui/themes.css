@@ -1,0 +1,251 @@
+/* Baserri usa directamente las hojas base. El A4 conserva el papel y las tintas de impresión. */
+@media screen {
+  html[data-theme="space"]{
+    --paper:#edf4ff;--sheet:#fffefa;--ink:#17294a;--green:#253f80;--red:#a53824;
+    --blue:#1451a1;--gold:#ffbd45;--soft:#dfebfa;--muted:#465676;
+    background:#101e40;
+    & body{
+      background:
+        radial-gradient(circle at 23px 36px,#ffe9aa 0 1px,transparent 1.8px) 0 0/169px 113px,
+        radial-gradient(circle at 82px 16px,#c3ebff 0 1.3px,transparent 2.2px) 0 0/253px 229px,
+        radial-gradient(circle at 45px 59px,#e6f4ff85 0 .85px,transparent 1.55px) 0 0/79px 87px,
+        radial-gradient(circle at 5px 5px,#d8d5ff75 0 .65px,transparent 1.2px) 0 0/49px 65px,
+        radial-gradient(ellipse at 85% 50%,#513d8766,transparent 55%),
+        radial-gradient(ellipse at 10% 70%,#1e658a59,transparent 50%),
+        linear-gradient(#101e40,#192c58 63%,#101e40);
+      background-attachment:fixed
+    }
+
+    /* Señalética clara sobre cielo oscuro. Los logotipos subidos conservan sus colores. */
+    & :is(#bar,#colophon,.entry){color:#fffdf4}
+    & .top{border-color:#a6d9fc69}
+    & .paper-id{color:#d8eaff;font-family:Nunito,sans-serif}
+    & .paper-id strong{color:#fffdf4}
+    & #bar .mark img[src^="/assets/egunkaria/art/"]{filter:invert(1) hue-rotate(180deg)}
+    & #bar .mark img[src^="/egunkaria/identity-logo/"],& .entry .paper-logo{
+      background:#fffefa;border-radius:.42rem;padding:.24rem;transform:none
+    }
+    & #bar .mark .paper-initials{color:#ffdc79;font-family:var(--round)}
+    & :is(.entry,.newspaper) .masthead.custom-title{
+      font-family:var(--round);font-weight:800;letter-spacing:-.035em;color:var(--green);
+      line-height:1.04;text-wrap:balance
+    }
+    & .entry .masthead.custom-title{
+      color:#fffbef;text-shadow:0 .04em #609bd0,0 .078em #2d508d,0 .11em .04em #07183899
+    }
+    & .entry .masthead{max-width:68%}
+    @media(min-width:881px){
+      & .entry .overline{width:min(65%,810px)}
+    }
+    & :is(#bar,.entry,#colophon) :focus-visible{outline:3px solid #ffdb72;outline-offset:4px}
+    & #bar :is(.link,nav button,.issue-archive),& #colophon a,& .entry .guide-button{color:#d4f4ff}
+    & #bar :is(.link,nav button,.issue-archive):is(:hover,[aria-current]),
+    & .entry .guide-button:hover,& #colophon a:hover{color:#ffe187}
+    & #bar .icon,& #colophon .icon,& .entry .guide-button .icon{filter:drop-shadow(0 0 1px #effaff)}
+    & #colophon{border-color:#a6d9fc69;color:#e3efff}
+    & .entry .overline{color:#a7e8ff;font-family:Nunito,sans-serif;font-weight:850}
+    & .overline::before,& .overline::after{border-color:#8edaee8c}
+    & .entry .choose h2{color:#ffdc79;font:750 clamp(2rem,4vw,3.04rem)/1.08 var(--round)}
+    & .choose h2::before,& .choose h2::after{
+      clip-path:polygon(50% 0,62% 39%,100% 50%,62% 61%,50% 100%,38% 61%,0 50%,38% 39%);
+      background-color:#83d9f6;transform:none
+    }
+    & .entry .choose>p{color:#f1f5ff}
+    & .entry .flight{top:3%;left:0;color:#d0f0fe;opacity:1}
+    & .flight img{content:url('/assets/egunkaria/art/rocket.svg');width:83%;margin:0 0 -12% 18%}
+    & .flight svg{width:63%;margin-left:-50%}
+    & .margins .pencil{
+      content:url('/assets/egunkaria/art/planets.svg');width:min(16%,223px);
+      top:5%;right:0;transform:none;opacity:1
+    }
+    & .margins :is(.boat,.camera),& .mini-print .fastener{display:none}
+    & :is(.sent-plane,.guide img[src$="/plane.svg"],.blank-page img[src$="/plane.svg"]){content:url('/assets/egunkaria/art/rocket.svg')}
+    & .public-paper .issue-archive::before,& .archive-list a span::after{background-image:url('/assets/egunkaria/art/rocket.svg')}
+
+    /* Se conserva cada retrato en su sprite. El casco solo viste a los periodistas. */
+    & :is(.mini-print,.login,.welcome,.roster,.profile,.row,nav,.question,.farewell) .portrait{
+      background:radial-gradient(ellipse closest-side at 50% 48%,#e0f6ff 20%,#85c5dc 77%,transparent 80%)
+    }
+    & :is(.mini-print,.login,.welcome,.roster,.profile,.row,nav,.question,.farewell) .portrait::before{
+      inset:15%;transform:translateY(3%);clip-path:ellipse(50% 49% at 50% 49%)
+    }
+    & :is(.mini-print,.login,.welcome,.roster,.profile,.row,nav,.question,.farewell) .portrait::after{
+      content:'';position:absolute;inset:0;background:url('/assets/egunkaria/art/helmet.svg') center/contain no-repeat;pointer-events:none
+    }
+    & .entry .reporter{border-radius:36%;top:0}
+    & .entry .casting{margin-top:clamp(1.45rem,3.8vh,2.4rem);row-gap:1.55rem}
+    & .entry .mini-print{
+      padding:0;background:none;transform:none;box-shadow:none;
+      filter:drop-shadow(0 .3rem .28rem #030e245c)
+    }
+    & .mini-print::after{display:none}
+    & .mini-print strong{
+      color:#fffaed;font:800 clamp(1.17rem,2.1vw,1.66rem)/1.2 var(--round);
+      margin-top:.12em;letter-spacing:.02em
+    }
+    & .mini-print strong::after{background:#77dcec;inset:100% 5% -.16em;opacity:.72}
+    & .entry .reporter:is(:focus-visible,:hover) .mini-print{transform:translateY(-5px) rotate(-2deg);box-shadow:none}
+    & .entry .reporter:is(:focus-visible,:hover) strong{color:#ffdc79}
+    & .entry .reporter:active .mini-print{transform:scale(.97)}
+
+    /* Las herramientas y los textos largos siguen sobre papel claro. */
+    & #stage:not(:has(>.entry)){
+      background:var(--paper);border-radius:1.15rem;margin-block:.6rem;padding:clamp(.65rem,2vw,1.65rem)
+    }
+    & :is(.dashboard,.editor,.archive){margin-top:.25rem}
+    & .choices button:first-child{background:#ffe3a2;color:#332859}
+    & .choices button+button{background:#c9e6f8}
+    & .primary{--pencil-color:#1b2f6d}
+    & .primary:not(:disabled,.issue-submit):hover{background:#193164}
+    & .secondary:not(.ink[aria-pressed=true]){background:#e2edfb;color:#213760;--pencil-color:#4b658b}
+    & .secondary:not(:disabled,.ink[aria-pressed=true]):hover{background:#ffdf91}
+    & .newspaper{box-shadow:0 3px 14px #2b40761c;border-top:5px solid var(--green)}
+    & .newspaper .folio{color:var(--green)}
+    & .newspaper>h1{position:relative}
+    @media(min-width:881px){
+      & .newspaper>h1{padding-inline:15%}
+    }
+    & .newspaper>h1::before,& .newspaper>h1::after{
+      content:'';position:absolute;top:0;bottom:0;width:12%;pointer-events:none;
+      background:center/contain no-repeat url('/assets/egunkaria/art/rocket.svg')
+    }
+    & .newspaper>h1::before{left:1%}
+    & .newspaper>h1::after{right:1%;background-image:url('/assets/egunkaria/art/planets.svg')}
+    & .archive-list a::before{background-image:url('/assets/egunkaria/art/rocket.svg')}
+
+    @media(max-width:880px){
+      & .newspaper>h1::before,& .newspaper>h1::after{display:none}
+      & .entry .margins{display:block;inset:0 0 auto;height:clamp(130px,26vw,184px)}
+      & .entry .masthead{width:72%;max-width:72%}
+      & .entry .flight{width:13%;top:18%}
+      & .entry .flight img{margin:0;width:98%}
+      & .entry .flight svg{display:none}
+      & .entry .margins .pencil{width:14%;right:-1%;top:22%}
+    }
+    @media(max-width:550px){
+      & #stage:not(:has(>.entry)){padding:.65rem .35rem}
+      & .editor .story-nav::before{inset-inline:-.35rem}
+      & .entry .choose h2{font-size:clamp(1.54rem,7.15vw,2.25rem)}
+      & .entry .masthead.custom-title{font-size:clamp(2rem,9vw,2.6rem)}
+      & .entry .choose{margin-top:1.45rem}
+      & .entry .casting{row-gap:1.12rem;margin-top:1.2rem}
+      & .entry .mini-print strong{font-size:clamp(1.18rem,5.2vw,1.54rem)}
+      & .entry .reporter{width:42%}
+      & .entry .flight{top:17%}
+      & .entry .margins .pencil{top:20%}
+    }
+  }
+
+  /* Revista juvenil. Cabeceras de palo seco, pies de foto y tramas de tinta. */
+  html[data-theme="press"]{
+    --paper:#f8f6f1;--sheet:#fffffd;--ink:#131f2e;--green:#124b59;
+    --muted:#505863;--blue:#17498b;--red:#b72f28;--gold:#ffbf40;--soft:#ecebe5;
+    --headline:Nunito,Arial,sans-serif;
+    background:var(--paper);
+    & body{background:none;border-top:.38rem solid var(--ink)}
+    & body::after{opacity:.055}
+    & .top{border-color:var(--ink)}
+    & :is(.paper-id strong,.custom-title,.choose h2,.dashboard h1,.editor-head h1,.archive h1,
+      .archive-list b,.section-title,.issue-switch strong,.roster strong,nav strong,dialog h2,.sheet h2){
+      font-family:var(--headline);font-weight:950;letter-spacing:-.04em;color:var(--ink)
+    }
+    & .paper-id strong{font-size:clamp(1.1rem,2.1vw,1.52rem)}
+    & .mark img{transform:none}
+    & .mark .paper-initials{color:var(--red);font-family:var(--headline);font-weight:1000}
+    & :is(.entry,.newspaper) .masthead.custom-title{
+      font-family:var(--serif);font-weight:700;font-style:italic;
+      letter-spacing:-.055em;line-height:1.07;color:var(--ink);text-wrap:balance
+    }
+    & :is(.entry,.newspaper) .custom-title::first-letter{color:var(--red)}
+    & .margins,& .mini-print .fastener,& .choose h2::before,& .choose h2::after,
+    & .mini-print::after,& .archive-list a::before,& .newspaper .folio-sprig{display:none}
+    & .entry{padding-top:clamp(1rem,3.8vh,2.5rem)}
+    & .entry .overline{
+      width:100%;margin-top:clamp(.65rem,1.6vh,1.25rem);gap:1rem;
+      font:900 clamp(.72rem,1.2vw,.91rem)/1.35 var(--headline);letter-spacing:.14em;color:var(--red)
+    }
+    & .entry .overline::before,& .entry .overline::after{border-top:.23rem solid var(--ink)}
+    & .entry .choose{margin-top:clamp(1.45rem,4.4vh,2.7rem)}
+    & .entry .choose h2{
+      display:inline;font:1000 clamp(2.15rem,4.1vw,3.45rem)/1.08 var(--headline);
+      letter-spacing:-.055em;background:linear-gradient(transparent 78%,#ffda5c 78% 91%,transparent 91%)
+    }
+    & .choose>p{margin-top:.65rem;color:var(--muted)}
+    & .entry .casting{margin-top:clamp(1.6rem,4vh,2.7rem);row-gap:1.55rem}
+    & .entry .reporter{top:0;outline-offset:.32rem;--cover:#f7d68a}
+    & .entry .reporter:nth-child(3n+2){--cover:#a9d8d0}
+    & .entry .reporter:nth-child(3n+3){--cover:#efb6a4}
+    & .entry .reporter:nth-child(4n){--cover:#b3ceed}
+    & .entry .mini-print{
+      padding:0;background:transparent;transform:none;box-shadow:none;
+      text-align:left;overflow:hidden;border-block:2px solid var(--ink)
+    }
+    & .entry .mini-print .portrait{
+      background:radial-gradient(circle,#19384f36 .7px,transparent 1.15px) 0 0/5px 5px,var(--cover);
+      overflow:hidden;border-bottom:1px solid var(--ink)
+    }
+    & .mini-print .portrait::before{inset:5% 1% -3%;transition:transform .25s ease-out}
+    & .entry .mini-print strong{
+      display:flex;align-items:center;width:100%;gap:.42em;justify-content:flex-start;
+      font:1000 clamp(1.05rem,1.75vw,1.44rem)/1.15 var(--headline);letter-spacing:-.035em;
+      color:var(--ink);padding:.38em 0;margin:0
+    }
+    & .entry .mini-print strong::after{
+      position:static;z-index:auto;content:'';margin-inline-start:auto;flex:none;width:.65em;height:.65em;
+      clip-path:polygon(0 0,100% 0,100% 100%,74% 100%,74% 44%,18% 100%,0 82%,56% 26%,0 26%);
+      background:var(--red)
+    }
+    & .entry .reporter:is(:hover,:focus-visible) .portrait::before{transform:scale(1.045) translateY(-1.3%)}
+    & .entry .reporter:is(:hover,:focus-visible) strong{color:var(--red)}
+    & .entry .reporter:active .mini-print{transform:translateY(2px)}
+    & .entry .guide-button{color:var(--ink);font-weight:900}
+    & .guide-button:hover{color:var(--red)}
+    & #colophon{border-top:2px solid var(--ink)}
+    & #colophon span:first-child{font:900 .9rem var(--headline)}
+
+    & :is(.dashboard,.editor,.issue-dialog) h1{font-size:clamp(1.8rem,4.2vw,3rem)}
+    & .section-title,& .archive h1{font-size:clamp(1.58rem,3vw,2.1rem)}
+    & .section-title::after{border-top:2px solid var(--ink)}
+    & .choices button{
+      transform:none;border-radius:0;border-left:.38rem solid var(--ink);
+      color:var(--ink);background:#ffdb78;font:900 clamp(1.2rem,2.3vw,1.7rem)/1.15 var(--headline)
+    }
+    & .choices button+button{background:#b4dcd7}
+    & .choices button:hover{background:#ffa579}
+    & :is(.primary,.secondary,.choices button,.issue-create,.talk-actions button,.edition .add-strip button)::before,
+    & :is(.primary,.secondary,.talk-actions button,.edition .add-strip button)::after{display:none}
+    & :is(.primary,.secondary,.issue-create,.talk-actions button,.issue-phase,.badge,.language-settings,dialog){
+      border-radius:.3rem;transform:none
+    }
+    & .primary:not(.issue-submit){background:var(--ink)}
+    & .primary:not(.issue-submit):enabled:hover{background:var(--green)}
+    & .secondary:not(.ink[aria-pressed=true]){color:var(--ink);background:#fff;box-shadow:inset 0 0 0 1.5px currentColor}
+    & .secondary:not(.ink[aria-pressed=true]):enabled:hover{background:#ffdf83}
+    & .stories .row strong,& .archive-list strong,& .clipping h2,& .story h2{
+      font-family:var(--headline);letter-spacing:-.035em;line-height:1.1;font-weight:950;color:var(--ink)
+    }
+    & .kicker{color:var(--red);font-weight:950;text-transform:uppercase;letter-spacing:.1em}
+    & .newspaper{border-top:.42rem solid var(--ink);box-shadow:0 2px 8px #13233312}
+    & .newspaper .folio{font-family:var(--headline)}
+    & .newspaper .folio-rule{visibility:hidden;height:2px;background:var(--ink)}
+    & .newspaper .folio-meta{border-block:2px solid var(--ink)}
+    & .newspaper .folio-school{font-variant:normal;font-weight:1000;letter-spacing:0}
+    & .newspaper .grid article{border-bottom:1px solid #14223580}
+    & .newspaper .grid article:first-child{border-bottom:3px solid var(--ink)}
+    & .archive-list a{background:var(--sheet);border:1px solid var(--ink);border-top-width:.35rem;box-shadow:none;transform:none}
+    & .archive-list a:hover{border-color:var(--red);transform:translateY(-3px)}
+    @media(max-width:730px){
+      & .entry .overline{gap:.42rem;font-size:.67rem;letter-spacing:.06em}
+      & .entry .choose h2{font-size:clamp(1.65rem,7vw,2.4rem)}
+      & .entry .casting{row-gap:1.1rem}
+      & .entry .mini-print strong{font-size:clamp(.97rem,3.65vw,1.23rem)}
+      & .entry .reporter{width:29%}
+      & .paper-id strong{font-size:clamp(1.02rem,4vw,1.3rem)}
+      & .choices button{padding-inline:.4rem;font-size:clamp(1.02rem,4vw,1.28rem)}
+    }
+    @media(max-width:550px){
+      & .entry .reporter{width:44%}
+    }
+  }
+}
+}

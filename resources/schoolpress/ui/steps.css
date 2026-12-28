@@ -1,0 +1,61 @@
+/* El dibujo y su número van juntos también cuando el nombre baja a la segunda línea. */
+.editor .steps{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;
+  margin:.48rem 0 .36rem;gap:.22rem
+}
+.editor .steps button{
+  display:flex;flex-direction:row;justify-content:center;align-items:center;
+  min-height:50px;padding:.13rem 0 .21rem;gap:.42rem;
+  font:700 clamp(1.33rem,2.7vw,1.58rem)/1.1 var(--hand);color:var(--ink);
+  border-radius:.4rem;outline-offset:1px
+}
+.steps .step-drawing{
+  display:block;position:relative;flex:none;width:clamp(60px,7vw,73px);padding-left:12px;
+  pointer-events:none
+}
+.steps .step-drawing svg{
+  display:block;width:100%;height:auto;transform-origin:50% 80%;filter:url(#azm-pencil-small)
+}
+.steps .step-drawing b{
+  display:grid;place-items:center;position:absolute;bottom:-.05em;left:-.02em;
+  font:700 1.32rem/1 var(--hand);width:1.13em;height:1.13em;transform:rotate(-7deg);
+  color:var(--ink);background:var(--sheet);border-radius:49% 53% 54% 46%;
+  box-shadow:0 0 0 1.5px currentColor
+}
+.steps .step-drawing b::after{
+  content:"";position:absolute;inset:-2px -3px -1px -2px;
+  border:1px solid #37281893;transform:rotate(17deg);border-radius:46% 52% 47% 54%
+}
+.editor .steps button[aria-current] b{
+  color:#fff;background:var(--green);box-shadow:0 0 0 1.5px var(--green)
+}
+.steps .step-label{position:relative;isolation:isolate;white-space:nowrap}
+.editor .steps button:is([aria-current],:focus-visible){color:var(--green)}
+.steps [aria-current] .step-label::before{
+  content:"";position:absolute;inset:16% -5% -5%;z-index:-1;background:#ffdd79;
+  clip-path:polygon(2% 12%,35% 9%,82% 1%,98% 5%,96% 24%,100% 32%,98% 86%,82% 81%,0 97%,3% 70%,0 60%)
+}
+.steps [aria-current] .step-label::after{
+  content:"";position:absolute;inset:95% -3% auto;height:.29em;background:var(--red);
+  clip-path:polygon(0 60%,9% 42%,37% 21%,73% 10%,97% 21%,100% 43%,85% 39%,30% 55%,4% 92%)
+}
+@media(hover:hover){
+  .editor .steps button:hover{color:var(--red)}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+  .steps .step-drawing svg{transition:transform .19s ease-out}
+  .steps button:is(:hover,:focus-visible) .step-drawing svg{transform:translateY(-3px) rotate(6deg)}
+  .steps button:nth-child(even):is(:hover,:focus-visible) .step-drawing svg{transform:translateY(-3px) rotate(-6deg)}
+}
+@media(max-width:770px){
+  .editor .steps{gap:.08rem}
+  .editor .steps button{
+    flex-direction:column;gap:.13rem;font-size:clamp(1rem,4.78vw,1.37rem)
+  }
+  .steps .step-drawing{width:clamp(50px,14vw,60px);padding-left:10px}
+  .steps .step-drawing b{font-size:clamp(1.05rem,4.9vw,1.22rem)}
+}
+@media(forced-colors:active){
+  .steps [aria-current] .step-label{text-decoration:underline double}
+  .steps .step-drawing b{border:1px solid ButtonText}
+}

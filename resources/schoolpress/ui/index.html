@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="eu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#fcf7e9">
+  <link rel="icon" href="/assets/egunkaria/art/notebook.svg">
+  <link rel="stylesheet" href="/assets/egunkaria/paper.css">
+  <link rel="stylesheet" href="/assets/egunkaria/edition.css">
+  <link rel="stylesheet" href="/assets/egunkaria/interview.css">
+  <link rel="stylesheet" href="/assets/egunkaria/wordsearch.css">
+  <link rel="stylesheet" href="/assets/egunkaria/pastimes.css">
+  <link rel="stylesheet" href="/assets/egunkaria/widgets.css">
+  <link rel="stylesheet" href="/assets/egunkaria/print.css">
+  <link rel="stylesheet" href="/assets/egunkaria/issues.css">
+  <link rel="stylesheet" href="/assets/egunkaria/review.css">
+  <link rel="stylesheet" href="/assets/egunkaria/folio.css">
+  <link rel="stylesheet" href="/assets/egunkaria/sketch.css">
+  <link rel="stylesheet" href="/assets/egunkaria/steps.css">
+  <link rel="stylesheet" href="/assets/egunkaria/identity.css">
+  <link rel="stylesheet" href="/assets/egunkaria/themes.css">
+  <link rel="preload" href="/assets/egunkaria/fonts/caveat.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- studio:start -->
+  <link rel="preload" href="/assets/egunkaria/art/kazetariak.png" as="image">
+  <title>Eskolako egunkaria</title>
+  <script defer src="/assets/egunkaria/lib/gsap.js"></script>
+  <script defer src="/assets/egunkaria/lib/Draggable.js"></script>
+  <script defer src="/assets/egunkaria/lib/InertiaPlugin.js"></script>
+  <script defer src="/assets/egunkaria/lib/Flip.js"></script>
+  <script defer src="/assets/egunkaria/puzzle.js"></script>
+  <script type="module" src="/assets/egunkaria/ui.js"></script>
+  <!-- studio:end -->
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <filter id="azm-cutout" color-interpolation-filters="sRGB">
+        <feComponentTransfer><feFuncA type="linear" slope="1.25" intercept="-.2"/></feComponentTransfer>
+      </filter>
+      <filter id="azm-pencil" x="-12%" y="-15%" width="124%" height="130%">
+        <feTurbulence type="fractalNoise" baseFrequency=".52" numOctaves="3" seed="12" result="fibers"/>
+        <feDisplacementMap in="SourceGraphic" in2="fibers" scale="3.1" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="azm-pencil-small">
+        <feTurbulence type="fractalNoise" baseFrequency=".39" numOctaves="3" seed="12" result="fibers"/>
+        <feDisplacementMap in="SourceGraphic" in2="fibers" scale="1.45" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+  <div id="press">
+    <header id="bar"></header>
+    <main id="stage" tabindex="-1" aria-busy="true"></main>
+    <footer id="colophon"></footer>
+    <dialog id="popup" aria-labelledby="modal-heading"></dialog>
+    <div id="notice" role="status" aria-live="polite"></div>
+  </div>
+  <noscript>Aktibatu JavaScript</noscript>
+</body>
+</html>
