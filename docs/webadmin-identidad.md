@@ -19,8 +19,22 @@ autenticado. Sin nombre válido se conserva LiquidStack. Con nombre, la marca
 del sitio enlaza al resumen y la atribución de LiquidStack pasa al pie. Se usa
 la imagen de `/assets/` en la raíz pública efectiva del sitio si existe. El nombre ya es texto visible,
 por lo que el atributo alternativo del logo decorativo queda vacío. Se omiten
-direcciones externas y archivos inexistentes. La configuración no carga
-recursos del sitio público en la página de acceso.
+direcciones externas y archivos inexistentes.
+
+## Acceso al panel
+
+`WebAdminHttpController` pasa la misma configuración a
+`WebAdminAuthHtmlRenderer`. El título de la pestaña y la cabecera identifican
+el sitio al iniciar sesión, recuperar la contraseña, aceptar una invitación
+y consultar el resultado de estas operaciones. Si falta el logo se conserva
+el nombre. Si falta la configuración se muestra LiquidStack.
+
+La presentación usa los slots de `artAuth02` y los formularios Auth02.
+El imagotipo L17s y el fondo de Liquid Art Developers pertenecen a los archivos
+gestionados de WebAdmin. La web aporta únicamente su marca local y el favicon.
+El acceso funciona sin Blog, Commerce ni Media y sin cargar estilos públicos,
+analítica, fuentes externas ni scripts de terceros. Verificar el formulario
+con y sin JavaScript y la recuperación con un prefijo de panel personalizado.
 
 ## Módulos
 

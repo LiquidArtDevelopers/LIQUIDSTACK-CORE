@@ -23,6 +23,12 @@ description: Activación, diagnóstico, actualización, desarrollo y cierre func
   contexto configurado. Conservar una presentación usable sin logotipo ni
   configuración propia. No incorporar nombres de clientes, dominios, ejemplos
   de catálogo ni idiomas fijos al código compartido.
+- En el acceso, usar el imagotipo completo de Liquid Art Developers sobre
+  negro (`imagotipo-l17s-white.svg`, L17s con el cuadrado verde y rojo).
+  Reutilizar la marca del sitio de `App/config/webadmin-brand.php` en la sesión, la
+  recuperación y las invitaciones. Probar también el caso sin marca y sin
+  logo. Usar los recursos propios de WebAdmin y conservar la política de
+  seguridad del panel sin importar la cabecera pública ni sus scripts.
 - Separar la interfaz común del comportamiento de cada módulo. Usar sus
   contratos de activación, capacidades y disponibilidad real. Si falta un
   módulo opcional, omitir sus controles, enlaces, recursos y consultas.

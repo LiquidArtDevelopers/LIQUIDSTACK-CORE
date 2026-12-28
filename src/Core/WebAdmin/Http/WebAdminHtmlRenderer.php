@@ -10,7 +10,6 @@ use InvalidArgumentException;
 
 final class WebAdminHtmlRenderer
 {
-    private readonly WebAdminPageDocumentRenderer $documentRenderer;
     private readonly WebAdminAuthHtmlRenderer $authRenderer;
     private readonly WebAdminShellRenderer $shellRenderer;
 
@@ -19,14 +18,13 @@ final class WebAdminHtmlRenderer
         ?WebAdminAuthHtmlRenderer $authRenderer = null,
         ?WebAdminShellRenderer $shellRenderer = null
     ) {
-        $this->documentRenderer = $documentRenderer
-            ?? new WebAdminPageDocumentRenderer();
+        $documentRenderer ??= new WebAdminPageDocumentRenderer();
         $this->authRenderer = $authRenderer
             ?? new WebAdminAuthHtmlRenderer(
-                documents: $this->documentRenderer
+                documents: $documentRenderer
             );
         $this->shellRenderer = $shellRenderer
-            ?? new WebAdminShellRenderer($this->documentRenderer);
+            ?? new WebAdminShellRenderer($documentRenderer);
     }
 
     public function login(
@@ -416,34 +414,12 @@ final class WebAdminHtmlRenderer
 
     public function forgotPasswordSent(string $basePath): string
     {
-        return $this->document(
-            'Revisa tu correo',
-            '<main><article aria-labelledby="webadmin-forgot-sent-title">'
-            . '<h1 id="webadmin-forgot-sent-title">Revisa tu correo</h1>'
-            . '<p role="status" aria-live="polite">Si existe una cuenta '
-            . 'disponible para el correo indicado, recibir&aacute;s las instrucciones '
-            . 'para continuar.</p>'
-            . '<p><a href="' . $this->path($basePath, '/login')
-            . '">Volver al acceso</a></p>'
-            . '</article></main>'
-        );
+        return $this->authRenderer->forgotPasswordSent($basePath);
     }
 
     public function forgotPasswordUnavailable(string $basePath): string
     {
-        return $this->document(
-            'No se pudo completar la solicitud',
-            '<main><article aria-labelledby="webadmin-forgot-unavailable-title">'
-            . '<h1 id="webadmin-forgot-unavailable-title">No se pudo completar '
-            . 'la solicitud</h1>'
-            . '<p role="alert" aria-live="assertive">No hemos podido enviar '
-            . 'las instrucciones en este momento. Int&eacute;ntalo de nuevo.</p>'
-            . '<p><a href="' . $this->path($basePath, '/password/forgot')
-            . '">Volver a intentarlo</a></p>'
-            . '<p><a href="' . $this->path($basePath, '/login')
-            . '">Volver al acceso</a></p>'
-            . '</article></main>'
-        );
+        return $this->authRenderer->forgotPasswordUnavailable($basePath);
     }
 
     public function credentialAction(
@@ -462,26 +438,7 @@ final class WebAdminHtmlRenderer
 
     public function actionUnavailable(string $basePath): string
     {
-        return $this->document(
-            'Enlace no disponible',
-            '<main><article aria-labelledby="webadmin-action-unavailable-title">'
-            . '<h1 id="webadmin-action-unavailable-title">Enlace no disponible</h1>'
-            . '<p role="alert" aria-live="assertive">Este enlace no es v&aacute;lido '
-            . 'o ya no est&aacute; disponible.</p>'
-            . '<p>Si estabas activando tu acceso, pide al administrador que '
-            . 'reenv&iacute;e la invitaci&oacute;n. Si ya ten&iacute;as contrase&ntilde;a, '
-            . 'puedes solicitar otro enlace.</p>'
-            . '<p><a href="' . $this->path($basePath, '/password/forgot')
-            . '">Recuperar una contrase&ntilde;a existente</a></p>'
-            . '<p><a href="' . $this->path($basePath, '/login')
-            . '">Volver al acceso</a></p>'
-            . '</article></main>'
-        );
-    }
-
-    private function document(string $title, string $body): string
-    {
-        return $this->documentRenderer->render($title, $body);
+        return $this->authRenderer->actionUnavailable($basePath);
     }
 
     /**

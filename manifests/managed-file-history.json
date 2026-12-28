@@ -578,6 +578,13 @@
             "sha256:3f7356af543d1bd39cf1096c3a0e2239281b501bcb2d276b9fff48c33315ef5f",
             "sha256:ecce48b5016f410d6774787080f2a587e93006ec1458a7a5a21fdecae7e1fea6"
         ],
+        "modules/webadmin/published/assets/imagotipo-l17s-white.svg": [
+            "sha256:08889d3f2b9eee159c572c02f7ff399d49da698426e3fd0b574e62bb504916b1",
+            "sha256:6f1fad9903b2ded14677f32b8cfca6d682bf547b1b1d5bebceb2661a2f6d5cad"
+        ],
+        "modules/webadmin/published/assets/lad-liquid-metal.webp": [
+            "sha256:177f2689c27d615ee893e418db1b12c4b94cd1bd0e3a9f011750a4682b3e1a87"
+        ],
         "modules/webadmin/published/assets/webadmin-calendar.css": [
             "sha256:700d480ee4eaa1ac1708e957480de5e3ae5bfd774a5800b8cfb11ad130031666",
             "sha256:d44feadaf4ff71e22750b09b89246345738eebad0c9965111b13fd8ca2cc4e29",
@@ -621,7 +628,7 @@
             "sha256:54f16739291ddecfef5dcbed1d6233a2965ded000ebad2009b1577bc5a48b9e0",
             "sha256:58ca2abb925b179267118130e7ccb1df8ae61ca8119f4355af736bfde9ec3927",
             "sha256:901f1fd301f89ab0fa2d4a5377360b21e3142a33b904eb59b9b1df7c5005fff7",
-            "sha256:95df4b8e16d86a4d864d828c9c32c90515978e2423559c84ddf3558e2979a60e",
+            "sha256:c1da2c0d6197eab2c0eea3b6938ac17b7a4c90947afea33b70475dc8c6465faf",
             "sha256:c6642b66a7ce0f400e332ee92d09c66cab5047e654a960693317002789818917",
             "sha256:d48ff189abf44106dc9e348d402e6efa34910b14e42b709e268a933a83b97818",
             "sha256:d5d0c7d0bdb71dbbf686c9302aa384a6d4c46fa25265d76f69b04a6012ec14d3"

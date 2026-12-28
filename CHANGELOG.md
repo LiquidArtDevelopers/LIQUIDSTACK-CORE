@@ -6,6 +6,9 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ### WebAdmin
 
+- El acceso, la recuperación y las invitaciones muestran la identidad del sitio
+  junto a la de Liquid Art Developers. Al sincronizar WebAdmin se incluyen
+  el imagotipo L17s y el fondo. Se conservan las rutas y los formularios Auth02.
 - El menú admite la marca del sitio a través de la configuración opcional
   `App/config/webadmin-brand.php`. El resumen muestra accesos según los
   permisos y los módulos activos. Los recursos de administración se renuevan

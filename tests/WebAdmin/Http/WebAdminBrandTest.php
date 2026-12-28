@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\WebAdmin\Http\WebAdminAuthHtmlRenderer;
 use App\Core\WebAdmin\Http\WebAdminBrand;
+use App\Core\WebAdmin\Http\WebAdminHtmlRenderer;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminShellRenderer;
 use PHPUnit\Framework\TestCase;
@@ -39,7 +41,7 @@ final class WebAdminBrandTest extends TestCase
         }
     }
 
-    private function render(array|stdClass|null $config): string
+    private function projectBrand(array|stdClass|null $config): ?WebAdminBrand
     {
         if ($config !== null) {
             file_put_contents(
@@ -47,9 +49,78 @@ final class WebAdminBrandTest extends TestCase
                 '<?php return ' . var_export($config, true) . ';'
             );
         }
-        $shell = new WebAdminShellContext('/manage', null, brand: WebAdminBrand::forProject($this->root));
+        return WebAdminBrand::forProject($this->root);
+    }
+
+    private function render(array|stdClass|null $config): string
+    {
+        $shell = new WebAdminShellContext('/manage', null, brand: $this->projectBrand($config));
 
         return (new WebAdminShellRenderer())->render('Resumen', '<h1>Resumen</h1>', $shell);
+    }
+
+    /** @return array<string, string> */
+    private function credentialScreens(?array $config): array
+    {
+        $renderer = new WebAdminHtmlRenderer(
+            authRenderer: new WebAdminAuthHtmlRenderer(brand: $this->projectBrand($config))
+        );
+
+        return [
+            'login' => $renderer->login('/manage', 'csrf', false),
+            'forgotPassword' => $renderer->forgotPassword('/manage', 'csrf'),
+            'forgotPasswordSent' => $renderer->forgotPasswordSent('/manage'),
+            'forgotPasswordUnavailable' => $renderer->forgotPasswordUnavailable('/manage'),
+            'invite' => $renderer->credentialAction('/manage', 'invite', 'csrf', false),
+            'password_reset' => $renderer->credentialAction('/manage', 'password_reset', 'csrf', false),
+            'actionUnavailable' => $renderer->actionUnavailable('/manage'),
+        ];
+    }
+
+    public function testCredentialScreensUseEscapedConsumerIdentityWithoutLoadingThePublicSite(): void
+    {
+        $config = ['name' => 'Mi <sitio> & hijos', 'logo' => '/assets/img/brand.svg'];
+        foreach ($this->credentialScreens($config) as $screen => $html) {
+            self::assertStringContainsString('artAuth02--webadmin', $html, $screen);
+            self::assertStringContainsString(
+                'class="webadminAccess-studio" role="img" aria-label="Liquid Art Developers"',
+                $html,
+                $screen
+            );
+            self::assertMatchesRegularExpression(
+                '~<title>[^<]*Mi &lt;sitio&gt; &amp; hijos[^<]*</title>~',
+                $html,
+                $screen
+            );
+            self::assertStringNotContainsString('<sitio>', $html, $screen);
+            self::assertStringContainsString('src="/assets/img/brand.svg" alt=""', $html, $screen);
+            self::assertDoesNotMatchRegularExpression(
+                '~<(?:script|link)\b[^>]*\b(?:src|href)="(?!/assets/modules/webadmin/|/favicon\.ico")~i',
+                $html,
+                $screen
+            );
+        }
+    }
+
+    public function testCredentialScreensFallBackToLiquidStackWithoutConfiguration(): void
+    {
+        foreach ($this->credentialScreens(null) as $screen => $html) {
+            self::assertStringContainsString('artAuth02--webadmin', $html, $screen);
+            self::assertStringContainsString('LiquidStack', $html, $screen);
+            self::assertStringNotContainsString('<img ', $html, $screen);
+        }
+    }
+
+    public function testCredentialScreensKeepTheConsumerNameWhenTheLogoCannotBeServed(): void
+    {
+        foreach (['https://example.test/a.png', '//example.test/a.png', '/assets/img/missing.svg'] as $path) {
+            $config = ['name' => 'Taller', 'logo' => $path];
+            foreach ($this->credentialScreens($config) as $screen => $html) {
+                self::assertMatchesRegularExpression('~<title>[^<]*Taller[^<]*</title>~', $html, $screen);
+                self::assertStringNotContainsString('<img ', $html, $screen);
+                self::assertStringNotContainsString($path, $html, $screen);
+            }
+        }
     }
 
     public function testConsumerOwnsIdentityAndStackAttributionMovesToFooter(): void

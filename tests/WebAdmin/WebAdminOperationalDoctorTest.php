@@ -162,6 +162,8 @@ final class WebAdminOperationalDoctorTest extends TestCase
         self::assertSame([
             'public/assets/modules/webadmin/forms-admin.css',
             'public/assets/modules/webadmin/forms-admin.js',
+            'public/assets/modules/webadmin/imagotipo-l17s-white.svg',
+            'public/assets/modules/webadmin/lad-liquid-metal.webp',
             'public/assets/modules/webadmin/webadmin-calendar.css',
             'public/assets/modules/webadmin/webadmin-calendar.js',
             'public/assets/modules/webadmin/webadmin-dashboard.css',
