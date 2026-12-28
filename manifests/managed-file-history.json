@@ -5,7 +5,8 @@
         "modules/accounts/published/admin/accounts-admin.css": [
             "sha256:527f035538c93a90fb42707c75ba418710b7c05ffea41acfec6790620e7d49d6",
             "sha256:e4ef6819e16be369bb5a84d55f14893328e85d90b7e4e3c13b722af679ff7651",
-            "sha256:f10adbf7bd16ba745a419c0a9bbedda84f75f81c0bdfe54d3856a16d92537d66"
+            "sha256:f10adbf7bd16ba745a419c0a9bbedda84f75f81c0bdfe54d3856a16d92537d66",
+            "sha256:f3a72da42625ff356266a6481b61bd80903773d77a2c3d6b91b30b39bd897e52"
         ],
         "modules/accounts/published/admin/accounts-admin.js": [
             "sha256:58f673561ecb4d5422de5bab6c2b440e884674218a00258f7c121ce07f5f43a9",
