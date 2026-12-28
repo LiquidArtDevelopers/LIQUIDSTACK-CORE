@@ -185,6 +185,16 @@ final class CommerceAdminControllerTest extends TestCase
         self::assertSame('', $head->body());
     }
 
+    public function testProductSearchCountsCharactersAndRejectsControlCodes(): void
+    {
+        $status = fn (string $q) => $this->controller
+            ->index($this->get('/admin/commerce', 'GET', ['q' => $q]))->status();
+        self::assertSame(200, $status(str_repeat('á', 240)));
+        self::assertSame(400, $status(str_repeat('á', 241)));
+        self::assertSame(400, $status("test\n"));
+        self::assertSame(400, $status("\xFF"));
+    }
+
     public function testReadOnlyCatalogRetainsDataWithoutMutationLinks(): void
     {
         $body = (new CommerceAdminHtmlRenderer())->products('/privado/commerce', [[

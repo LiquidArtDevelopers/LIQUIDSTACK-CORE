@@ -40,8 +40,8 @@ final class CommerceAdminRequestPolicy
             ) {
                 continue;
             }
-            if ($searchable && $key === 'q' && $this->text($value, 240, true)
-                && preg_match('/\p{Cc}/u', $value) === 0
+            if ($searchable && $key === 'q' && is_string($value)
+                && preg_match('/\A[^\p{Cc}]{0,240}\z/u', $value) === 1
             ) {
                 continue;
             }
