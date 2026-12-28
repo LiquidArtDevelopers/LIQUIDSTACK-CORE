@@ -14,6 +14,7 @@ final class PdoCalendarDashboardProvider implements WebAdminDashboardProviderInt
     public function definition(): array
     {
         return ['id'=>'calendar','label'=>'Calendario','path'=>'/calendar','create_path'=>'/calendar/events/new',
+            'create_label'=>'Crear evento','open_label'=>'Ver calendario','empty_label'=>'Aún no hay eventos.',
             'view'=>'webadmin.calendar.view','write'=>['webadmin.calendar.manage']];
     }
     public function snapshot(DateTimeImmutable $now, DateTimeZone $zone): array
@@ -37,7 +38,7 @@ final class PdoCalendarDashboardProvider implements WebAdminDashboardProviderInt
         }
         return ['total'=>array_sum($counts),'unit'=>'eventos','states'=>$states,
             'chart'=>['kind'=>'donut','label'=>'Estado de los eventos','values'=>$states],
-            'recent_label'=>'Últimas fichas modificadas','recent'=>$recent,
-            'hint'=>'Una serie recurrente cuenta como un evento; sus repeticiones se gestionan dentro de la ficha.'];
+            'recent_label'=>'Últimos eventos editados','recent'=>$recent,
+            'hint'=>'Cada serie recurrente cuenta como un evento.'];
     }
 }

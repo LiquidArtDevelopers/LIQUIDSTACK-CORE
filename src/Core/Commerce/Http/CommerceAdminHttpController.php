@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Commerce\Http;
 
+use App\Core\Commerce\Admin\CommerceAdminReadRepository;
 use App\Core\Commerce\AttributeDefinitionDraft;
 use App\Core\Commerce\AttributeValueDraft;
 use App\Core\Commerce\CategoryLocalizationDraft;
@@ -47,7 +48,7 @@ final class CommerceAdminHttpController
 
     public function index(Request $request): Response
     {
-        if (!$this->policy->acceptsIndex($request)) {
+        if (!$this->policy->acceptsListing($request, true)) {
             return $this->plain(400, 'Bad request');
         }
         $context = $this->authorized($request, CommerceCapabilities::PRODUCTS_VIEW);
@@ -56,7 +57,14 @@ final class CommerceAdminHttpController
         }
         try {
             $locale = $this->runtime->commerceConfig()->defaultLocale();
-            $products = $this->runtime->reads()->products($locale, $locale);
+            $search = trim((string) $request->query('q', ''));
+            $page = (int) $request->query('page', '1');
+            $canViewMedia = $this->runtime->mediaReady()
+                && $this->runtime->authorization()->hasCapability(
+                    $context['session'],
+                    MediaService::VIEW_CAPABILITY
+                );
+            $products = $this->runtime->reads()->products($locale, $locale, $search, $page, $canViewMedia);
             $canEdit = $this->runtime->authorization()->hasCapability(
                 $context['session'],
                 CommerceCapabilities::PRODUCTS_EDIT
@@ -68,10 +76,13 @@ final class CommerceAdminHttpController
 
             return $this->htmlForRequest($request, $this->renderer->products(
                 $this->basePath(),
-                $products,
+                array_slice($products, 0, CommerceAdminReadRepository::PAGE_SIZE),
                 $canEdit,
                 $this->shell($context, '/commerce'),
-                $canSettings
+                $canSettings,
+                $search,
+                $page,
+                count($products) > CommerceAdminReadRepository::PAGE_SIZE
             ));
         } catch (Throwable) {
             return $this->plain(503, 'Service unavailable');
@@ -189,7 +200,7 @@ final class CommerceAdminHttpController
                     ? $this->runtime->reads()->productAttributeValues($product->publicId())
                     : [],
                 'media_assets' => $canUseMedia
-                    ? $this->runtime->reads()->mediaAssets()
+                    ? $this->runtime->reads()->mediaAssets($product->publicId())
                     : [],
                 'product_media' => $canUseMedia
                     ? $this->runtime->reads()->productMedia(
@@ -860,7 +871,7 @@ final class CommerceAdminHttpController
 
     public function inquiries(Request $request): Response
     {
-        if (!$this->policy->acceptsIndex($request)) {
+        if (!$this->policy->acceptsListing($request)) {
             return $this->plain(400, 'Bad request');
         }
         $context = $this->authorized($request, CommerceCapabilities::INQUIRIES_VIEW);
@@ -868,10 +879,14 @@ final class CommerceAdminHttpController
             return $context;
         }
         try {
+            $page = (int) $request->query('page', '1');
+            $items = $this->runtime->reads()->inquiries($page);
             return $this->htmlForRequest($request, $this->renderer->inquiries(
-                $this->runtime->reads()->inquiries(),
+                array_slice($items, 0, CommerceAdminReadRepository::PAGE_SIZE),
                 $this->shell($context, '/commerce/inquiries'),
-                $this->basePath()
+                $this->basePath(),
+                $page,
+                count($items) > CommerceAdminReadRepository::PAGE_SIZE
             ));
         } catch (CommerceException) {
             return $this->plain(503, 'Service unavailable');
@@ -1017,7 +1032,7 @@ final class CommerceAdminHttpController
     private function htmlForRequest(Request $request, string $body): Response
     {
         return new Response(200, $request->method() === 'HEAD' ? '' : $body, $this->headers(
-            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; "
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; "
             . "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
         ) + ['Content-Type' => 'text/html; charset=utf-8', 'Content-Language' => 'es']);
     }

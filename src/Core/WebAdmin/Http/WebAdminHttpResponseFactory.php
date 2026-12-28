@@ -35,10 +35,13 @@ final class WebAdminHttpResponseFactory
     public function html(
         int $status,
         string $body,
-        array $headers = []
+        array $headers = [],
+        bool $allowEditorRequests = false
     ): Response {
         return new Response($status, $body, $headers + $this->headers(
-            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; "
+            . ($allowEditorRequests ? "connect-src 'self'; " : '')
+            . "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
         ) + [
             'Content-Type' => 'text/html; charset=utf-8',
             'Content-Language' => 'es',

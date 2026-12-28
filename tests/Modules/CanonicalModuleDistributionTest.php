@@ -260,6 +260,8 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/webadmin/published/assets/webadmin-calendar.js',
             'modules/webadmin/published/assets/forms-admin.css',
             'modules/webadmin/published/assets/forms-admin.js',
+            'modules/webadmin/published/assets/imagotipo-l17s-white.svg',
+            'modules/webadmin/published/assets/lad-liquid-metal.webp',
         ] as $source) {
             self::assertContains($source, $published);
         }
@@ -277,12 +279,13 @@ final class CanonicalModuleDistributionTest extends TestCase
         }
         self::assertContains('modules/accounts/published/admin/accounts-admin.js', $published);
         self::assertContains('modules/accounts/published/admin/accounts-admin.css', $published);
-        // The native Forms owner supplies these two assets through WebAdmin's
-        // existing published-assets directory; no new App/config boundary is
-        // admitted by adjusting the distribution count.
+        // The sign-in artwork and Forms belong to WebAdmin's published directory.
+        // Neither requires the consumer to install an additional module.
         self::assertSame([
             'modules/webadmin/published/assets/forms-admin.css',
             'modules/webadmin/published/assets/forms-admin.js',
+            'modules/webadmin/published/assets/imagotipo-l17s-white.svg',
+            'modules/webadmin/published/assets/lad-liquid-metal.webp',
             'modules/webadmin/published/assets/webadmin-calendar.css',
             'modules/webadmin/published/assets/webadmin-calendar.js',
             'modules/webadmin/published/assets/webadmin-dashboard.css',
@@ -300,6 +303,6 @@ final class CanonicalModuleDistributionTest extends TestCase
         )));
         self::assertContains('modules/commerce/resources/project/App/app/commerce/CommerceSelection.php', $published);
         self::assertContains('modules/commerce/resources/project/src/js/resources/_commerceBasket.js', $published);
-        self::assertCount(173, $published);
+        self::assertCount(175, $published);
     }
 }

@@ -753,7 +753,7 @@ final class BlogCategoryAdminHttpController
     private function html(int $status, string $body, array $headers = []): Response
     {
         return new Response($status, $body, $headers + $this->headers(
-            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; "
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; "
             . "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
         ) + [
             'Content-Type' => 'text/html; charset=utf-8',

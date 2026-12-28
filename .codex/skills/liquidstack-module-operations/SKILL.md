@@ -1,6 +1,6 @@
 ---
 name: liquidstack-module-operations
-description: Activación, diagnóstico, actualización, desarrollo y cierre funcional seguro de WebAdmin, Blog, Calendar y Commerce de LiquidStack. Usar al conectar desarrollo con la base y Media de producción, ejecutar o revisar composer require/remove/update de selectores, configurar App/config/modules, comprobar /admin o superficies públicas modulares, interpretar liquidstack:doctor, preparar migraciones, validar adopción en un stack consumidor, modificar manifiestos/providers modulares o planificar y ejecutar QA exploratoria adversarial de recorridos de usuario sobre herramientas funcionales.
+description: Activación, diagnóstico, actualización, desarrollo y cierre funcional seguro de WebAdmin, Blog, Calendar, Forms y Commerce de LiquidStack. Aplicar también al diseñar o modificar la interfaz compartida de administración, sus menús, listados, diálogos y formularios. Usar al conectar desarrollo con la base y Media de producción, ejecutar o revisar composer require/remove/update de selectores, configurar App/config/modules, comprobar /admin o superficies públicas modulares, interpretar liquidstack:doctor, preparar migraciones, validar adopción en un stack consumidor, modificar manifiestos/providers modulares o planificar y ejecutar QA exploratoria adversarial de recorridos de usuario sobre herramientas funcionales.
 ---
 
 # Operar módulos LiquidStack
@@ -15,6 +15,36 @@ description: Activación, diagnóstico, actualización, desarrollo y cierre func
   son independientes entre sí. WebAdmin puede existir sin ninguno de ellos.
 - No confundir WebAdmin con una zona privada legacy del cliente. No compartir sus rutas, tablas, endpoints, modelos, cookie o sesión.
 - No editar `vendor/liquidstack/core` ni decidir módulos desde `composer.lock`, `replace`, `provide` o `InstalledVersions`.
+
+## Diseñar WebAdmin para todos los consumidores
+
+- Una mejora de administración de CORE debe funcionar también fuera del
+  proyecto que la propone. Obtener marca, rutas, idiomas y permisos del
+  contexto configurado. Conservar una presentación usable sin logotipo ni
+  configuración propia. No incorporar nombres de clientes, dominios, ejemplos
+  de catálogo ni idiomas fijos al código compartido.
+- En el acceso, usar el imagotipo completo de Liquid Art Developers sobre
+  negro (`imagotipo-l17s-white.svg`, L17s con el cuadrado verde y rojo).
+  Reutilizar la marca del sitio de `App/config/webadmin-brand.php` en la sesión, la
+  recuperación y las invitaciones. Probar también el caso sin marca y sin
+  logo. Usar los recursos propios de WebAdmin y conservar la política de
+  seguridad del panel sin importar la cabecera pública ni sus scripts.
+- Separar la interfaz común del comportamiento de cada módulo. Usar sus
+  contratos de activación, capacidades y disponibilidad real. Si falta un
+  módulo opcional, omitir sus controles, enlaces, recursos y consultas.
+  Mantener el resto del panel operativo. Verificar los permisos también en el
+  servidor y distinguir la falta de permiso de una función sin configurar.
+- Mantener botones reconocibles, campos proporcionados y altas breves en
+  diálogos que devuelvan el foco al cerrar. Conservar el acceso directo a
+  editores complejos y las rutas de formulario sin JavaScript. No presentar
+  como ejecutable una acción sin servicio registrado.
+- Antes de promover, probar WebAdmin solo, el módulo afectado con sus
+  dependencias mínimas y una combinación con los demás módulos activos.
+  Cubrir ausencia de marca, rutas personalizadas, listas vacías y con datos,
+  lectura y edición, uso con teclado y tamaños móvil y escritorio. Verificar
+  que no se solicitan rutas ni tablas ausentes y que los estilos y eventos
+  quedan acotados a los componentes presentes. Registrar qué combinaciones
+  se probaron y cualquier limitación pendiente.
 
 ## Destino del trabajo editorial
 

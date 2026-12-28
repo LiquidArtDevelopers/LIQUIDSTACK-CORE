@@ -7,7 +7,7 @@ namespace App\Core\Blog\StructuredContent\Rendering;
 use App\Core\Blog\BlogDraft;
 use App\Core\Blog\BlogPostVariant;
 use App\Core\Blog\Configuration\BlogConfig;
-use App\Core\Blog\Http\BlogLocalePresentation;
+use App\Core\Blog\Http\BlogLocaleHtmlRenderer;
 use App\Core\Blog\StructuredContent\Document\BlogDocument;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentCodec;
 use App\Core\Blog\StructuredContent\Document\BlogHeadingLevelPolicy;
@@ -497,7 +497,7 @@ final class BlogStructuredEditorHtmlRenderer
             . 'aria-labelledby="blog-editor-tags-title">'
             . '<h3 id="blog-editor-tags-title">Etiquetas</h3>'
             . '<p>Se guardan para <strong>'
-            . $this->escape(strtoupper($variant->locale()))
+            . $this->entryLocale($variant->locale())
             . '</strong>. Quitar una etiqueta solo la desasigna de este '
             . 'art&iacute;culo.</p><form method="post" action="'
             . $this->path($basePath . '/tags/assign') . '" '
@@ -523,7 +523,7 @@ final class BlogStructuredEditorHtmlRenderer
             . 'o escribe una coma para a&ntilde;adirlas.</p>'
             . '<ul class="blogEditor__tagList" data-blog-tag-list '
             . 'aria-label="Etiquetas asignadas">' . $items . '</ul>'
-            . '<button type="submit">Guardar etiquetas</button>'
+            . '<button class="webadminAction webadminAction--secondary" type="submit">Guardar etiquetas</button>'
             . '<p id="' . $statusId . '" data-blog-tag-assignment-status '
             . 'role="status" aria-live="polite"></p></form></div>';
     }
@@ -539,7 +539,7 @@ final class BlogStructuredEditorHtmlRenderer
             . 'aria-labelledby="blog-editor-tags-title">'
             . '<h3 id="blog-editor-tags-title">Etiquetas</h3>'
             . '<p>Asignadas para <strong>'
-            . $this->escape(strtoupper($variant->locale()))
+            . $this->entryLocale($variant->locale())
             . '</strong>. Vista de solo lectura.</p>'
             . '<ul class="blogEditor__tagList" '
             . 'aria-label="Etiquetas asignadas">' . $items . '</ul></div>';
@@ -600,15 +600,8 @@ final class BlogStructuredEditorHtmlRenderer
 
     private function entryLocale(string $locale): string
     {
-        $asset = BlogLocalePresentation::flagAsset($locale);
-        $visual = $asset === null
-            ? '<span class="blogEditor__entryLocaleFallback" '
-                . 'aria-hidden="true">&#9673;</span>'
-            : '<img src="' . $this->escape($asset)
-                . '" alt="" aria-hidden="true" width="24" height="18">';
-
-        return '<span class="blogEditor__entryLocale">' . $visual . '<span>'
-            . $this->escape(strtoupper($locale)) . '</span></span>';
+        return '<span class="blogEditor__entryLocale">'
+            . BlogLocaleHtmlRenderer::badge($locale) . '</span>';
     }
 
     /** @return array{value: string, label: string} */
@@ -659,7 +652,7 @@ final class BlogStructuredEditorHtmlRenderer
             . $this->escape($locale) . '">'
             . '<h3 id="blog-editor-categories-title">Categor&iacute;as</h3>'
             . '<p>Se muestran las categor&iacute;as de <strong>'
-            . $this->escape(strtoupper($locale))
+            . $this->entryLocale($locale)
             . '</strong>. El idioma de esta entrada no cambia aqu&iacute;.</p>'
             . '<form method="post" action="'
             . $this->path($basePath . '/categories/assign') . '" '
@@ -680,7 +673,7 @@ final class BlogStructuredEditorHtmlRenderer
                 : '')
             . '<fieldset><legend>Asignaci&oacute;n del art&iacute;culo</legend>'
             . '<div class="blogEditor__categoryChoices">' . $choices
-            . '</div></fieldset><button type="submit">Guardar categor&iacute;as'
+            . '</div></fieldset><button class="webadminAction webadminAction--secondary" type="submit">Guardar categor&iacute;as'
             . '</button><p data-blog-category-assignment-status role="status" '
             . 'aria-live="polite"></p></form>'
             . '<form method="post" action="' . $categoryBasePath
@@ -693,20 +686,20 @@ final class BlogStructuredEditorHtmlRenderer
             . 'nueva categor&iacute;a</label><div><input '
             . 'id="blog-editor-category-quick-name" name="name" '
             . 'type="text" autocomplete="off" required><button '
-            . 'type="submit">A&ntilde;adir</button></div><p '
+            . 'class="webadminAction webadminAction--secondary webadminAction--compact" type="submit">A&ntilde;adir</button></div><p '
             . 'data-blog-category-quick-status role="status" '
             . 'aria-live="polite"></p></form>'
-            . '<button type="button" class="blogEditor__categoryManagerOpen" '
+            . '<button type="button" class="blogEditor__categoryManagerOpen webadminAction webadminAction--secondary" '
             . 'data-blog-category-manager-open>Gestionar categor&iacute;as</button>'
             . '<dialog class="blogEditor__categoryDialog" '
             . 'data-blog-category-manager aria-labelledby="'
             . 'blog-editor-category-manager-title"><div '
             . 'class="blogEditor__categoryDialogShell"><header><div><p '
             . 'class="blogEditor__categoryDialogEyebrow">Idioma '
-            . $this->escape(strtoupper($locale)) . '</p><h3 id="'
+            . $this->entryLocale($locale) . '</p><h3 id="'
             . 'blog-editor-category-manager-title">Gestionar categor&iacute;as'
             . '</h3></div><button type="button" '
-            . 'data-blog-category-manager-close aria-label="Cerrar gestor">'
+            . 'class="webadminAction webadminAction--secondary webadminAction--compact" data-blog-category-manager-close aria-label="Cerrar gestor">'
             . '&times;</button></header><form method="post" action="'
             . $categoryBasePath . '/create" '
             . 'data-blog-category-manager-create>'
@@ -718,10 +711,10 @@ final class BlogStructuredEditorHtmlRenderer
             . '</label><label>Slug <span>(opcional)</span><input name="slug" '
             . 'type="text" inputmode="url" autocomplete="off" '
             . 'pattern="[a-z0-9]+(?:-[a-z0-9]+)*"></label><button '
-            . 'type="submit">Crear categor&iacute;a</button></div></form><div '
+            . 'class="webadminAction webadminAction--primary" type="submit">Crear categor&iacute;a</button></div></form><div '
             . 'data-blog-category-manager-list aria-live="polite"></div><p '
             . 'data-blog-category-manager-status role="status" '
-            . 'aria-live="polite"></p></div></dialog><noscript><p><a href="'
+            . 'aria-live="polite"></p></div></dialog><noscript><p><a class="webadminAction webadminAction--secondary" href="'
             . $this->query($basePath . '/categories', ['locale' => $locale])
             . '">Gestionar categor&iacute;as</a></p></noscript></div>';
     }

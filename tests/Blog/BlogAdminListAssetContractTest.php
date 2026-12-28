@@ -7,7 +7,7 @@ use Symfony\Component\Process\Process;
 
 final class BlogAdminListAssetContractTest extends TestCase
 {
-    public function testDesktopListAndFiltersUseTheFullWorkspace(): void
+    public function testResponsiveListKeepsActionsAndFiltersWithinTheWorkspace(): void
     {
         $css = file_get_contents(
             dirname(__DIR__, 2)
@@ -17,25 +17,28 @@ final class BlogAdminListAssetContractTest extends TestCase
 
         foreach ([
             '.webadmin .blogAdminPage--index {',
-            'width: 100%',
-            'max-width: none',
+            'width: min(100%, 90rem)',
             'grid-template-columns: minmax(0, 1fr)',
-            '.webadmin .blogAdminPage__tableViewport {',
-            'position: relative',
-            'overflow-x: auto',
-            '.webadmin .blogAdminPage--categories table {',
-            'min-width: 32rem',
-            'display: table',
-            'overflow: visible',
+            '.webadmin .blogAdminPage__posts {',
+            '.webadmin .blogAdminPage__postHeading {',
+            '.webadmin .blogAdminPage__postMain {',
+            '.blogAdminPage__listTools:not(:has([data-blog-bulk-enhanced="true"]))',
+            '.webadmin .blogAdminPage__postDetails dl {',
+            'grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr))',
+            '.webadmin .blogAdminPage__editTitle:focus-visible',
+            'overflow-wrap: anywhere',
             '.webadmin .blogAdminPage > .blogAdminPage__analyticsFilter {',
             'max-width: none',
             'display: flex',
             'flex-wrap: wrap',
             '.webadmin .blogAdminPage__analyticsFilter > div:first-child {',
-            'flex: 2 1 20rem',
+            'flex: 3 1 12rem',
+            '.blogAdminPage__filterActions',
+            '.blogLocalePicker__choice:has(input:checked)',
+            '.blogLocalePicker__choice:focus-within',
             '.webadmin .blogAdminPage__rowActions {',
-            'min-width: 16.75rem',
-            'flex-wrap: nowrap',
+            'min-width: 0',
+            'flex-wrap: wrap',
             '.webadmin .blogAdminPage__rowActions > * {',
             'flex: 0 0 auto',
             '.webadmin .blogAdminPage__locale {',
@@ -75,16 +78,13 @@ final class BlogAdminListAssetContractTest extends TestCase
             ".blogEditor__immersivePreviewStatus[data-state='ready']",
             $css
         );
-        self::assertMatchesRegularExpression(
-            '/\.webadmin \.blogAdminPage table\s*\{[^}]*'
-                . 'min-width:\s*0;/s',
-            $css
-        );
-        self::assertMatchesRegularExpression(
-            '/\.webadmin \.blogAdminPage--index table\s*\{[^}]*'
-                . 'min-width:\s*81rem;/s',
-            $css
-        );
+        self::assertStringNotContainsString('min-width: 81rem;', $css);
+        foreach (['postMain', 'rowActions', 'postMeta'] as $group) {
+            self::assertMatchesRegularExpression(
+                '/\.webadmin \.blogAdminPage__' . $group . '\s*(?:,[^{]+)?\{[^}]*flex-wrap:\s*wrap;/s',
+                $css
+            );
+        }
     }
 
     public function testSeoScoreAndRobotsUseFlatColoredValues(): void
@@ -281,6 +281,7 @@ JS;
 
         foreach ([
             "'[data-blog-admin-filter-form]'",
+            "event.target.closest('select, [data-blog-locale-filter]')",
             "'[data-blog-admin-results]'",
             "'[data-blog-admin-pagination] a[href]'",
             "'[data-blog-admin-sort][href]'",
@@ -333,7 +334,20 @@ JS;
         );
 
         self::assertTrue($result['firstAborted']);
-        self::assertSame(['push', 'replace'], $result['historyTypes']);
+        self::assertSame(['push', 'replace', 'push', 'push', 'push'], $result['historyTypes']);
+        self::assertSame(['eu', ''], $result['languageChanges']);
+        self::assertStringContainsString('locale=eu', $result['historyUrls'][2]);
+        self::assertStringContainsString('locale=eu', $result['historyUrls'][3]);
+        self::assertStringNotContainsString('locale=eu', $result['historyUrls'][4]);
+        self::assertSame(2, $result['focusedResults']);
+        self::assertTrue($result['initialBulk']);
+        self::assertTrue($result['previousBulkReleased']);
+        self::assertTrue($result['reactiveBulk']);
+        foreach ([3, 4] as $entry) {
+            self::assertStringContainsString('q=third', $result['historyUrls'][$entry]);
+            self::assertStringContainsString('sort=title', $result['historyUrls'][$entry]);
+            self::assertStringContainsString('dir=asc', $result['historyUrls'][$entry]);
+        }
         self::assertStringContainsString(
             'q=second',
             $result['historyUrls'][0]
@@ -342,7 +356,10 @@ JS;
             'q=third',
             $result['historyUrls'][1]
         );
-        self::assertSame(['second', 'third', 'third'], $result['replacements']);
+        self::assertSame(
+            ['second', 'third', 'third', 'third', 'third', 'third'],
+            $result['replacements']
+        );
         self::assertSame([], $result['assigned']);
         foreach (['neutral', 'busy', 'success', 'error'] as $state) {
             self::assertContains($state, $result['statusStates']);

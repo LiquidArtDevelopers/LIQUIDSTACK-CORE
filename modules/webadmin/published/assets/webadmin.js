@@ -310,6 +310,63 @@
         setMediaUploadSubmitting(form, false);
     }
 
+    function normalizeMediaLabel(value) {
+        return value.trim().toLowerCase().normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+    }
+
+    // The filter belongs to the library page, outside its replaceable catalog.
+    // Keep searches local to the rendered labels and never submit them.
+    function bindMediaFilter(root) {
+        var filter = root.querySelector('[data-webadmin-media-filter]');
+        if (!(filter instanceof HTMLElement)) {
+            return;
+        }
+        var input = filter.querySelector('[data-webadmin-media-filter-input]');
+        var clear = filter.querySelector('[data-webadmin-media-filter-clear]');
+        var status = filter.querySelector('[data-webadmin-media-filter-status]');
+        if (!(input instanceof HTMLInputElement)
+            || !(clear instanceof HTMLButtonElement)
+            || !(status instanceof HTMLElement)) {
+            return;
+        }
+
+        function applyFilter() {
+            var cards = root.querySelectorAll('[data-webadmin-media-catalog] > [data-webadmin-media-card]');
+            var query = normalizeMediaLabel(input.value);
+            var visible = 0;
+            cards.forEach(function (card) {
+                var heading = card.querySelector('h3');
+                var label = normalizeMediaLabel(heading ? heading.textContent : '');
+                card.hidden = !label.includes(query);
+                if (!card.hidden) visible += 1;
+            });
+            clear.disabled = input.value.length === 0;
+            if (cards.length === 0) {
+                status.textContent = '';
+            } else if (query === '') {
+                status.textContent = cards.length === 1
+                    ? '1 imagen en esta página.'
+                    : cards.length + ' imágenes en esta página.';
+            } else {
+                status.textContent = visible === 0
+                    ? 'No hay coincidencias en esta página.'
+                    : visible + ' de ' + cards.length + (cards.length === 1 ? ' imagen.' : ' imágenes.');
+            }
+        }
+
+        if (filter.hidden) {
+            input.addEventListener('input', applyFilter);
+            clear.addEventListener('click', function () {
+                input.value = '';
+                applyFilter();
+                input.focus();
+            });
+            filter.hidden = false;
+        }
+        applyFilter();
+    }
+
     function bindMediaDelete(root) {
         if (
             !(root instanceof HTMLElement)
@@ -533,6 +590,7 @@
                     throw new Error('invalid_catalog');
                 }
                 currentRegion.replaceWith(nextRegion);
+                bindMediaFilter(root);
                 if (
                     Number.isInteger(body.page)
                     && body.page > 0
@@ -880,6 +938,241 @@
         root.dataset.webadminShellBound = 'true';
     }
 
+    // All panels remain visible until the section switcher is available.
+    function bindPanels(root) {
+        var panels = Array.from(root.querySelectorAll(
+            ':scope > [data-webadmin-panel], :scope > [data-webadmin-panel-group] > [data-webadmin-panel]'
+        ));
+        if (panels.length < 2 || root.querySelector(':scope > .webadminSwitch')) return;
+
+        var bar = document.createElement('div');
+        bar.className = 'webadminSwitch';
+        bar.setAttribute('role', 'group');
+        bar.setAttribute('aria-label', root.dataset.webadminSwitch);
+        function show(panel) {
+            root.querySelectorAll(':scope > [data-webadmin-panel-group]').forEach(function (group) {
+                group.hidden = !group.contains(panel);
+            });
+            panels.forEach(function (item, index) {
+                item.hidden = item !== panel;
+                bar.children[index].setAttribute('aria-pressed', String(item === panel));
+            });
+        }
+        panels.forEach(function (panel) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = panel.dataset.webadminPanel;
+            button.addEventListener('click', function () { show(panel); });
+            bar.append(button);
+            panel.addEventListener('invalid', function (event) {
+                var field = event.target;
+                if (field.form && field.form.querySelector('input:invalid, select:invalid, textarea:invalid') !== field) return;
+                show(panel);
+                for (var node = field.parentElement; node && node !== panel; node = node.parentElement) {
+                    if (node instanceof HTMLDetailsElement) node.open = true;
+                }
+            }, true);
+        });
+        var first = panels[0];
+        root.insertBefore(bar, first.parentElement === root ? first : first.parentElement);
+        var selected = panels[0];
+        // Restore only the submitted taxonomy section for the next render of this list.
+        if (root.classList.contains('webadminCommerce--taxonomy')) {
+            var key = 'webadmin:taxonomy:' + location.pathname;
+            try {
+                selected = panels[Number(sessionStorage.getItem(key))] || selected;
+                sessionStorage.removeItem(key);
+            } catch (error) { /* Storage is optional. */ }
+            root.addEventListener('submit', function (event) {
+                var index = panels.indexOf(event.target.closest('[data-webadmin-panel]'));
+                if (index >= 0) {
+                    try { sessionStorage.setItem(key, String(index)); } catch (error) { /* No persistence. */ }
+                }
+            });
+        }
+        show(selected);
+    }
+
+    function bindPermissionCount(group) {
+        var count = group.querySelector('[data-webadmin-selected]');
+        if (!count) return;
+        function update() {
+            var n = group.querySelectorAll('input:checked').length;
+            count.textContent = n ? n + (n === 1 ? ' permiso' : ' permisos') : '';
+        }
+        group.addEventListener('change', update);
+        update();
+    }
+
+    function bindActionDialogs() {
+        if (typeof HTMLDialogElement !== 'function' || !HTMLDialogElement.prototype.showModal) return;
+
+        function openDialog(opener, body, host) {
+            var dialog = document.createElement('dialog');
+            dialog.className = 'webadminDialog';
+            var heading = body.querySelector('h1,h2,h3');
+            dialog.setAttribute('aria-label', (heading || opener).textContent.trim());
+            var close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'webadminDialog-close';
+            close.setAttribute('aria-label', 'Cerrar');
+            close.textContent = '×';
+            function requestClose() {
+                if (body.dispatchEvent(new CustomEvent('webadmin:dialog-before-close', {
+                    bubbles: true, cancelable: true
+                }))) dialog.close();
+            }
+            close.addEventListener('click', requestClose);
+            dialog.addEventListener('cancel', function (event) {
+                event.preventDefault();
+                requestClose();
+            });
+            dialog.addEventListener('click', function (event) {
+                if (event.target.closest('[data-webadmin-dialog-close]')) {
+                    event.preventDefault();
+                    requestClose();
+                }
+            });
+            var details = host instanceof HTMLDetailsElement;
+            if (details) host.open = true;
+            host.append(dialog);
+            dialog.append(close, body);
+            dialog.addEventListener('close', function () {
+                if (details) {
+                    host.open = false;
+                    host.append(body);
+                }
+                dialog.remove();
+                opener.focus({ preventScroll: true });
+            }, { once: true });
+            dialog.showModal();
+            body.dispatchEvent(new CustomEvent('webadmin:dialog-open', { bubbles: true }));
+            var field = body.querySelector('input:not([type=hidden],[readonly],[disabled]), textarea:not([disabled])');
+            if (field && field.getClientRects().length && !matchMedia('(pointer:coarse)').matches) {
+                field.focus({ preventScroll: true });
+            }
+        }
+
+        // Use the ordinary authenticated GET and native POST. On failure follow the original link.
+        async function openEditor(opener) {
+            if (opener.hasAttribute('aria-busy')) return;
+            opener.setAttribute('aria-busy', 'true');
+            try {
+                var response = await fetch(opener.href, { mode: 'same-origin', redirect: 'error', cache: 'no-store' });
+                if (!response.ok) throw new Error('Editor unavailable');
+                var doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+                var content = doc.querySelector('main [data-webadmin-dialog-content]');
+                if (!content || content.querySelector('script')) throw new Error('Missing editor');
+                if (!opener.isConnected || document.querySelector('dialog[open]')) return;
+                var body = document.importNode(content, true);
+                if (body.matches('[data-webadmin-switch]')) bindPanels(body);
+                body.querySelectorAll('[data-webadmin-switch]').forEach(bindPanels);
+                body.querySelectorAll('.webadminPermissions').forEach(bindPermissionCount);
+                if (body.classList.contains('webadminCommerce')) protectProductDraft(body);
+                openDialog(opener, body, opener.closest('main'));
+            } catch (error) {
+                window.location.assign(opener.href);
+            } finally {
+                opener.removeAttribute('aria-busy');
+            }
+        }
+
+        document.querySelectorAll('details[data-webadmin-dialog] > summary, a[data-webadmin-dialog-url]')
+            .forEach(function (opener) {
+                opener.setAttribute('aria-haspopup', 'dialog');
+                opener.addEventListener('click', function (event) {
+                    if (event.defaultPrevented) return;
+                    if (opener instanceof HTMLAnchorElement) {
+                        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey
+                            || event.altKey || opener.origin !== location.origin) return;
+                        event.preventDefault();
+                        openEditor(opener);
+                        return;
+                    }
+                    var host = opener.parentElement;
+                    var body = host.querySelector(':scope > [data-webadmin-dialog-body]');
+                    if (body) {
+                        event.preventDefault();
+                        openDialog(opener, body, host);
+                    }
+                });
+            });
+    }
+
+    function protectProductDraft(body) {
+        var changed = new Set();
+        var prompt;
+        function track(event) {
+            var field = event.target;
+            if (!field.form) return;
+            var dirty = field instanceof HTMLSelectElement
+                ? Array.from(field.options).some(function (option) { return option.selected !== option.defaultSelected; })
+                : field.value !== field.defaultValue;
+            if (dirty) changed.add(field);
+            else changed.delete(field);
+        }
+        body.addEventListener('input', track);
+        body.addEventListener('change', track);
+        body.addEventListener('click', function (event) {
+            if (changed.size && event.target.closest('a:not([data-webadmin-dialog-close])')
+                && !window.confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) event.preventDefault();
+        });
+        body.addEventListener('webadmin:dialog-before-close', function (event) {
+            if (!changed.size) return;
+            event.preventDefault();
+            if (prompt) {
+                prompt.querySelector('button').focus();
+                return;
+            }
+            prompt = document.createElement('div');
+            prompt.className = 'webadminCommerce-confirm';
+            prompt.setAttribute('role', 'alert');
+            var message = document.createElement('strong');
+            message.textContent = 'Tienes cambios sin guardar.';
+            var keep = document.createElement('button');
+            keep.type = 'button';
+            keep.className = 'webadminAction';
+            keep.textContent = 'Seguir editando';
+            var discard = document.createElement('button');
+            discard.type = 'button';
+            discard.className = 'webadminAction webadminAction--danger';
+            discard.textContent = 'Descartar cambios';
+            var previous = document.activeElement;
+            keep.addEventListener('click', function () {
+                prompt.remove();
+                prompt = null;
+                if (previous) previous.focus();
+            });
+            discard.addEventListener('click', function () { body.closest('dialog').close(); });
+            prompt.append(message, keep, discard);
+            body.insertBefore(prompt, body.querySelector('.webadminSwitch'));
+            keep.focus();
+        });
+        // Photos and classification have independent save endpoints.
+        body.addEventListener('submit', function (event) {
+            if (Array.from(changed).some(function (field) { return field.form !== event.target; })
+                && !window.confirm('Se guardará solo esta sección y se perderán los cambios de las otras. ¿Continuar?')) {
+                event.preventDefault();
+            }
+        });
+    }
+
+    function bindCommerceSlugs(root) {
+        root.addEventListener('input', function (event) {
+            var field = event.target;
+            if (!(field instanceof HTMLInputElement) || !field.form || !field.closest('.webadminCommerce')) return;
+            if (field.name === 'price' && field.value.includes(',')) {
+                field.value = field.value.replace(',', '.');
+            }
+            var slug = field.form.elements.namedItem('slug');
+            if (!(slug instanceof HTMLInputElement) || slug.defaultValue !== '') return;
+            if (field === slug) slug.dataset.manual = 'true';
+            if (!['name', 'title'].includes(field.name) || slug.dataset.manual) return;
+            slug.value = field.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        });
+    }
+
     function bindProfileTimeZone(input) {
         if (
             !(input instanceof HTMLInputElement)
@@ -944,7 +1237,11 @@
     }
 
     function init() {
-        document.querySelectorAll('.webadminShell-main :is(.formsAdmin-table, .calendarAdmin-list, .accountsAdmin-tableScroll, .blogAdminPage__tableViewport)')
+        document.querySelectorAll('[data-webadmin-switch]').forEach(bindPanels);
+        document.querySelectorAll('.webadminPermissions').forEach(bindPermissionCount);
+        document.querySelectorAll('.webadminShell-main').forEach(bindCommerceSlugs);
+        bindActionDialogs();
+        document.querySelectorAll('.webadminShell-main :is(.formsAdmin-table, .calendarAdmin-list, .accountsAdmin-tableScroll)')
             .forEach(bindTableViewport);
         document.querySelectorAll('[data-auth-password-toggle]')
             .forEach(bindPasswordToggle);
@@ -957,12 +1254,16 @@
         document.querySelectorAll('[data-webadmin-media-upload]')
             .forEach(bindMediaUploadForm);
         document.querySelectorAll('.webadminMedia')
-            .forEach(bindMediaDelete);
+            .forEach(function (root) {
+                bindMediaFilter(root);
+                bindMediaDelete(root);
+            });
         document.querySelectorAll('[data-webadmin-profile-time-zone]')
             .forEach(bindProfileTimeZone);
     }
 
     window.addEventListener('pageshow', function () {
+        document.querySelectorAll('.webadminMedia').forEach(bindMediaFilter);
         document.querySelectorAll('[data-webadmin-media-upload]')
             .forEach(function (form) {
                 if (form instanceof HTMLFormElement) {

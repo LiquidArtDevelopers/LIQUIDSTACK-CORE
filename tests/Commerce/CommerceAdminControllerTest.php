@@ -8,6 +8,7 @@ use App\Core\Commerce\Admin\CommerceAdminTaxonomyRepository;
 use App\Core\Commerce\CommerceCapabilities;
 use App\Core\Commerce\CommerceCatalogService;
 use App\Core\Commerce\Configuration\CommerceConfig;
+use App\Core\Commerce\Http\CommerceAdminHtmlRenderer;
 use App\Core\Commerce\Http\CommerceAdminHttpController;
 use App\Core\Commerce\Http\CommerceAdminHttpRuntime;
 use App\Core\Commerce\Persistence\CommerceTableNames;
@@ -22,6 +23,7 @@ use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
 use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Media\MediaService;
@@ -151,6 +153,116 @@ final class CommerceAdminControllerTest extends TestCase
         $this->controller = new CommerceAdminHttpController($runtime);
     }
 
+    public function testProductSearchPrecedesPaginationAndTreatsWildcardsLiterally(): void
+    {
+        for ($i = 1; $i <= 26; ++$i) {
+            $form = $this->productForm();
+            $form['sku'] = 'S-' . $i;
+            $form['title'] = 'Serie Norte ' . $i;
+            $form['slug'] = 'serie-norte-' . $i;
+            self::assertSame(303, $this->controller->create($this->post('/admin/commerce/products/create', $form))->status());
+        }
+        $list = fn(array $query) => $this->controller->index($this->get('/admin/commerce', 'GET', $query))->body();
+        $first = $list(['q' => 'serie norte']);
+        self::assertSame(25, substr_count($first, '<th scope="row">'));
+        self::assertStringContainsString('rel="next" href="/admin/commerce?q=serie%20norte&amp;page=2"', $first);
+        self::assertStringContainsString('Disponible', $first);
+        self::assertStringContainsString('Borrador', $first);
+        self::assertStringNotContainsString('>active<', $first);
+        self::assertStringContainsString('>Español<', $first);
+        $second = $list(['page' => '2', 'q' => 'serie norte']);
+        self::assertSame(1, substr_count($second, '<th scope="row">'));
+        self::assertStringContainsString('rel="prev"', $second);
+        self::assertStringNotContainsString('rel="next"', $second);
+        self::assertStringContainsString('Serie Norte 1<', $second);
+        self::assertStringContainsString('Serie Norte 1<', $list(['q' => ' s-1 ']));
+        self::assertStringContainsString('No hay productos que coincidan', $list(['q' => '%_']));
+        $invalid = $list(['q' => '"><img src=x>']);
+        self::assertStringNotContainsString('<img src=x>', $invalid);
+        self::assertStringContainsString('&quot;&gt;&lt;img src=x&gt;', $invalid);
+        $head = $this->controller->index($this->get('/admin/commerce', 'HEAD', ['q' => 'serie']));
+        self::assertSame(200, $head->status());
+        self::assertSame('', $head->body());
+    }
+
+    public function testReadOnlyCatalogRetainsDataWithoutMutationLinks(): void
+    {
+        $body = (new CommerceAdminHtmlRenderer())->products('/privado/commerce', [[
+            'title' => 'Modelo <5>', 'sku' => 'A & B', 'locale' => 'eu',
+            'editorial_status' => 'active', 'availability_status' => 'reserved',
+            'price_minor' => null,
+        ]], false, new WebAdminShellContext('/privado', null));
+        foreach (['Modelo &lt;5&gt;', 'A &amp; B', 'Euskera', 'Activo', 'Reservado', 'A consultar', 'Solo lectura'] as $label) {
+            self::assertStringContainsString($label, $body);
+        }
+        self::assertStringNotContainsString('data-webadmin-dialog-url', $body);
+        self::assertStringNotContainsString('/media/file', $body);
+        foreach (['/products/new', '/products/edit', '/commerce/settings'] as $uri) {
+            self::assertStringNotContainsString($uri, $body);
+        }
+    }
+
+    public function testNewProductExplainsDraftAndPrimaryLanguage(): void
+    {
+        $body = $this->controller->newProduct($this->get('/admin/commerce/products/new'))->body();
+        self::assertStringContainsString('borrador en <strong>Español</strong>', $body);
+        self::assertStringContainsString('Referencia (SKU)', $body);
+        self::assertStringContainsString('Dirección web (slug)', $body);
+        self::assertStringContainsString('Guardar borrador', $body);
+        self::assertStringContainsString('data-webadmin-dialog-content', $body);
+        self::assertStringContainsString('data-webadmin-panel="Ficha"', $body);
+        self::assertStringContainsString('data-webadmin-panel="Venta"', $body);
+        self::assertStringNotContainsString('data-webadmin-panel="Imágenes"', $body);
+        self::assertStringNotContainsString('data-webadmin-panel="Clasificación"', $body);
+        self::assertStringNotContainsString('fallback', $body);
+    }
+
+    public function testEmptyTaxonomiesHaveNoScrollRegionOrEmptyTable(): void
+    {
+        $response = $this->controller->taxonomies($this->get('/admin/commerce/taxonomies'));
+        self::assertSame(200, $response->status());
+        $body = $response->body();
+        self::assertStringContainsString('<h1>Categorías y atributos</h1>', $body);
+        self::assertStringNotContainsString('<table', $body);
+        self::assertStringNotContainsString('webadminTableWrap', $body);
+        foreach (['categorías', 'etiquetas', 'atributos'] as $label) {
+            self::assertStringContainsString('Aún no hay ' . $label . '.', $body);
+        }
+        foreach (['categories', 'tags', 'attributes'] as $path) {
+            self::assertStringContainsString('/admin/commerce/taxonomies/' . $path . '/create', $body);
+        }
+        self::assertSame(3, substr_count($body, '<details data-webadmin-dialog>'));
+        self::assertSame(3, substr_count($body, '<div data-webadmin-dialog-body>'));
+        self::assertSame(3, substr_count($body, 'data-webadmin-panel='));
+        self::assertStringContainsString('Unidad, filtros y orden', $body);
+    }
+
+    public function testTaxonomyListsRespectReadOnlyAccessAndTranslateAttributeTypes(): void
+    {
+        $renderer = new CommerceAdminHtmlRenderer();
+        $context = new WebAdminShellContext('/manage', null);
+        $category = ['public_id' => 'c', 'locale' => 'es', 'name' => '<modelo>', 'slug' => 'modelo'];
+        $attribute = ['name' => 'Carga', 'code' => 'carga', 'type' => 'select', 'public_id' => 'a',
+            'options' => [['label' => '<750 kg']]];
+        $html = $renderer->taxonomies('/manage/commerce', [$category], [$category], 'csrf', false, $context,
+            languages: ['es', 'eu'], attributes: [$attribute]);
+        self::assertSame(3, substr_count($html, '<table '));
+        self::assertStringNotContainsString('/taxonomies/', $html);
+        self::assertStringNotContainsString('<details>', $html);
+        self::assertStringNotContainsString('>Edición<', $html);
+        self::assertStringContainsString('&lt;modelo&gt;', $html);
+        self::assertStringContainsString('&lt;750 kg', $html);
+        self::assertStringContainsString('Selección única', $html);
+        $editable = $renderer->taxonomies('/manage/commerce', [], [], 'csrf', true, $context,
+            languages: ['es', 'eu'], attributes: [$attribute]);
+        self::assertStringContainsString('Nueva opción para Carga', $editable);
+        self::assertStringContainsString('name="category"><option value="">Sin categoría asignada</option>', $editable);
+        self::assertStringContainsString('name="parent"><option value="">Sin categor&iacute;a superior</option>', $editable);
+        self::assertStringContainsString('Etiqueta Euskera', $editable);
+        self::assertStringContainsString('name="labels[eu]"', $editable);
+        self::assertStringContainsString('/manage/commerce/taxonomies/attributes/options/create', $editable);
+    }
+
     public function testProductAndTaxonomyFlowsUseSharedShellAndCsrf(): void
     {
         $empty = $this->controller->index($this->get('/admin/commerce'));
@@ -214,8 +326,14 @@ final class CommerceAdminControllerTest extends TestCase
             $taxonomies->body(),
             '<option value="' . $category . '">Furgonetas</option>'
         ));
-        self::assertStringContainsString('<td>ES</td>', $taxonomies->body());
-        self::assertStringContainsString('<td>EU</td>', $taxonomies->body());
+        self::assertStringContainsString('>Español</td>', $taxonomies->body());
+        self::assertStringContainsString('>Euskera</td>', $taxonomies->body());
+        self::assertStringContainsString('class="webadminCommerce-key" aria-hidden="true">Idioma', $taxonomies->body());
+        self::assertSame(2, substr_count($taxonomies->body(), '<table '));
+        self::assertStringContainsString('/admin/commerce/taxonomies/categories/parent/save', $taxonomies->body());
+        self::assertStringContainsString('/admin/commerce/taxonomies/categories/order/save', $taxonomies->body());
+        self::assertStringContainsString('/admin/commerce/taxonomies/tags/localization/save', $taxonomies->body());
+        self::assertSame(1, substr_count($taxonomies->body(), 'Guardar orden'));
     }
 
     public function testLocalizedCatalogAttributesAndSharedMediaAreManageable(): void
@@ -377,13 +495,39 @@ final class CommerceAdminControllerTest extends TestCase
             )->fetchAll(PDO::FETCH_COLUMN)
         );
 
+        $catalog = $this->controller->index($this->get('/admin/commerce'));
+        self::assertSame(200, $catalog->status());
+        self::assertStringContainsString("/admin/media/file?asset=$media&amp;width=", $catalog->body());
+        self::assertStringContainsString("connect-src 'self'", $catalog->headers()['Content-Security-Policy']);
+        self::assertStringContainsString('data-webadmin-dialog-url href="/admin/commerce/products/edit?', $catalog->body());
+        // The current cover must stay editable even after 200 newer uploads.
+        for ($i = 4; $i <= 203; ++$i) {
+            $this->seedMedia($i);
+        }
+        $primary = $this->controller->edit($this->get(
+            '/admin/commerce/products/edit',
+            'GET',
+            ['product' => $product, 'locale' => 'es']
+        ));
+        self::assertSame(200, $primary->status());
+        self::assertStringContainsString('<details><summary><img', $primary->body());
+        self::assertStringContainsString('name="roles[' . $media . ']"', $primary->body());
+        self::assertStringContainsString('value="cover" selected', $primary->body());
+        self::assertSame(200, substr_count($primary->body(), 'name="roles['));
+        self::assertStringContainsString('Añadir imágenes de la biblioteca', $primary->body());
+
         $euEditor = $this->controller->edit($this->get(
             '/admin/commerce/products/edit',
             'GET',
             ['product' => $product, 'locale' => 'eu']
         ));
         self::assertSame(200, $euEditor->status());
-        self::assertStringContainsString('Idioma editado: <strong>EU</strong>', $euEditor->body());
+        self::assertStringContainsString('<strong aria-current="page">Euskera</strong>', $euEditor->body());
+        self::assertStringContainsString('Portada &middot; Exterior', $euEditor->body());
+        self::assertStringContainsString('data-webadmin-panel="Imágenes"', $euEditor->body());
+        self::assertStringContainsString('data-webadmin-panel="Clasificación"', $euEditor->body());
+        self::assertStringContainsString('Texto original', $euEditor->body());
+        self::assertStringContainsString('/admin/media/file?asset=' . $media . '&amp;width=480', $euEditor->body());
         self::assertStringNotContainsString('<select name="locale"', $euEditor->body());
         self::assertSame(303, $this->controller->saveProductMediaLocalization($this->post(
             '/admin/commerce/products/media/localization/save',
@@ -492,6 +636,15 @@ final class CommerceAdminControllerTest extends TestCase
         self::assertSame(200, $settings->status());
         self::assertStringContainsString('Solicitar informaci&oacute;n:</strong> activo', $settings->body());
         self::assertStringContainsString('Venta online:</strong> no disponible', $settings->body());
+
+        $revoke = $this->pdo->prepare('DELETE FROM ls_webadmin_user_capabilities WHERE capability_id IN '
+            . '(SELECT id FROM ls_webadmin_capabilities WHERE code = :code)');
+        self::assertTrue($revoke->execute(['code' => MediaService::VIEW_CAPABILITY]));
+        $restricted = $this->controller->index($this->get('/admin/commerce'));
+        self::assertSame(200, $restricted->status());
+        self::assertStringNotContainsString($media, $restricted->body());
+        self::assertStringNotContainsString('/media/file?', $restricted->body());
+        self::assertStringContainsString('/products/edit?', $restricted->body());
     }
 
     public function testInquiriesAreReadOnlyAndHeadHasNoBody(): void
@@ -586,9 +739,9 @@ final class CommerceAdminControllerTest extends TestCase
         ];
     }
 
-    private function seedMedia(): string
+    private function seedMedia(int $sequence = 3): string
     {
-        $publicId = '30000000-0000-4000-8000-000000000003';
+        $publicId = sprintf('30000000-0000-4000-8000-%012d', $sequence);
         $userId = (int) $this->pdo->query(
             'SELECT id FROM ls_webadmin_users LIMIT 1'
         )->fetchColumn();
@@ -617,7 +770,7 @@ final class CommerceAdminControllerTest extends TestCase
         self::assertTrue($variant->execute([
             'asset' => $assetId,
             'sha' => str_repeat('b', 64),
-            'storage' => 'media/test/exterior-480.avif',
+            'storage' => 'media/test/exterior-' . $sequence . '-480.avif',
             'mime' => 'image/avif',
             'created' => '2030-01-01 09:30:00.000000',
         ]));

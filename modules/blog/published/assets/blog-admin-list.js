@@ -480,7 +480,7 @@
         const action = form?.querySelector('[data-blog-bulk-action]');
         const locale = form?.querySelector('[data-blog-bulk-locale]');
         const robots = form?.querySelector('[data-blog-bulk-robots]');
-        const count = form?.querySelector('[data-blog-bulk-count]');
+        const count = root.querySelector('[data-blog-bulk-count]');
         const submit = form?.querySelector('[data-blog-bulk-submit]');
         const items = Array.from(root.querySelectorAll(bulkItemSelector))
             .filter((item) => item instanceof HTMLInputElement);
@@ -1083,7 +1083,7 @@
 
         document.addEventListener('change', (event) => {
             const field = event.target instanceof Element
-                ? event.target.closest('select')
+                ? event.target.closest('select, [data-blog-locale-filter]')
                 : null;
             if (!field || !catalogForm.contains(field)) {
                 return;

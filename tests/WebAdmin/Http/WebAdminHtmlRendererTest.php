@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Core\Modules\Blog\BlogWebAdminNavigationProvider;
+use App\Core\Modules\Commerce\CommerceInquiryWebAdminNavigationProvider;
+use App\Core\Modules\Commerce\CommerceTaxonomyWebAdminNavigationProvider;
+use App\Core\Modules\Commerce\CommerceWebAdminNavigationProvider;
+use App\Core\Modules\WebAdmin\WebAdminCalendarNavigationProvider;
+use App\Core\Modules\WebAdmin\WebAdminFormsNavigationProvider;
+use App\Core\Modules\WebAdmin\WebAdminMediaNavigationProvider;
 use App\Core\WebAdmin\Http\WebAdminHtmlRenderer;
 use App\Core\WebAdmin\Http\WebAdminPageDocumentRenderer;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
@@ -28,6 +35,12 @@ final class WebAdminHtmlRendererTest extends TestCase
         );
 
         self::assertStringContainsString('action="/admin/profile"', $html);
+        self::assertStringContainsString('class="webadminAccount webadminAccount--profile"', $html);
+        self::assertStringContainsString('aria-describedby="webadmin-profile-zone-help"', $html);
+        self::assertStringContainsString('data-webadmin-profile-time-zone-status', $html);
+        self::assertStringContainsString('Deja el campo en blanco para usar UTC.', $html);
+        self::assertStringContainsString('<div class="webadminActionGroup"><button', $html);
+        self::assertStringContainsString('<a class="webadminAction webadminAction--secondary" href="/admin">', $html);
         self::assertStringContainsString('name="time_zone"', $html);
         self::assertStringContainsString('value="Europe/Madrid"', $html);
         self::assertStringContainsString('name="lock_version" value="3"', $html);
@@ -55,11 +68,13 @@ final class WebAdminHtmlRendererTest extends TestCase
         self::assertSame(1, substr_count($html, '<link rel="icon" href="/favicon.ico" type="image/x-icon">'));
         self::assertStringContainsString(
             '<link rel="stylesheet" href="'
-                . WebAdminPageDocumentRenderer::STYLESHEET_PATH . '">',
+                . WebAdminPageDocumentRenderer::STYLESHEET_PATH . '?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.css'), 0, 12) . '">',
             $html
         );
         self::assertStringContainsString(
-            '<script src="' . WebAdminPageDocumentRenderer::SCRIPT_PATH
+            '<script src="' . WebAdminPageDocumentRenderer::SCRIPT_PATH . '?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.js'), 0, 12)
                 . '" defer></script>',
             $html
         );
@@ -129,7 +144,9 @@ final class WebAdminHtmlRendererTest extends TestCase
             '--ls-webadmin-background: #272727',
             '--ls-webadmin-background-soft: #1c3557',
             '--ls-webadmin-highlight: #caa96a',
-            '.webadmin .artAuth02',
+            '.webadminAccess > .artAuth02.artAuth02--webadmin',
+            'url("./lad-liquid-metal.webp")',
+            'url("./imagotipo-l17s-white.svg")',
             '.webadmin .moduleFormAuth02-requirements',
             "li[data-state='met']",
             'overflow-wrap: anywhere',
@@ -203,7 +220,8 @@ final class WebAdminHtmlRendererTest extends TestCase
             self::assertStringContainsString('<h1 id="', $html);
             self::assertStringEndsWith(
                 '<script src="'
-                    . WebAdminPageDocumentRenderer::SCRIPT_PATH
+                    . WebAdminPageDocumentRenderer::SCRIPT_PATH . '?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.js'), 0, 12)
                     . '" defer></script></body></html>',
                 $html
             );
@@ -374,6 +392,49 @@ final class WebAdminHtmlRendererTest extends TestCase
         );
     }
 
+    public function testDashboardOnlyShowsTheSuppliedDestinationsAcrossModuleCombinations(): void
+    {
+        // The runtime has already filtered the navigation by installation and capability.
+        // Even sibling destinations such as products and inquiries are independent.
+        $items = array_map(static fn ($provider) => $provider->webAdminNavigationItem(), [
+            new BlogWebAdminNavigationProvider(),
+            new CommerceWebAdminNavigationProvider(),
+            new CommerceInquiryWebAdminNavigationProvider(),
+            new CommerceTaxonomyWebAdminNavigationProvider(),
+            new WebAdminCalendarNavigationProvider(),
+            new WebAdminFormsNavigationProvider(),
+            new WebAdminMediaNavigationProvider(),
+        ]);
+        $userBit = 1 << count($items);
+        $profileBit = $userBit << 1;
+        foreach (['/admin', '/gestor'] as $base) {
+            for ($mask = 0; $mask < ($profileBit << 1); ++$mask) {
+                $navigation = [];
+                $expected = ['/users' => (bool) ($mask & $userBit), '/profile' => (bool) ($mask & $profileBit)];
+                foreach ($items as $index => $item) {
+                    $expected[$item->suffix()] = (bool) ($mask & (1 << $index));
+                    if ($expected[$item->suffix()]) {
+                        $navigation[] = $item;
+                    }
+                }
+                $html = $this->renderer->dashboard(
+                    $base, 'csrf', $expected['/users'], $navigation, showProfileLink: $expected['/profile']
+                );
+                foreach ($expected as $suffix => $visible) {
+                    self::assertSame(
+                        (int) $visible,
+                        substr_count($html, 'href="' . $base . $suffix . '"'),
+                        $base . $suffix . ' mask=' . $mask
+                    );
+                }
+                self::assertStringNotContainsString('data-webadmin-dialog-url', $html);
+                if ($base !== '/admin') {
+                    self::assertStringNotContainsString('href="/admin/', $html);
+                }
+            }
+        }
+    }
+
     public function testDashboardRejectsInvalidNavigationPresentationInput(): void
     {
         try {
@@ -435,8 +496,14 @@ final class WebAdminHtmlRendererTest extends TestCase
         );
         self::assertStringContainsString('>Activo</td>', $html);
         self::assertStringContainsString('Invitar editor', $html);
+        self::assertStringContainsString('class="webadminAccount webadminAccount--list"', $html);
+        self::assertStringContainsString('webadminAction--secondary" rel="next"', $html);
         self::assertStringContainsString(
-            '<a class="webadminAction webadminAction--primary" ',
+            'webadminAction--compact" aria-label="Gestionar editor editor+&lt;script&gt;@example.test"',
+            $html
+        );
+        self::assertStringContainsString(
+            '<a data-webadmin-dialog-url class="webadminAction webadminAction--primary" ',
             $html
         );
         self::assertStringNotContainsString('name="role"', $html);
@@ -447,11 +514,13 @@ final class WebAdminHtmlRendererTest extends TestCase
         $html = $this->renderer->editorList('/', [], null, false);
 
         self::assertStringContainsString('No hay editores para mostrar.', $html);
+        self::assertStringNotContainsString('<table', $html);
         self::assertStringNotContainsString('Invitar editor', $html);
         self::assertStringNotContainsString('rel="next"', $html);
         self::assertStringNotContainsString('<form', $html);
         self::assertStringContainsString(
-            '<a href="/">Volver a la gesti&oacute;n web</a>',
+            '<a class="webadminAction webadminAction--secondary" href="/">'
+                . '<span aria-hidden="true">&larr;</span>Volver al resumen</a>',
             $html
         );
     }
@@ -483,6 +552,11 @@ final class WebAdminHtmlRendererTest extends TestCase
         self::assertSame(1, substr_count($html, 'name="csrf"'));
         self::assertSame(1, substr_count($html, 'name="email"'));
         self::assertSame(1, substr_count($html, 'name="display_name"'));
+        self::assertStringContainsString('<div class="webadminAccount-fields">', $html);
+        self::assertStringContainsString('<fieldset><legend>Permisos del editor</legend>', $html);
+        self::assertStringContainsString('<details class="webadminPermissions"', $html);
+        self::assertStringContainsString('data-webadmin-dialog-content', $html);
+        self::assertStringContainsString('<a data-webadmin-dialog-close class="webadminAction webadminAction--secondary" href="/admin/users">', $html);
         self::assertStringContainsString('maxlength="120"', $html);
         self::assertStringNotContainsString('maxlength="160"', $html);
         self::assertSame(2, substr_count($html, 'name="capabilities[]"'));
@@ -528,6 +602,8 @@ final class WebAdminHtmlRendererTest extends TestCase
 
         self::assertStringNotContainsString($internalId, $html);
         self::assertSame(2, substr_count($html, '<form method="post"'));
+        self::assertStringContainsString('class="webadminActionGroup webadminAccount-state"', $html);
+        self::assertStringContainsString('<header class="webadminActionGroup">', $html);
         self::assertStringContainsString(
             'action="/admin/users/capabilities"',
             $html

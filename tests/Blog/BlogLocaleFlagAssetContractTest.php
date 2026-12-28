@@ -13,7 +13,7 @@ final class BlogLocaleFlagAssetContractTest extends TestCase
         yield 'Spanish' => [
             'es.svg',
             'flag-icons-es',
-            'f9cfaff858e95f830733ade9591037b5322dfb5827a53b70956a3d190bb49b9a',
+            '530eef6b01c833a3df3ed54ff633dca56466a5d160d7e7394d4050da730bbdf1',
         ];
         yield 'Basque' => [
             'es-pv.svg',
@@ -61,6 +61,23 @@ final class BlogLocaleFlagAssetContractTest extends TestCase
         ] as $forbidden) {
             self::assertStringNotContainsString($forbidden, $svg);
         }
+    }
+
+    public function testSpanishFlagIsOnlyTwoSolidBandsWithoutACrest(): void
+    {
+        $svg = new DOMDocument();
+        self::assertTrue($svg->load($this->assetDirectory() . '/es.svg'));
+        self::assertSame(2, $svg->documentElement->childElementCount);
+        $rectangles = $svg->getElementsByTagName('rect');
+        self::assertSame(2, $rectangles->length);
+        foreach (['640', '640'] as $index => $width) {
+            self::assertSame($width, $rectangles->item($index)->getAttribute('width'));
+        }
+        self::assertSame('480', $rectangles->item(0)->getAttribute('height'));
+        self::assertSame('#aa151b', $rectangles->item(0)->getAttribute('fill'));
+        self::assertSame('120', $rectangles->item(1)->getAttribute('y'));
+        self::assertSame('240', $rectangles->item(1)->getAttribute('height'));
+        self::assertSame('#f1bf00', $rectangles->item(1)->getAttribute('fill'));
     }
 
     public function testPinnedSourceAndLicenseTravelWithRedistributedAssets(): void

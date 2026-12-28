@@ -12,7 +12,8 @@ use PDO;
 /** Bounded entity-level projection: translations do not inflate article counts. */
 final class PdoBlogDashboardProvider implements WebAdminDashboardProviderInterface
 {
-    public const DEFINITION = ['id'=>'blog','label'=>'Noticias','path'=>'/blog','create_path'=>'/blog/posts/new',
+    public const DEFINITION = ['id'=>'blog','label'=>'Artículos','path'=>'/blog','create_path'=>'/blog/posts/new',
+        'create_label'=>'Crear artículo','open_label'=>'Ver artículos','empty_label'=>'Aún no hay artículos.',
         'view'=>'blog.articles.view','write'=>['blog.articles.edit','webadmin.media.view']];
     public function __construct(private readonly PDO $pdo, private readonly MigrationScope $scope, private readonly bool $tombstonesEnabled = false) {}
     public function definition(): array
@@ -43,13 +44,13 @@ final class PdoBlogDashboardProvider implements WebAdminDashboardProviderInterfa
             if (isset($seen[$row['public_id']])) continue;
             $seen[$row['public_id']] = true;
             $recent[] = ['title'=>$row['h1'],'path'=>'/blog/editor?'.http_build_query(['post'=>$row['public_id'],'locale'=>$row['locale']]),
-                'meta'=>$row['status']==='published'?'Publicada':'Borrador'];
+                'meta'=>$row['status']==='published'?'Publicado':'Borrador'];
             if (count($recent) === 4) break;
         }
-        return ['total'=>$total,'unit'=>'noticias','states'=>[
-            ['label'=>'Publicadas','value'=>$published,'tone'=>'blue'],['label'=>'Sin publicar','value'=>$total-$published,'tone'=>'muted']],
-            'chart'=>['kind'=>'bars','label'=>'Noticias publicadas · últimos 6 meses','values'=>$months],
-            'recent_label'=>'Últimas noticias editadas','recent'=>$recent,
-            'hint'=>'Cada noticia cuenta una vez, aunque tenga varios idiomas.'];
+        return ['total'=>$total,'unit'=>'artículos','states'=>[
+            ['label'=>'Publicados','value'=>$published,'tone'=>'blue'],['label'=>'Sin publicar','value'=>$total-$published,'tone'=>'muted']],
+            'chart'=>['kind'=>'bars','label'=>'Artículos publicados en los últimos 6 meses','values'=>$months],
+            'recent_label'=>'Últimos artículos editados','recent'=>$recent,
+            'hint'=>'Cada artículo cuenta una vez, aunque tenga varios idiomas.'];
     }
 }

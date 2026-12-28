@@ -167,7 +167,9 @@ final class CommerceRouteProvider implements ModuleRouteProviderInterface
     private function allowed(string $operation, Request $request): bool
     {
         return match ($operation) {
-            'index', 'newProduct', 'taxonomies', 'inquiries', 'settings' =>
+            'index' => $this->requestPolicy->acceptsListing($request, true),
+            'inquiries' => $this->requestPolicy->acceptsListing($request),
+            'newProduct', 'taxonomies', 'settings' =>
                 $this->requestPolicy->acceptsIndex($request),
             'edit' => $this->requestPolicy->acceptsEdit($request),
             'inquiryDetail' => $this->requestPolicy->acceptsInquiryDetail($request),
