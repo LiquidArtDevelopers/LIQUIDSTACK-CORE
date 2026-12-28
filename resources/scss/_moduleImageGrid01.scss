@@ -1,5 +1,10 @@
 @use '../config' as c;
 
+html:has(dialog.moduleImageGrid01-viewer[open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .moduleImageGrid01 {
   width: 100%;
   min-width: 0;
@@ -11,6 +16,97 @@
   figure { width: 100%; min-width: 0; margin: 0; }
   a { display: block; width: 100%; border-radius: .6rem; overflow: hidden; background: c.$color00bis; }
   a:focus-visible { outline: 3px solid var(--editorial-link, #{c.$color03}); outline-offset: 4px; }
+  &:has(> .moduleImageGrid01-viewer) a[data-grid-image-link] { cursor: zoom-in; }
+  > .moduleImageGrid01-viewer {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    border: 0;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    padding: max(.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+      max(.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    background: transparent;
+    color: c.$color00;
+    font: 500 .9rem/1.45 c.$fuente02;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    &::backdrop { background: rgba(c.$color01, .96); }
+    &:not([open]) { display: none; }
+    &[open] {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
+      gap: .75rem;
+    }
+    button {
+      display: grid;
+      place-items: center;
+      width: 3rem;
+      height: 3rem;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid rgba(c.$color00, .48);
+      color: inherit;
+      background: rgba(c.$color00, .1);
+      cursor: pointer;
+      &[hidden] { display: none; }
+      &:hover, &:focus-visible { color: c.$color01; background: c.$color00; }
+      &:focus-visible { outline: 2px solid c.$color00; outline-offset: 3px; }
+      svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+      span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    }
+    [data-grid-close] { justify-self: end; }
+    [data-grid-stage] {
+      display: grid;
+      min-height: 0;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      place-items: center;
+      touch-action: pan-y pinch-zoom;
+      img {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        aspect-ratio: auto;
+        object-fit: contain;
+        padding: 0;
+        background: transparent;
+        border-radius: 0;
+        user-select: none;
+      }
+    }
+    [data-grid-controls] {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      width: min(100%, 48rem);
+      margin-inline: auto;
+      button { flex-shrink: 0; }
+      div { flex: 1; text-align: center; overflow: auto; max-height: 13dvh; }
+      span { color: inherit; }
+    }
+    [data-grid-position] { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    [data-grid-caption]:not(:empty) { display: block; margin-top: .2rem; }
+    @media (min-width: c.$tablet) {
+      padding: 1.5rem 2rem;
+      [data-grid-prev], [data-grid-next] { position: absolute; top: calc(50% - 1.5rem); }
+      [data-grid-prev] { left: 2rem; }
+      [data-grid-next] { right: 2rem; }
+      [data-grid-stage] { margin-inline: 4rem; }
+    }
+  }
+  &--logos > .moduleImageGrid01-viewer [data-grid-stage] img {
+    width: min(100%, 27rem);
+    max-height: min(100%, 27rem);
+    background: c.$color00;
+    padding: 1rem;
+  }
   img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
   figcaption { margin-top: .6rem; color: var(--editorial-ink, #{c.$color01}); font: .85rem/1.5 c.$fuente02; }
   &--logos {

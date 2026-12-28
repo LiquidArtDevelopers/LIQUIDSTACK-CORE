@@ -28,21 +28,134 @@ function galleryHref(image) {
   return largest;
 }
 
+// A native modal keeps the browser URL, the SSR link and the scroll position
+// intact. Read the current image and caption on every open (inline editor/i18n).
+function openViewer(grid, opener) {
+  const dialog = grid.querySelector(':scope > .moduleImageGrid01-viewer');
+  if (!dialog?.showModal || dialog.open) return null;
+  const links = [...grid.querySelectorAll(':scope > figure > a[data-grid-image-link][href]')];
+  const stage = dialog.querySelector('[data-grid-stage]');
+  const position = dialog.querySelector('[data-grid-position]');
+  const caption = dialog.querySelector('[data-grid-caption]');
+  const close = dialog.querySelector('[data-grid-close]');
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  let current = links.indexOf(opener);
+  let start;
+  let resume;
+  if (!stage || !close || current < 0) return null;
+
+  function display(index) {
+    current = (index + links.length) % links.length;
+    const link = links[current];
+    const thumb = link.querySelector('img');
+    const full = galleryHref(thumb);
+    const photo = dialog.ownerDocument.createElement('img');
+    photo.draggable = false;
+    photo.alt = thumb.alt;
+    const text = link.parentElement.querySelector('figcaption')?.textContent.trim() || '';
+    caption.textContent = text;
+    position.textContent = (current + 1) + ' / ' + links.length;
+    dialog.setAttribute('aria-label', text || photo.alt || position.textContent);
+    photo.addEventListener('error', () => {
+      if (thumb.currentSrc && thumb.currentSrc !== full) photo.src = thumb.currentSrc;
+    }, { once: true });
+    if (full) photo.src = full;
+    stage.replaceChildren(photo);
+  }
+
+  function dismiss() {
+    if (controller.signal.aborted) return;
+    controller.abort();
+    if (dialog.open) dialog.close();
+    stage.replaceChildren();
+    resume?.();
+    if (opener.isConnected) opener.focus({ preventScroll: true });
+  }
+
+  // The close event is queued. A rapid reopen must not close the new session.
+  dialog.addEventListener('close', () => { if (!dialog.open) dismiss(); }, options);
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); }, options);
+  // A native dialog can tab out to browser chrome, especially with just one photo.
+  dialog.addEventListener('keydown', event => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const buttons = dialog.querySelectorAll('button:not([hidden]):not(:disabled)');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (!first || event.target !== (event.shiftKey ? first : last)) return;
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus({ preventScroll: true });
+  }, options);
+  const action = callback => event => {
+    if (!event.ctrlKey || !event.currentTarget.hasAttribute('data-inline-group')) callback();
+  };
+  close.addEventListener('click', action(dismiss), options);
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog || event.target === stage) dismiss();
+  }, options);
+  if (links.length > 1) {
+    dialog.querySelector('[data-grid-prev]').addEventListener('click', action(() => display(current - 1)), options);
+    dialog.querySelector('[data-grid-next]').addEventListener('click', action(() => display(current + 1)), options);
+    dialog.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      display(current + (event.key === 'ArrowLeft' ? -1 : 1));
+    }, options);
+    stage.addEventListener('pointerdown', event => {
+      start = event.isPrimary && event.pointerType === 'touch' ? event : null;
+    }, options);
+    stage.addEventListener('pointercancel', () => { start = null; }, options);
+    stage.addEventListener('pointerup', event => {
+      if (!start || event.pointerId !== start.pointerId) return;
+      const dx = event.clientX - start.clientX;
+      const dy = event.clientY - start.clientY;
+      start = null;
+      if (Math.abs(dx) > Math.max(50, Math.abs(dy) * 1.5)) display(current + (dx > 0 ? -1 : 1));
+    }, options);
+  }
+  display(current);
+  dialog.showModal();
+  const smoother = gsap.core.globals().ScrollSmoother?.get();
+  if (smoother && !smoother.paused()) {
+    smoother.paused(true, true);
+    resume = () => smoother.paused(false);
+  }
+  return dismiss;
+}
+
 function bindGalleryLinks(root) {
   root[galleryCleanup]?.();
   const selector = 'a[data-grid-image-link] > img';
-  if (!root.querySelector?.(selector)) return () => {};
   const doc = root.ownerDocument ?? root;
+  let dismiss;
+  const open = event => {
+    if (event.defaultPrevented || event.button || event.metaKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.('a[data-grid-image-link][href]:not([download])');
+    const grid = link?.closest('.moduleImageGrid01');
+    if (!grid || !link.querySelector('img')) return;
+    if (event.ctrlKey) {
+      // Ctrl+double click belongs to the development editor. Preserve Ctrl+click in production.
+      if (grid.querySelector('[data-grid-close][data-inline-group]')) event.preventDefault();
+      return;
+    }
+    dismiss?.();
+    dismiss = openViewer(grid, link);
+    if (dismiss) event.preventDefault();
+  };
   const sync = () => {
+    dismiss?.();
     root.querySelectorAll(selector).forEach(image => {
       const href = galleryHref(image);
       if (href) image.parentElement.setAttribute('href', href);
       else image.parentElement.removeAttribute('href');
     });
   };
+  root.addEventListener('click', open);
   doc.addEventListener('liquidstack:inlineupdated', sync);
   doc.defaultView.addEventListener('app:languagechange', sync);
   const cleanup = () => {
+    dismiss?.();
+    root.removeEventListener('click', open);
     doc.removeEventListener('liquidstack:inlineupdated', sync);
     doc.defaultView.removeEventListener('app:languagechange', sync);
     if (root[galleryCleanup] === cleanup) delete root[galleryCleanup];
@@ -90,12 +203,12 @@ function initGrid(grid) {
     if (animate && interactive()) {
       item.timeline = gsap.timeline({ defaults: { duration: .42, ease: 'power2.out', overwrite: 'auto' } })
         .to(item.heading, { y: active ? 0 : distance }, 0)
-        .to(item.details, { opacity: active ? 1 : 0, y: active ? 0 : 12 }, 0)
+        .to(item.details, { opacity: active ? 1 : 0, y: active ? 0 : distance }, 0)
         .to(item.tint, { opacity: active ? .76 : 0 }, 0)
         .to(item.image, { scale: active ? 1.045 : 1, filter: active ? 'saturate(0.35)' : 'saturate(1)' }, 0);
     } else {
       gsap.set(item.heading, { y: active ? 0 : distance });
-      gsap.set(item.details, { opacity: active ? 1 : 0, y: 0 });
+      gsap.set(item.details, { opacity: active ? 1 : 0, y: active ? 0 : distance });
       gsap.set(item.tint, { opacity: active ? .76 : 0 });
       gsap.set(item.image, { scale: 1, filter: 'saturate(1)' });
     }
@@ -158,7 +271,7 @@ function initGrid(grid) {
   return cleanup;
 }
 
-/** Opt-in GSAP teaser movement. Gallery, mosaic and logo instances stay native. */
+/** GSAP teasers and progressive enhancement of direct image links only. */
 export default function initModuleImageGrid01(root = document) {
   const grids = [];
   if (root?.matches?.('.moduleImageGrid01--teaser')) grids.push(root);

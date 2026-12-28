@@ -2,6 +2,8 @@
 /**
  * Copy: ALT de 3–18 palabras; pie opcional de 2–20 palabras.
  * Galería de 0–26 imágenes con derivados responsive y enlace al tamaño mayor.
+ * viewer=false conserva la navegación directa al archivo. Los enlaces a
+ * destinos nunca abren el visor. Controles compartidos de 1–4 palabras.
  * layout: grid (compatible), mosaic (encuadre completo), strip (fila de fotos).
  * presentation=teaser: título de 1–6 palabras, descripción opcional de 2–35
  * palabras y CTA opcional de 2–5 palabras. Módulo div con artículos/H3.
@@ -118,6 +120,16 @@ function controller_moduleImageGrid01(int $i = 0, array $params = []): string
         // Replace only the exact sizes attribute produced above, after invalid images are omitted.
         $items = str_replace(' sizes="' . $escape($sizes) . '"', ' sizes="' . $escape($effectiveSizes) . '"', $items);
     }
+    $viewer = '';
+    if (!$destinationLinks && ($params['viewer'] ?? true) !== false) {
+        $viewer = render('App/templates/_moduleImageGrid01Viewer.html', [
+            '{close}' => $escape($text('moduleImageGrid01_viewer_close') ?: 'Close'),
+            '{previous}' => $escape($text('moduleImageGrid01_viewer_previous') ?: 'Previous image'),
+            '{next}' => $escape($text('moduleImageGrid01_viewer_next') ?: 'Next image'),
+            '{single}' => $renderedCount === 1 ? ' hidden' : '',
+            '{inline}' => filter_var($_ENV['DEV_MODE'] ?? false, FILTER_VALIDATE_BOOLEAN) ? ' data-inline-group' : '',
+        ]);
+    }
     return render('App/templates/_moduleImageGrid01.html', [
         '{variant}' => $variant,
         '{layout}' => $layout,
@@ -125,5 +137,6 @@ function controller_moduleImageGrid01(int $i = 0, array $params = []): string
         '{presentation}' => $teaser ? ' moduleImageGrid01--teaser' : '',
         '{modifier}' => $modifier,
         '{items}' => $items,
+        '{viewer}' => $viewer,
     ]);
 }

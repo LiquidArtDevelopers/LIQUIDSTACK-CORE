@@ -75,6 +75,7 @@ echo controller('sectionEditorial01', 24, [
         'presentation' => 'teaser',
         'link_mode' => 'destination',
     ]),
+    '{after}' => controller('moduleImageGrid01', 1, ['items' => 3]),
 ]);
 echo controller('sectionEditorial01', 66, [
     '{content}' => controller('moduleMap01', 10),

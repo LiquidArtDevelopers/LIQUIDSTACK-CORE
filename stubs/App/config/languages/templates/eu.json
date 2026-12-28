@@ -4679,6 +4679,61 @@
     "moduleImageGrid01_00_c_cta": {
         "text": "Lorem ipsum"
     },
+    "moduleImageGrid01_viewer_close": {
+        "text": "Itxi"
+    },
+    "moduleImageGrid01_viewer_previous": {
+        "text": "Aurreko irudia"
+    },
+    "moduleImageGrid01_viewer_next": {
+        "text": "Hurrengo irudia"
+    },
+    "moduleImageGrid01_01_a_img": {
+        "src": "assets/img/dummy/dummy01.avif",
+        "width": 2560,
+        "height": 1600,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_01_a_caption": {
+        "text": "Lorem ipsum Matrix 1"
+    },
+    "moduleImageGrid01_01_a_img_srcset01": "assets/img/dummy/dummy01.avif 2560w",
+    "moduleImageGrid01_01_a_img_srcset02": "",
+    "moduleImageGrid01_01_a_img_srcset03": "",
+    "moduleImageGrid01_01_a_img_srcset04": "",
+    "moduleImageGrid01_01_a_img_srcset05": "",
+    "moduleImageGrid01_01_b_img": {
+        "src": "assets/img/dummy/dummy02.avif",
+        "width": 2560,
+        "height": 1722,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_01_b_caption": {
+        "text": "Lorem ipsum Matrix 2"
+    },
+    "moduleImageGrid01_01_b_img_srcset01": "assets/img/dummy/dummy02.avif 2560w",
+    "moduleImageGrid01_01_b_img_srcset02": "",
+    "moduleImageGrid01_01_b_img_srcset03": "",
+    "moduleImageGrid01_01_b_img_srcset04": "",
+    "moduleImageGrid01_01_b_img_srcset05": "",
+    "moduleImageGrid01_01_c_img": {
+        "src": "assets/img/dummy/dummy03.avif",
+        "width": 2560,
+        "height": 1696,
+        "alt": "Matrix ipsum dolor sit amet",
+        "title": "Matrix ipsum"
+    },
+    "moduleImageGrid01_01_c_caption": {
+        "text": "Lorem ipsum Matrix 3"
+    },
+    "moduleImageGrid01_01_c_img_srcset01": "assets/img/dummy/dummy03.avif 2560w",
+    "moduleImageGrid01_01_c_img_srcset02": "",
+    "moduleImageGrid01_01_c_img_srcset03": "",
+    "moduleImageGrid01_01_c_img_srcset04": "",
+    "moduleImageGrid01_01_c_img_srcset05": "",
+
     "moduleImageGrid01_00_a_img": {
         "src": "assets/img/dummy/dummy01.avif",
         "width": 2560,

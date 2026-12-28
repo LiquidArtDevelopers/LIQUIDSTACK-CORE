@@ -9,6 +9,8 @@
     color: c.$color02;
     transition: transform 0.3s ease;
 
+    &[download] { min-height: 2.75rem; }
+
     &:hover,
     &:focus-visible {
         .moduleButtonType02-text {

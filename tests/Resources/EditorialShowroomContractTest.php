@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Composer\ManagedFileRegistry;
 use App\Core\Support\Paths;
 use PHPUnit\Framework\TestCase;
+use function App\Core\Support\controller;
 
 final class EditorialShowroomContractTest extends TestCase
 {
@@ -77,6 +78,45 @@ final class EditorialShowroomContractTest extends TestCase
         return new DOMXPath($document);
     }
 
+    public function testViewerPreservesNativeLinksAndHandlesOneOrManyPhotos(): void
+    {
+        $this->loadCatalog('es');
+        $single = controller('moduleImageGrid01', 1, ['items' => 1]);
+        self::assertStringContainsString('data-grid-image-link', $single);
+        self::assertStringContainsString('data-grid-next hidden', $single);
+        self::assertStringNotContainsString('data-inline-group', $single);
+        $plain = controller('moduleImageGrid01', 1, ['items' => 1, 'viewer' => false]);
+        self::assertStringContainsString('data-grid-image-link', $plain);
+        self::assertStringNotContainsString('<dialog', $plain);
+        $destination = controller('moduleImageGrid01', 0, ['items' => 1, 'link_mode' => 'destination']);
+        self::assertStringContainsString('moduleImageGrid01_00_a_link', $destination);
+        self::assertStringNotContainsString('<dialog', $destination);
+        foreach (range('d', 'z') as $letter) {
+            $key = "moduleImageGrid01_01_{$letter}_img";
+            $this->previousGlobals[$key] ??= [array_key_exists($key, $GLOBALS), $GLOBALS[$key] ?? null];
+            $GLOBALS[$key] = clone $GLOBALS['moduleImageGrid01_01_a_img'];
+        }
+        $many = controller('moduleImageGrid01', 1, ['items' => 26]);
+        self::assertSame(26, substr_count($many, 'data-grid-image-link'));
+        self::assertSame(1, substr_count($many, '<dialog'));
+        self::assertStringNotContainsString('data-grid-next hidden', $many);
+    }
+
+    public function testOnlyAnExplicitDownloadPreservesTheUnprefixedFilePath(): void
+    {
+        $this->loadCatalog('eu');
+        $_ENV['RAIZ'] = 'https://example.test';
+        $this->previousGlobals['lang'] ??= [array_key_exists('lang', $GLOBALS), $GLOBALS['lang'] ?? null];
+        $GLOBALS['lang'] = 'eu';
+        $GLOBALS['moduleButtonType02_00_cta_link']->href = '/media/plan.png';
+        $download = controller('moduleButtonType02', 0, ['download' => true]);
+        self::assertStringContainsString('href="https://example.test/media/plan.png"', $download);
+        self::assertStringContainsString(' download', $download);
+        $regular = controller('moduleButtonType02', 0, ['{download}' => ' download onclick="bad"']);
+        self::assertStringNotContainsString(' download', $regular);
+        self::assertStringNotContainsString('onclick', $regular);
+    }
+
     public function testTheActualDemosRenderEditableLocalizedResourcesInEachCatalog(): void
     {
         $_ENV['DEV_MODE'] = 'true';
@@ -119,6 +159,8 @@ final class EditorialShowroomContractTest extends TestCase
             ],
             'modules-sections' => [
                 '//a[@data-lang="moduleImageGrid01_00_a_link"]//img[@data-lang="moduleImageGrid01_00_a_img"]',
+                '//a[@data-grid-image-link]/img[@data-lang="moduleImageGrid01_01_a_img"]',
+                '//dialog[@class="moduleImageGrid01-viewer"]//button[@data-grid-close]/span[@data-lang="moduleImageGrid01_viewer_close"]',
                 '//iframe[@data-lang="moduleMap01_10_map"][@title]',
                 '//*[@data-lang="moduleEditorialBody01_00_body"][@data-inline-field-meta]',
                 '//*[@data-lang="moduleEditorialTable01_00_table"][@data-inline-field-meta][@tabindex="0"]//table/caption',
