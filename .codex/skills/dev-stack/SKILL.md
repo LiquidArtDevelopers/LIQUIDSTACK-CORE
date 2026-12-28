@@ -28,6 +28,22 @@ configuración de etiquetas del cliente. Mantener el panel y las pantallas de
 acceso privadas independientes del head de marketing. Consultar la sección
 «CSP de las páginas públicas» de `liquidstack-module-operations`.
 
+### CookieLAD y Google Tag Manager
+
+En proyectos con CookieLAD, incluir su loader oficial una sola vez en el head
+público, sin condicionar la carga a entorno, ruta, cookies, consentimiento o
+GTM. Al pasar de previo a dominio final, validar la clave pública para el
+origen efectivo: comprobar `valid` y `domain`, no solo el HTTP 200. Reutilizar
+la clave del dominio si existe. Comprobar el banner en estáticas, listado y
+ficha del Blog con el nonce de cada respuesta, sin rebajar la CSP.
+
+Cuando el cliente delegue Analytics en GTM, mantener independiente el fragmento
+de su contenedor. CookieLAD comunica las preferencias y GTM decide qué etiquetas
+disparar. No añadir Analytics directo, listeners de bloqueo, eventos duplicados
+ni una segunda política de consentimiento. Si falta el identificador de GTM,
+pedirlo. Diferenciar la descarga del contenedor de las peticiones de medición;
+si estas se anticipan al permiso, informar sin editar GTM por cuenta propia.
+
 ## Preparación
 
 Al instalar BASE, deja que Composer publique las skills de CORE. Antes del
