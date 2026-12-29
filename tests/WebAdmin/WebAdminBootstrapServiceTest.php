@@ -47,6 +47,32 @@ final class WebAdminBootstrapServiceTest extends TestCase
         $this->temporaryFiles = [];
     }
 
+    public function testDefaultBootstrapAcceptsTheTwoPristineEntriesFromBaseWithoutCreatingInvitations(): void
+    {
+        $pdo = $this->sqliteWithSchema();
+        $this->insertManagedBootstrapUser(
+            $pdo, self::SYSTEM_UUID, 'system@example.test', 'system_superadmin', false, false
+        );
+        $this->insertManagedBootstrapUser(
+            $pdo, self::SITE_UUID, 'site@example.test', 'site_admin', false, false
+        );
+        $service = new WebAdminBootstrapService($pdo, WebAdminConfig::defaults());
+        $created = $service->bootstrap($this->environment());
+        self::assertSame(0, $created->createdAccounts());
+        self::assertSame(2, $created->reconciledAccounts());
+        self::assertSame(0, $created->queuedInvites());
+        self::assertSame('completed', $this->bootstrapState($pdo));
+        self::assertFalse($service->bootstrap([])->changed());
+        $resend = $service->resendInvitations();
+        self::assertSame(0, $resend->queuedInvites());
+        self::assertSame(2, $resend->skippedIdentities());
+        self::assertSame(0, $this->mutableCounts($pdo)['outbox']);
+        self::assertSame(2, (int) $pdo->query(
+            'SELECT COUNT(*) FROM ls_webadmin_credentials WHERE password_hash IS NULL AND password_set_at IS NULL'
+        )->fetchColumn());
+        self::assertSame(0, (int) $pdo->query('SELECT COUNT(*) FROM ls_webadmin_action_tokens')->fetchColumn());
+    }
+
     public function testCreatesExactlyTwoInvitedAccountsAndAuditsWithoutSecrets(): void
     {
         $pdo = $this->sqliteWithSchema();
@@ -1330,7 +1356,8 @@ final class WebAdminBootstrapServiceTest extends TestCase
                 self::REQUEST_UUID,
                 self::SYSTEM_UUID,
                 self::SITE_UUID,
-            ])
+            ]),
+            queueInvitations: true
         );
     }
 

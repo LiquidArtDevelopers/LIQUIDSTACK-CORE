@@ -13,17 +13,20 @@ final class BootstrapInvitationReadiness
     public function __construct(
         private readonly int $activeIdentities,
         private readonly int $deliveredInvitations,
-        private readonly int $incompleteIdentities
+        private readonly int $incompleteIdentities,
+        private readonly int $awaitingFirstPassword = 0
     ) {
         if (
             min(
                 $activeIdentities,
                 $deliveredInvitations,
-                $incompleteIdentities
+                $incompleteIdentities,
+                $awaitingFirstPassword
             ) < 0
             || $activeIdentities
                 + $deliveredInvitations
-                + $incompleteIdentities !== self::EXPECTED_IDENTITIES
+                + $incompleteIdentities
+                + $awaitingFirstPassword !== self::EXPECTED_IDENTITIES
         ) {
             throw new InvalidArgumentException(
                 'Invalid WebAdmin bootstrap invitation readiness.'
@@ -46,6 +49,11 @@ final class BootstrapInvitationReadiness
         return $this->deliveredInvitations;
     }
 
+    public function awaitingFirstPassword(): int
+    {
+        return $this->awaitingFirstPassword;
+    }
+
     public function incompleteIdentities(): int
     {
         return $this->incompleteIdentities;
@@ -60,6 +68,9 @@ final class BootstrapInvitationReadiness
             'active_identities' => $this->activeIdentities,
             'delivered_invitations' => $this->deliveredInvitations,
             'incomplete_identities' => $this->incompleteIdentities,
+            ...($this->awaitingFirstPassword > 0
+                ? ['awaiting_first_password' => $this->awaitingFirstPassword]
+                : []),
         ];
     }
 }

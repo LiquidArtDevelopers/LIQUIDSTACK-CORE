@@ -74,9 +74,9 @@ final class AccountEmail
                 'Sortu pasahitza',
                 'Esteka pertsonala da, behin bakarrik erabil daiteke eta iraungi egiten da. Gonbidapena espero ez bazenuen, ez egin kasurik.',
             ] : [
-                'Berrezarri webgunea kudeatzeko pasahitza',
-                'Administrazio-paneleko pasahitza aldatzeko eskaera jaso dugu.',
-                'Sortu pasahitz berria',
+                'Sortu webgunea kudeatzeko pasahitza',
+                'Erabili esteka administrazio-panelean sartzeko lehen pasahitza sortzeko edo aurrekoa aldatzeko.',
+                'Aukeratu pasahitza',
                 'Esteka pertsonala da, behin bakarrik erabil daiteke eta iraungi egiten da. Zuk eskatu ez baduzu, ez egin kasurik mezu honi.',
             ],
             'en' => $invitation ? [
@@ -85,10 +85,10 @@ final class AccountEmail
                 'Create my password',
                 'This personal link expires and can only be used once. If you were not expecting this invitation, you can ignore it.',
             ] : [
-                'Reset your website admin password',
-                'We received a request to change your password for the admin panel.',
-                'Create a new password',
-                'This personal link expires and can only be used once. If you did not request a reset, you can ignore this message.',
+                'Set your website admin password',
+                'Use the link to set your first password for the admin panel or change your existing password.',
+                'Choose a password',
+                'This personal link expires and can only be used once. If you did not request it, you can ignore this message.',
             ],
             default => $invitation ? [
                 'Activa tu acceso a la gestión web',
@@ -96,12 +96,19 @@ final class AccountEmail
                 'Crear mi contraseña',
                 'El enlace es personal, de un solo uso y caduca. Si no esperabas esta invitación, puedes ignorar el mensaje.',
             ] : [
-                'Restablece tu contraseña de gestión web',
-                'Hemos recibido una solicitud para cambiar tu contraseña del panel de administración.',
-                'Crear una nueva contraseña',
+                'Crea tu contraseña de gestión web',
+                'Usa el enlace para crear tu primera contraseña de acceso al panel o cambiar la que ya tienes.',
+                'Elegir mi contraseña',
                 'El enlace es personal, de un solo uso y caduca. Si no hiciste esta solicitud, puedes ignorar el mensaje.',
             ],
         };
+        // The sender name can be shared by multiple sites. Only display the configured host.
+        if (!$invitation) {
+            $host = parse_url($actionUrl, PHP_URL_HOST);
+            if (is_string($host) && $host !== '' && !str_contains(strtolower($brand), strtolower($host))) {
+                $brand = trim($brand) === '' ? $host : $brand . ' · ' . $host;
+            }
+        }
         return self::message($recipient, $locale, $brand, $title, $intro, $label, $actionUrl, $notice);
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\UserManagement;
 
+use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationProvider as DelegatedAdmin;
 use App\Core\WebAdmin\Authentication\SessionSecrets;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Security\ConstantTime;
@@ -20,7 +21,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 
 /**
- * Application service for the bounded editor-management surface.
+ * Administration of editors and explicitly delegated site managers.
  *
  * Every mutation authenticates SID + CSRF again while holding the actor user
  * and session locks. Target identities, roles, capabilities and lifecycle are
@@ -55,6 +56,37 @@ final class UserManagementService
         ExceptionTraceGuard::assertEnabled();
         $this->passwordHasher = $passwordHasher
             ?? PasswordHasher::productive();
+    }
+
+    public function managementRole(#[\SensitiveParameter] string $sessionToken): ?string
+    {
+        $reference = $this->actorReference($sessionToken);
+        if ($reference === null) {
+            return null;
+        }
+        return $this->repository->transaction(function () use ($sessionToken, $reference): ?string {
+            $users = $this->repository->lockUsers([$reference['user_id']]);
+            $actor = $this->resolveActor($sessionToken, null, $reference, $users, $this->now());
+
+            return $actor['role'] ?? null;
+        });
+    }
+
+    public function delegatedAdminAvailable(): bool
+    {
+        return $this->repository->transaction(fn (): bool => $this->validatedDelegateRole() !== null);
+    }
+
+    /** @return array<string,mixed>|null */
+    private function validatedDelegateRole(): ?array
+    {
+        $role = $this->repository->delegatedAdminRole();
+        return $role !== null
+            && $role['code'] === DelegatedAdmin::ROLE
+            && $role['label_key'] === DelegatedAdmin::LABEL
+            && $this->isZero($role['is_protected'])
+            && $this->isZero($role['is_delegable'])
+            && $role['capabilities'] === DelegatedAdmin::CAPABILITIES ? $role : null;
     }
 
     public function listEditors(
@@ -98,7 +130,7 @@ final class UserManagementService
             $cursorPublicId = $decodedCursor['public_id'];
             if ($cursorPublicId !== null) {
                 $cursorReference = $this->repository
-                    ->editorCursorReference($cursorPublicId);
+                    ->editorCursorReference($cursorPublicId, $this->isOwner($actor));
                 if ($cursorReference === null) {
                     return null;
                 }
@@ -107,7 +139,7 @@ final class UserManagementService
                 );
             }
 
-            $rows = $this->repository->editorPageRows($afterId, $limit + 1);
+            $rows = $this->repository->editorPageRows($afterId, $limit + 1, $this->isOwner($actor));
             $hasNext = count($rows) > $limit;
             if ($hasNext) {
                 array_pop($rows);
@@ -158,7 +190,7 @@ final class UserManagementService
             if ($actor === null || !$this->hasCapabilities($actor, [self::VIEW])) {
                 return null;
             }
-            $row = $this->repository->editorRowByPublicId($targetPublicId);
+            $row = $this->repository->editorRowByPublicId($targetPublicId, $this->isOwner($actor));
             if ($row === null) {
                 return null;
             }
@@ -191,6 +223,7 @@ final class UserManagementService
             );
             if (
                 $actor === null
+                || !$this->isOwner($actor)
                 || !$this->hasCapabilities($actor, [self::MANAGE_CAPABILITIES])
             ) {
                 return null;
@@ -215,7 +248,8 @@ final class UserManagementService
         #[\SensitiveParameter] string $displayName,
         #[\SensitiveParameter] string $email,
         array $capabilityCodes = [],
-        string $locale = WebAdminLocale::UNDETERMINED
+        string $locale = WebAdminLocale::UNDETERMINED,
+        string $role = 'editor'
     ): EditorInviteResult {
         $normalizedName = $this->displayName($displayName);
         $normalizedEmail = $this->email($email);
@@ -244,6 +278,7 @@ final class UserManagementService
             $normalizedEmail,
             $requested,
             $normalizedLocale,
+            $role,
             $reference,
             $userIds,
             $now
@@ -259,16 +294,21 @@ final class UserManagementService
             if ($actor === null) {
                 return EditorInviteResult::failed(EditorInviteResult::DENIED);
             }
+            $actor['target_role'] = $role;
             $required = [self::INVITE];
             if ($requested !== null && $requested !== []) {
                 $required[] = self::MANAGE_CAPABILITIES;
             }
-            if (!$this->hasCapabilities($actor, $required)) {
+            if (
+                !$this->hasCapabilities($actor, $required)
+                || (!$this->isOwner($actor) && ($actor['role'] !== 'delegated_admin' || $requested !== []))
+            ) {
                 $this->auditDenied($actor, 'webadmin.editor.invite', 'capability_denied', null, $now);
 
                 return EditorInviteResult::failed(EditorInviteResult::DENIED);
             }
-            if (!$normalizedName['valid'] || $normalizedEmail === null || $requested === null) {
+            if (!$normalizedName['valid'] || $normalizedEmail === null || $requested === null
+                || !in_array($role, ['editor', 'delegated_admin'], true)) {
                 $this->auditDenied($actor, 'webadmin.editor.invite', 'input_invalid', null, $now);
 
                 return EditorInviteResult::failed(EditorInviteResult::INVALID);
@@ -286,12 +326,17 @@ final class UserManagementService
 
                 return EditorInviteResult::failed(EditorInviteResult::CONFLICT);
             }
-            $role = $this->repository->editorRole();
+            $delegate = $role === 'delegated_admin';
+            $record = $delegate ? $this->validatedDelegateRole() : $this->repository->editorRole();
+            if ($delegate && $record === null) {
+                $this->auditDenied($actor, 'webadmin.delegated_admin.invite', 'role_unavailable', null, $now);
+                return EditorInviteResult::failed(EditorInviteResult::DENIED);
+            }
             if (
-                $role === null
-                || ($role['code'] ?? null) !== 'editor'
-                || !$this->isZero($role['is_protected'] ?? null)
-                || !$this->isOne($role['is_delegable'] ?? null)
+                $record === null
+                || ($record['code'] ?? null) !== $role
+                || !$this->isZero($record['is_protected'] ?? null)
+                || (!$delegate && !$this->isOne($record['is_delegable'] ?? null))
             ) {
                 throw new UserManagementStorageException();
             }
@@ -309,7 +354,7 @@ final class UserManagementService
             $this->repository->insertNullCredential($userId, $now);
             $this->repository->assignEditorRole(
                 $userId,
-                $this->positiveInteger($role['id'] ?? null),
+                $this->positiveInteger($record['id'] ?? null),
                 $actor['user_id'],
                 $now
             );
@@ -333,7 +378,7 @@ final class UserManagementService
                 null,
                 $now
             );
-            $row = $this->repository->editorRowByPublicId($publicId);
+            $row = $this->repository->editorRowByPublicId($publicId, $delegate);
             if ($row === null) {
                 throw new UserManagementStorageException();
             }
@@ -504,6 +549,111 @@ final class UserManagementService
                 return new EditorMutationResult('resend_invitation', EditorMutationResult::APPLIED, $publicId);
             }
         );
+    }
+
+    /**
+     * Transfer the single protected site role without replacing either identity.
+     * The previous owner remains suspended without roles. The new owner must sign in again.
+     */
+    public function transferSiteAdmin(
+        #[\SensitiveParameter] string $sessionToken,
+        #[\SensitiveParameter] string $csrfToken,
+        string $targetPublicId
+    ): EditorMutationResult {
+        $operation = 'transfer_site_admin';
+        $reference = $this->actorReference($sessionToken);
+        if ($reference === null) {
+            return new EditorMutationResult($operation, EditorMutationResult::DENIED);
+        }
+        $target = $this->isUuid($targetPublicId)
+            ? $this->repository->userReferenceByPublicId($targetPublicId) : null;
+        $next = $this->nullablePositiveInteger($target['id'] ?? null);
+        $owners = $this->repository->protectedOwners();
+        $previous = $this->nullablePositiveInteger($owners[0]['user_id'] ?? null);
+
+        return $this->repository->transaction(function () use (
+            $operation, $reference, $sessionToken, $csrfToken, $targetPublicId, $owners, $previous, $next
+        ): EditorMutationResult {
+            // Same lock order as suspension and the outbox dispatcher, for both affected accounts.
+            $affected = array_unique(array_filter([$previous, $next]));
+            sort($affected, SORT_NUMERIC);
+            $outbox = [];
+            foreach ($affected as $id) {
+                $outbox[$id] = $this->repository->lockOpenOutboxForUser($id);
+            }
+            $users = $this->repository->lockUsers([...$affected, $reference['user_id']]);
+            $now = $this->now();
+            $actor = $this->resolveActor($sessionToken, $csrfToken, $reference, $users, $now);
+            if ($actor === null) {
+                return new EditorMutationResult($operation, EditorMutationResult::DENIED);
+            }
+            $deny = function (string $reason, string $status = EditorMutationResult::DENIED) use (
+                $operation, $actor, $now
+            ): EditorMutationResult {
+                $this->auditDenied($actor, 'webadmin.site_admin.transfer', $reason, null, $now);
+                return new EditorMutationResult($operation, $status);
+            };
+            if ($actor['role'] !== 'system_superadmin' || !$this->hasCapabilities($actor, [
+                self::INVITE, self::SUSPEND, self::MANAGE_CAPABILITIES, 'webadmin.system.diagnose',
+            ])) {
+                return $deny('capability_denied');
+            }
+            if (!isset($users[$next]) || $users[$next]['public_id'] !== $targetPublicId) {
+                return $deny('target_not_found', EditorMutationResult::NOT_FOUND);
+            }
+            // Never infer ownership from an email or from a direct capability.
+            if (count($owners) !== 2 || $owners !== $this->repository->protectedOwners(true)
+                || $owners[0]['code'] !== 'site_admin' || $owners[1]['code'] !== 'system_superadmin'
+                || $this->positiveInteger($owners[1]['user_id']) !== $actor['user_id']
+                || !isset($users[$previous]) || $previous === $actor['user_id']
+                || $this->roleCode($this->repository->lockRoleAssignments($previous)) !== 'site_admin') {
+                return $deny('ownership_conflict', EditorMutationResult::STATE_CONFLICT);
+            }
+            foreach ($owners as $owner) {
+                if ($owner['source'] !== 'bootstrap' || $owner['assigned_by_user_id'] !== null
+                    || $users[$owner['user_id']]['created_by_user_id'] !== null) {
+                    return $deny('ownership_conflict', EditorMutationResult::STATE_CONFLICT);
+                }
+            }
+            $roles = $this->repository->lockRoleAssignments($next);
+            if ($next === $actor['user_id'] || $next === $previous
+                || $this->roleCode($roles) !== 'delegated_admin' || $this->validatedDelegateRole() === null) {
+                return $deny('target_protected');
+            }
+            if (!$this->isActiveIdentityLifecycle($users[$next])
+                || $this->nullableTimestamp($users[$next]['invited_at']) === null
+                || !is_string($users[$next]['email_canonical'])
+                || $this->email($users[$next]['email_canonical']) !== $users[$next]['email_canonical']) {
+                return $deny('lifecycle_invalid', EditorMutationResult::STATE_CONFLICT);
+            }
+            foreach ($this->repository->lockDirectCapabilityRows($next) as $row) {
+                if (!$this->isOne($row['is_delegable'])) {
+                    return $deny('capability_scope');
+                }
+            }
+            $this->repository->lockDirectCapabilityRows($previous);
+            foreach ($affected as $id) {
+                $this->repository->lockActionTokensForUser($id);
+            }
+            foreach ($affected as $id) {
+                $sessions = $this->repository->lockTargetSessions($id);
+                $this->repository->revokeLockedSessions($sessions, $now);
+                $this->repository->revokeLiveActionTokens($id, $now);
+                $this->repository->terminalizeOpenOutbox($outbox[$id], 'outbox.recipient_unavailable');
+                $this->repository->updateUserStatus(
+                    $id, $this->positiveInteger($users[$id]['auth_version']),
+                    $this->status($users[$id]['status']), $id === $previous ? 'suspended' : 'active', $now
+                );
+            }
+            $this->repository->moveSiteAdmin(
+                $previous, $next, $this->positiveInteger($owners[0]['role_id']),
+                $this->positiveInteger($roles[0]['role_id']), $now
+            );
+            $this->auditSuccess($actor, 'webadmin.site_admin.revoked', $users[$previous]['public_id'], null, $now);
+            $this->auditSuccess($actor, 'webadmin.site_admin.transferred', $targetPublicId, null, $now);
+
+            return new EditorMutationResult($operation, EditorMutationResult::APPLIED, $targetPublicId);
+        });
     }
 
     public function suspendEditor(
@@ -758,7 +908,10 @@ final class UserManagementService
                     EditorMutationResult::DENIED
                 );
             }
-            if (!$this->hasCapabilities($actor, $requiredCapabilities)) {
+            if (
+                !$this->hasCapabilities($actor, $requiredCapabilities)
+                || (!$this->isOwner($actor) && !($actor['role'] === 'delegated_admin' && $operationName === 'resend_invitation'))
+            ) {
                 $this->auditDenied(
                     $actor,
                     'webadmin.editor.' . $operationName,
@@ -793,9 +946,11 @@ final class UserManagementService
                 throw new UserManagementStorageException();
             }
             $roles = $this->repository->lockRoleAssignments($targetId);
+            $actor['target_role'] = $this->roleCode($roles);
             if (
                 $targetId === $actor['user_id']
-                || !$this->isEditorRoleSet($roles)
+                || (!$this->isEditorRoleSet($roles)
+                    && !($this->isOwner($actor) && $actor['target_role'] === 'delegated_admin'))
             ) {
                 $this->auditDenied($actor, 'webadmin.editor.' . $operationName, 'target_protected', $targetPublicId, $now);
 
@@ -810,7 +965,7 @@ final class UserManagementService
         });
     }
 
-    /** @return array{user_id: int, session_public_id: string, capabilities: array<string, array<string, mixed>>}|null */
+    /** @return array{user_id:int, role:?string, session_public_id:string, capabilities:array<string,array<string,mixed>>}|null */
     private function resolveActor(
         string $sessionToken,
         ?string $submittedCsrf,
@@ -865,6 +1020,13 @@ final class UserManagementService
         if ($roles === []) {
             return null;
         }
+        $role = $this->roleCode($roles);
+        if ($role === 'delegated_admin' && $this->validatedDelegateRole() === null) {
+            return null;
+        }
+        if (in_array($role, ['system_superadmin', 'site_admin'], true) && $user['created_by_user_id'] !== null) {
+            return null;
+        }
         $capabilities = [];
         foreach ($this->repository->roleCapabilityRows($userId) as $row) {
             $capabilities[$this->capabilityCode($row)] = $row;
@@ -887,6 +1049,7 @@ final class UserManagementService
 
         return [
             'user_id' => $userId,
+            'role' => $role,
             'session_public_id' => $this->string($session['public_id'] ?? null),
             'capabilities' => $capabilities,
         ];
@@ -913,6 +1076,7 @@ final class UserManagementService
             $module = $this->string($row['module_id'] ?? null);
             if (
                 $this->isOne($row['is_delegable'] ?? null)
+                && !in_array($code, [self::SUSPEND, self::MANAGE_CAPABILITIES, self::INVITE, 'webadmin.system.diagnose'], true)
                 && $this->activeModules->contains($module)
                 && isset($actor['capabilities'][$code])
             ) {
@@ -936,6 +1100,32 @@ final class UserManagementService
         }
 
         return true;
+    }
+
+    private function isOwner(array $actor): bool
+    {
+        return in_array($actor['role'], ['system_superadmin', 'site_admin'], true);
+    }
+
+    /** Reject role combinations for administrative actions, even with a direct users.* grant. */
+    private function roleCode(array $roles): ?string
+    {
+        if (count($roles) !== 1) {
+            return null;
+        }
+        $role = $roles[0];
+        if ($role['code'] === 'editor') {
+            return $this->isEditorRoleSet($roles) ? 'editor' : null;
+        }
+        if (!$this->isZero($role['is_delegable'])) {
+            return null;
+        }
+        if ($role['code'] === 'delegated_admin') {
+            return $this->isZero($role['is_protected']) && $role['source'] === 'manual' ? 'delegated_admin' : null;
+        }
+        return $this->isOne($role['is_protected']) && $role['source'] === 'bootstrap'
+            && $role['assigned_by_user_id'] === null
+            && in_array($role['code'], ['system_superadmin', 'site_admin'], true) ? $role['code'] : null;
     }
 
     /** @param list<array<string, mixed>> $roles */
@@ -1100,7 +1290,8 @@ final class UserManagementService
             $name['value'],
             $this->status($row['status'] ?? null),
             UserManagementRepository::parseTimestamp($row['created_at'] ?? null),
-            UserManagementRepository::parseTimestamp($row['updated_at'] ?? null)
+            UserManagementRepository::parseTimestamp($row['updated_at'] ?? null),
+            $this->string($row['role_code'] ?? null)
         );
     }
 
@@ -1137,7 +1328,8 @@ final class UserManagementService
             $this->nullableTimestamp($row['suspended_at'] ?? null),
             $this->nullableTimestamp($row['last_login_at'] ?? null),
             $directCodes,
-            $effectiveCodes
+            $effectiveCodes,
+            $summary->role()
         );
     }
 
@@ -1175,6 +1367,9 @@ final class UserManagementService
         $requestId = $this->uuidGenerator->generateV4();
         if (!$this->isUuid($requestId)) {
             throw new UserManagementStorageException();
+        }
+        if (($actor['target_role'] ?? null) === 'delegated_admin') {
+            $eventCode = str_replace('webadmin.editor.', 'webadmin.delegated_admin.', $eventCode);
         }
         $this->repository->insertAudit(
             $requestId,

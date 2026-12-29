@@ -24,7 +24,8 @@ final class EditorDetail extends EditorSummary
         private readonly ?DateTimeImmutable $suspendedAt,
         private readonly ?DateTimeImmutable $lastLoginAt,
         private readonly array $directCapabilities,
-        private readonly array $effectiveCapabilities
+        private readonly array $effectiveCapabilities,
+        string $role = 'editor'
     ) {
         parent::__construct(
             $publicId,
@@ -32,7 +33,8 @@ final class EditorDetail extends EditorSummary
             $displayName,
             $status,
             $createdAt,
-            $updatedAt
+            $updatedAt,
+            $role
         );
     }
 

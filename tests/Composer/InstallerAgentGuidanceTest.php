@@ -84,6 +84,10 @@ final class InstallerAgentGuidanceTest extends TestCase
             $this->projectRoot
                 . '/.codex/skills/liquidstack-module-operations/SKILL.md'
         );
+        foreach (['HeadingAudit.php', 'check-headings.php'] as $script) {
+            $relative = '/.codex/skills/seo-content/scripts/' . $script;
+            self::assertFileEquals(dirname(__DIR__, 2) . $relative, $this->projectRoot . $relative);
+        }
         $this->assertHostingGuidanceInstalled();
         self::assertFileEquals(
             dirname(__DIR__, 2)
@@ -193,6 +197,10 @@ final class InstallerAgentGuidanceTest extends TestCase
 
         self::assertSame($customConfig, file_get_contents($configPath));
         self::assertSame($customSkill, file_get_contents($localSkill));
+        foreach (['HeadingAudit.php', 'check-headings.php'] as $script) {
+            $relative = '/.codex/skills/seo-content/scripts/' . $script;
+            self::assertFileEquals(dirname(__DIR__, 2) . $relative, $this->projectRoot . $relative);
+        }
         $this->assertHostingGuidanceInstalled();
         self::assertFileEquals(
             dirname(__DIR__, 2) . '/.codex/skills/dev-stack/SKILL.md',

@@ -1,0 +1,20 @@
+// Blog content swatches match the rich editor, independently of the theme.
+// Zero specificity leaves explicit project tokens in control.
+:where(:root) {
+    --ls-blog-basic-text-red: #b42318;
+    --ls-blog-basic-text-orange: #9a3412;
+    --ls-blog-basic-text-yellow: #713f12;
+    --ls-blog-basic-text-green: #176a45;
+    --ls-blog-basic-text-blue: #1d4ed8;
+    --ls-blog-basic-text-purple: #6b21a8;
+    --ls-blog-basic-text-pink: #9d174d;
+    --ls-blog-basic-text-gray: #475569;
+    --ls-blog-basic-background-red: #fee4e2;
+    --ls-blog-basic-background-orange: #ffedd5;
+    --ls-blog-basic-background-yellow: #fef3c7;
+    --ls-blog-basic-background-green: #dcfce7;
+    --ls-blog-basic-background-blue: #dbeafe;
+    --ls-blog-basic-background-purple: #f3e8ff;
+    --ls-blog-basic-background-pink: #fce7f3;
+    --ls-blog-basic-background-gray: #e2e8f0;
+}

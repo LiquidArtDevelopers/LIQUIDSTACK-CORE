@@ -111,6 +111,21 @@ final class WebAdminBrandTest extends TestCase
         }
     }
 
+    public function testProfilePasswordUsesTheAccessLanguageAndConfiguredAdminPrefix(): void
+    {
+        $brand = $this->projectBrand(['name' => 'Gure Eskola', 'locale' => 'eu-ES']);
+        $html = (new WebAdminAuthHtmlRenderer(brand: $brand))->profilePasswordForm(
+            '/kudeatu', 'csrf', 'user&team@example.test', 'wrongPassword'
+        );
+        self::assertStringContainsString('lang="eu" open', $html);
+        self::assertStringContainsString('Aldatu pasahitza', $html);
+        self::assertStringContainsString('Oraingo pasahitza ez da zuzena.', $html);
+        self::assertStringContainsString('Pasahitz berria', $html);
+        self::assertStringContainsString('user&amp;team@example.test', $html);
+        self::assertStringContainsString('action="/kudeatu/profile/password"', $html);
+        self::assertStringNotContainsString('name="email"', $html);
+    }
+
     public function testBasqueAccessFormsIdentifyTheConfiguredSiteAndPreserveRoutes(): void
     {
         $this->projectBrand(['name' => 'Gure Eskola', 'locale' => 'eu-ES']);
@@ -140,12 +155,14 @@ final class WebAdminBrandTest extends TestCase
         self::assertStringContainsString('action="/kudeatu/login"', $login);
         self::assertStringContainsString('Hasi saioa', $login);
         self::assertStringContainsString('Helbide elektronikoa', $login);
-        self::assertStringContainsString('Pasahitza ahaztu duzu?', $login);
+        self::assertStringContainsString('Sortu edo berreskuratu pasahitza', $login);
+        self::assertStringContainsString('lehen pasahitza sortu', $forgot);
+        self::assertSame('eu', $renderer->accessLanguage());
         self::assertStringContainsString('Ezin izan da saioa hasi', $login);
         self::assertStringContainsString('data-auth-label-hide="Ezkutatu pasahitza"', $login);
         self::assertStringContainsString('Eskatu jarraibideak', $forgot);
         self::assertStringContainsString('Aktibatu kontua', $activation);
-        self::assertStringContainsString('Aldatu pasahitza', $reset);
+        self::assertStringContainsString('Aukeratu pasahitza', $reset);
         self::assertStringContainsString('Gutxienez 8 karaktere', $reset);
         self::assertStringContainsString('Berretsi pasahitza', $reset);
         self::assertStringContainsString('Gorde pasahitza', $reset);

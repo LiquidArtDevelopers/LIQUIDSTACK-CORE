@@ -62,6 +62,276 @@
     var mounted = new Map();
     var consentFrames = new Map();
     var heroParallax = new Map();
+    var readingCleanups = [];
+
+    function mountContents(reading, contents) {
+        var side = contents.parentElement;
+        var desktop = windowRef.matchMedia('(min-width: 62rem)');
+        var originalOpen = contents.open;
+        var targets = new Map();
+        var focusable = [];
+        var current = null;
+        var frame = 0;
+        var listener = { signal: controller.signal };
+        var smooth = reading.closest('#smooth-content');
+        var observer;
+        var resize;
+        var shift = '--ls-blog-side-shift';
+
+        function fixedWrapper() {
+            return smooth
+                && windowRef.getComputedStyle(smooth.parentElement).position === 'fixed';
+        }
+
+        contents.querySelectorAll('a[href^="#"]').forEach(function (link) {
+            var id = link.getAttribute('href').slice(1);
+            var target = documentRef.getElementById(id);
+            if (!target || !reading.contains(target)) {
+                return;
+            }
+            if (!target.hasAttribute('tabindex')) {
+                target.tabIndex = -1;
+                focusable.push(target);
+            }
+            targets.set(link, target);
+        });
+
+        function update() {
+            frame = 0;
+            var top = parseFloat(windowRef.getComputedStyle(side).top) || 0;
+            var edge = Math.max(top + 8, windowRef.innerHeight * 0.2);
+            var active = null;
+            targets.forEach(function (target, link) {
+                if (!active || target.getBoundingClientRect().top <= edge) {
+                    active = link;
+                }
+            });
+
+            // ScrollSmoother moves the content inside a fixed wrapper,
+            // so native sticky has no scrolling ancestor to follow there.
+            if (desktop.matches && fixedWrapper()) {
+                var previous = parseFloat(side.style.getPropertyValue(shift)) || 0;
+                var base = side.getBoundingClientRect().top - previous;
+                var offset = Math.max(0, Math.min(
+                    top - base,
+                    reading.getBoundingClientRect().bottom - base - side.offsetHeight
+                ));
+                side.style.setProperty(shift, offset + 'px');
+            } else {
+                side.style.removeProperty(shift);
+            }
+            if (current !== active) {
+                if (current) {
+                    current.removeAttribute('aria-current');
+                }
+                if (active) {
+                    active.setAttribute('aria-current', 'location');
+                }
+                current = active;
+            }
+        }
+
+        function schedule() {
+            if (!frame) {
+                frame = windowRef.requestAnimationFrame(update);
+            }
+        }
+
+        function setLayout() {
+            contents.open = desktop.matches;
+            schedule();
+        }
+
+        contents.addEventListener('click', function (event) {
+            var link = event.target.closest('a');
+            if (!targets.has(link) || isNativeNavigation(event)) {
+                return;
+            }
+            // Collapse before measuring the destination.
+            if (!desktop.matches) {
+                contents.open = false;
+            }
+            var target = targets.get(link);
+            if (!smooth || smooth.parentElement.id !== 'smooth-wrapper') {
+                target.focus({ preventScroll: true });
+                return;
+            }
+            // ScrollSmoother also centers offscreen elements on window focusin,
+            // even with preventScroll. Isolate only this synchronous focus move.
+            function keepPosition(focusEvent) {
+                focusEvent.stopPropagation();
+            }
+            target.addEventListener('focusin', keepPosition);
+            target.focus({ preventScroll: true });
+            target.removeEventListener('focusin', keepPosition);
+
+            // The shared ScrollSmoother handler aligns to "top top", ignoring
+            // scroll-margin. Drive its native scroll position without a second
+            // animation, even if the previous smooth scroll is still settling.
+            event.preventDefault();
+            if (windowRef.location.hash !== link.hash) {
+                windowRef.history.pushState(windowRef.history.state, '', link.hash);
+            }
+            var margin = parseFloat(windowRef.getComputedStyle(target).scrollMarginTop) || 0;
+            var origin = fixedWrapper()
+                ? -smooth.getBoundingClientRect().top
+                : windowRef.scrollY;
+            windowRef.scrollTo({
+                top: origin + target.getBoundingClientRect().top - margin,
+                behavior: 'instant'
+            });
+        }, listener);
+        desktop.addEventListener('change', setLayout, listener);
+        windowRef.addEventListener('scroll', schedule, {
+            passive: true,
+            signal: controller.signal
+        });
+        windowRef.addEventListener('resize', schedule, listener);
+        if (smooth && windowRef.MutationObserver) {
+            observer = new windowRef.MutationObserver(schedule);
+            observer.observe(smooth, { attributeFilter: ['style'] });
+        }
+        if (windowRef.ResizeObserver) {
+            resize = new windowRef.ResizeObserver(schedule);
+            resize.observe(reading);
+            resize.observe(side);
+        }
+        setLayout();
+
+        readingCleanups.push(function () {
+            if (observer) {
+                observer.disconnect();
+            }
+            if (resize) {
+                resize.disconnect();
+            }
+            if (frame) {
+                windowRef.cancelAnimationFrame(frame);
+            }
+            if (current) {
+                current.removeAttribute('aria-current');
+            }
+            side.style.removeProperty(shift);
+            contents.open = originalOpen;
+            focusable.forEach(function (target) {
+                target.removeAttribute('tabindex');
+            });
+        });
+    }
+
+    function photoButton(label) {
+        var button = documentRef.createElement('button');
+        button.type = 'button';
+        button.className = 'artBlogArticle01-open';
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-haspopup', 'dialog');
+        var ns = 'http://www.w3.org/2000/svg';
+        var icon = documentRef.createElementNS(ns, 'svg');
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('width', '20');
+        icon.setAttribute('height', '20');
+        icon.setAttribute('fill', 'none');
+        icon.setAttribute('stroke', 'currentColor');
+        icon.setAttribute('stroke-width', '1.8');
+        icon.setAttribute('aria-hidden', 'true');
+        var path = documentRef.createElementNS(ns, 'path');
+        path.setAttribute('d', 'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6');
+        icon.appendChild(path);
+        button.appendChild(icon);
+        return button;
+    }
+
+    function mountPhotos(reading) {
+        var enlarge = reading.dataset.blogEnlarge;
+        var closeLabel = reading.dataset.blogClose;
+        if (!enlarge || !closeLabel || !windowRef.HTMLDialogElement
+            || !windowRef.HTMLDialogElement.prototype.showModal
+        ) {
+            return;
+        }
+        var photos = reading.querySelectorAll(
+            'figure.blogDocument__image img.blogDocument__imageElement'
+        );
+        if (!photos.length) {
+            return;
+        }
+        var listener = { signal: controller.signal };
+        var dialog = documentRef.createElement('dialog');
+        var close = documentRef.createElement('button');
+        var full = documentRef.createElement('img');
+        var caption = documentRef.createElement('p');
+        var buttons = [];
+        var opener;
+        var previousFocus;
+        dialog.className = 'blogArticlePhoto';
+        close.type = 'button';
+        close.textContent = '\u00d7';
+        close.setAttribute('aria-label', closeLabel);
+        dialog.append(close, full, caption);
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog || event.target === close) {
+                dialog.close();
+            }
+        }, listener);
+        dialog.addEventListener('close', function () {
+            if (!dialog.open) {
+                full.removeAttribute('src');
+                // Native focus restoration precedes this queued event. Don't
+                // steal focus if the reader already moved to another photo.
+                var active = documentRef.activeElement;
+                if (active !== opener && (active === previousFocus || active === documentRef.body)) {
+                    opener.focus({ preventScroll: true });
+                }
+            }
+        }, listener);
+
+        photos.forEach(function (image) {
+            var figure = image.closest('figure');
+            if (image.closest('a, button, .blogDocument__video')
+                || figure.querySelector('a, button, video, iframe')
+            ) {
+                return;
+            }
+            var text = figure.querySelector('figcaption');
+            var label = enlarge + (image.alt ? '. ' + image.alt : '');
+            var button = photoButton(label);
+            function open() {
+                if (dialog.open) {
+                    return;
+                }
+                opener = button;
+                previousFocus = documentRef.activeElement;
+                full.alt = image.alt;
+                full.src = image.src || image.currentSrc;
+                caption.textContent = text ? text.textContent : '';
+                caption.hidden = !caption.textContent;
+                dialog.setAttribute('aria-label', image.alt || enlarge);
+                dialog.showModal();
+            }
+            button.addEventListener('click', open, listener);
+            image.addEventListener('click', open, listener);
+            figure.appendChild(button);
+            buttons.push(button);
+        });
+        if (buttons.length) {
+            documentRef.body.appendChild(dialog);
+            readingCleanups.push(function () {
+                if (dialog.open) {
+                    dialog.close();
+                }
+                dialog.remove();
+                buttons.forEach(function (button) { button.remove(); });
+            });
+        }
+    }
+
+    function mountReading(reading) {
+        var contents = reading.querySelector('.artBlogArticle01-contents');
+        if (contents && windowRef.matchMedia) {
+            mountContents(reading, contents);
+        }
+        mountPhotos(reading);
+    }
 
     function mountHero00Parallax(hero) {
         if (heroParallax.has(hero)) {
@@ -647,6 +917,8 @@
         syncSocialConsent();
         syncAnalyticsConsent();
         mountHeroParallax();
+        documentRef.querySelectorAll('.artBlogArticle01-reading')
+            .forEach(mountReading);
         return destroy;
     }
 
@@ -663,6 +935,8 @@
             cleanup();
         });
         heroParallax.clear();
+        readingCleanups.forEach(function (cleanup) { cleanup(); });
+        readingCleanups.length = 0;
 
         var analytics = windowRef[ANALYTICS_RUNTIME_KEY];
         if (analytics && typeof analytics.destroy === 'function') {

@@ -258,6 +258,35 @@ final class WebAdminRouteProviderPreflightTest extends TestCase
         self::assertSame([], $this->reporter->issueCodes);
     }
 
+    public function testProfilePasswordPreflightAllowsOnlyThePrivatePostWithoutAnAccountSelector(): void
+    {
+        $post = fn (array $form) => $this->routes->dispatch(Request::fromInput([
+            'REQUEST_METHOD' => 'POST',
+            'REQUEST_URI' => '/admin/profile/password',
+            'HTTPS' => 'on',
+        ], form: $form, headers: ['Content-Type' => 'application/x-www-form-urlencoded']));
+        $valid = [
+            'csrf' => 'csrf', 'current_password' => 'old', 'new_password' => 'new', 'password_confirmation' => 'new',
+        ];
+        $anonymous = $post($valid);
+        self::assertNotNull($anonymous);
+        self::assertSame(303, $anonymous->status());
+        self::assertSame('/admin/login', $anonymous->headers()['Location']);
+        foreach ([
+            $valid + ['email' => 'other@example.test'],
+            $valid + ['target' => 'user'],
+            ['new_password' => ['new']] + $valid,
+            array_diff_key($valid, ['current_password' => true]),
+            array_diff_key($valid, ['csrf' => true]),
+        ] as $invalid) {
+            $rejected = $post($invalid);
+            self::assertNotNull($rejected);
+            self::assertSame(400, $rejected->status());
+        }
+        self::assertSame(0, $this->factory->calls);
+        self::assertSame([], $this->reporter->issueCodes);
+    }
+
     public function testAnonymousRootRedirectNeedsNeitherPdoNorSchema(): void
     {
         foreach (['GET', 'HEAD'] as $method) {
@@ -336,6 +365,29 @@ final class WebAdminRouteProviderPreflightTest extends TestCase
             ]),
             Request::fromInput([
                 'REQUEST_METHOD' => 'POST',
+                'REQUEST_URI' => '/admin/users/invite',
+                'HTTPS' => 'on',
+            ], form: [
+                'csrf' => 'csrf',
+                'display_name' => 'Delegada',
+                'email' => 'delegate@example.test',
+                'profile' => 'delegated_admin',
+            ], headers: [
+                'Content-Type' => 'application/x-www-form-urlencoded',
+            ]),
+            Request::fromInput([
+                'REQUEST_METHOD' => 'POST',
+                'REQUEST_URI' => '/admin/users/transfer',
+                'HTTPS' => 'on',
+            ], form: [
+                'csrf' => 'csrf',
+                'target' => '81000000-0000-4000-8000-000000000001',
+                'confirm' => 'transfer',
+            ], headers: [
+                'Content-Type' => 'application/x-www-form-urlencoded',
+            ]),
+            Request::fromInput([
+                'REQUEST_METHOD' => 'POST',
                 'REQUEST_URI' => '/admin/users/capabilities',
                 'HTTPS' => 'on',
             ], form: [
@@ -379,6 +431,32 @@ final class WebAdminRouteProviderPreflightTest extends TestCase
             self::assertSame(303, $response->status());
             self::assertSame('/admin/login', $response->headers()['Location']);
             self::assertSame('', $response->body());
+        }
+        self::assertSame(0, $this->factory->calls);
+        self::assertSame([], $this->reporter->issueCodes);
+    }
+
+    public function testInvalidProfileAndTransferPostsFailBeforeCreatingRuntime(): void
+    {
+        $transfer = ['csrf' => 'csrf', 'target' => '81000000-0000-4000-8000-000000000001'];
+        $invite = ['csrf' => 'csrf', 'display_name' => '', 'email' => 'editor@example.test'];
+        foreach ([
+            ['invite', $invite + ['profile' => 'site_admin']],
+            ['invite', $invite + ['profile' => ['editor']]],
+            ['transfer', $transfer],
+            ['transfer', $transfer + ['confirm' => 'on']],
+            ['transfer', $transfer + ['confirm' => 'transfer', 'role' => 'site_admin']],
+            ['transfer', ['target' => ['other'], 'confirm' => 'transfer'] + $transfer],
+        ] as [$action, $form]) {
+            $response = $this->routes->dispatch(Request::fromInput([
+                'REQUEST_METHOD' => 'POST',
+                'REQUEST_URI' => '/admin/users/' . $action,
+                'HTTPS' => 'on',
+            ], form: $form, headers: [
+                'Content-Type' => 'application/x-www-form-urlencoded',
+            ]));
+            self::assertNotNull($response);
+            self::assertSame(400, $response->status());
         }
         self::assertSame(0, $this->factory->calls);
         self::assertSame([], $this->reporter->issueCodes);

@@ -13,6 +13,8 @@ use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarEndMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarDayMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationVerifier;
 use App\Core\Modules\WebAdmin\WebAdminFormsMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMediaMigrationPostconditionVerifier;
 use App\Core\Modules\WebAdmin\WebAdminMediaQuarantineMigrationPostconditionVerifier;
@@ -71,7 +73,7 @@ final class WebAdminMigrationProviderTest extends TestCase
 
         // Calendar has its own provider; historical definitions stay intact.
         self::assertCount(5, iterator_to_array(WebAdminMigrationProvider::migrations()));
-        self::assertCount(9, $entries);
+        self::assertCount(10, $entries);
         $migrationsById = [];
         foreach ($entries as $entry) {
             self::assertSame('webadmin', $entry['module']);
@@ -81,6 +83,7 @@ final class WebAdminMigrationProviderTest extends TestCase
                     WebAdminFormsMigrationProvider::ID => WebAdminFormsMigrationProvider::class,
                     WebAdminCalendarEndMigrationProvider::ID => WebAdminCalendarEndMigrationProvider::class,
                     WebAdminCalendarDayMigrationProvider::ID => WebAdminCalendarDayMigrationProvider::class,
+                    WebAdminDelegatedAdminMigrationProvider::ID => WebAdminDelegatedAdminMigrationProvider::class,
                     default => WebAdminMigrationProvider::class,
                 },
                 $entry['provider']
@@ -97,7 +100,25 @@ final class WebAdminMigrationProviderTest extends TestCase
             '0007_webadmin_forms',
             '0008_webadmin_calendar_end',
             '0009_webadmin_calendar_days',
+            '0010_webadmin_delegated_admin',
         ], array_keys($migrationsById));
+
+        $delegated = $migrationsById['0010_webadmin_delegated_admin'];
+        self::assertFalse($delegated->isDestructive());
+        self::assertTrue($delegated->isRetrySafe());
+        self::assertFalse($delegated->isTransactionalFor('mysql'));
+        self::assertTrue($delegated->isTransactionalFor('sqlite'));
+        self::assertSame([], $delegated->supersededPostconditionIds());
+        self::assertInstanceOf(WebAdminDelegatedAdminMigrationVerifier::class, $delegated->postconditionVerifier());
+        self::assertSame('webadmin-delegated-admin-v1', $delegated->postconditionVerifier()?->contractVersion());
+        foreach (['mysql', 'sqlite'] as $driver) {
+            $sql = $delegated->statementsFor($driver, $this->scopes()->get('webadmin'));
+            self::assertCount(2, $sql);
+            foreach ($sql as $statement) {
+                self::assertMatchesRegularExpression('/^INSERT (?:IGNORE )?INTO .ls_webadmin_(?:roles|role_capabilities). /', $statement);
+                self::assertStringNotContainsString('{{', $statement);
+            }
+        }
 
         $migration = $migrationsById['0001_webadmin_identity_and_access'];
         self::assertSame(
@@ -205,6 +226,7 @@ final class WebAdminMigrationProviderTest extends TestCase
                 'webadmin:0007_webadmin_forms',
                 'webadmin:0008_webadmin_calendar_end',
                 'webadmin:0009_webadmin_calendar_days',
+                'webadmin:0010_webadmin_delegated_admin',
             ],
             array_map(
                 static fn (array $entry): string =>
@@ -231,6 +253,11 @@ final class WebAdminMigrationProviderTest extends TestCase
         self::assertContains('ls_module_migrations', $tables);
 
         self::assertSame([
+            [
+                'code' => 'delegated_admin',
+                'is_protected' => 0,
+                'is_delegable' => 0,
+            ],
             [
                 'code' => 'editor',
                 'is_protected' => 0,
@@ -276,6 +303,12 @@ final class WebAdminMigrationProviderTest extends TestCase
         ], array_map('intval', $capabilities));
 
         self::assertSame([
+            'delegated_admin' => [
+                'webadmin.access',
+                'webadmin.profile.manage_self',
+                'webadmin.users.invite',
+                'webadmin.users.view',
+            ],
             'editor' => [
                 'webadmin.access',
                 'webadmin.profile.manage_self',
@@ -524,13 +557,13 @@ final class WebAdminMigrationProviderTest extends TestCase
             $pdo->exec($statement);
         }
 
-        self::assertSame(3, (int) $pdo->query(
+        self::assertSame(4, (int) $pdo->query(
             'SELECT COUNT(*) FROM ls_webadmin_roles'
         )->fetchColumn());
         self::assertSame(17, (int) $pdo->query(
             'SELECT COUNT(*) FROM ls_webadmin_capabilities'
         )->fetchColumn());
-        self::assertSame(35, (int) $pdo->query(
+        self::assertSame(39, (int) $pdo->query(
             'SELECT COUNT(*) FROM ls_webadmin_role_capabilities'
         )->fetchColumn());
         self::assertSame([
@@ -557,9 +590,56 @@ final class WebAdminMigrationProviderTest extends TestCase
             "SELECT value_text FROM ls_webadmin_state "
             . "WHERE state_key = 'bootstrap.initial_accounts'"
         )->fetchColumn(), 'Retry-safe seeds must never reset bootstrap state.');
-        self::assertSame(9, (int) $pdo->query(
+        self::assertSame(10, (int) $pdo->query(
             'SELECT COUNT(*) FROM ls_module_migrations'
         )->fetchColumn());
+    }
+
+    public function testDelegatedSeedCanResumeAnEmptyRoleButCannotExpandAnExistingOne(): void
+    {
+        $pdo = $this->sqlite();
+        $scope = $this->scopes()->get('webadmin');
+        foreach ($this->migration('0001_webadmin_identity_and_access')->statementsFor('sqlite', $scope) as $sql) {
+            $pdo->exec($sql);
+        }
+        $migration = $this->migration(WebAdminDelegatedAdminMigrationProvider::ID);
+        [$role, $grants] = $migration->statementsFor('sqlite', $scope);
+        $verifier = $migration->postconditionVerifier();
+        self::assertFalse($verifier->verify($pdo, $scope));
+        $pdo->exec($role);
+        $id = (int) $pdo->lastInsertId();
+        self::assertFalse($verifier->verify($pdo, $scope));
+        $user = $this->insertUser($pdo);
+        $pdo->exec("INSERT INTO ls_webadmin_user_roles (user_id, role_id) VALUES ({$user}, {$id})");
+        $pdo->exec($role);
+        $pdo->exec($grants);
+        self::assertArrayNotHasKey('delegated_admin', $this->roleCapabilities($pdo));
+        self::assertFalse($verifier->verify($pdo, $scope));
+
+        $pdo->exec("DELETE FROM ls_webadmin_user_roles WHERE role_id = {$id}");
+        $pdo->exec("INSERT INTO ls_webadmin_role_capabilities (role_id, capability_id) "
+            . "SELECT {$id}, id FROM ls_webadmin_capabilities WHERE code = 'webadmin.access'");
+        $pdo->exec($grants);
+        self::assertSame(['webadmin.access'], $this->roleCapabilities($pdo)['delegated_admin']);
+        self::assertFalse($verifier->verify($pdo, $scope));
+
+        $pdo->exec("DELETE FROM ls_webadmin_role_capabilities WHERE role_id = {$id}");
+        $pdo->exec($role);
+        $pdo->exec($grants);
+        self::assertTrue($verifier->verify($pdo, $scope));
+        $pdo->exec("INSERT INTO ls_webadmin_user_roles (user_id, role_id, source) VALUES ({$user}, {$id}, 'manual')");
+        $pdo->exec($role);
+        $pdo->exec($grants);
+        self::assertTrue($verifier->verify($pdo, $scope));
+        self::assertSame('manual', $pdo->query("SELECT source FROM ls_webadmin_user_roles WHERE role_id = {$id}")->fetchColumn());
+
+        foreach (['is_protected = 1', 'is_delegable = 1', "label_key = 'custom'"] as $change) {
+            $pdo->beginTransaction();
+            $pdo->exec("UPDATE ls_webadmin_roles SET {$change} WHERE id = {$id}");
+            $pdo->exec($role);
+            self::assertFalse($verifier->verify($pdo, $scope));
+            $pdo->rollBack();
+        }
     }
 
     public function testCustomScopeNeverCreatesDefaultPhysicalTables(): void

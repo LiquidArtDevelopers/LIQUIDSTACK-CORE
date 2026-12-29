@@ -9,13 +9,19 @@ use App\Core\Modules\Migrations\MigrationDatabasePlan;
 use App\Core\Modules\Migrations\MigrationDatabasePlanner;
 use App\Core\Modules\Migrations\MigrationScopeCollection;
 use App\Core\WebAdmin\Bootstrap\BootstrapInvitationResendResult;
+use App\Core\WebAdmin\Bootstrap\BootstrapOnboardingResult;
 use App\Core\WebAdmin\Bootstrap\BootstrapResult;
+use App\Core\WebAdmin\Bootstrap\WebAdminBootstrapInvitationAudience;
+use App\Core\WebAdmin\Outbox\WebAdminOutboxDispatchReport;
+use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\Support\SystemClock;
 use App\Core\WebAdmin\Bootstrap\WebAdminBootstrapService;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use PDO;
 
 final class WebAdminBootstrapCommandRuntime implements
-    WebAdminBootstrapCommandRuntimeInterface
+    WebAdminBootstrapCommandRuntimeInterface,
+    WebAdminOnboardCommandRuntimeInterface
 {
     /**
      * @param array<string, mixed> $bootstrapEnvironment
@@ -26,7 +32,8 @@ final class WebAdminBootstrapCommandRuntime implements
         private readonly MigrationScopeCollection $scopes,
         private readonly array $bootstrapEnvironment,
         private readonly WebAdminConfig $config,
-        private readonly MigrationDatabasePlanner $planner = new MigrationDatabasePlanner()
+        private readonly MigrationDatabasePlanner $planner = new MigrationDatabasePlanner(),
+        private readonly bool $queueInvitations = false
     ) {
     }
 
@@ -43,8 +50,25 @@ final class WebAdminBootstrapCommandRuntime implements
     {
         return (new WebAdminBootstrapService(
             $this->connection,
-            $this->config
+            $this->config,
+            queueInvitations: $this->queueInvitations
         ))->bootstrap($this->bootstrapEnvironment);
+    }
+
+    public function onboard(): BootstrapOnboardingResult
+    {
+        $bootstrap = $this->bootstrap();
+        $audience = new WebAdminBootstrapInvitationAudience(
+            $this->connection,
+            WebAdminTableNames::fromPdo($this->connection, $this->config->tablePrefix()),
+            new SystemClock()
+        );
+
+        return new BootstrapOnboardingResult(
+            $bootstrap,
+            new WebAdminOutboxDispatchReport(0, 0, 0, 0, 0, 0),
+            $audience->recoveryReadiness()
+        );
     }
 
     public function resendInvitations(): BootstrapInvitationResendResult

@@ -126,7 +126,8 @@ final class WebAdminBootstrapService
         private readonly PDO $pdo,
         private readonly WebAdminConfig $config,
         ?ClockInterface $clock = null,
-        ?UuidGeneratorInterface $uuidGenerator = null
+        ?UuidGeneratorInterface $uuidGenerator = null,
+        private readonly bool $queueInvitations = false
     ) {
         $this->clock = $clock ?? new SystemClock();
         $this->uuidGenerator = $uuidGenerator ?? new RandomUuidV4Generator();
@@ -194,7 +195,6 @@ final class WebAdminBootstrapService
                         $plan['role_id'],
                         $timestamp
                     );
-                    $repository->insertPendingInvite($userId, $timestamp);
                     $repository->insertAuditEvent(
                         $requestId,
                         'webadmin.bootstrap.identity_created',
@@ -209,15 +209,18 @@ final class WebAdminBootstrapService
                         $this->metadata(['role' => $plan['role_code']]),
                         $timestamp
                     );
-                    $repository->insertAuditEvent(
-                        $requestId,
-                        'webadmin.bootstrap.invite_queued',
-                        $publicId,
-                        null,
-                        $timestamp
-                    );
+                    if ($this->queueInvitations) {
+                        $repository->insertPendingInvite($userId, $timestamp);
+                        $repository->insertAuditEvent(
+                            $requestId,
+                            'webadmin.bootstrap.invite_queued',
+                            $publicId,
+                            null,
+                            $timestamp
+                        );
+                        ++$queued;
+                    }
                     ++$created;
-                    ++$queued;
 
                     continue;
                 }
@@ -335,6 +338,11 @@ final class WebAdminBootstrapService
                 }
 
                 $outbox = $repository->inviteOutboxForUser($userId);
+                // An account reserved for self-service never had an invitation to resend.
+                if ($outbox === []) {
+                    ++$skipped;
+                    continue;
+                }
                 $hasOpenDelivery = false;
                 foreach ($outbox as $row) {
                     if (in_array(
@@ -556,7 +564,7 @@ final class WebAdminBootstrapService
             'user_id' => $userId,
             'public_id' => $user['public_id'],
             'needs_credential' => $credential === null,
-            'needs_invite' => $outbox === [],
+            'needs_invite' => $this->queueInvitations && $outbox === [],
         ];
     }
 

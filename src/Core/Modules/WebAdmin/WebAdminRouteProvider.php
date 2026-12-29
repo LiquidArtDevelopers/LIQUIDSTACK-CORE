@@ -163,6 +163,12 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
         $routes->add(
             self::moduleId(),
             'POST',
+            $prefix . '/profile/password',
+            [$this, 'changeOwnPassword']
+        );
+        $routes->add(
+            self::moduleId(),
+            'POST',
             $prefix . '/inline/content',
             [$this, 'inlineContent']
         );
@@ -213,6 +219,12 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
             'POST',
             $prefix . '/users/invite/resend',
             [$this, 'resendEditorInvitation']
+        );
+        $routes->add(
+            self::moduleId(),
+            'POST',
+            $prefix . '/users/transfer',
+            [$this, 'transferSiteAdmin']
         );
         $routes->add(
             self::moduleId(),
@@ -327,6 +339,11 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
         return $this->handle('saveProfile', $request);
     }
 
+    public function changeOwnPassword(Request $request): Response
+    {
+        return $this->handle('changeOwnPassword', $request);
+    }
+
     public function users(Request $request): Response
     {
         return $this->handle('users', $request);
@@ -365,6 +382,11 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
     public function resendEditorInvitation(Request $request): Response
     {
         return $this->handle('resendEditorInvitation', $request);
+    }
+
+    public function transferSiteAdmin(Request $request): Response
+    {
+        return $this->handle('transferSiteAdmin', $request);
     }
 
     public function usersUpdated(Request $request): Response
@@ -474,9 +496,11 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
                 'suspendEditor',
                 'resumeEditor',
                 'resendEditorInvitation',
+                'transferSiteAdmin',
                 'usersUpdated',
                 'profile',
                 'saveProfile',
+                'changeOwnPassword',
             ], true)
             && $sessionToken === null
         ) {
@@ -574,11 +598,9 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
                 $request,
                 ['csrf', 'display_name', 'lock_version', 'time_zone']
             ),
-            'inviteEditor' =>
-                $this->requestPolicy->acceptsCapabilitiesFormPost(
-                    $request,
-                    ['csrf', 'display_name', 'email']
-                ),
+            'changeOwnPassword' => $this->requestPolicy->acceptsPasswordChange($request),
+            'inviteEditor' => $this->requestPolicy->acceptsUserInvitation($request),
+            'transferSiteAdmin' => $this->requestPolicy->acceptsOwnershipTransfer($request),
             'replaceEditorCapabilities' =>
                 $this->requestPolicy->acceptsCapabilitiesFormPost(
                     $request,

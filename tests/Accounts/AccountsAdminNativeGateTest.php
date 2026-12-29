@@ -7,6 +7,7 @@ use App\Core\Accounts\Persistence\AccountsRoleRepository;
 use App\Core\Http\{Request,Response};
 use App\Core\Modules\Accounts\{AccountsAdminNavigationProvider,AccountsMigrationProvider};
 use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\WebAdmin\Authentication\{WebAdminAuthenticationRepository,WebAdminAuthenticationService};
 use App\Core\WebAdmin\Authorization\{WebAdminAuthorizationService,WebAdminMutationActorGate};
@@ -48,6 +49,28 @@ final class AccountsAdminNativeGateTest extends TestCase
         $role = $this->roles->createRole('socio', 'Socio', ['portal'], fn() => $this->access->authorizeMutation($actor, [AccountsAdminAccess::MANAGE])); self::assertSame('socio', $role->code());
         $denied = $this->access->resolve($this->request('GET', ['LS_ACCOUNTS_SID' => $this->sid, 'PHPSESSID' => 'legacy'])); self::assertInstanceOf(Response::class, $denied); self::assertSame(303, $denied->status());
         $forged = $this->access->resolve($this->request('GET', ['LS_WEBADMIN_SID' => str_repeat('z', 43)])); self::assertSame(303, $forged->status());
+    }
+    public function testDelegatedWebAdminInvitationDoesNotGrantAccountsManagement(): void
+    {
+        $scope = MigrationScope::forTablePrefix('webadmin', 'ls_webadmin_');
+        foreach (WebAdminDelegatedAdminMigrationProvider::migrations() as $migration) {
+            foreach ($migration->statementsFor('sqlite', $scope) as $sql) {
+                $this->pdo->exec($sql);
+            }
+        }
+        $this->pdo->exec('DELETE FROM ls_webadmin_user_capabilities');
+        self::assertSame(1, $this->pdo->exec(
+            'INSERT INTO ls_webadmin_user_roles (user_id, role_id, source) '
+            . "SELECT u.id, r.id, 'manual' FROM ls_webadmin_users u CROSS JOIN ls_webadmin_roles r "
+            . "WHERE r.code = 'delegated_admin'"
+        ));
+        $denied = $this->access->resolve($this->request('GET', ['LS_WEBADMIN_SID' => $this->sid]));
+        self::assertInstanceOf(Response::class, $denied);
+        self::assertSame(403, $denied->status());
+        $actor = new AccountsAdminActor($this->sid, $this->csrf);
+        self::assertTrue($this->access->can($actor, 'webadmin.users.invite'));
+        self::assertFalse($this->access->can($actor, AccountsAdminAccess::MANAGE));
+        self::assertFalse($this->access->can($actor, AccountsAdminAccess::SUSPEND));
     }
     public function testRevokedCapabilityIsRecheckedInsideMutationAndRollsBack(): void
     {

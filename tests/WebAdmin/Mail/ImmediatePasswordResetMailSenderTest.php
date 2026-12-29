@@ -51,7 +51,7 @@ final class ImmediatePasswordResetMailSenderTest extends TestCase
         $message = $transport->messages[0];
         self::assertSame($recipient, $message->recipientEmail());
         self::assertStringContainsString(
-            'Restablece tu contrase',
+            'Crea tu contrase',
             $message->subject()
         );
         self::assertStringContainsString(

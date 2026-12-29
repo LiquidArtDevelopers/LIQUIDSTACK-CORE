@@ -176,7 +176,7 @@ composer liquidstack:doctor --format=json
 El informe separa `mail_ready` y `mail_blockers` de `runtime_ready` y
 `bootstrap_ready`. Una configuración de correo ausente no debe abrir el
 dispatcher ni permitir confirmar una recuperación síncrona, pero tampoco
-bloquea por sí sola el login o un bootstrap que solo encola invitaciones.
+bloquea por sí sola el login o la preparación de las cuentas iniciales.
 `mail_ready` valida el transporte, no sustituye el preflight completo: el
 comando exige además selector activo, entorno legible,
 `zend.exception_ignore_args=On`, ruta efectiva segura, conexión PDO y esquema
@@ -184,14 +184,18 @@ WebAdmin aplicado. Tampoco prueba que el proceso SMTP local o remoto esté
 escuchando; esa disponibilidad se verifica antes de consumir intentos del
 outbox.
 
-## Entrega protegida durante el onboarding
+## Primer acceso y correo
 
-Una instalación nueva no debe terminar en el bootstrap que solo encola. Tras
-las migraciones se ejecuta el flujo explícito y confirmado:
+La instalación habitual con `composer liquidstack:webadmin:onboard --yes`
+crea las dos cuentas sin contraseña, envíos ni tokens. La persona solicita
+el enlace desde «Crear o recuperar contraseña». El envío es síncrono y la
+activación ocurre al guardar la primera clave. La petición no depende del
+dispatcher. Véase [alta inicial](webadmin-bootstrap.md).
+
+Para conservar el circuito anterior se requiere una petición explícita.
 
 ```console
-composer liquidstack:webadmin:onboard --yes
-composer liquidstack:webadmin:onboard --yes --format=json
+composer liquidstack:webadmin:onboard --send-invitations --yes --format=json
 ```
 
 Esta operación no equivale a despachar el siguiente lote global. Selecciona

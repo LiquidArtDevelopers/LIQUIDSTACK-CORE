@@ -48,6 +48,8 @@ source = source.slice(0, markerIndex)
     richAdvancedVisualStructureLocked,
     richAdvancedVisualCanSplitSelection,
     richSelectionBreaksLeadingHeading,
+    richFlowBlockOffsets,
+    richRestoreSelection,
     richInsertFlowParagraph,
     richInsertFlowLineBreak,
     richInsertPlainText,
@@ -1791,6 +1793,40 @@ function visualFlowInteraction(tag, value) {
   };
 }
 
+function visualBlockSelection(tag, start, end, multiple = false) {
+  const { visual, state, selection } = visualFlowInteraction('p', 'Entrada');
+  const blocks = ['Primer párrafo', 'Segundo párrafo'];
+  const last = multiple ? 2 : 1;
+  for (const value of blocks) visual.append(element('p', {}, [text(value)]));
+  selection.range.setStart(visual.children[1].firstChild, start);
+  selection.range.setEnd(visual.children[last].firstChild, end);
+
+  // The range covers a prefix of one plain-text block per boundary.
+  document.createRange = () => Object.assign(new InteractionRange(), {
+    cloneContents() {
+      return text(this.endContainer.nodeValue.slice(0, this.endOffset));
+    },
+  });
+  const offsets = hooks.richFlowBlockOffsets(state, 1, last);
+  for (let i = 1; i <= last; i += 1) {
+    visual.children[i].replaceWith(element(tag, {}, [text(blocks[i - 1])]));
+  }
+  hooks.richRestoreSelection(visual.children[1], offsets, visual.children[last]);
+  const range = selection.range;
+  return [
+    visual.children.indexOf(range.startContainer.parentElement),
+    range.startOffset,
+    visual.children.indexOf(range.endContainer.parentElement),
+    range.endOffset,
+  ];
+}
+
+const blockSelections = {
+  quote: visualBlockSelection('blockquote', 1, 6),
+  calloutCaret: visualBlockSelection('aside', 0, 0),
+  multiple: visualBlockSelection('blockquote', 3, 5, true),
+};
+
 function visualLeadingEnter(typeText) {
   const interaction = visualFlowInteraction('p', 'Texto existente');
   interaction.selection.range.setStart(interaction.initialText, 0);
@@ -2302,6 +2338,7 @@ process.stdout.write(JSON.stringify({
     listEnter: advancedListEnter,
     listEnterGuard: advancedListEnterGuard,
     listExitInteraction: visualListExit,
+    blockSelections,
     blockEnterInteraction: visualBlockEnter,
     listStylePolicy: visualListStylePolicy,
     advancedSectionHeading: hooks.v2SectionHeadingModule({

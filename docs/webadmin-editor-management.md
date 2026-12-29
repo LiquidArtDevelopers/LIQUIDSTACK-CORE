@@ -1,9 +1,30 @@
-# Gestión delegada de editores en WebAdmin
+# Equipo del panel de WebAdmin
 
-WebAdmin incorpora una superficie acotada para que un administrador del sitio
-gestione accesos editoriales sin poder crear ni modificar identidades
-protegidas. Esta funcionalidad pertenece al módulo `webadmin`; no es el acceso
-a la zona privada de negocio y no depende de que el proyecto tenga Blog.
+La migración 0010 añade el perfil de administrador delegado. Conserva los
+usuarios y las asignaciones existentes. El acceso al panel se administra
+por separado de las familias o los clientes de la zona privada.
+
+| Perfil | Puede invitar | Puede traspasar la titularidad |
+| --- | --- | --- |
+| Mantenimiento | Administradores delegados y editores | Sí |
+| Administrador titular | Administradores delegados y editores | No |
+| Administrador delegado | Administradores delegados y editores | No |
+| Editor | Nadie | No |
+
+## Entrega al cliente
+
+1. En «Equipo del panel» usa «Invitar al panel» y elige «Administrador delegado».
+2. Espera a que el cliente tenga una cuenta activa. Confirma su identidad.
+3. Desde mantenimiento abre «Gestionar acceso» de esa persona, despliega
+   «Traspasar titularidad» y confirma el cambio.
+4. Pide al cliente que vuelva a entrar. Comprueba que figura como único
+   titular y que el titular anterior está suspendido.
+
+El traspaso se completa en una sola transacción. Se retiran los roles y
+concesiones del titular saliente, se elimina su credencial de acceso y se
+invalidan las sesiones y enlaces de
+las dos cuentas afectadas. Se conserva el historial y el acceso de
+mantenimiento. Repetir el alta inicial no deshace la entrega.
 
 ## Alcance
 
@@ -16,13 +37,14 @@ Desde la ruta configurada de WebAdmin —`/admin` por defecto— se puede:
 - sustituir únicamente el subconjunto de capacidades que el actor puede
   delegar.
 
-No existe una acción HTTP para crear, elevar, degradar o eliminar
-`system_superadmin` y `site_admin`. Esas cuentas continúan bajo el contrato de
-bootstrap descrito en [webadmin-bootstrap.md](webadmin-bootstrap.md).
+Las cuentas protegidas nacen en el [alta inicial](webadmin-bootstrap.md).
+La invitación normal nunca concede mantenimiento ni titularidad. El traspaso
+es una operación separada, con confirmación y sesión de mantenimiento.
 
 ## Capacidades
 
-Las decisiones se toman con capacidades efectivas, nunca con nombres de rol:
+Las acciones requieren capacidades efectivas. Para invitar o traspasar se
+comprueba además el rol, su procedencia y el alcance de la operación.
 
 | Capacidad | Permite |
 | --- | --- |
@@ -47,9 +69,9 @@ capacidades del subconjunto administrable por ese actor y conserva:
 
 ## Identidades administrables
 
-Una cuenta objetivo debe tener el rol delegable `editor`, no puede tener ningún
-rol protegido ni otro rol no delegable y nunca puede ser la propia cuenta del
-actor. El servicio revalida estos datos dentro de la misma transacción que la
+Los administradores protegidos gestionan a los editores y delegados.
+Los delegados pueden invitar, pero no administrar a otros delegados.
+Nadie puede usar estas acciones sobre su propia cuenta o una protegida. El servicio revalida estos datos dentro de la misma transacción que la
 mutación. Los identificadores internos de base de datos no salen en HTML, URL,
 DTO ni cursor; las rutas y el cursor firmado usan exclusivamente el UUID
 público de la identidad. La clave interna de ordenación se resuelve dentro de
@@ -70,7 +92,8 @@ WebAdmin:
 | --- | --- | --- |
 | `GET` | `/admin/users` | Listado; admite solo `after`. |
 | `GET` | `/admin/users/invite` | Formulario de invitación. |
-| `POST` | `/admin/users/invite` | Crea editor y encola invitación. |
+| `POST` | `/admin/users/invite` | Invita a un editor o administrador delegado. |
+| `POST` | `/admin/users/transfer` | Traspasa la titularidad a un delegado activo. |
 | `GET` | `/admin/users/edit?user={uuid}` | Detalle y acciones autorizadas. |
 | `POST` | `/admin/users/capabilities` | Sustitución acotada de capacidades. |
 | `POST` | `/admin/users/suspend` | Suspensión. |

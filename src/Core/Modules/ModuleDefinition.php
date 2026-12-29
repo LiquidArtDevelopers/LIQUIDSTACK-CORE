@@ -597,6 +597,7 @@ final class ModuleDefinition
                     'App/views/blog-article.php',
                     'src/js/blogArticle.js',
                     'src/scss/blogArticle.scss',
+                    'src/scss/_blogEditorialPalette.scss',
                 ], true)
             ) {
                 return;

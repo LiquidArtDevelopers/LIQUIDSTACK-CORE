@@ -352,6 +352,22 @@ final class BlogAdvancedEditorUxAssetContractTest extends TestCase
         ], $this->result['advanced']['listStylePolicy']);
     }
 
+    public function testQuoteAndCalloutRestoreBlockSelectionForMetadata(): void
+    {
+        self::assertSame([
+            'quote' => [1, 1, 1, 6],
+            'calloutCaret' => [1, 0, 1, 0],
+            'multiple' => [1, 3, 2, 5],
+        ], $this->result['advanced']['blockSelections']);
+        self::assertMatchesRegularExpression(
+            '/function richToggleFlowBlockType\(state, requestedType\).*?'
+                . 'richFlowBlockOffsets\(state, first, last\).*?'
+                . 'richRenderDraft\(state, null\);.*?'
+                . 'richRestoreSelection\(.*?\);\s*richCaptureSelection\(state\);/s',
+            $this->javascript
+        );
+    }
+
     public function testVisualEnterCreatesPersistentRootBreaksWithoutEmptyParagraphs(): void
     {
         $interaction = $this->result['advanced']['blockEnterInteraction'];

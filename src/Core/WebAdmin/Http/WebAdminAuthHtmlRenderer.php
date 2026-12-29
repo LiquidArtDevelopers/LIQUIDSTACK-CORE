@@ -123,7 +123,7 @@ final class WebAdminAuthHtmlRenderer
             ],
             'password_reset' => [
                 'prefix' => 'webadmin-credential-action',
-                'title' => $this->labels->html('change'),
+                'title' => $this->labels->html('define'),
                 'action' => '/password/reset',
                 'button' => $this->labels->html('save'),
             ],
@@ -152,6 +152,40 @@ final class WebAdminAuthHtmlRenderer
             . $this->labels->html('account') . ' <bdi dir="ltr">' . $this->escape($account) . '</bdi></p>';
 
         return $this->authDocument($presentation['title'], $prefix, $recipient . $form);
+    }
+
+    public function profilePasswordForm(
+        string $basePath,
+        string $csrf,
+        #[\SensitiveParameter] string $account,
+        ?string $error
+    ): string {
+        $labels = $this->labels;
+        $values = $this->passwordValues($basePath, $csrf, '/profile/password', $labels->html('save'), '');
+        $values['{password-name}'] = 'new_password';
+        $values['{intro-text}'] = $labels->html('signOutAfterChange');
+        // The current password must not participate in Auth02's new-password checks.
+        $values['{hidden-fields}'] .= '<div class="moduleFormAuth02-field">'
+            . '<label for="webadmin-current-password">' . $labels->html('currentPassword') . '</label>'
+            . '<div class="moduleFormAuth02-passwordControl">'
+            . '<input id="webadmin-current-password" type="password" name="current_password" '
+            . 'autocomplete="current-password" data-auth02-password-input required>'
+            . '<button type="button" class="moduleFormAuth02-toggle" aria-pressed="false" '
+            . 'aria-controls="webadmin-current-password" aria-label="' . $labels->html('show') . '" '
+            . 'data-auth02-password-toggle data-auth-label-show="' . $labels->html('show') . '" '
+            . 'data-auth-label-hide="' . $labels->html('hide') . '">'
+            . '<span class="moduleFormAuth02-toggleIcon" aria-hidden="true"></span>'
+            . '</button></div></div>';
+
+        return '<details class="webadminPasswordChange" lang="' . $this->escape($labels->language) . '"'
+            . ($error === null ? '' : ' open') . '><summary>' . $labels->html('change') . '</summary>'
+            . '<p>' . $labels->html('account') . ' <strong><bdi dir="ltr">' . $this->escape($account)
+            . '</bdi></strong></p>'
+            . '<input type="text" autocomplete="username" hidden readonly form="' . $values['{form-id}']
+            . '" value="' . $this->escape($account) . '">'
+            . ($error === null ? '' : '<p role="alert" tabindex="-1" autofocus>' . $labels->html($error) . '</p>')
+            . $this->resources->render('_moduleFormAuthPassword02.html', $values)
+            . '</details>';
     }
 
     /** @return array<string, string> */
@@ -316,7 +350,7 @@ final class WebAdminAuthHtmlRenderer
             . $this->labels->html('invalid') . '</p>'
             . '<p>' . $this->labels->html('newLink') . '</p>'
             . '<p><a href="' . $this->path($basePath, '/password/forgot')
-            . '">' . $this->labels->html('recoverExisting') . '</a></p>'
+            . '">' . $this->labels->html('forgot') . '</a></p>'
             . '<p><a href="' . $this->path($basePath, '/login')
             . '">' . $this->labels->html('back') . '</a></p>'
             . '</div>'

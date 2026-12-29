@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\CredentialAction;
 
+use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
+use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\Security\PasswordHasher;
+use App\Core\WebAdmin\Security\SecureTokenGenerator;
+use App\Core\WebAdmin\Security\SecurityKey;
+use App\Core\WebAdmin\Support\ClockInterface;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -12,7 +18,7 @@ use PDOException;
 use PDOStatement;
 use Throwable;
 
-/** PDO boundary for invitations and password resets. */
+/** PDO boundary for invitations, password resets and authenticated changes. */
 final class CredentialActionRepository
 {
     private const UTC_FORMAT = 'Y-m-d H:i:s.u';
@@ -60,15 +66,29 @@ final class CredentialActionRepository
         return $this->tables->driver();
     }
 
+    /** The gate must use the exact same connection as the credential write. */
+    public function actorGate(
+        WebAdminConfig $config,
+        SecurityKey $key,
+        ClockInterface $clock,
+        SecureTokenGenerator $tokens,
+        PasswordHasher $hasher
+    ): WebAdminMutationActorGate {
+        return new WebAdminMutationActorGate(
+            $this->pdo, $this->tables, $config, $key, $clock, $tokens, $hasher
+        );
+    }
+
     /**
-     * SQLite reserves the writer with BEGIN IMMEDIATE. MySQL locks rows with
-     * FOR UPDATE and retries one deadlock/serialization conflict.
+     * SQLite normally uses BEGIN IMMEDIATE. The authenticated gate requires a
+     * transaction visible to PDO::inTransaction(), so use PDO's own BEGIN there.
+     * MySQL locks rows with FOR UPDATE and retries one deadlock/serialization conflict.
      *
      * @template T
      * @param callable(): T $operation
      * @return T
      */
-    public function transaction(callable $operation): mixed
+    public function transaction(callable $operation, bool $actorGate = false): mixed
     {
         if ($this->transactionActive || $this->pdo->inTransaction()) {
             throw new CredentialActionStorageException();
@@ -76,7 +96,7 @@ final class CredentialActionRepository
 
         for ($attempt = 0; $attempt < 2; $attempt++) {
             try {
-                return $this->transactionOnce($operation);
+                return $this->transactionOnce($operation, $actorGate);
             } catch (Throwable $exception) {
                 if (
                     $attempt === 0
@@ -102,9 +122,9 @@ final class CredentialActionRepository
      * @param callable(): T $operation
      * @return T
      */
-    private function transactionOnce(callable $operation): mixed
+    private function transactionOnce(callable $operation, bool $actorGate): mixed
     {
-        $sqlite = $this->driver() === 'sqlite';
+        $sqlite = !$actorGate && $this->driver() === 'sqlite';
         $started = false;
 
         try {
@@ -223,10 +243,10 @@ final class CredentialActionRepository
     {
         $statement = $this->prepare(
             'SELECT a.id AS action_token_id, a.user_id, a.purpose, '
-            . 'a.token_hash, a.auth_version AS token_auth_version, '
+            . 'a.token_hash, a.auth_version AS token_auth_version, a.created_by_user_id AS issued_by, '
             . 'a.created_at AS token_created_at, a.expires_at, '
             . 'a.delivered_at, a.used_at, a.revoked_at AS token_revoked_at, '
-            . 'u.public_id AS user_public_id, '
+            . 'u.public_id AS user_public_id, u.invited_at, '
             . 'u.email_canonical, u.status AS user_status, '
             . 'u.auth_version AS user_auth_version, u.activated_at, '
             . 'u.suspended_at, c.user_id AS credential_user_id, '
@@ -434,6 +454,55 @@ final class CredentialActionRepository
         $row = $statement->fetch(PDO::FETCH_ASSOC);
 
         return is_array($row) ? $row : null;
+    }
+
+    public function maySetInitialPassword(int $userId, DateTimeImmutable $now): bool
+    {
+        return InitialPasswordEligibility::allows($this->pdo, $this->tables, $userId, $now, true);
+    }
+
+    /**
+     * Lock in dispatcher order, outbox before identity. This unlocked lookup is
+     * only a hint. The service validates the actual owner under lock afterwards.
+     * @return array{user_id:int,ids:list<int>}|null
+     */
+    public function lockPendingInitialInvitations(#[\SensitiveParameter] string $email): ?array
+    {
+        $reference = $this->prepare(
+            'SELECT id FROM ' . $this->tables->table('users')
+            . " WHERE email_canonical = :email AND status = 'invited' AND created_by_user_id IS NULL"
+        );
+        $this->execute($reference, ['email' => $email]);
+        $id = $reference->fetchColumn();
+        if ($id === false) {
+            return null;
+        }
+        $id = $this->positiveInteger($id);
+        $pending = $this->prepare(
+            'SELECT id FROM ' . $this->tables->table('outbox')
+            . " WHERE user_id = :id AND kind = 'invite' AND status IN ('pending','processing')"
+            . ' ORDER BY id' . $this->forUpdate()
+        );
+        $this->execute($pending, ['id' => $id]);
+
+        return ['user_id' => $id, 'ids' => array_map('intval', $pending->fetchAll(PDO::FETCH_COLUMN))];
+    }
+
+    /** @param list<int> $ids */
+    public function retireInitialInvitations(int $userId, array $ids): void
+    {
+        foreach ($ids as $id) {
+            $statement = $this->prepare(
+                'UPDATE ' . $this->tables->table('outbox')
+                . " SET status='failed', locked_at=NULL, lock_token_hash=NULL, action_token_id=NULL, "
+                . "sent_at=NULL, last_error_code='outbox.superseded_by_reset' "
+                . "WHERE user_id=:user_id AND id=:id AND kind='invite' AND status IN ('pending','processing')"
+            );
+            $this->execute($statement, ['user_id' => $userId, 'id' => $id]);
+            if ($statement->rowCount() !== 1) {
+                throw new CredentialActionStorageException();
+            }
+        }
     }
 
     public function revokeLivePasswordResetTokens(
@@ -771,18 +840,19 @@ final class CredentialActionRepository
 
     public function revokeOtherActionTokens(
         int $userId,
-        int $usedActionTokenId,
+        ?int $usedActionTokenId,
         DateTimeImmutable $revokedAt
     ): void {
         $statement = $this->prepare(
             'UPDATE ' . $this->tables->table('action_tokens') . ' SET '
             . 'revoked_at = :revoked_at WHERE user_id = :user_id '
-            . 'AND id <> :used_id AND used_at IS NULL AND revoked_at IS NULL'
+            . 'AND used_at IS NULL AND revoked_at IS NULL'
+            . ($usedActionTokenId === null ? '' : ' AND id <> :used_id')
         );
         $this->execute($statement, [
             'revoked_at' => self::format($revokedAt),
             'user_id' => $userId,
-            'used_id' => $usedActionTokenId,
+            ...($usedActionTokenId === null ? [] : ['used_id' => $usedActionTokenId]),
         ]);
     }
 

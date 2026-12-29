@@ -46,6 +46,11 @@ final class WebAdminHtmlRenderer
         return $this->authRenderer->labels->text($activated ? 'activated' : 'updated');
     }
 
+    public function accessLanguage(): string
+    {
+        return $this->authRenderer->labels->language;
+    }
+
     /** @param list<WebAdminNavigationItem> $moduleNavigation */
     public function dashboard(
         string $basePath,
@@ -101,7 +106,9 @@ final class WebAdminHtmlRenderer
         string $csrf,
         WebAdminPublicProfile $profile,
         bool $updated = false,
-        ?WebAdminShellContext $shell = null
+        ?WebAdminShellContext $shell = null,
+        #[\SensitiveParameter] ?string $account = null,
+        ?string $passwordError = null
     ): string {
         $shell ??= new WebAdminShellContext(
             basePath: $basePath,
@@ -139,7 +146,11 @@ final class WebAdminHtmlRenderer
             . '<div class="webadminActionGroup">'
             . '<button class="webadminAction webadminAction--primary" '
             . 'type="submit">Guardar perfil</button>'
-            . $this->backToDashboard($basePath) . '</div></form></article>',
+            . $this->backToDashboard($basePath) . '</div></form>'
+            . ($account === null ? '' : $this->authRenderer->profilePasswordForm(
+                $basePath, $csrf, $account, $passwordError
+            ))
+            . '</article>',
             $shell
         );
     }
@@ -149,7 +160,8 @@ final class WebAdminHtmlRenderer
      *     public_id: string,
      *     email: string,
      *     display_name: ?string,
-     *     status: string
+     *     status: string,
+     *     delegated?: bool
      * }> $editors
      */
     public function editorList(
@@ -157,7 +169,8 @@ final class WebAdminHtmlRenderer
         array $editors,
         ?string $nextAfter,
         bool $canInvite,
-        ?WebAdminShellContext $shell = null
+        ?WebAdminShellContext $shell = null,
+        bool $canChooseProfile = false
     ): string {
         $rows = '';
         foreach ($editors as $editor) {
@@ -172,26 +185,32 @@ final class WebAdminHtmlRenderer
                 ['user' => $editor['public_id']]
             );
 
+            $manage = $editor['delegated'] ? 'Gestionar acceso' : 'Gestionar editor';
             $rows .= '<tr><th scope="row">'
                 . $this->escape($displayName) . '</th><td>'
                 . $this->escape($editor['email']) . '</td><td>'
+                . $this->profileLabel($editor['delegated']) . '</td><td>'
                 . $this->statusLabel($editor['status'])
                 . '</td><td><a class="webadminAction webadminAction--secondary webadminAction--compact" '
-                . 'aria-label="Gestionar editor ' . $this->escape($editor['email']) . '" href="' . $editUrl
-                . '">Gestionar editor</a></td></tr>';
+                . 'aria-label="' . $manage . ' ' . $this->escape($editor['email']) . '" href="' . $editUrl
+                . '">' . $manage . '</a></td></tr>';
         }
 
+        $title = 'Equipo del panel';
+        $caption = $canChooseProfile ? 'Personas invitadas al panel' : 'Listado de editores';
+        $invite = $canChooseProfile ? 'Invitar al panel' : 'Invitar editor';
         $listing = $rows === ''
-            ? '<section aria-label="Listado de editores"><p>No hay editores para mostrar.</p></section>'
-            : '<table class="webadminEditors"><caption>Listado de editores</caption><thead><tr>'
+            ? '<section aria-label="' . $caption . '"><p>' . ($canChooseProfile
+                ? 'No hay cuentas para mostrar.' : 'No hay editores para mostrar.') . '</p></section>'
+            : '<table class="webadminEditors"><caption>' . $caption . '</caption><thead><tr>'
                 . '<th scope="col">Nombre</th><th scope="col">Correo</th>'
-                . '<th scope="col">Estado</th><th scope="col">Acciones</th>'
+                . '<th scope="col">Perfil</th><th scope="col">Estado</th><th scope="col">Acciones</th>'
                 . '</tr></thead><tbody>' . $rows . '</tbody></table>';
 
         $inviteLink = $canInvite
             ? '<a data-webadmin-dialog-url class="webadminAction webadminAction--primary" href="'
                 . $this->path($basePath, '/users/invite')
-                . '"><span aria-hidden="true">+</span>Invitar editor</a>'
+                . '"><span aria-hidden="true">+</span>' . $invite . '</a>'
             : '';
         $nextLink = $nextAfter !== null && $nextAfter !== ''
             ? '<a class="webadminAction webadminAction--secondary" rel="next" href="'
@@ -200,7 +219,7 @@ final class WebAdminHtmlRenderer
                     '/users',
                     ['after' => $nextAfter]
                 )
-                . '">Ver m&aacute;s editores<span aria-hidden="true">&rarr;</span></a>'
+                . '">Ver m&aacute;s<span aria-hidden="true">&rarr;</span></a>'
             : '';
 
         $shell ??= new WebAdminShellContext(
@@ -211,15 +230,16 @@ final class WebAdminHtmlRenderer
         );
 
         return $this->shellRenderer->render(
-            'Editores',
+            $title,
             '<article class="webadminAccount webadminAccount--list" aria-labelledby="webadmin-users-title">'
             . '<header class="webadminActionGroup">'
-            . '<div class="webadminHelpHeading"><h1 id="webadmin-users-title">Editores</h1>'
+            . '<div class="webadminHelpHeading"><h1 id="webadmin-users-title">' . $title . '</h1>'
             . ($canInvite ? WebAdminContextHelp::steps('¿Cómo doy acceso al panel?', [
-                'Pulsa «Invitar editor» y escribe el correo de la persona que va a entrar.',
-                'Elige los permisos que necesita y pulsa «Enviar invitación».',
+                'Pulsa «' . $invite . '» y escribe el correo de la persona que va a entrar.',
+                $canChooseProfile ? 'Elige el perfil. Un administrador delegado también puede invitar a otras personas.'
+                    : 'Elige los permisos que necesita y pulsa «Enviar invitación».',
                 'La persona recibe un enlace para crear su contraseña.',
-                'En «Gestionar editor» puedes revisar el estado de la invitación y cambiar los permisos.',
+                'Consulta el estado de cada invitación en el listado.',
             ]) : WebAdminContextHelp::steps('¿Qué puedo consultar aquí?', [
                 'Busca el correo del editor y comprueba su estado.',
                 'Para dar de alta a otra persona, pide a un administrador que la invite.',
@@ -240,7 +260,9 @@ final class WebAdminHtmlRenderer
         string $csrf,
         array $capabilities,
         bool $failed = false,
-        ?WebAdminShellContext $shell = null
+        ?WebAdminShellContext $shell = null,
+        bool $canChooseProfile = false,
+        string $selectedProfile = 'editor'
     ): string {
         $feedback = $this->formError(
             $failed,
@@ -254,13 +276,22 @@ final class WebAdminHtmlRenderer
             showUsersLink: true
         );
 
+        $title = $canChooseProfile ? 'Invitar al panel' : 'Invitar editor';
+        $profile = $canChooseProfile
+            ? '<div class="webadminInviteProfile"><label for="webadmin-user-profile">Perfil</label>'
+                . '<select id="webadmin-user-profile" name="profile" aria-describedby="webadmin-profile-help">'
+                . '<option value="editor">Editor</option>'
+                . '<option value="delegated_admin"' . ($selectedProfile === 'delegated_admin' ? ' selected' : '')
+                . '>Administrador delegado</option></select>'
+                . '<small id="webadmin-profile-help">El administrador delegado puede invitar a más editores y administradores delegados.</small></div>'
+            : '';
+        $canAssign = !$canChooseProfile || $capabilities !== [];
         return $this->shellRenderer->render(
-            'Invitar editor',
+            $title,
             '<article class="webadminAccount" data-webadmin-dialog-content aria-labelledby="webadmin-user-invite-title">'
-            . '<div class="webadminHelpHeading"><h1 id="webadmin-user-invite-title">Invitar editor</h1>'
-            . $this->invitationHelp($shell) . '</div>'
-            . '<p id="webadmin-user-invite-description">Introduce el correo y marca '
-            . 'solo los permisos que necesita esta persona.</p>'
+            . '<div class="webadminHelpHeading"><h1 id="webadmin-user-invite-title">' . $title . '</h1>'
+            . $this->invitationHelp($shell, $canChooseProfile, $canAssign) . '</div>'
+            . '<p id="webadmin-user-invite-description">La persona recibirá un enlace para crear su contraseña.</p>'
             . $feedback
             . '<form method="post" action="'
             . $this->path($basePath, '/users/invite')
@@ -275,7 +306,8 @@ final class WebAdminHtmlRenderer
             . '<div><label for="webadmin-user-display-name">Nombre visible (opcional)</label>'
             . '<input id="webadmin-user-display-name" name="display_name" '
             . 'type="text" autocomplete="off" maxlength="120"></div></div>'
-            . $this->capabilityFieldset($capabilities, 'invite')
+            . $profile
+            . ($canAssign ? $this->capabilityFieldset($capabilities, 'invite', $canChooseProfile) : '')
             . '<div class="webadminActionGroup">'
             . '<button class="webadminAction webadminAction--primary" '
             . 'type="submit">Enviar invitaci&oacute;n</button>'
@@ -290,7 +322,8 @@ final class WebAdminHtmlRenderer
      *     public_id: string,
      *     email: string,
      *     display_name: ?string,
-     *     status: string
+     *     status: string,
+     *     delegated?: bool
      * } $editor
      * @param list<array{code: string, label: string, selected: bool}> $capabilities
      */
@@ -303,9 +336,12 @@ final class WebAdminHtmlRenderer
         bool $canSuspend,
         bool $canResendInvite,
         bool $failed = false,
-        ?WebAdminShellContext $shell = null
+        ?WebAdminShellContext $shell = null,
+        bool $canTransfer = false
     ): string {
         $editor = $this->editorRow($editor);
+        $delegated = $editor['delegated'];
+        $title = $delegated ? 'Gestionar acceso' : 'Gestionar editor';
         $target = $this->targetInput($editor['public_id']);
         $displayName = $editor['display_name'] !== null
             && trim($editor['display_name']) !== ''
@@ -318,7 +354,7 @@ final class WebAdminHtmlRenderer
             $actions .= '<form method="post" action="'
                 . $this->path($basePath, '/users/capabilities') . '">'
                 . $this->csrfInput($csrf) . $target
-                . $this->capabilityFieldset($capabilities, 'replace')
+                . $this->capabilityFieldset($capabilities, 'replace', $delegated)
                 . '<button class="webadminAction webadminAction--primary" '
                 . 'type="submit">Guardar capacidades</button>'
                 . '</form>';
@@ -342,7 +378,7 @@ final class WebAdminHtmlRenderer
                 $csrf,
                 $target,
                 '/users/resume',
-                'Reactivar editor',
+                $delegated ? 'Reactivar acceso' : 'Reactivar editor',
                 'webadminAction--primary'
             );
         } elseif ($canSuspend && in_array(
@@ -355,7 +391,7 @@ final class WebAdminHtmlRenderer
                 $csrf,
                 $target,
                 '/users/suspend',
-                'Suspender editor',
+                $delegated ? 'Suspender acceso' : 'Suspender editor',
                 'webadminAction--danger'
             );
         }
@@ -365,6 +401,20 @@ final class WebAdminHtmlRenderer
                 . $stateActions . '</div>';
         }
 
+        if ($canTransfer && $delegated && $editor['status'] === 'active') {
+            $actions .= '<details class="webadminTransfer"><summary>Traspasar titularidad</summary>'
+                . '<form method="post" action="' . $this->path($basePath, '/users/transfer')
+                . '" aria-describedby="webadmin-transfer-description">'
+                . $this->csrfInput($csrf) . $target
+                . '<p id="webadmin-transfer-description">La cuenta <strong>'
+                . $this->escape($editor['email']) . '</strong> pasará a ser titular del sitio. '
+                . 'La cuenta titular anterior quedará suspendida y perderá todos sus permisos. '
+                . 'Se cerrarán las sesiones de ambas cuentas.</p>'
+                . '<label><input type="checkbox" name="confirm" value="transfer" required>'
+                . 'Confirmo el cambio de titular y la suspensión de la cuenta anterior.</label>'
+                . '<button class="webadminAction webadminAction--danger" type="submit">'
+                . 'Confirmar traspaso de titularidad</button></form></details>';
+        }
         if ($actions === '') {
             $actions = '<p>No tienes acciones disponibles para este editor.</p>';
         }
@@ -377,11 +427,11 @@ final class WebAdminHtmlRenderer
         );
 
         return $this->shellRenderer->render(
-            'Gestionar editor',
+            $title,
             '<article class="webadminAccount" aria-labelledby="webadmin-user-edit-title">'
             . '<header class="webadminActionGroup">'
-            . '<div class="webadminHelpHeading"><h1 id="webadmin-user-edit-title">Gestionar editor</h1>'
-            . WebAdminContextHelp::steps('¿Qué significa el estado del editor?', [
+            . '<div class="webadminHelpHeading"><h1 id="webadmin-user-edit-title">' . $title . '</h1>'
+            . WebAdminContextHelp::steps('¿Qué significa el estado de la cuenta?', [
                 'Invitación pendiente. Aún tiene que abrir el enlace del correo y crear su contraseña.',
                 'Activo. Ya puede acceder al panel con sus permisos.',
                 'Suspendido. No puede entrar hasta que se reactive su cuenta.',
@@ -391,6 +441,7 @@ final class WebAdminHtmlRenderer
             . '<dl><div><dt>Nombre</dt><dd>' . $this->escape($displayName)
             . '</dd></div><div><dt>Correo</dt><dd>'
             . $this->escape($editor['email'])
+            . '</dd></div><div><dt>Perfil</dt><dd>' . $this->profileLabel($delegated)
             . '</dd></div><div><dt>Estado</dt><dd>'
             . $this->statusLabel($editor['status'])
             . '</dd></div></dl>'
@@ -399,16 +450,24 @@ final class WebAdminHtmlRenderer
         );
     }
 
-    private function invitationHelp(WebAdminShellContext $shell): string
+    private function invitationHelp(WebAdminShellContext $shell, bool $canChooseProfile, bool $canAssign): string
     {
         $steps = ['Usa el correo de quien va a entrar. Puedes dejar el nombre vacío.'];
+        if ($canChooseProfile) {
+            $steps[] = 'Elige «Editor» para trabajar en la web. Reserva «Administrador delegado» para quien deba invitar a otras personas.';
+            $steps[] = 'Solo el titular del sitio y el equipo de mantenimiento pueden gestionar los accesos delegados.';
+        }
         foreach ($shell->moduleNavigation() as $item) {
             if ($item->suffix() === '/schoolpress') {
                 $steps[] = 'El acceso al panel ya permite revisar y publicar en el periódico escolar. Para eso basta con la invitación.';
             }
         }
-        $steps[] = 'Abre cada grupo y marca solo las tareas que va a realizar. Podrás cambiarlas más adelante.';
-        $steps[] = '«Consultar editores» permite ver el listado. Solo los administradores pueden invitar a otras personas.';
+        if ($canAssign) {
+            $steps[] = 'Abre cada grupo y marca solo las tareas que va a realizar. Podrás cambiarlas más adelante.';
+            $steps[] = '«Consultar editores» permite ver el listado. Solo los administradores pueden invitar a otras personas.';
+        } else {
+            $steps[] = 'Si necesita permisos adicionales, pídeselos al titular del sitio.';
+        }
         $steps[] = 'Revisa el correo antes de enviar. La persona elegirá su propia contraseña.';
         return WebAdminContextHelp::steps('¿Qué permisos elijo?', $steps);
     }
@@ -483,7 +542,8 @@ final class WebAdminHtmlRenderer
      *     public_id: string,
      *     email: string,
      *     display_name: ?string,
-     *     status: string
+     *     status: string,
+     *     delegated: bool
      * }
      */
     private function editorRow(array $editor): array
@@ -509,7 +569,13 @@ final class WebAdminHtmlRenderer
             'email' => $editor['email'],
             'display_name' => $displayName,
             'status' => $editor['status'],
+            'delegated' => ($editor['delegated'] ?? false) === true,
         ];
+    }
+
+    private function profileLabel(bool $delegated): string
+    {
+        return $delegated ? 'Administrador delegado' : 'Editor';
     }
 
     /**
@@ -517,7 +583,8 @@ final class WebAdminHtmlRenderer
      */
     private function capabilityFieldset(
         array $capabilities,
-        string $idPrefix
+        string $idPrefix,
+        bool $additional = false
     ): string {
         $groups = [];
         foreach ($capabilities as $index => $capability) {
@@ -562,7 +629,7 @@ final class WebAdminHtmlRenderer
             $checkboxes = '<p>No hay capacidades delegables disponibles.</p>';
         }
 
-        return '<fieldset><legend>Permisos del editor</legend>'
+        return '<fieldset><legend>' . ($additional ? 'Permisos adicionales' : 'Permisos del editor') . '</legend>'
             . $checkboxes . '</fieldset>';
     }
 
@@ -622,7 +689,7 @@ final class WebAdminHtmlRenderer
     {
         return '<a data-webadmin-dialog-close class="webadminAction webadminAction--secondary" href="'
             . $this->path($basePath, '/users')
-            . '"><span aria-hidden="true">&larr;</span>Volver a editores</a>';
+            . '"><span aria-hidden="true">&larr;</span>Volver al listado</a>';
     }
 
     private function backToDashboard(string $basePath): string

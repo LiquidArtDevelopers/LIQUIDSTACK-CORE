@@ -13,6 +13,7 @@ use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleSelection;
 use App\Core\Modules\WebAdmin\WebAdminCalendarEndMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarDayMigrationProvider;
+use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarSchemaGate;
 use App\Core\Modules\WebAdmin\WebAdminFormsSchemaGate;
 use App\Core\Modules\WebAdmin\WebAdminHttpSchemaGate;
@@ -73,7 +74,11 @@ final class CalendarEndMySqlIntegrationTest extends TestCase
         $temporary=sys_get_temp_dir().'/ls-calendar-end-mysql-'.bin2hex(random_bytes(8));
         mkdir($temporary.'/modules/webadmin',0700,true);
         $manifest=json_decode(file_get_contents(dirname(__DIR__,2).'/modules/webadmin/module.json'),true,32,JSON_THROW_ON_ERROR);
-        $manifest['providers']['migrations']=array_values(array_filter($manifest['providers']['migrations'],static fn(string $class):bool=>!str_ends_with($class,'WebAdminCalendarEndMigrationProvider')&&$class!==WebAdminCalendarDayMigrationProvider::class));
+        $manifest['providers']['migrations'] = array_values(array_diff($manifest['providers']['migrations'], [
+            WebAdminCalendarEndMigrationProvider::class,
+            WebAdminCalendarDayMigrationProvider::class,
+            WebAdminDelegatedAdminMigrationProvider::class,
+        ]));
         file_put_contents($temporary.'/modules/webadmin/module.json',json_encode($manifest,JSON_THROW_ON_ERROR));
         $registry=static fn(string $root):ModuleRegistry=>ModuleRegistry::fromSelection(ModuleSelection::fromRequirementNames(ModuleCatalog::fromCoreRoot($root),['liquidstack/webadmin']));
         $scopes=MigrationScopeCollection::fromTablePrefixes(['webadmin'=>'wa_']);$scope=$scopes->get('webadmin');self::assertNotNull($scope);
@@ -87,7 +92,8 @@ final class CalendarEndMySqlIntegrationTest extends TestCase
             $ledger=$pdo->query('SELECT * FROM '.MigrationRegistry::TABLE.' ORDER BY migration_id')->fetchAll();
             $current=$registry(dirname(__DIR__,2));$catalog=MigrationCatalog::fromRegistry($current);
             $planned=(new MigrationDatabasePlanner())->plan($pdo,$catalog,$scopes);
-            self::assertSame([], $planned->blockers());self::assertSame([WebAdminCalendarEndMigrationProvider::ID,WebAdminCalendarDayMigrationProvider::ID],array_column($planned->pendingEntries(),'id'));
+            $upgrade = [WebAdminCalendarEndMigrationProvider::ID, WebAdminCalendarDayMigrationProvider::ID, WebAdminDelegatedAdminMigrationProvider::ID];
+            self::assertSame([], $planned->blockers());self::assertSame($upgrade,array_column($planned->pendingEntries(),'id'));
             self::assertSame($ledger,$pdo->query('SELECT * FROM '.MigrationRegistry::TABLE.' ORDER BY migration_id')->fetchAll(),'Planning is read-only.');
             $pdo->failNextExceptionAlter=true;
             try{$runner->apply($pdo,$catalog,$scopes,$options);self::fail('Expected isolated interruption');}catch(MigrationException $error){self::assertSame('migration.execution_failed',$error->issueCode());self::assertSame(WebAdminCalendarEndMigrationProvider::ID,$error->migrationId());}
@@ -98,9 +104,9 @@ final class CalendarEndMySqlIntegrationTest extends TestCase
             foreach(WebAdminCalendarEndMigrationProvider::migrations() as $definition) {
                 $remaining=$definition->executionStatementsFor($pdo,'mysql',$scope);self::assertCount(1,$remaining);self::assertStringStartsWith('ALTER TABLE `wa_calendar_except`',$remaining[0]);
             }
-            $finished=$runner->apply($pdo,$catalog,$scopes,$options);self::assertSame([WebAdminCalendarEndMigrationProvider::ID,WebAdminCalendarDayMigrationProvider::ID],array_column($finished->applied(),'id'));
+            $finished=$runner->apply($pdo,$catalog,$scopes,$options);self::assertSame($upgrade,array_column($finished->applied(),'id'));
             self::assertSame($before,$pdo->query('SELECT * FROM wa_calendar_events')->fetchAll());self::assertSame($beforeLocale,$pdo->query('SELECT * FROM wa_calendar_locales')->fetchAll());self::assertSame($beforeException,$pdo->query('SELECT * FROM wa_calendar_except')->fetchAll());
-            $after=$pdo->query('SELECT * FROM '.MigrationRegistry::TABLE.' ORDER BY migration_id')->fetchAll();self::assertSame($ledger,array_slice($after,0,7));self::assertCount(9,$after);
+            $after=$pdo->query('SELECT * FROM '.MigrationRegistry::TABLE.' ORDER BY migration_id')->fetchAll();self::assertSame($ledger,array_slice($after,0,7));self::assertCount(10,$after);
             self::assertTrue((new CalendarEndMigrationVerifier())->verify($pdo,$scope));self::assertFalse($runner->apply($pdo,$catalog,$scopes,$options)->changed());
             self::assertTrue((new WebAdminCalendarSchemaGate())->isReady($pdo,$current,$scopes));self::assertTrue((new WebAdminFormsSchemaGate())->isReady($pdo,$current,$scopes));self::assertTrue((new WebAdminHttpSchemaGate())->isReady($pdo,$current,$scope));self::assertTrue((new WebAdminMediaHttpSchemaGate())->isReady($pdo,$current,$scope));
             $pdo->exec("UPDATE wa_calendar_events SET ends_at=NULL,ends_local=NULL WHERE id=41");self::assertNull($pdo->query('SELECT ends_at FROM wa_calendar_events WHERE id=41')->fetchColumn());

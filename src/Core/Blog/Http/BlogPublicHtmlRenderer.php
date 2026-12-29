@@ -16,6 +16,7 @@ use App\Core\Blog\StructuredContent\Rendering\BlogDocumentHtmlRenderer;
 use App\Core\Blog\StructuredContent\Rendering\BlogArticleHeaderResourceRenderer;
 use App\Core\Blog\StructuredContent\Rendering\BlogArticleHeaderMedia;
 use App\Core\Blog\StructuredContent\Rendering\BlogArticleHeaderAttribution;
+use App\Core\Blog\StructuredContent\Rendering\BlogArticleReadingLayout;
 use App\Core\Blog\StructuredContent\Presentation\BlogHeaderSelection;
 use App\Core\Blog\StructuredContent\Rendering\BlogImageResolverInterface;
 use App\Core\Blog\PublicShell\BlogPublicShellDefaultSecurityPolicy;
@@ -321,12 +322,20 @@ final class BlogPublicHtmlRenderer
                 (string) $localizedPublicationDate,
                 $publishedAt
             );
+        $reading = new BlogArticleReadingLayout($main, $variant->locale(), $customCss);
+        $categories = $taxonomies['categories'] ?? [];
+        $category = is_array($categories) && $categories !== []
+            ? ($categories[array_key_last($categories)]['name'] ?? null) : null;
         $headerHtml = (new BlogArticleHeaderResourceRenderer())
             ->renderSelection(
                 $headerSelection,
                 $draft->h1(),
-                $draft->excerpt(),
-                null,
+                $reading->intro($headerSelection, $draft->excerpt()),
+                $reading->eyebrow(
+                    $headerSelection,
+                    $attribution === null ? $publishedAt : null,
+                    is_string($category) ? $category : null
+                ),
                 $headerMedia,
                 $attribution
             );
@@ -364,7 +373,7 @@ final class BlogPublicHtmlRenderer
             $draft->h1(),
             (string) $draft->excerpt(),
             $body,
-            $main,
+            $reading->html(),
             $headerMediaHtml,
             $coverImageUrl,
             $document?->template()

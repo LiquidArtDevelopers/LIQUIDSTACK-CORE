@@ -10,6 +10,7 @@ use App\Core\Blog\BlogException;
 use App\Core\Blog\StructuredContent\BlogStructuredContentException;
 use App\Core\Blog\StructuredContent\Document\BlogDocument;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentTemplateRegistry;
+use App\Core\Blog\StructuredContent\Presentation\BlogHeaderSelection;
 use App\Core\Blog\StructuredContent\Persistence\BlogStructuredRevisionRecord;
 use App\Core\Blog\Preview\BlogPreviewAssetSet;
 use App\Core\WebAdmin\Http\WebAdminPageDocumentRenderer;
@@ -41,15 +42,20 @@ final class BlogStructuredPrivateHtmlRenderer
         BlogPreviewAssetSet $assets,
         #[\SensitiveParameter] ?string $styleNonce = null
     ): string {
-        $body = $this->documents->renderMain($document);
         $customCss = $this->documents->renderScopedCss($document);
+        $reading = new BlogArticleReadingLayout(
+            $this->documents->renderMain($document),
+            $variant->locale(),
+            $customCss
+        );
         $headerMedia = $this->documents->headerMedia($document);
         $draft = $presentationDraft ?? $variant->draft();
-        $header = $this->headerRenderer->renderDocument(
-            $document,
+        $selection = BlogHeaderSelection::forDocument($document);
+        $header = $this->headerRenderer->renderSelection(
+            $selection,
             $draft->h1(),
-            $draft->excerpt(),
-            null,
+            $reading->intro($selection, $draft->excerpt()),
+            $reading->eyebrow($selection, $variant->publishedAt()),
             $headerMedia
         );
         $modifier = BlogDocumentTemplateRegistry::hasCover(
@@ -62,7 +68,7 @@ final class BlogStructuredPrivateHtmlRenderer
                 . $header
                 . '<main class="blogArticleMain blog-article '
                 . 'artBlogArticle01 artBlogArticle01--' . $modifier . '">'
-                . $body . '</main></div></div>',
+                . $reading->html() . '</main></div></div>',
             true,
             $variant->locale(),
             $assets,

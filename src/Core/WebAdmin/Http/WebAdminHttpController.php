@@ -132,6 +132,11 @@ final class WebAdminHttpController
         return $this->users->resendEditorInvitation($request);
     }
 
+    public function transferSiteAdmin(Request $request): Response
+    {
+        return $this->users->transferSiteAdmin($request);
+    }
+
     public function usersUpdated(Request $request): Response
     {
         return $this->users->usersUpdated($request);
@@ -200,5 +205,10 @@ final class WebAdminHttpController
     public function saveProfile(Request $request): Response
     {
         return $this->profiles->saveProfile($request);
+    }
+
+    public function changeOwnPassword(Request $request): Response
+    {
+        return $this->profiles->changeOwnPassword($request);
     }
 }

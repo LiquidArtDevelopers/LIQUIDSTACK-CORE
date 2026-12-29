@@ -560,6 +560,8 @@ try {
             => 'src/js/blogArticle.js',
         'modules/blog/resources/project/src/scss/blogArticle.scss'
             => 'src/scss/blogArticle.scss',
+        'modules/blog/resources/project/src/scss/_blogEditorialPalette.scss'
+            => 'src/scss/_blogEditorialPalette.scss',
         'modules/blog/resources/project/App/controllers/'
             . 'artBlogArticle01.php'
             => 'App/controllers/artBlogArticle01.php',
@@ -830,6 +832,11 @@ try {
             'module' => 'webadmin',
             'target_scope_module' => 'webadmin',
             'id' => '0009_webadmin_calendar_days',
+        ],
+        [
+            'module' => 'webadmin',
+            'target_scope_module' => 'webadmin',
+            'id' => '0010_webadmin_delegated_admin',
         ],
         [
             'module' => 'blog',
@@ -1176,30 +1183,35 @@ try {
     }
 
     $beforeCoreOnlyOnboard = $snapshotProject($temporaryRoot);
-    $coreOnlyOnboardOutput = trim($runComposerExpectingFailure([
-        'liquidstack:webadmin:onboard',
-        '--yes',
-        '--format=json',
-        '--no-interaction',
-    ]));
-    $coreOnlyOnboard = json_decode(
-        $coreOnlyOnboardOutput,
-        true,
-        512,
-        JSON_THROW_ON_ERROR
-    );
-    if (
-        ($coreOnlyOnboard['ok'] ?? null) !== false
-        || ($coreOnlyOnboard['operation'] ?? null) !== 'webadmin-onboard'
-        || ($coreOnlyOnboard['error']['code'] ?? null)
-            !== 'webadmin.mail.module_not_enabled'
-        || str_contains($coreOnlyOnboardOutput, 'module-e2e-secret')
-        || str_contains($coreOnlyOnboardOutput, $e2eSecurityKey)
-        || $beforeCoreOnlyOnboard !== $snapshotProject($temporaryRoot)
-    ) {
-        throw new RuntimeException(
-            'Core-only permitió ejecutar o mutar el onboarding WebAdmin.'
+    foreach ([
+        'webadmin.bootstrap.module_not_enabled' => [],
+        'webadmin.mail.module_not_enabled' => ['--send-invitations'],
+    ] as $expectedCode => $options) {
+        $coreOnlyOnboardOutput = trim($runComposerExpectingFailure([
+            'liquidstack:webadmin:onboard',
+            ...$options,
+            '--yes',
+            '--format=json',
+            '--no-interaction',
+        ]));
+        $coreOnlyOnboard = json_decode(
+            $coreOnlyOnboardOutput,
+            true,
+            512,
+            JSON_THROW_ON_ERROR
         );
+        if (
+            ($coreOnlyOnboard['ok'] ?? null) !== false
+            || ($coreOnlyOnboard['operation'] ?? null) !== 'webadmin-onboard'
+            || ($coreOnlyOnboard['error']['code'] ?? null) !== $expectedCode
+            || str_contains($coreOnlyOnboardOutput, 'module-e2e-secret')
+            || str_contains($coreOnlyOnboardOutput, $e2eSecurityKey)
+            || $beforeCoreOnlyOnboard !== $snapshotProject($temporaryRoot)
+        ) {
+            throw new RuntimeException(
+                'Core-only permitió ejecutar o mutar el onboarding WebAdmin.'
+            );
+        }
     }
 
     fwrite(STDOUT, PHP_EOL . "MODULE_COMPOSER_E2E_OK" . PHP_EOL);

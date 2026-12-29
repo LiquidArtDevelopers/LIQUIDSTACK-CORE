@@ -13,8 +13,8 @@ interface WebAdminOnboardCommandRuntimeInterface
     public function preview(): MigrationDatabasePlan;
 
     /**
-     * Reconciles the bootstrap identities, delivers only their pending
-     * invitations and verifies the resulting initial-access state.
+     * Prepare protected identities for self-service or verify delivery when
+     * the operator explicitly requested the legacy invitation workflow.
      */
     public function onboard(): BootstrapOnboardingResult;
 }

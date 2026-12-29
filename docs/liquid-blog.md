@@ -1057,6 +1057,75 @@ destino es inválido. Los recursos visuales estándar y hooks de showroom son
 selectivos: su ausencia legítima no rebaja por sí sola la disponibilidad del
 runtime Blog.
 
+## Lectura de artículos
+
+La vista pública estándar inserta `mainHtml()` después de la cabecera y la
+vista previa privada hace la misma proyección con `BlogArticleReadingLayout`.
+Las dos usan `.artBlogArticle01-reading > .blogDocument`. Las reglas anteriores
+de `.artBlogArticle01-body` solo alcanzaban a la plantilla que incluía ese
+contenedor. En el resto, los márgenes de los encabezados se sumaban al relleno
+y a la separación que el proyecto daba a cada sección de página.
+
+El diseño de revista se aplica a los documentos estructurados sencillos.
+Conserva el HTML del cuerpo, los identificadores, las URL y las revisiones.
+Admite una o dos columnas, formato de texto y ajustes de fotografía. Si hay
+tres o más columnas, contenedores con fondo, color o relleno propios, módulos
+con ancho reducido o alineación de bloque al centro o al final, imágenes
+panorámicas o de portada, o CSS de autor, respeta el lienzo original.
+La salida histórica de `bodyHtml()` permanece disponible.
+
+La portada partida requiere `hero07` y `moduleH1Type04`. Mantiene la entradilla
+cuando aporta texto distinto del primer párrafo. El índice enlaza los H2 y H3
+con identificador desde el segundo apartado disponible y puede desplegarse
+sin JavaScript. Con JavaScript indica el apartado activo y permite ampliar
+fotografías sin enlace, cerrar con Escape y volver al control de origen.
+
+Para ajustar la composición desde la hoja de la vista, usar las variables
+`--ls-blog-reading-width` (42.5rem), `--ls-blog-reading-section` (1.8rem),
+`--ls-blog-reading-title`, `--ls-blog-reading-paper`, `--ls-blog-reading-ink`
+y `--ls-blog-reading-accent` en la cabecera y el contenedor del artículo.
+En WebAdmin, `--ls-blog-editor-reading-width` limita el texto normal.
+Las herramientas laterales y los bloques avanzados conservan su propio ancho.
+
+El parcial `_blogEditorialPalette.scss` se distribuye con el recurso de
+artículo. Sus 16 muestras de texto y fondo coinciden con las del editor y
+se aplican con especificidad cero para respetar los tokens del proyecto.
+Los estilos de cita (base, acento, mínimo) y destacado (neutral, informativo,
+aviso) se distinguen también por el borde o el relleno.
+
+### Maquetar desde WebAdmin
+
+- Para una crónica, usar H2 para los apartados y H3 para las subdivisiones.
+  Los párrafos y las listas ya incluyen separación. Evitar saltos vacíos.
+- Para declaraciones y avisos, convertir el párrafo en cita o destacado.
+  El editor conserva la selección y muestra los ajustes del bloque. El autor
+  y la fuente de una cita son opcionales.
+- Para colocar una fotografía junto al texto, elegir dos columnas en el
+  constructor y añadir un módulo de imagen con alternativa y pie. Revisar la
+  lectura en una sola columna en la vista previa móvil.
+- La barra de formato se distribuye en dos filas en pantallas pequeñas.
+  El contador visual mide caracteres y avisa también del límite en bytes al
+  acercarse al máximo. La edición de código mantiene el contador en bytes.
+
+El bloque CSS compartido se edita en
+`modules/blog/resources/project/src/scss/resources/_artBlogArticle01.scss`.
+Admite CSS anidado nativo. Las variables Sass quedan fuera de los marcadores.
+Después de editarlo, ejecutar `php tools/sync-blog-reading-css.php` para
+actualizar la versión autónoma y verificar con
+`php tools/sync-blog-reading-css.php --check`. Regenerar el historial de
+archivos gestionados antes de preparar la versión de Core. En el consumidor,
+revisar las divergencias locales de Blog y recompilar Vite tras la sincronización.
+
+La prueba opcional `node tests/Blog/fixtures/blog-reading-visual.mjs` mide
+contraste, espaciado y desbordamiento de la hoja autónoma. Admite rutas a
+hojas compiladas adicionales, una instalación de `playwright-core` indicada
+por `PLAYWRIGHT_CORE` y el canal de navegador `PLAYWRIGHT_CHANNEL`. Con las
+mismas variables, `node tests/Blog/fixtures/blog-editor-reading-visual.mjs`
+comprueba el lienzo, la barra, las ayudas y la conversión a cita en el editor
+PHP real, sin iniciar sesión ni persistir borradores. Comprobar también
+el índice con y sin ScrollSmoother y el ciclo de edición, aplicación
+y cancelación tanto en texto normal como en HTML personalizado.
+
 ## Shell y edición visual
 
 Las pantallas administrativas de gestión de Blog reutilizan el shell

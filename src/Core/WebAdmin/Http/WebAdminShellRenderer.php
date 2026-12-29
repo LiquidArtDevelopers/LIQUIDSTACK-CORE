@@ -105,7 +105,7 @@ final class WebAdminShellRenderer
         ]];
         if ($context->showUsersLink()) {
             $groups['people'] = ['label' => 'Personas', 'items' => [
-                $this->navigationLink($context, '/users', 'Editores', $activeSuffix),
+                $this->navigationLink($context, '/users', 'Equipo del panel', $activeSuffix),
             ]];
         }
         foreach ($context->moduleNavigation() as $item) {

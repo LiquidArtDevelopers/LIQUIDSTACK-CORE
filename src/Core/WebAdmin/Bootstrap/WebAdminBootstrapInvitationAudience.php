@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\Bootstrap;
 
+use App\Core\WebAdmin\CredentialAction\InitialPasswordEligibility;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\UnsupportedPasswordPolicy;
@@ -50,6 +51,31 @@ final class WebAdminBootstrapInvitationAudience
             static fn (array $identity): int => $identity['user_id'],
             $this->identities()
         ));
+    }
+
+    /** Read-only. No invitation, token or SMTP delivery is necessary for first access. */
+    public function recoveryReadiness(): BootstrapInvitationReadiness
+    {
+        $active = 0;
+        $waiting = 0;
+        $incomplete = 0;
+        $now = $this->now();
+        foreach ($this->identities() as $identity) {
+            if ($this->isActiveIdentity($identity, $now)) {
+                ++$active;
+            } elseif (InitialPasswordEligibility::allows(
+                $this->pdo,
+                $this->tables,
+                $identity['user_id'],
+                $now
+            )) {
+                ++$waiting;
+            } else {
+                ++$incomplete;
+            }
+        }
+
+        return new BootstrapInvitationReadiness($active, 0, $incomplete, $waiting);
     }
 
     public function readiness(): BootstrapInvitationReadiness

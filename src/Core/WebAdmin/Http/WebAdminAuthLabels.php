@@ -38,18 +38,18 @@ final class WebAdminAuthLabels
         ],
         'show' => ['es' => 'Mostrar contraseña', 'eu' => 'Erakutsi pasahitza'],
         'hide' => ['es' => 'Ocultar contraseña', 'eu' => 'Ezkutatu pasahitza'],
-        'forgot' => ['es' => '¿Has olvidado tu contraseña?', 'eu' => 'Pasahitza ahaztu duzu?'],
+        'forgot' => ['es' => 'Crear o recuperar contraseña', 'eu' => 'Sortu edo berreskuratu pasahitza'],
         'recover' => ['es' => 'Recuperar contraseña', 'eu' => 'Berreskuratu pasahitza'],
         'request' => ['es' => 'Solicitar instrucciones', 'eu' => 'Eskatu jarraibideak'],
         'recoverIntro' => [
-            'es' => 'Si existe una cuenta disponible para ese correo, enviaremos un enlace de un solo uso.',
-            'eu' => 'Helbide horri lotutako kontu bat erabilgarri badago, behin bakarrik erabiltzeko esteka bidaliko dizugu.',
+            'es' => 'Aquí puedes crear tu primera contraseña o elegir una nueva. Si existe una cuenta disponible para ese correo, recibirás un enlace de un solo uso.',
+            'eu' => 'Hemen lehen pasahitza sortu edo aurrekoa aldatu dezakezu. Helbide horri lotutako kontua erabilgarri badago, behin bakarrik erabiltzeko esteka jasoko duzu.',
         ],
         'send' => ['es' => 'Enviar instrucciones', 'eu' => 'Bidali jarraibideak'],
         'checkMail' => ['es' => 'Revisa tu correo', 'eu' => 'Begiratu posta elektronikoa'],
         'sent' => [
-            'es' => 'Si existe una cuenta disponible para el correo indicado, recibirás las instrucciones para continuar.',
-            'eu' => 'Helbide horri lotutako kontu bat erabilgarri badago, jarraitzeko argibideak jasoko dituzu.',
+            'es' => 'Si existe una cuenta disponible para ese correo, recibirás un enlace para elegir tu contraseña.',
+            'eu' => 'Helbide horri lotutako kontua erabilgarri badago, pasahitza aukeratzeko esteka jasoko duzu.',
         ],
         'mailError' => ['es' => 'No se pudo completar la solicitud', 'eu' => 'Ezin izan da eskaera osatu'],
         'mailRetry' => [
@@ -59,6 +59,31 @@ final class WebAdminAuthLabels
         'retry' => ['es' => 'Volver a intentarlo', 'eu' => 'Saiatu berriro'],
         'activate' => ['es' => 'Activar acceso', 'eu' => 'Aktibatu kontua'],
         'change' => ['es' => 'Cambiar contraseña', 'eu' => 'Aldatu pasahitza'],
+        'currentPassword' => ['es' => 'Contraseña actual', 'eu' => 'Oraingo pasahitza'],
+        'signOutAfterChange' => [
+            'es' => 'Al guardar se cerrarán todas tus sesiones. Vuelve a entrar con tu nueva contraseña.',
+            'eu' => 'Gordetzean, zure saio guztiak itxiko dira. Hasi saioa berriro pasahitz berriarekin.',
+        ],
+        'wrongPassword' => [
+            'es' => 'La contraseña actual no es correcta.',
+            'eu' => 'Oraingo pasahitza ez da zuzena.',
+        ],
+        'invalidNewPassword' => [
+            'es' => 'La nueva contraseña no cumple los requisitos.',
+            'eu' => 'Pasahitz berriak ez ditu baldintzak betetzen.',
+        ],
+        'passwordMismatch' => [
+            'es' => 'Las dos contraseñas nuevas no coinciden.',
+            'eu' => 'Bi pasahitz berriak ez datoz bat.',
+        ],
+        'samePassword' => [
+            'es' => 'Elige una contraseña distinta de la actual.',
+            'eu' => 'Aukeratu oraingoaz bestelako pasahitz bat.',
+        ],
+        'passwordRateLimited' => [
+            'es' => 'Has hecho demasiados intentos. Espera un poco y vuelve a intentarlo.',
+            'eu' => 'Saiakera gehiegi egin dituzu. Itxaron pixka bat eta saiatu berriro.',
+        ],
         'save' => ['es' => 'Guardar contraseña', 'eu' => 'Gorde pasahitza'],
         'account' => ['es' => 'Cuenta', 'eu' => 'Kontua'],
         'define' => ['es' => 'Define tu contraseña', 'eu' => 'Aukeratu pasahitza'],
@@ -96,10 +121,9 @@ final class WebAdminAuthLabels
             'eu' => 'Esteka ez da baliozkoa edo ez dago erabilgarri.',
         ],
         'newLink' => [
-            'es' => 'Si estabas activando tu acceso, pide al administrador que reenvíe la invitación. Si ya tenías contraseña, puedes solicitar otro enlace.',
-            'eu' => 'Kontua aktibatzen ari bazinen, eskatu administratzaileari gonbidapena berriro bidaltzeko. Lehendik pasahitza bazenuen, beste esteka bat eska dezakezu.',
+            'es' => 'Si recibiste una invitación, pide que te la reenvíen. Si solicitaste un enlace para elegir tu contraseña, puedes pedir otro.',
+            'eu' => 'Gonbidapena jaso bazenuen, eskatu berriro bidaltzeko. Pasahitza aukeratzeko esteka eskatu bazenuen, beste bat eska dezakezu.',
         ],
-        'recoverExisting' => ['es' => 'Recuperar una contraseña existente', 'eu' => 'Berreskuratu lehengo pasahitza'],
         'activated' => [
             'es' => 'Tu acceso se ha activado. Ya puedes iniciar sesión.',
             'eu' => 'Kontua aktibatu da. Orain saioa has dezakezu.',

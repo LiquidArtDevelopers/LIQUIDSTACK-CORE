@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Core\Modules\Blog\BlogMigrationProvider;
 use App\Core\Modules\Migrations\MigrationDefinition;
-use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use PHPUnit\Framework\TestCase;
 
 /** Prevents a release from silently rewriting an already-applied migration. */
@@ -30,9 +29,7 @@ final class ReleasedMigrationChecksumTest extends TestCase
         );
 
         $actual = [
-            'webadmin' => $this->checksums(
-                WebAdminMigrationProvider::migrations()
-            ),
+            'webadmin' => $this->checksums($this->webAdminMigrations()),
             'blog' => $this->checksums(BlogMigrationProvider::migrations()),
         ];
         $frozen = $manifest['modules'] ?? null;
@@ -65,6 +62,21 @@ final class ReleasedMigrationChecksumTest extends TestCase
                         . 'Añade una migración nueva en lugar de reescribirla.'
                 );
             }
+        }
+    }
+
+    /** @return iterable<MigrationDefinition> */
+    private function webAdminMigrations(): iterable
+    {
+        $manifest = json_decode(
+            (string) file_get_contents(dirname(__DIR__, 2) . '/modules/webadmin/module.json'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        foreach ($manifest['providers']['migrations'] as $provider) {
+            self::assertSame('webadmin', $provider::moduleId());
+            yield from $provider::migrations();
         }
     }
 

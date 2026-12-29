@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Tests\WebAdmin\UserManagement;
 
 use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationProvider as Delegation;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
+use App\Core\WebAdmin\Bootstrap\WebAdminBootstrapService;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\CredentialAction\CredentialActionRepository;
+use App\Core\WebAdmin\CredentialAction\CredentialActionService;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\SecureTokenGenerator;
@@ -69,6 +73,247 @@ final class UserManagementServiceTest extends TestCase
             'zend.exception_ignore_args',
             $this->previousExceptionTraceSetting
         );
+    }
+
+    private function installDelegation(): void
+    {
+        $scope = MigrationScope::forTablePrefix('webadmin', 'ls_webadmin_');
+        foreach (Delegation::migrations() as $migration) {
+            foreach ($migration->statementsFor('sqlite', $scope) as $sql) {
+                self::assertNotFalse($this->pdo->exec($sql));
+            }
+        }
+    }
+
+    public function testDelegateCompletesNormalInvitationAndInvitesWithoutFamilyOrPeerAdministration(): void
+    {
+        $service = $this->service();
+        self::assertFalse($service->delegatedAdminAvailable());
+        $invite = fn () => $service->inviteEditor(
+            $this->sessionToken, $this->csrfToken, '', 'delegate@example.test', [], 'eu', Delegation::ROLE
+        );
+        self::assertSame(EditorInviteResult::DENIED, $invite()->status());
+        $this->installDelegation();
+        self::assertTrue($service->delegatedAdminAvailable());
+        self::assertSame('site_admin', $service->managementRole($this->sessionToken));
+        $delegate = $invite()->editor();
+        self::assertTrue($delegate->delegated());
+        self::assertSame(Delegation::CAPABILITIES, $delegate->effectiveCapabilities());
+        $id = (int) $this->pdo->query("SELECT id FROM ls_webadmin_users WHERE email_canonical='delegate@example.test'")->fetchColumn();
+        self::assertSame(1, $this->openOutboxCount($id));
+        self::assertSame('invited', $this->userStatus($id));
+        // Simulate delivery in memory. The actual credential service completes the activation.
+        $token = $this->tokens->generate();
+        $action = $this->seedAction($id, CredentialActionService::INVITATION);
+        $this->pdo->prepare('UPDATE ls_webadmin_action_tokens SET token_hash = ? WHERE id = ?')
+            ->execute([hash('sha256', $token), $action]);
+        $credentials = new CredentialActionService(
+            new CredentialActionRepository($this->pdo, WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_')),
+            WebAdminConfig::defaults(), $this->securityKey, $this->clock, $this->uuids, $this->hasher, $this->tokens
+        );
+        $bound = $credentials->bindActionToken($token, CredentialActionService::INVITATION);
+        self::assertNotNull($bound);
+        self::assertTrue($credentials->completeInvitation(
+            $bound->sessionToken(), $bound->csrfToken(), 'Fictional-Example-2026!', '192.0.2.1'
+        )->isCompleted());
+        $sid = $this->tokens->generate();
+        $csrf = $this->securityKey->deriveToken('csrf.session', $sid);
+        $this->insertSession($id, 'authenticated', $sid, hash('sha256', $csrf), 2, null);
+        self::assertSame(Delegation::ROLE, $service->managementRole($sid));
+        $peer = $service->inviteEditor($sid, $csrf, '', 'peer@example.test', role: Delegation::ROLE)->editor();
+        self::assertTrue($peer->delegated());
+        $editor = $service->inviteEditor($sid, $csrf, '', 'editor@example.test')->editor();
+        self::assertSame('editor', $editor->role());
+        self::assertNull($service->delegableCapabilities($sid));
+        self::assertNull($service->editorDetail($sid, $peer->publicId()));
+        self::assertSame(Delegation::ROLE, $service->editorDetail($this->sessionToken, $peer->publicId())->role());
+        self::assertCount(1, $service->listEditors($sid)->editors());
+        $page = $service->listEditors($this->sessionToken, 1);
+        self::assertTrue($page->editors()[0]->delegated());
+        self::assertCount(2, $service->listEditors($this->sessionToken, 5, $page->nextCursor())->editors());
+        self::assertNull($service->listEditors($sid, 5, $page->nextCursor()));
+        foreach (['resendInvitation', 'suspendEditor', 'resumeEditor'] as $method) {
+            self::assertSame(EditorMutationResult::DENIED, $service->$method($sid, $csrf, $peer->publicId())->status());
+        }
+        self::assertSame(EditorMutationResult::DENIED, $service->replaceCapabilities($sid, $csrf, $peer->publicId(), [])->status());
+        self::assertSame(EditorMutationResult::ALREADY_QUEUED, $service->resendInvitation($sid, $csrf, $editor->publicId())->status());
+        self::assertSame(EditorInviteResult::DENIED, $service->inviteEditor(
+            $sid, $csrf, '', 'extra@example.test', ['webadmin.users.view'], role: Delegation::ROLE
+        )->status());
+        self::assertTrue($service->suspendEditor($this->sessionToken, $this->csrfToken, $delegate->publicId())->changed());
+        self::assertNull($service->managementRole($sid));
+        self::assertContains('webadmin.delegated_admin.invited', array_column($this->auditRows(), 'event_code'));
+        self::assertContains('webadmin.delegated_admin.suspended', array_column($this->auditRows(), 'event_code'));
+    }
+
+    public function testSyntheticOwnerAndDelegateWithRoleDriftCannotInvite(): void
+    {
+        $this->installDelegation();
+        $service = $this->service();
+        [$id, $sid, $csrf] = $this->seedActor('system_superadmin');
+        $this->pdo->exec("UPDATE ls_webadmin_user_roles SET source='manual' WHERE user_id=$id");
+        self::assertNull($service->managementRole($sid));
+        self::assertSame(EditorInviteResult::DENIED, $service->inviteEditor(
+            $sid, $csrf, '', 'not-an-owner@example.test', role: Delegation::ROLE
+        )->status());
+        [, $delegateSid, $delegateCsrf] = $this->seedActor(Delegation::ROLE);
+        $this->pdo->exec("DELETE FROM ls_webadmin_role_capabilities
+            WHERE role_id=(SELECT id FROM ls_webadmin_roles WHERE code='delegated_admin')
+            AND capability_id=(SELECT id FROM ls_webadmin_capabilities WHERE code='webadmin.users.view')");
+        self::assertNull($service->managementRole($delegateSid));
+        self::assertSame(EditorInviteResult::DENIED, $service->inviteEditor(
+            $delegateSid, $delegateCsrf, '', 'bad-grants@example.test'
+        )->status());
+        self::assertSame(0, $this->tableCount('outbox'));
+    }
+
+    public function testOnlyAllowlistedRolesAndDelegableActorGrantsCanBeInvited(): void
+    {
+        $this->installDelegation();
+        $service = $this->service();
+        [$editor, $sid, $csrf] = $this->seedActor('editor');
+        $this->grantCapability($editor, $this->capabilityId('webadmin.users.invite'));
+        foreach (['editor', Delegation::ROLE] as $role) {
+            self::assertSame(EditorInviteResult::DENIED,
+                $service->inviteEditor($sid, $csrf, '', 'forbidden@example.test', role: $role)->status());
+        }
+        foreach (['system_superadmin', 'site_admin', 'unsupported'] as $role) {
+            self::assertSame(EditorInviteResult::INVALID,
+                $service->inviteEditor($this->sessionToken, $this->csrfToken, '', 'wrong@example.test', role: $role)->status());
+        }
+        foreach (['webadmin.users.suspend', 'webadmin.users.capabilities.manage', 'webadmin.system.diagnose'] as $code) {
+            self::assertSame(EditorInviteResult::DENIED, $service->inviteEditor(
+                $this->sessionToken, $this->csrfToken, '', 'forbidden@example.test', [$code], role: Delegation::ROLE
+            )->status());
+        }
+        self::assertSame(0, $this->tableCount('outbox'));
+        $cap = $this->seedCapability('webadmin', 'webadmin.calendar.view', true);
+        $this->grantCapability($this->actorId, $cap);
+        $delegated = $service->inviteEditor(
+            $this->sessionToken, $this->csrfToken, '', 'with-extra@example.test', ['webadmin.calendar.view'], role: Delegation::ROLE
+        )->editor();
+        self::assertSame(['webadmin.calendar.view'], $delegated->directCapabilities());
+        self::assertTrue($service->replaceCapabilities(
+            $this->sessionToken, $this->csrfToken, $delegated->publicId(), []
+        )->changed());
+        $this->pdo->exec("INSERT INTO ls_webadmin_role_capabilities (role_id, capability_id)
+            SELECT r.id, c.id FROM ls_webadmin_roles r, ls_webadmin_capabilities c
+            WHERE r.code='delegated_admin' AND c.code='webadmin.users.suspend'");
+        self::assertFalse($service->delegatedAdminAvailable());
+        self::assertSame(EditorInviteResult::DENIED, $service->inviteEditor(
+            $this->sessionToken, $this->csrfToken, '', 'drift@example.test', role: Delegation::ROLE
+        )->status());
+    }
+
+    /** @return array{int,string,string,int,string} */
+    private function seedTransfer(): array
+    {
+        $this->installDelegation();
+        [$root, $rootSid, $rootCsrf] = $this->seedActor('system_superadmin');
+        $this->pdo->exec("UPDATE ls_webadmin_state SET value_text='completed' WHERE state_key='bootstrap.initial_accounts'");
+        [$next, $nextSid] = $this->seedActor(Delegation::ROLE);
+        $this->pdo->exec("UPDATE ls_webadmin_users SET created_by_user_id={$this->actorId} WHERE id=$next");
+        $this->pdo->exec("UPDATE ls_webadmin_user_roles SET assigned_by_user_id={$this->actorId} WHERE user_id=$next");
+
+        return [$root, $rootSid, $rootCsrf, $next, $nextSid];
+    }
+
+    public function testTransferPreservesBootstrapAndRevokesBothSidesWithoutRemovingIdentityOrHistory(): void
+    {
+        [$root, $sid, $csrf, $next, $nextSid] = $this->seedTransfer();
+        $owner = $this->actorId;
+        $service = $this->service();
+        $bootstrap = new WebAdminBootstrapService($this->pdo, WebAdminConfig::defaults(), $this->clock, $this->uuids);
+        self::assertFalse($bootstrap->bootstrap([])->changed());
+        $this->grantCapability($owner, $this->capabilityId('webadmin.users.view'));
+        $tokens = $sessions = $outbox = [];
+        foreach ([$owner, $next] as $id) {
+            $tokens[] = $action = $this->seedAction($id, 'password_reset');
+            $sessions[] = $this->seedActionSession($action);
+            $outbox[] = $this->seedOutbox($id, 'password_reset', 'processing', $action);
+            $outbox[] = $this->seedOutbox($id, 'password_reset', 'pending');
+        }
+        $target = $this->userPublicId($next);
+        self::assertTrue($service->transferSiteAdmin($sid, $csrf, $target)->changed());
+        self::assertSame('active', $this->userStatus($next));
+        self::assertSame('site_admin', $this->roleCode($next));
+        self::assertNull($this->userRow($next)['created_by_user_id']);
+        self::assertSame(2, $this->userRow($next)['auth_version']);
+        self::assertSame('suspended', $this->userStatus($owner));
+        self::assertSame(2, $this->userRow($owner)['auth_version']);
+        self::assertSame('', $this->roleCode($owner));
+        self::assertSame([], $this->directCapabilityCodes($owner));
+        self::assertSame('system_superadmin', $this->roleCode($root));
+        self::assertSame('system_superadmin', $service->managementRole($sid));
+        self::assertNull($service->managementRole($this->sessionToken));
+        self::assertNull($service->managementRole($nextSid));
+        self::assertNull($service->editorDetail($sid, $target));
+        self::assertSame(3, $this->tableCount('users'));
+        self::assertSame(3, $this->tableCount('credentials'));
+        self::assertSame(1, (int) $this->pdo->query(
+            "SELECT COUNT(*) FROM ls_webadmin_credentials WHERE user_id = $owner "
+            . 'AND password_hash IS NULL AND password_set_at IS NULL'
+        )->fetchColumn());
+        self::assertSame(2, (int) $this->pdo->query(
+            'SELECT COUNT(*) FROM ls_webadmin_credentials WHERE password_hash IS NOT NULL'
+        )->fetchColumn());
+        foreach ($tokens as $id) self::assertNotNull($this->actionRow($id)['revoked_at']);
+        foreach ($sessions as $id) self::assertNotNull($this->sessionRow($id)['revoked_at']);
+        foreach ($outbox as $id) self::assertSame('failed', $this->outboxRow($id)['status']);
+        self::assertSame(['webadmin.site_admin.revoked', 'webadmin.site_admin.transferred'],
+            array_column($this->auditRows(), 'event_code'));
+        self::assertSame([$this->userPublicId($owner), $target], array_column($this->auditRows(), 'target_public_id'));
+        self::assertSame([$root, $root], array_column($this->auditRows(), 'actor_user_id'));
+        self::assertFalse($bootstrap->bootstrap([])->changed());
+        self::assertSame(EditorMutationResult::DENIED, $service->transferSiteAdmin($sid, $csrf, $target)->status());
+    }
+
+    public function testTransferRequiresTheUniqueMaintenanceOwnerAndAnActiveDelegate(): void
+    {
+        [$root, $sid, $csrf, $next, $nextSid] = $this->seedTransfer();
+        $service = $this->service();
+        $valid = $this->userPublicId($next);
+        $editor = $this->seedEditor('active', 'Test');
+        $pending = $service->inviteEditor($sid, $csrf, '', 'notyet@example.test', role: Delegation::ROLE)->editor();
+        self::assertTrue($pending->delegated());
+        foreach ([
+            [$sid, $csrf, $this->userPublicId($root)],
+            [$sid, $csrf, $this->userPublicId($this->actorId)],
+            [$sid, $csrf, $editor['public_id']],
+            [$sid, $this->tokens->generate(), $valid],
+            [$this->sessionToken, $this->csrfToken, $valid],
+            [$nextSid, $this->securityKey->deriveToken('csrf.session', $nextSid), $valid],
+        ] as [$session, $proof, $target]) {
+            self::assertSame(EditorMutationResult::DENIED, $service->transferSiteAdmin($session, $proof, $target)->status());
+        }
+        self::assertSame(EditorMutationResult::STATE_CONFLICT,
+            $service->transferSiteAdmin($sid, $csrf, $pending->publicId())->status());
+        $this->assignRole($editor['id'], 'site_admin');
+        self::assertSame(EditorMutationResult::STATE_CONFLICT, $service->transferSiteAdmin($sid, $csrf, $valid)->status());
+        self::assertSame('site_admin', $service->managementRole($this->sessionToken));
+        self::assertSame(Delegation::ROLE, $service->managementRole($nextSid));
+    }
+
+    public function testTransferRollsBackAllChangesIfTheFinalAuditCannotBeWritten(): void
+    {
+        [, $sid, $csrf, $next, $nextSid] = $this->seedTransfer();
+        $service = $this->service();
+        $token = $this->seedAction($this->actorId, 'password_reset');
+        $this->pdo->exec("CREATE TRIGGER reject_transfer BEFORE INSERT ON ls_webadmin_audit_log
+            WHEN NEW.event_code='webadmin.site_admin.transferred' BEGIN SELECT RAISE(ABORT,'rollback'); END");
+        try {
+            $service->transferSiteAdmin($sid, $csrf, $this->userPublicId($next));
+            self::fail('Audit failure must roll back the transfer');
+        } catch (UserManagementStorageException) {
+            self::assertSame(3, (int) $this->pdo->query(
+                'SELECT COUNT(*) FROM ls_webadmin_credentials WHERE password_hash IS NOT NULL'
+            )->fetchColumn());
+            self::assertSame('site_admin', $service->managementRole($this->sessionToken));
+            self::assertSame(Delegation::ROLE, $service->managementRole($nextSid));
+            self::assertNull($this->actionRow($token)['revoked_at']);
+            self::assertSame($this->actorId, $this->userRow($next)['created_by_user_id']);
+            self::assertSame(0, $this->tableCount('audit_log'));
+        }
     }
 
     public function testListsDetailsAndCatalogWithSignedCursorAndActiveScope(): void
@@ -840,6 +1085,9 @@ final class UserManagementServiceTest extends TestCase
     {
         $id = $this->insertUser('active', 'Admin', true);
         $this->assignRole($id, $role);
+        if (in_array($role, ['system_superadmin', 'site_admin'], true)) {
+            $this->pdo->exec("UPDATE ls_webadmin_user_roles SET source='bootstrap' WHERE user_id=$id");
+        }
         $session = $this->tokens->generate();
         $csrf = $this->securityKey->deriveToken('csrf.session', $session);
         $this->insertSession(

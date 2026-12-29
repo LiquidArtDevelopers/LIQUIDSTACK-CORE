@@ -60,7 +60,7 @@ final class WebAdminUserManagementHttpCoordinator
                 : $this->responses->plain(403, 'Forbidden');
         }
 
-        $canInvite = $this->hasCapability($context['token'], self::USERS_INVITE);
+        $canInvite = $this->canInvite($context['token']);
         return $this->responses->html(200, $this->renderer->editorList(
             basePath: $this->responses->rootPath(),
             editors: array_map(
@@ -70,6 +70,7 @@ final class WebAdminUserManagementHttpCoordinator
             ),
             nextAfter: $page->nextCursor(),
             canInvite: $canInvite,
+            canChooseProfile: $canInvite && $this->runtime->userManagement()->delegatedAdminAvailable(),
             shell: $this->shells->create(
                 $context['token'],
                 $context['csrf'],
@@ -91,7 +92,7 @@ final class WebAdminUserManagementHttpCoordinator
         if ($context instanceof Response) {
             return $context;
         }
-        if (!$this->hasCapability($context['token'], self::USERS_INVITE)) {
+        if (!$this->canInvite($context['token'])) {
             return $this->responses->plain(403, 'Forbidden');
         }
 
@@ -107,6 +108,7 @@ final class WebAdminUserManagementHttpCoordinator
             basePath: $this->responses->rootPath(),
             csrf: $context['csrf'],
             capabilities: $capabilities,
+            canChooseProfile: $this->runtime->userManagement()->delegatedAdminAvailable(),
             shell: $this->shells->create(
                 $context['token'],
                 $context['csrf'],
@@ -117,10 +119,7 @@ final class WebAdminUserManagementHttpCoordinator
 
     public function inviteEditor(Request $request): Response
     {
-        if (!$this->requestPolicy->acceptsCapabilitiesFormPost(
-            $request,
-            ['csrf', 'display_name', 'email']
-        )) {
+        if (!$this->requestPolicy->acceptsUserInvitation($request)) {
             return $this->responses->plain(400, 'Bad request');
         }
 
@@ -131,17 +130,23 @@ final class WebAdminUserManagementHttpCoordinator
         if (!$this->validSubmittedCsrf($request, $context['csrf'])) {
             return $this->responses->plain(403, 'Forbidden');
         }
-        if (!$this->hasCapability($context['token'], self::USERS_INVITE)) {
+        if (!$this->canInvite($context['token'])) {
             return $this->responses->plain(403, 'Forbidden');
         }
 
+        $profile = (string) $request->form('profile', 'editor');
+        $canChooseProfile = $this->runtime->userManagement()->delegatedAdminAvailable();
+        if ($profile === 'delegated_admin' && !$canChooseProfile) {
+            return $this->responses->plain(403, 'Forbidden');
+        }
         $capabilities = $this->submittedCapabilities($request);
         $result = $this->runtime->userManagement()->inviteEditor(
             $context['token'],
             (string) $request->form('csrf'),
             (string) $request->form('display_name'),
             (string) $request->form('email'),
-            $capabilities
+            $capabilities,
+            role: $profile
         );
         if ($result->status() === EditorInviteResult::INVITED) {
             return $this->responses->redirect(
@@ -165,6 +170,8 @@ final class WebAdminUserManagementHttpCoordinator
             csrf: $context['csrf'],
             capabilities: $rows,
             failed: true,
+            canChooseProfile: $canChooseProfile,
+            selectedProfile: $profile,
             shell: $this->shells->create(
                 $context['token'],
                 $context['csrf'],
@@ -201,14 +208,16 @@ final class WebAdminUserManagementHttpCoordinator
                 : $this->responses->plain(403, 'Forbidden');
         }
 
-        $canManage = $this->hasCapability(
+        $role = $this->runtime->userManagement()->managementRole($context['token']);
+        $owner = in_array($role, ['system_superadmin', 'site_admin'], true);
+        $canManage = $owner && $this->hasCapability(
             $context['token'],
             self::USERS_CAPABILITIES_MANAGE
         );
-        $capabilities = $this->delegableCapabilityRows(
+        $capabilities = $canManage ? $this->delegableCapabilityRows(
             $context['token'],
             $editor->directCapabilities()
-        );
+        ) : [];
         if ($capabilities === null) {
             return $this->responses->plain(403, 'Forbidden');
         }
@@ -216,11 +225,8 @@ final class WebAdminUserManagementHttpCoordinator
             $context['user_public_id'],
             $editor->publicId()
         );
-        $canInvite = $this->hasCapability(
-            $context['token'],
-            self::USERS_INVITE
-        );
-        $canSuspend = $this->hasCapability(
+        $canInvite = $this->canInvite($context['token'], $role);
+        $canSuspend = $owner && $this->hasCapability(
             $context['token'],
             self::USERS_SUSPEND
         );
@@ -240,6 +246,10 @@ final class WebAdminUserManagementHttpCoordinator
             canReplaceCapabilities: $canManage && !$isSelf,
             canSuspend: $canSuspend && !$isSelf,
             canResendInvite: $canInvite && !$isSelf,
+            canTransfer: $role === 'system_superadmin' && $canManage && $canSuspend && $canInvite
+                && !$isSelf && $editor->delegated() && $editor->status() === 'active'
+                && $editor->activatedAt() !== null
+                && $this->hasCapability($context['token'], 'webadmin.system.diagnose'),
             shell: $this->shells->create(
                 $context['token'],
                 $context['csrf'],
@@ -312,6 +322,27 @@ final class WebAdminUserManagementHttpCoordinator
                 EditorMutationResult => $this->runtime->userManagement()
                     ->resendInvitation($token, $csrf, $target)
         );
+    }
+
+    public function transferSiteAdmin(Request $request): Response
+    {
+        if (!$this->requestPolicy->acceptsOwnershipTransfer($request)) {
+            return $this->responses->plain(400, 'Bad request');
+        }
+        $context = $this->managementContext($request, true);
+        if ($context instanceof Response) {
+            return $context;
+        }
+        if (!$this->validSubmittedCsrf($request, $context['csrf'])
+            || $this->runtime->userManagement()->managementRole($context['token']) !== 'system_superadmin') {
+            return $this->responses->plain(403, 'Forbidden');
+        }
+
+        return $this->mutationResponse($this->runtime->userManagement()->transferSiteAdmin(
+            $context['token'],
+            (string) $request->form('csrf'),
+            (string) $request->form('target')
+        ));
     }
 
     public function usersUpdated(Request $request): Response
@@ -398,6 +429,14 @@ final class WebAdminUserManagementHttpCoordinator
             $token,
             $capability
         );
+    }
+
+    private function canInvite(string $token, ?string $role = null): bool
+    {
+        return $this->hasCapability($token, self::USERS_INVITE)
+            && in_array($role ?? $this->runtime->userManagement()->managementRole($token), [
+                'system_superadmin', 'site_admin', 'delegated_admin',
+            ], true);
     }
 
     private function validSubmittedCsrf(
@@ -496,7 +535,8 @@ final class WebAdminUserManagementHttpCoordinator
      *     public_id: string,
      *     email: string,
      *     display_name: ?string,
-     *     status: string
+     *     status: string,
+     *     delegated: bool
      * }
      */
     private function editorRow(EditorSummary $editor): array
@@ -506,6 +546,7 @@ final class WebAdminUserManagementHttpCoordinator
             'email' => $editor->emailCanonical(),
             'display_name' => $editor->displayName(),
             'status' => $editor->status(),
+            'delegated' => $editor->delegated(),
         ];
     }
 

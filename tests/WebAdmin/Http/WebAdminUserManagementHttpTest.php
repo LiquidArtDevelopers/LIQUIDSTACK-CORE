@@ -6,6 +6,7 @@ use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\Modules\Blog\BlogMigrationProvider;
 use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
@@ -160,7 +161,7 @@ final class WebAdminUserManagementHttpTest extends TestCase
         );
         self::assertSame(200, $adminDashboard->status());
         self::assertMatchesRegularExpression(
-            '~href="/admin/users"><svg[^>]*>.*?</svg><span>Editores</span></a>~sU',
+            '~href="/admin/users"><svg[^>]*>.*?</svg><span>Equipo del panel</span></a>~sU',
             $adminDashboard->body()
         );
         $this->assertHtmlResponse($adminDashboard);
@@ -601,6 +602,7 @@ final class WebAdminUserManagementHttpTest extends TestCase
         self::assertSame(200, $form->status());
         self::assertStringContainsString('name="email"', $form->body());
         self::assertStringContainsString('name="display_name"', $form->body());
+        self::assertStringNotContainsString('name="profile"', $form->body());
         self::assertStringContainsString(
             'value="' . self::VIEW . '"',
             $form->body()
@@ -703,7 +705,152 @@ final class WebAdminUserManagementHttpTest extends TestCase
         $this->assertHtmlResponse($invalid);
     }
 
-    public function testInviteOnlyActorCanReachGenericCompletionWithoutView(): void
+    public function testProfileChoiceRequiresMigrationAndDoesNotAcceptProtectedRoles(): void
+    {
+        $admin = $this->seedAdmin();
+        [$token, $csrf] = $this->seedSession($admin['id']);
+        $invite = fn (array $form) => $this->controller->inviteEditor($this->post(
+            '/admin/users/invite', $token, $form + [
+                'csrf' => $csrf,
+                'display_name' => 'Delegada',
+                'email' => 'delegate@example.test',
+                'profile' => 'delegated_admin',
+            ]
+        ));
+        self::assertSame(403, $invite([])->status());
+        $this->enableDelegation();
+        foreach (['site_admin', 'system_superadmin', '', 'other', ['editor']] as $invalid) {
+            self::assertSame(400, $invite(['profile' => $invalid])->status());
+        }
+        self::assertSame(400, $invite(['role' => 'site_admin'])->status());
+        self::assertSame(403, $invite(['csrf' => 'wrong'])->status());
+        $failed = $invite(['email' => 'invalid']);
+        self::assertSame(422, $failed->status());
+        self::assertStringContainsString('value="delegated_admin" selected', $failed->body());
+        self::assertSame(1, $this->tableCount('users'));
+        self::assertSame(0, $this->tableCount('outbox'));
+    }
+
+    public function testAdministratorsCanInviteBothProfilesButOnlyOwnersCanAssignExtraPermissions(): void
+    {
+        $this->enableDelegation();
+        foreach (['system_superadmin', 'site_admin', 'delegated_admin'] as $role) {
+            $actor = $this->seedUser($role . '@example.test', 'Equipo', 'active', $role);
+            [$token, $csrf] = $this->seedSession($actor['id']);
+            $form = $this->controller->inviteEditorForm($this->get('/admin/users/invite', $token));
+            self::assertSame(200, $form->status());
+            self::assertStringContainsString('name="profile"', $form->body());
+            self::assertStringContainsString('<option value="editor">Editor</option>', $form->body());
+            self::assertStringContainsString('<option value="delegated_admin">Administrador delegado</option>', $form->body());
+            self::assertStringNotContainsString('value="system_superadmin"', $form->body());
+            self::assertStringNotContainsString('value="site_admin"', $form->body());
+            $owner = $role !== 'delegated_admin';
+            self::assertSame($owner, str_contains($form->body(), 'name="capabilities[]"'));
+            foreach (['editor', 'delegated_admin'] as $profile) {
+                $email = $role . '-' . $profile . '@example.test';
+                $payload = ['csrf' => $csrf, 'display_name' => '', 'email' => $email, 'profile' => $profile];
+                $payload['capabilities'] = [self::VIEW];
+                if (!$owner) {
+                    $denied = $this->controller->inviteEditor($this->post('/admin/users/invite', $token, $payload));
+                    self::assertSame(403, $denied->status());
+                    unset($payload['capabilities']);
+                }
+                $response = $this->controller->inviteEditor($this->post('/admin/users/invite', $token, $payload));
+                $this->assertRedirect($response, '/admin/users/updated');
+                $invited = $this->userByEmail($email);
+                self::assertSame('invited', $invited['status']);
+                self::assertSame([$profile], $this->rolesFor((int) $invited['id']));
+                self::assertSame($owner ? [self::VIEW] : [], $this->directCapabilitiesFor((int) $invited['id']));
+            }
+        }
+        self::assertSame(6, $this->tableCount('outbox'));
+    }
+
+    public function testOnlyOwnersSeeAndManageDelegatedAccounts(): void
+    {
+        $this->enableDelegation();
+        $admin = $this->seedAdmin();
+        $delegate = $this->seedUser('delegate@example.test', 'Delegada', 'active', 'delegated_admin');
+        $other = $this->seedUser('other@example.test', 'Otra', 'active', 'delegated_admin');
+        $editor = $this->seedEditor('editor@example.test');
+        [$adminToken, $adminCsrf] = $this->seedSession($admin['id']);
+        [$token, $csrf] = $this->seedSession($delegate['id']);
+        $list = $this->controller->users($this->get('/admin/users', $adminToken));
+        self::assertSame(200, $list->status());
+        self::assertStringContainsString('<span>Equipo del panel</span>', $list->body());
+        self::assertStringContainsString($other['email'], $list->body());
+        self::assertStringContainsString('<td>Administrador delegado</td>', $list->body());
+        self::assertStringContainsString('<td>Editor</td>', $list->body());
+        $limited = $this->controller->users($this->get('/admin/users', $token));
+        self::assertSame(200, $limited->status());
+        self::assertStringNotContainsString($other['email'], $limited->body());
+        self::assertStringContainsString($editor['email'], $limited->body());
+        $query = ['user' => $other['public_id']];
+        $hidden = $this->controller->editEditor($this->get('/admin/users/edit', $token, $query));
+        self::assertSame(404, $hidden->status());
+        $detail = $this->controller->editEditor($this->get('/admin/users/edit', $adminToken, $query));
+        self::assertSame(200, $detail->status());
+        self::assertStringContainsString('action="/admin/users/suspend"', $detail->body());
+        self::assertStringContainsString('action="/admin/users/capabilities"', $detail->body());
+        self::assertStringNotContainsString('action="/admin/users/transfer"', $detail->body());
+        $target = ['target' => $other['public_id']];
+        $denied = $this->controller->suspendEditor($this->post(
+            '/admin/users/suspend', $token, ['csrf' => $csrf] + $target
+        ));
+        self::assertSame(403, $denied->status());
+        $suspended = $this->controller->suspendEditor($this->post(
+            '/admin/users/suspend', $adminToken, ['csrf' => $adminCsrf] + $target
+        ));
+        $this->assertRedirect($suspended, '/admin/users/updated');
+        self::assertSame('suspended', $this->userById($other['id'])['status']);
+    }
+
+    public function testTransferRequiresSuperadminActiveDelegateAndExplicitCsrfBoundConfirmation(): void
+    {
+        $this->enableDelegation();
+        $admin = $this->seedAdmin();
+        $system = $this->seedUser('system@example.test', 'Soporte', 'active', 'system_superadmin');
+        $delegate = $this->seedUser('delegate@example.test', 'Delegada', 'active', 'delegated_admin');
+        $invited = $this->seedUser('invited@example.test', 'Invitada', 'invited', 'delegated_admin');
+        $editor = $this->seedEditor('editor@example.test');
+        [$ownerToken, $ownerCsrf] = $this->seedSession($admin['id']);
+        [$delegateToken, $delegateCsrf] = $this->seedSession($delegate['id']);
+        [$token, $csrf] = $this->seedSession($system['id']);
+        foreach ([$delegate, $invited, $editor] as $entry) {
+            $detail = $this->controller->editEditor($this->get(
+                '/admin/users/edit', $token, ['user' => $entry['public_id']]
+            ));
+            self::assertSame(200, $detail->status());
+            self::assertSame($entry === $delegate, str_contains($detail->body(), 'action="/admin/users/transfer"'));
+            if ($entry === $delegate) {
+                self::assertStringContainsString('name="confirm" value="transfer" required', $detail->body());
+                self::assertStringContainsString('Se cerrarán las sesiones de ambas cuentas.', $detail->body());
+            }
+        }
+        $transfer = fn (string $session, array $data) => $this->controller->transferSiteAdmin(
+            $this->post('/admin/users/transfer', $session, $data)
+        );
+        $target = ['target' => $delegate['public_id']];
+        self::assertSame(400, $transfer($token, $target + ['csrf' => $csrf])->status());
+        $form = $target + ['csrf' => $csrf, 'confirm' => 'transfer'];
+        self::assertSame(400, $transfer($token, ['confirm' => 'no'] + $form)->status());
+        self::assertSame(403, $transfer($token, ['csrf' => $ownerCsrf] + $form)->status());
+        self::assertSame(403, $transfer($ownerToken, ['csrf' => $ownerCsrf] + $form)->status());
+        self::assertSame(403, $transfer($delegateToken, ['csrf' => $delegateCsrf] + $form)->status());
+        self::assertSame(403, $transfer($token, ['target' => $editor['public_id']] + $form)->status());
+        self::assertSame(409, $transfer($token, ['target' => $invited['public_id']] + $form)->status());
+        self::assertNull($this->sessionByToken($ownerToken)['revoked_at']);
+        self::assertNull($this->sessionByToken($delegateToken)['revoked_at']);
+        $this->assertRedirect($transfer($token, $form), '/admin/users/updated');
+        self::assertSame('suspended', $this->userById($admin['id'])['status']);
+        self::assertSame([], $this->rolesFor($admin['id']));
+        self::assertSame(['site_admin'], $this->rolesFor($delegate['id']));
+        self::assertNotNull($this->sessionByToken($ownerToken)['revoked_at']);
+        self::assertNotNull($this->sessionByToken($delegateToken)['revoked_at']);
+        self::assertNull($this->sessionByToken($token)['revoked_at']);
+    }
+
+    public function testLegacyInviteGrantCannotTurnAnEditorIntoAnAdministrator(): void
     {
         $admin = $this->seedAdmin();
         $actor = $this->seedEditor('invite-only@example.test');
@@ -720,11 +867,13 @@ final class WebAdminUserManagementHttpTest extends TestCase
             ]
         ));
 
-        $this->assertRedirect($response, '/admin/users/updated');
+        self::assertSame(403, $response->status());
+        self::assertSame(403, $this->controller->inviteEditorForm($this->get('/admin/users/invite', $token))->status());
+        self::assertSame(0, $this->tableCount('outbox'));
         $this->assertCompletionReturnsToDashboard($token);
     }
 
-    public function testSuspendOnlyActorCanReachGenericCompletionWithoutView(): void
+    public function testLegacySuspendGrantDoesNotLetAnEditorSuspendOthers(): void
     {
         $admin = $this->seedAdmin();
         $actor = $this->seedEditor('suspend-only@example.test');
@@ -738,20 +887,21 @@ final class WebAdminUserManagementHttpTest extends TestCase
             ['csrf' => $csrf, 'target' => $target['public_id']]
         ));
 
-        $this->assertRedirect($response, '/admin/users/updated');
+        self::assertSame(403, $response->status());
         self::assertSame(
-            'suspended',
+            'active',
             $this->userById($target['id'])['status']
         );
         $this->assertCompletionReturnsToDashboard($token);
     }
 
-    public function testCapabilityManagerCanReachGenericCompletionWithoutView(): void
+    public function testLegacyManageGrantDoesNotLetAnEditorChangePermissions(): void
     {
         $admin = $this->seedAdmin();
         $actor = $this->seedEditor('capability-only@example.test');
         $target = $this->seedEditor('capability-only-target@example.test');
         $this->assignCapability($actor['id'], self::MANAGE, $admin['id']);
+        $this->assignCapability($target['id'], self::VIEW, $admin['id']);
         [$token, $csrf] = $this->seedSession($actor['id']);
 
         $response = $this->controller->replaceEditorCapabilities($this->post(
@@ -760,7 +910,8 @@ final class WebAdminUserManagementHttpTest extends TestCase
             ['csrf' => $csrf, 'target' => $target['public_id']]
         ));
 
-        $this->assertRedirect($response, '/admin/users/updated');
+        self::assertSame(403, $response->status());
+        self::assertSame([self::VIEW], $this->directCapabilitiesFor($target['id']));
         $this->assertCompletionReturnsToDashboard($token);
     }
 
@@ -1048,6 +1199,16 @@ final class WebAdminUserManagementHttpTest extends TestCase
         self::assertSame('active', $this->userById($target['id'])['status']);
     }
 
+    private function enableDelegation(): void
+    {
+        $scope = MigrationScope::forTablePrefix('webadmin', 'ls_webadmin_');
+        foreach (WebAdminDelegatedAdminMigrationProvider::migrations() as $migration) {
+            foreach ($migration->statementsFor('sqlite', $scope) as $sql) {
+                self::assertNotFalse($this->pdo->exec($sql));
+            }
+        }
+    }
+
     /** @return array{id: int, public_id: string, email: string} */
     private function seedAdmin(): array
     {
@@ -1162,7 +1323,7 @@ final class WebAdminUserManagementHttpTest extends TestCase
         $statement->execute([
             'user_id' => $userId,
             'assigned_by' => $assignedBy,
-            'source' => $assignedBy === null ? 'bootstrap' : 'manual',
+            'source' => $assignedBy === null && $role !== 'delegated_admin' ? 'bootstrap' : 'manual',
             'created_at' => self::NOW,
             'role' => $role,
         ]);

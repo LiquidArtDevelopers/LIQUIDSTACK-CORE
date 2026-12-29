@@ -1,13 +1,18 @@
 {
     "schema": 1,
-    "frozen_through": "v1.23.0",
+    "frozen_through": "v1.54.0",
     "modules": {
         "webadmin": {
             "0001_webadmin_identity_and_access": "8ae682db1275f779938b247a2bddbe20ecc01bc2e972499fef60104d4d141d27",
             "0002_webadmin_media_library": "2c3595970aa0adfc618dc0437806d955d26dfd05a1e4466d69a44c036524c52e",
             "0003_webadmin_media_avif_source": "ecddd34bd8a1b39be542fc3e47fada4ee79b95927ab7d1e63c6cd15caa7f7048",
             "0004_webadmin_profile_preferences": "32c12ee11814c0ed7cc8f21b7ed9f1009978c7a850caf582b225b1691dc72173",
-            "0005_webadmin_media_quarantine": "d252e20d70d50e1919d2cd858017c6d63b66c35d669466b30aaec5c7826ef07d"
+            "0005_webadmin_media_quarantine": "d252e20d70d50e1919d2cd858017c6d63b66c35d669466b30aaec5c7826ef07d",
+            "0006_webadmin_calendar": "e5e84a8fd1eb16160a096ed34cdf2f3f31b28d32536785460ca9c0ed9a4f4966",
+            "0007_webadmin_forms": "f60be9e99c2e83878603df7710bb63e6758e423dee71a19b56a9d16aad0368c7",
+            "0008_webadmin_calendar_end": "92db939cb913c8f5a2159ffd05ee6453dbb9825e30a47d4e265740bc3f7cca89",
+            "0009_webadmin_calendar_days": "79575d61a7fa798421bfce2051ddc2d3b539cc9fbc7626ba149767da5cb4aa89",
+            "0010_webadmin_delegated_admin": "71b52b3614ecfd6e373e4f7bb6401d4a2e757b125c62552800e5a60e25239499"
         },
         "blog": {
             "0001_blog_posts": "51cb25e2bc0029ee61decac1810f055543591589a2026fffbe2c04dbc45f9d77",

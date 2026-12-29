@@ -125,6 +125,13 @@
             "group": "resource-artBlogArticle01"
         },
         {
+            "source": "resources/project/src/scss/_blogEditorialPalette.scss",
+            "target": "src/scss/_blogEditorialPalette.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "resource-artBlogArticle01"
+        },
+        {
             "source": "resources/project/src/scss/resources/_artBlogArticle01.scss",
             "target": "src/scss/resources/_artBlogArticle01.scss",
             "type": "file",

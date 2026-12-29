@@ -189,7 +189,8 @@ final class WebAdminMySqlIntegrationTest extends TestCase
 
             $bootstrap = new WebAdminBootstrapService(
                 $connection,
-                WebAdminConfig::defaults()
+                WebAdminConfig::defaults(),
+                queueInvitations: true
             );
             $firstBootstrap = $bootstrap->bootstrap([
                 WebAdminConfig::BOOTSTRAP_EMAIL_ENV['system_superadmin'] =>
@@ -461,6 +462,7 @@ final class WebAdminMySqlIntegrationTest extends TestCase
     private function assertCanonicalSeeds(PDO $connection): void
     {
         $expectedRoles = array_keys(WebAdminInitialSchemaContract::roles());
+        $expectedRoles[] = 'delegated_admin';
         sort($expectedRoles, SORT_STRING);
         self::assertSame(
             $expectedRoles,
@@ -488,6 +490,12 @@ final class WebAdminMySqlIntegrationTest extends TestCase
         );
 
         $expectedGrants = WebAdminInitialSchemaContract::roleCapabilities();
+        $expectedGrants['delegated_admin'] = [
+            'webadmin.access',
+            'webadmin.profile.manage_self',
+            'webadmin.users.invite',
+            'webadmin.users.view',
+        ];
         foreach (['system_superadmin', 'site_admin'] as $role) {
             array_push($expectedGrants[$role], ...$extensions);
         }
@@ -1674,17 +1682,12 @@ final class WebAdminMySqlIntegrationTest extends TestCase
         self::assertSame(1, $connection->exec(
             'INSERT INTO ls_webadmin_user_roles '
             . '(user_id, role_id, assigned_by_user_id, source) SELECT '
-            . $userId . ', id, ' . $siteId . ", 'system' FROM "
-            . "ls_webadmin_roles WHERE code = 'editor'"
+            . $userId . ', id, ' . $siteId . ", 'manual' FROM "
+            . "ls_webadmin_roles WHERE code = 'delegated_admin'"
         ));
-        self::assertSame(4, $connection->exec(
-            'INSERT INTO ls_webadmin_user_capabilities '
-            . '(user_id, capability_id, assigned_by_user_id) SELECT '
-            . $userId . ', id, ' . $siteId . ' FROM '
-            . "ls_webadmin_capabilities WHERE code IN ('webadmin.users.view', "
-            . "'webadmin.users.invite', 'webadmin.users.suspend', "
-            . "'webadmin.users.capabilities.manage')"
-        ));
+        self::assertSame(0, (int) $connection->query(
+            'SELECT COUNT(*) FROM ls_webadmin_user_capabilities WHERE user_id = ' . $userId
+        )->fetchColumn());
 
         $preAuthentication = $authentication->openPreAuthenticationSession(
             null,

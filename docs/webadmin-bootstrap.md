@@ -2,30 +2,56 @@
 
 El bootstrap crea exclusivamente las identidades iniciales
 `system_superadmin` y `site_admin`. Es una operación explícita posterior a las
-migraciones; no forma parte del request web, de `composer update` ni del
-instalador de recursos. En un stack nuevo, el punto de entrada operativo es
-`liquidstack:webadmin:onboard`: compone ese bootstrap con la entrega y
-verificación de las invitaciones protegidas sin convertir Composer en un
-provisionador de cuentas o correo.
+migraciones. No se ejecuta en peticiones HTTP ni durante un cambio de
+dependencias. El comando operativo es `liquidstack:webadmin:onboard`.
 
-## Contrato de ejecución
+## Primer acceso a petición
 
-`WebAdminBootstrapService` recibe un PDO ya conectado, la configuración
-validada y un entorno ya cargado. Los correos proceden de:
+1. Revisa las direcciones de mantenimiento y titular del proyecto. Deja
+   preparadas la ruta pública y la entrega SMTP o el capturador local.
+2. Una vez aplicadas las migraciones, ejecuta
+   `composer liquidstack:webadmin:onboard --yes --format=json`. Sirve tanto
+   en una base vacía como en la plantilla de BASE con las dos identidades
+   reservadas. No necesita contraseñas iniciales ni genera envíos.
+3. En una instalación nueva comprueba `ready=true`,
+   `awaiting_first_password=2`, `active_identities=0`, `queued_invites=0`
+   y `sent=0`. La disponibilidad de las cuentas y la del correo se verifican
+   por separado. Revisa también `mail_ready` en el diagnóstico.
+4. Abre el acceso de WebAdmin y elige «Crear o recuperar contraseña»
+   o «Sortu edo berreskuratu pasahitza». Escribe el correo de la cuenta.
+   El enlace se envía en ese momento sin depender del cron de invitaciones.
+5. Abre el enlace más reciente, verifica la web y la dirección que aparece
+   en el formulario y establece tu clave. Entra con esa cuenta. Puedes
+   preparar la segunda cuando la necesites.
 
-- `LIQUIDSTACK_WEBADMIN_SYSTEM_SUPERADMIN_EMAIL`;
-- `LIQUIDSTACK_WEBADMIN_SITE_ADMIN_EMAIL`.
+Si falla el envío, revisa el correo del sitio y solicita un nuevo enlace
+desde el mismo acceso. Si ha caducado o ya se utilizó, pide otro. La
+solicitud de un enlace nuevo invalida el anterior. Se aplican los límites
+de recuperación del sitio. No edites la cola, las fechas ni los tokens.
+
+En «Mi perfil» puedes cambiar la contraseña con la actual. Se cierran todas
+las sesiones de esa cuenta, incluida la utilizada, y se revocan sus enlaces.
+Para entregar el sitio consulta [Equipo del panel](webadmin-editor-management.md).
+
+## Cuentas reservadas
+
+La instalación utiliza los dos correos del entorno del proyecto.
+
+- `LIQUIDSTACK_WEBADMIN_SYSTEM_SUPERADMIN_EMAIL`
+- `LIQUIDSTACK_WEBADMIN_SITE_ADMIN_EMAIL`
 
 Se canonizan, deben ser válidos y representar dos identidades o correos
 distintos. PDO
 debe usar `ERRMODE_EXCEPTION` y, en MySQL/MariaDB, prepares nativos. Los
 valores de los correos no aparecen en la salida ni en la auditoría.
 
-Ambos valores son project-owned. Pueden vivir en el gestor de secretos del
-proyecto o inyectarse de forma transitoria desde un perfil privado del
-operador, pero no se codifican en CORE, sus manifests, stubs, documentación o
-Git. No existe una contraseña bootstrap en el entorno: cada identidad establece
-su propia credencial desde su enlace de activación.
+Las cuentas que todavía no tienen clave se guardan en estado interno
+`invited`. El primer acceso solo es posible para los dos propietarios
+protegidos del alta ya completada, con credencial vacía y sin uso previo.
+La comprobación se repite al pedir, entregar y utilizar el enlace. La
+cuenta se activa al establecer la primera contraseña. Los demás usuarios
+invitados siguen necesitando su invitación. Una cuenta suspendida no se
+puede reactivar con este formulario.
 
 La operación bloquea la fila `bootstrap.initial_accounts` dentro de una
 transacción (`SELECT … FOR UPDATE` en MySQL/MariaDB y `BEGIN IMMEDIATE` en
@@ -34,7 +60,7 @@ SQLite). Una ejecución nueva:
 - crea dos usuarios `invited` con UUID v4 criptográfico;
 - crea una credencial vacía para cada usuario;
 - asigna el rol protegido correspondiente con origen `bootstrap`;
-- encola una invitación `pending`, todavía sin crear ni guardar un token;
+- deja vacías las colas y los tokens del alta habitual;
 - registra eventos estables bajo `webadmin.bootstrap`, sin correo ni secretos;
 - cambia la fila de estado a `completed` como última mutación antes del commit.
 
@@ -71,8 +97,7 @@ composer liquidstack:doctor
 
 `migrate --plan` permanece offline y `migrate --dry-run` abre la conexión solo
 para leer. `migrate --apply` y bootstrap son mutaciones distintas, cada una con
-su propia confirmación; el onboarding dispone también de una autorización
-explícita para la mutación y el efecto SMTP. `--apply` solo se ejecuta después
+su propia confirmación. El alta habitual no envía correo. `--apply` solo se ejecuta después
 de revisar el dry-run y confirmar un backup recuperable. Ni bootstrap ni
 onboarding aplican migraciones.
 Antes de preguntar y antes de escribir, el comando vuelve a inspeccionar el
@@ -97,19 +122,14 @@ esquema y ambos correos iniciales. Es independiente de `runtime_ready`, que
 añade clave de seguridad, Argon2id y protección de argumentos en trazas. El
 panel no debe exponerse hasta que el runtime HTTP esté listo.
 
-El bootstrap solo **encola** las invitaciones. Para crearlas, enviarlas y
-marcarlas como entregadas hay que ejecutar después el dispatcher. En producción
-se invoca actualmente de forma explícita; su programación recurrente sigue el
-[scheduler pendiente](mejoras-pendientes/webadmin-mail-scheduler-produccion.md).
-Véase también [Correo y outbox de WebAdmin](webadmin-mail-outbox.md).
+## Opción de compatibilidad por invitación
 
-## Onboarding obligatorio de un stack nuevo
-
-Después de aplicar las migraciones, una adopción nueva usa:
+Solo cuando el proyecto necesite entregar invitaciones durante el alta,
+elige expresamente esta modalidad en la instalación inicial. Requiere
+transporte configurado y autorización para enviar correo.
 
 ```console
-composer liquidstack:webadmin:onboard --yes
-composer liquidstack:webadmin:onboard --yes --format=json
+composer liquidstack:webadmin:onboard --send-invitations --yes --format=json
 ```
 
 El comando es idempotente y opera únicamente sobre los propietarios exactos de
@@ -167,11 +187,9 @@ La operación es idempotente en términos operativos: repetirla después de
 reencolar no duplica trabajo, porque la fila abierta queda omitida. El resultado
 informa solo `queued_invites` y `skipped_identities`.
 
-El reenvío tampoco manda correo por sí mismo. Debe seguirle:
-
-```console
-composer liquidstack:webadmin:onboard --yes
-```
+Las cuentas sin invitación previa quedan excluidas de este comando.
+El reenvío prepara la cola. Para procesarla en este modo utiliza
+`composer liquidstack:webadmin:onboard --send-invitations --yes`.
 
 El dispatcher general continúa disponible para el scheduler y para trabajos de
 correo que no pertenezcan al par protegido.

@@ -803,6 +803,8 @@ final class WebAdminHtmlRendererTest extends TestCase
             $html
         );
         self::assertStringContainsString('Si existe una cuenta disponible', $html);
+        self::assertStringContainsString('crear tu primera contrase&ntilde;a', $html);
+        self::assertStringContainsString('Crear o recuperar contrase&ntilde;a', $this->renderer->login('/', 'csrf', false));
     }
 
     public function testForgotPasswordSentDoesNotDiscloseAccountExistence(): void
@@ -908,7 +910,7 @@ final class WebAdminHtmlRendererTest extends TestCase
             'password reset' => [
                 'password_reset',
                 '/admin/password/reset',
-                'Cambiar contrase&ntilde;a',
+                'Define tu contrase&ntilde;a',
                 'Guardar contrase&ntilde;a',
             ],
         ];
@@ -942,7 +944,7 @@ final class WebAdminHtmlRendererTest extends TestCase
             $html
         );
         self::assertStringContainsString(
-            'pide al administrador que reenv&iacute;e la invitaci&oacute;n',
+            'Si recibiste una invitaci&oacute;n, pide que te la reenv&iacute;en.',
             $html
         );
         self::assertStringContainsString('<a href="/admin/login">', $html);

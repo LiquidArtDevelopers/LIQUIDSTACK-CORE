@@ -4,6 +4,52 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.54.0] - 2026-12-29
+
+### WebAdmin
+
+- El alta de WebAdmin reserva las dos cuentas protegidas sin contraseñas,
+  enlaces ni invitaciones. Cada titular establece su primera contraseña desde
+  «Crear o recuperar contraseña». En instalaciones que requieren el flujo
+  anterior, utilizar `webadmin:onboard --send-invitations`.
+- «Mi perfil» permite cambiar la contraseña de la propia cuenta. El cambio
+  exige la contraseña actual y revoca las sesiones y enlaces anteriores.
+- «Equipo del panel» permite invitar administradores delegados y editores.
+  Solo mantenimiento puede traspasar la titularidad a un delegado activo.
+- Aplicar la migración aditiva `0010` de WebAdmin previa comprobación de la
+  copia de seguridad. No asigna permisos a cuentas existentes. Revisar la
+  [guía de alta](docs/webadmin-bootstrap.md) y la
+  [entrega al cliente](docs/webadmin-editor-management.md).
+
+### Blog
+
+- Los artículos estructurados de lectura sencilla comparten una composición de
+  revista en la web y la vista previa privada. Con `hero07` y `moduleH1Type04`
+  el título tiene color propio, la foto se separa del texto y se indica el
+  tiempo de lectura. El índice se genera a partir de los apartados existentes.
+- Corregidos el ancho de línea y los huecos de los subtítulos causados por los
+  estilos globales de sección. El editor ajusta el lienzo y los diálogos de
+  texto y conserva los anchos de las composiciones avanzadas.
+- En móvil, la barra compacta deja más espacio para escribir y muestra los
+  menús de formato completos. Convertir un párrafo en cita o destacado
+  conserva la selección y da acceso a sus ajustes.
+- El recurso incluye ahora la paleta editorial de Blog. Las citas y los
+  avisos tienen variantes diferenciadas y aplicar color a un fragmento ya
+  no reduce su tamaño. Se respetan los colores definidos por el proyecto.
+- Al actualizar, sincronizar los recursos gestionados de Blog, comprobar las
+  personalizaciones y recompilar Vite. El cambio conserva las URL, el contenido
+  guardado y las revisiones. Véase [Lectura de artículos](docs/liquid-blog.md#lectura-de-artículos).
+
+### SEO editorial
+
+- La skill `seo-content` incorpora la progresión de H3 en portada a H2 en
+  categoría y H1 en ficha. Incluye una comprobación de rutas e idiomas
+  contra el HTML servido, con un ejemplo de mapa en la guía. Permite
+  comprobar los H2 de cada idioma, la sección a la que pertenece cada H3
+  y los destinos de las páginas del catálogo. Se distribuye
+  mediante la sincronización habitual de Composer. La comprobación se
+  ejecuta con PHP CLI y ext-dom, sin cambios de base de datos.
+
 ## [1.53.0] - 2026-12-29
 
 ### Corregido

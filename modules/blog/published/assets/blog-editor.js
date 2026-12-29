@@ -7332,6 +7332,33 @@
         return true;
     }
 
+    // The block wrappers change, but their inline content and order do not.
+    // Measure each boundary inside its block so a caret at the start of a
+    // paragraph cannot be restored at the end of the preceding paragraph.
+    function richFlowBlockOffsets(state, first, last) {
+        var selection = window.getSelection();
+        var range = selection && selection.rangeCount > 0
+            ? selection.getRangeAt(0)
+            : null;
+        if (!range || !state.visual.contains(range.commonAncestorContainer)) {
+            return state.flowSelection;
+        }
+        var start = richFlowBoundaryOffset(
+            state.visual.children[first],
+            range.startContainer,
+            range.startOffset
+        );
+        var end = richFlowBoundaryOffset(
+            state.visual.children[last],
+            range.endContainer,
+            range.endOffset
+        );
+        return {
+            start: start === null ? 0 : start,
+            end: end === null ? richPlainLength(state.visual.children[last]) : end
+        };
+    }
+
     function richToggleFlowBlockType(state, requestedType) {
         if (!['quote', 'callout'].includes(requestedType)) {
             return false;
@@ -7364,6 +7391,9 @@
             );
             return false;
         }
+        var first = indexes[0];
+        var last = indexes[indexes.length - 1];
+        var offsets = richFlowBlockOffsets(state, first, last);
         var unwrap = indexes.every(function (index) {
             return state.flowDraft[index].type === requestedType;
         });
@@ -7398,6 +7428,12 @@
             false
         );
         state.visual.focus();
+        richRestoreSelection(
+            state.visual.children[first],
+            offsets,
+            state.visual.children[last]
+        );
+        richCaptureSelection(state);
         return true;
     }
 
@@ -7484,12 +7520,12 @@
         return found || { node: root, offset: root.childNodes.length };
     }
 
-    function richRestoreSelection(editor, offsets) {
+    function richRestoreSelection(editor, offsets, endEditor) {
         if (!offsets) {
             return;
         }
         var start = richPointAtOffset(editor, offsets.start);
-        var end = richPointAtOffset(editor, offsets.end);
+        var end = richPointAtOffset(endEditor || editor, offsets.end);
         var range = document.createRange();
         range.setStart(start.node, start.offset);
         range.setEnd(end.node, end.offset);
@@ -10582,20 +10618,30 @@
             + 'contain:paint!important;overflow:clip!important;'
             + 'box-sizing:border-box!important;max-inline-size:100%!important;}'
             + '[data-ls-blog-custom] :is(h2,h3,h4,h5,h6){'
-            + 'margin-block:0;padding-block-end:clamp(1.5rem,3vw,2.25rem);'
+            + 'margin-block:1.8rem .45em;padding-block-end:0;'
             + 'line-height:1.2;}'
+            + '[data-ls-blog-custom] > :is(h2,h3,h4,h5,h6):first-child{margin-block-start:0;}'
             + '[data-ls-blog-custom] :is(ul,ol){'
             + 'max-inline-size:none;margin-inline:0;padding-inline-start:1.25rem;}'
             + '[data-ls-blog-custom] :is(ul,ol) :is(ul,ol){'
             + 'padding-inline-start:1.15rem;}'
             + '[data-ls-blog-custom] blockquote{'
-            + 'margin-block:1.25rem;padding-block:.35rem;'
+            + 'margin-block:1.25rem;margin-inline:0;padding-block:.35rem;'
             + 'padding-inline:1.15rem .25rem;border:0;'
             + 'border-inline-start:.22rem solid #24658e;'
             + 'background:transparent;font-size:1.05em;font-style:italic;}'
+            + '[data-ls-blog-custom] blockquote[data-content-quote-preset="minimal"]{'
+            + 'padding-inline:0;border:0;}'
+            + '[data-ls-blog-custom] blockquote[data-content-quote-preset="accent"]{'
+            + 'padding:.9rem 1.15rem;border-inline-start:.28rem solid #092f64;'
+            + 'background:rgba(9,47,100,.06);}'
             + '[data-ls-blog-custom] aside[data-content-callout="true"]{'
             + 'margin-block:1.25rem;padding:1rem 1.25rem;border:0;'
-            + 'border-radius:.65rem;background:rgba(36,101,142,.08);}'
+            + 'border-radius:.65rem;background:rgba(39,39,39,.05);}'
+            + '[data-ls-blog-custom] aside[data-content-callout-tone="info"]{'
+            + 'border-inline-start:.2rem solid #092f64;background:rgba(9,47,100,.08);}'
+            + '[data-ls-blog-custom] aside[data-content-callout-tone="warning"]{'
+            + 'border:.08rem solid #713f12;background:#fef3c7;color:#713f12;}'
             + '[data-ls-blog-custom="' + escapeHtml(scope) + '"]{'
             + safeCss + '}' + richAdvancedPreviewMarkCss(palette)
             + '</style></head><body><div data-ls-blog-custom="'
@@ -13041,7 +13087,7 @@
         var flowMetadataTitle = element(
             'h3',
             '',
-            'Ajustes del elemento'
+            'Formato del bloque'
         );
         flowMetadataTitle.id = 'blog-rich-flow-metadata-title-'
             + context.instance;
@@ -13051,7 +13097,7 @@
         );
         var flowMetadataContext = element(
             'p',
-            'blogEditor__richFlowMetadataContext'
+            'blogEditor__richFlowMetadataContext webadmin-srOnly'
         );
         flowMetadataContext.setAttribute('aria-live', 'polite');
 
@@ -13064,11 +13110,13 @@
         var flowQuoteAuthor = document.createElement('input');
         flowQuoteAuthor.type = 'text';
         flowQuoteAuthor.maxLength = 255;
+        flowQuoteAuthor.title = 'Máximo de 255 bytes';
         flowQuoteAuthor.autocomplete = 'off';
         flowQuoteAuthor.dataset.blogRichFlowMetadata = 'author';
         var flowQuoteSource = document.createElement('input');
         flowQuoteSource.type = 'text';
         flowQuoteSource.maxLength = 500;
+        flowQuoteSource.title = 'Máximo de 500 bytes';
         flowQuoteSource.autocomplete = 'off';
         flowQuoteSource.dataset.blogRichFlowMetadata = 'source';
         var flowQuotePreset = document.createElement('select');
@@ -13085,11 +13133,11 @@
         });
         quoteMetadataGroup.append(
             richLabeledControl(
-                'Autor opcional (máx. 255 bytes)',
+                'Autor opcional',
                 flowQuoteAuthor
             ),
             richLabeledControl(
-                'Fuente opcional (máx. 500 bytes)',
+                'Fuente opcional',
                 flowQuoteSource
             ),
             richLabeledControl('Estilo de la cita', flowQuotePreset)
@@ -13217,7 +13265,7 @@
         );
         linkPanel.append(
             richLabeledControl('URL', linkHref),
-            richLabeledControl('Title opcional', linkTitle),
+            richLabeledControl('Título opcional', linkTitle),
             richLabeledControl('Destino', linkTarget),
             linkActions
         );
@@ -14572,12 +14620,14 @@
         var limit = state.context.technicalLimits.block[field].bytes;
         var byteCount = bytes(value);
         var invalid = byteCount > limit;
-        var feedback = characters(value)
-            + ' caracteres \u00b7 ' + byteCount + ' de ' + limit
-            + ' bytes (' + field.toUpperCase() + ').';
+        var length = characters(value);
+        var feedback = length + (length === 1 ? ' carácter' : ' caracteres');
+        if (state.mode !== 'visual' || byteCount >= limit * 0.8) {
+            feedback += ' \u00b7 ' + byteCount + ' de ' + limit + ' bytes.';
+        }
         if (invalid) {
             feedback +=
-                ' Supera el l\u00edmite t\u00e9cnico; el contenido se conserva en este editor.';
+                ' Supera el límite. El contenido se conserva en este editor.';
         }
         richSetTextContent(state.richFeedback, feedback);
         richSetDatasetValue(
@@ -16043,13 +16093,8 @@
                     : 'Ampliar el editor hasta el alto disponible'
             );
             state.expand.textContent = expanded ? 'Restaurar' : 'Ampliar';
-            richStatus(
-                state,
-                expanded
-                    ? 'Editor ampliado al alto disponible.'
-                    : 'Editor restaurado a su alto inicial.',
-                false
-            );
+            // The button exposes its state. Keep validation messages intact and
+            // avoid taking a line away from the newly expanded writing area.
             return;
         }
         if (action === 'toggle-block-type') {

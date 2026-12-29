@@ -62,7 +62,8 @@ final class WebAdminBootstrapInvitationAudienceTest extends TestCase
                 '10000000-0000-4000-8000-000000000001',
                 '20000000-0000-4000-8000-000000000002',
                 '30000000-0000-4000-8000-000000000003',
-            ])
+            ]),
+            queueInvitations: true
         );
         $service->bootstrap([
             WebAdminConfig::BOOTSTRAP_EMAIL_ENV['system_superadmin'] =>

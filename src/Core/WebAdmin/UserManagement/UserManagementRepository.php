@@ -258,26 +258,16 @@ final class UserManagementRepository
     /**
      * @return list<array<string, mixed>>
      */
-    public function editorPageRows(int $afterId, int $limit): array
+    public function editorPageRows(int $afterId, int $limit, bool $includeDelegates = false): array
     {
         if ($afterId < 0 || $limit < 1 || $limit > 101) {
             throw new UserManagementStorageException();
         }
         $statement = $this->prepare(
             'SELECT u.id, u.public_id, u.email_canonical, u.display_name, '
-            . 'u.status, u.created_at, u.updated_at FROM '
-            . $this->tables->table('users') . ' u WHERE u.id > :after_id '
-            . 'AND EXISTS (SELECT 1 FROM '
-            . $this->tables->table('user_roles') . ' ur JOIN '
-            . $this->tables->table('roles') . ' r ON r.id = ur.role_id '
-            . "WHERE ur.user_id = u.id AND r.code = 'editor' "
-            . 'AND r.is_protected = 0 AND r.is_delegable = 1) '
-            . 'AND NOT EXISTS (SELECT 1 FROM '
-            . $this->tables->table('user_roles') . ' pur JOIN '
-            . $this->tables->table('roles') . ' pr ON pr.id = pur.role_id '
-            . 'WHERE pur.user_id = u.id AND '
-            . '(pr.is_protected = 1 OR pr.is_delegable = 0)) '
-            . 'ORDER BY u.id ASC LIMIT :row_limit'
+            . 'u.status, u.created_at, u.updated_at, r.code AS role_code '
+            . $this->managedUsers($includeDelegates)
+            . ' AND u.id > :after_id ORDER BY u.id ASC LIMIT :row_limit'
         );
         $statement->bindValue('after_id', $afterId, PDO::PARAM_INT);
         $statement->bindValue('row_limit', $limit, PDO::PARAM_INT);
@@ -287,56 +277,49 @@ final class UserManagementRepository
     }
 
     /** @return array<string, mixed>|null */
-    public function editorRowByPublicId(string $publicId): ?array
+    public function editorRowByPublicId(string $publicId, bool $includeDelegates = false): ?array
     {
         return $this->one(
             'SELECT u.id, u.public_id, u.email_canonical, u.display_name, '
             . 'u.status, u.invited_at, u.activated_at, u.suspended_at, '
-            . 'u.last_login_at, u.created_at, u.updated_at FROM '
-            . $this->tables->table('users') . ' u '
-            . 'WHERE u.public_id = :public_id AND EXISTS (SELECT 1 FROM '
-            . $this->tables->table('user_roles') . ' ur JOIN '
-            . $this->tables->table('roles') . ' r ON r.id = ur.role_id '
-            . "WHERE ur.user_id = u.id AND r.code = 'editor' "
-            . 'AND r.is_protected = 0 AND r.is_delegable = 1) '
-            . 'AND NOT EXISTS (SELECT 1 FROM '
-            . $this->tables->table('user_roles') . ' pur JOIN '
-            . $this->tables->table('roles') . ' pr ON pr.id = pur.role_id '
-            . 'WHERE pur.user_id = u.id AND '
-            . '(pr.is_protected = 1 OR pr.is_delegable = 0))',
+            . 'u.last_login_at, u.created_at, u.updated_at, r.code AS role_code '
+            . $this->managedUsers($includeDelegates)
+            . ' AND u.public_id = :public_id',
             ['public_id' => $publicId]
         );
     }
 
-    /**
-     * Resolves an opaque public cursor inside the authorized list transaction.
-     * The internal ordering key never leaves this persistence boundary.
-     *
-     * @return array{id: mixed}|null
-     */
-    public function editorCursorReference(string $publicId): ?array
+    /** @return array{id: mixed}|null */
+    public function editorCursorReference(string $publicId, bool $includeDelegates = false): ?array
     {
         return $this->one(
-            'SELECT u.id FROM ' . $this->tables->table('users') . ' u '
-            . 'WHERE u.public_id = :public_id AND EXISTS (SELECT 1 FROM '
-            . $this->tables->table('user_roles') . ' ur JOIN '
-            . $this->tables->table('roles') . ' r ON r.id = ur.role_id '
-            . "WHERE ur.user_id = u.id AND r.code = 'editor' "
-            . 'AND r.is_protected = 0 AND r.is_delegable = 1) '
-            . 'AND NOT EXISTS (SELECT 1 FROM '
-            . $this->tables->table('user_roles') . ' pur JOIN '
-            . $this->tables->table('roles') . ' pr ON pr.id = pur.role_id '
-            . 'WHERE pur.user_id = u.id AND '
-            . '(pr.is_protected = 1 OR pr.is_delegable = 0))',
+            'SELECT u.id ' . $this->managedUsers($includeDelegates)
+            . ' AND u.public_id = :public_id',
             ['public_id' => $publicId]
         );
+    }
+
+    /** List, cursor and detail must use the same boundary. A delegate cannot have another role. */
+    private function managedUsers(bool $includeDelegates): string
+    {
+        $assignments = $this->tables->table('user_roles');
+        $roles = $this->tables->table('roles');
+        $delegate = $includeDelegates
+            ? " OR (r.code = 'delegated_admin' AND r.is_delegable = 0 AND ur.source = 'manual')"
+            : '';
+        return 'FROM ' . $this->tables->table('users') . ' u '
+            . "JOIN $assignments ur ON ur.user_id = u.id JOIN $roles r ON r.id = ur.role_id "
+            . "WHERE r.is_protected = 0 AND ((r.code = 'editor' AND r.is_delegable = 1)$delegate) "
+            . "AND NOT EXISTS (SELECT 1 FROM $assignments other_ur JOIN $roles other_r ON other_r.id = other_ur.role_id "
+            . "WHERE other_ur.user_id = u.id AND other_ur.role_id <> ur.role_id AND "
+            . "(r.code = 'delegated_admin' OR other_r.is_protected = 1 OR other_r.is_delegable = 0))";
     }
 
     /** @return list<array<string, mixed>> */
     public function lockRoleAssignments(int $userId): array
     {
         $statement = $this->prepare(
-            'SELECT ur.role_id, r.code, r.is_protected, r.is_delegable '
+            'SELECT ur.role_id, ur.source, ur.assigned_by_user_id, r.code, r.is_protected, r.is_delegable '
             . 'FROM ' . $this->tables->table('user_roles') . ' ur JOIN '
             . $this->tables->table('roles') . ' r ON r.id = ur.role_id '
             . 'WHERE ur.user_id = :user_id ORDER BY ur.role_id'
@@ -415,6 +398,90 @@ final class UserManagementRepository
             . $this->tables->table('roles')
             . " WHERE code = 'editor'" . $this->forUpdate()
         );
+    }
+
+    /** @return array<string,mixed>|null */
+    public function delegatedAdminRole(): ?array
+    {
+        $role = $this->one(
+            'SELECT id, code, label_key, is_protected, is_delegable FROM '
+            . $this->tables->table('roles')
+            . " WHERE code = 'delegated_admin'" . $this->forUpdate()
+        );
+        if ($role === null) {
+            return null;
+        }
+        $statement = $this->prepare(
+            'SELECT c.code, c.module_id FROM ' . $this->tables->table('role_capabilities') . ' rc '
+            . 'JOIN ' . $this->tables->table('capabilities') . ' c ON c.id = rc.capability_id '
+            . 'WHERE rc.role_id = :role_id ORDER BY c.code' . $this->forUpdate()
+        );
+        $this->execute($statement, ['role_id' => $role['id']]);
+        $role['capabilities'] = [];
+        foreach ($this->rows($statement->fetchAll(PDO::FETCH_ASSOC)) as $row) {
+            if ($row['module_id'] !== 'webadmin') {
+                return null;
+            }
+            $role['capabilities'][] = $row['code'];
+        }
+
+        return $role;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function protectedOwners(bool $lock = false): array
+    {
+        $statement = $this->prepare(
+            'SELECT ur.user_id, ur.role_id, ur.source, ur.assigned_by_user_id, r.code '
+            . 'FROM ' . $this->tables->table('user_roles') . ' ur JOIN '
+            . $this->tables->table('roles') . ' r ON r.id = ur.role_id '
+            . "WHERE r.code IN ('site_admin','system_superadmin') ORDER BY r.code, ur.user_id"
+            . ($lock ? $this->forUpdate() : '')
+        );
+        $this->execute($statement);
+
+        return $this->rows($statement->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    /** The caller has locked and verified both assignments and the two identities. */
+    public function moveSiteAdmin(
+        int $previousId,
+        int $nextId,
+        int $siteRoleId,
+        int $delegateRoleId,
+        DateTimeImmutable $now
+    ): void {
+        $assignments = $this->tables->table('user_roles');
+        $remove = $this->prepare("DELETE FROM $assignments WHERE user_id = :id AND role_id = :role AND source = 'manual'");
+        $this->execute($remove, ['id' => $nextId, 'role' => $delegateRoleId]);
+        if ($remove->rowCount() !== 1) {
+            throw new UserManagementStorageException();
+        }
+        $move = $this->prepare(
+            "UPDATE $assignments SET user_id = :next_id, created_at = :created "
+            . "WHERE user_id = :id AND role_id = :role AND source = 'bootstrap' AND assigned_by_user_id IS NULL"
+        );
+        $this->execute($move, [
+            'next_id' => $nextId, 'created' => self::format($now),
+            'id' => $previousId, 'role' => $siteRoleId,
+        ]);
+        if ($move->rowCount() !== 1) {
+            throw new UserManagementStorageException();
+        }
+        // The original invitation remains in the audit trail. A bootstrap owner has no creator.
+        $clear = $this->prepare('UPDATE ' . $this->tables->table('users')
+            . ' SET created_by_user_id = NULL WHERE id = :id');
+        $this->execute($clear, ['id' => $nextId]);
+        $revoke = $this->prepare('DELETE FROM ' . $this->tables->table('user_capabilities')
+            . ' WHERE user_id = :id');
+        $this->execute($revoke, ['id' => $previousId]);
+
+        // This is a permanent handover, unlike a reversible editor suspension.
+        // Retain the identity for audit history but retire its login secret.
+        $retire = $this->prepare('UPDATE ' . $this->tables->table('credentials')
+            . ' SET password_hash = NULL, password_set_at = NULL, updated_at = :now'
+            . ' WHERE user_id = :id');
+        $this->execute($retire, ['id' => $previousId, 'now' => self::format($now)]);
     }
 
     public function insertInvitedEditor(

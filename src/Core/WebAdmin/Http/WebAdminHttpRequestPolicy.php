@@ -142,6 +142,33 @@ final class WebAdminHttpRequestPolicy
         return true;
     }
 
+    public function acceptsPasswordChange(Request $request): bool
+    {
+        return $this->acceptsFormPost($request, [
+            'csrf', 'current_password', 'new_password', 'password_confirmation',
+        ]);
+    }
+
+    /** Existing editor forms do not send a profile. No protected role may be requested. */
+    public function acceptsUserInvitation(Request $request): bool
+    {
+        $fields = ['csrf', 'display_name', 'email'];
+        if (array_key_exists('profile', $request->formParams())) {
+            if (!in_array($request->form('profile'), ['editor', 'delegated_admin'], true)) {
+                return false;
+            }
+            $fields[] = 'profile';
+        }
+
+        return $this->acceptsCapabilitiesFormPost($request, $fields);
+    }
+
+    public function acceptsOwnershipTransfer(Request $request): bool
+    {
+        return $this->acceptsFormPost($request, ['csrf', 'target', 'confirm'])
+            && $request->form('confirm') === 'transfer';
+    }
+
     /**
      * @param list<string> $expectedScalarKeys
      */

@@ -17,7 +17,8 @@ class EditorSummary
         #[\SensitiveParameter] ?string $displayName,
         private readonly string $status,
         private readonly DateTimeImmutable $createdAt,
-        private readonly DateTimeImmutable $updatedAt
+        private readonly DateTimeImmutable $updatedAt,
+        private readonly string $role = 'editor'
     ) {
         $this->emailCanonical = OpaquePersonalData::fromNullable(
             $emailCanonical
@@ -48,6 +49,16 @@ class EditorSummary
     public function status(): string
     {
         return $this->status;
+    }
+
+    public function role(): string
+    {
+        return $this->role;
+    }
+
+    public function delegated(): bool
+    {
+        return $this->role === 'delegated_admin';
     }
 
     public function createdAt(): DateTimeImmutable

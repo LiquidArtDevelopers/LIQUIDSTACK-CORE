@@ -9,6 +9,7 @@ use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
 use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
+use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\CredentialAction\CredentialActionRepository;
 use App\Core\WebAdmin\CredentialAction\CredentialActionService;
@@ -17,6 +18,8 @@ use App\Core\WebAdmin\Http\WebAdminHttpController;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntime;
 use App\Core\WebAdmin\Mail\PasswordResetMailSenderInterface;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\Profile\PdoWebAdminProfileRepository;
+use App\Core\WebAdmin\Profile\WebAdminProfileService;
 use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\SecureTokenGenerator;
 use App\Core\WebAdmin\Security\SecurityKey;
@@ -33,6 +36,7 @@ final class WebAdminCredentialActionHttpTest extends TestCase
     private WebAdminCredentialHttpClock $clock;
     private PasswordHasher $hasher;
     private SecureTokenGenerator $tokens;
+    private SecurityKey $securityKey;
     private WebAdminConfig $config;
     private WebAdminAuthenticationService $authentication;
     private CredentialActionService $credentialActions;
@@ -52,17 +56,13 @@ final class WebAdminCredentialActionHttpTest extends TestCase
         $this->pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
         $this->pdo->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, false);
         $this->pdo->exec('PRAGMA foreign_keys = ON');
-        $migration = null;
-        foreach (WebAdminMigrationProvider::migrations() as $candidate) {
-            if ($candidate->id() === '0001_webadmin_identity_and_access') {
-                $migration = $candidate;
-                break;
-            }
-        }
-        self::assertNotNull($migration);
         $scope = MigrationScope::forTablePrefix('webadmin', 'ls_webadmin_');
-        foreach ($migration->statementsFor('sqlite', $scope) as $statement) {
-            self::assertNotFalse($this->pdo->exec($statement));
+        foreach (WebAdminMigrationProvider::migrations() as $candidate) {
+            if (in_array($candidate->id(), ['0001_webadmin_identity_and_access', '0004_webadmin_profile_preferences'], true)) {
+                foreach ($candidate->statementsFor('sqlite', $scope) as $statement) {
+                    self::assertNotFalse($this->pdo->exec($statement));
+                }
+            }
         }
 
         $this->clock = new WebAdminCredentialHttpClock(
@@ -82,12 +82,12 @@ final class WebAdminCredentialActionHttpTest extends TestCase
             $this->pdo,
             'ls_webadmin_'
         );
-        $securityKey = SecurityKey::fromRawBytes(str_repeat('W', 32));
+        $this->securityKey = SecurityKey::fromRawBytes(str_repeat('W', 32));
         $uuids = new WebAdminCredentialHttpUuidGenerator();
         $this->authentication = new WebAdminAuthenticationService(
             new WebAdminAuthenticationRepository($this->pdo, $tables),
             $this->config,
-            $securityKey,
+            $this->securityKey,
             $this->clock,
             $uuids,
             $this->hasher,
@@ -98,25 +98,32 @@ final class WebAdminCredentialActionHttpTest extends TestCase
         $this->credentialActions = new CredentialActionService(
             new CredentialActionRepository($this->pdo, $tables),
             $this->config,
-            $securityKey,
+            $this->securityKey,
             $this->clock,
             $uuids,
             $this->hasher,
             $this->tokens,
             passwordResetMailSender: $this->mailSender
         );
+        $authorization = new WebAdminAuthorizationService(
+            $this->pdo, $tables, $this->clock, $this->tokens, $this->hasher
+        );
         $this->controller = new WebAdminHttpController(
             new WebAdminHttpRuntime(
                 $this->config,
                 $this->authentication,
-                new WebAdminAuthorizationService(
-                    $this->pdo,
-                    $tables,
+                $authorization,
+                $this->credentialActions,
+                profiles: new WebAdminProfileService(
+                    new PdoWebAdminProfileRepository($this->pdo, $tables),
+                    $this->authentication,
+                    $authorization,
+                    new WebAdminMutationActorGate(
+                        $this->pdo, $tables, $this->config, $this->securityKey, $this->clock
+                    ),
                     $this->clock,
-                    $this->tokens,
-                    $this->hasher
-                ),
-                $this->credentialActions
+                    $uuids
+                )
             )
         );
     }
@@ -240,6 +247,88 @@ final class WebAdminCredentialActionHttpTest extends TestCase
             'Lax'
         );
         self::assertSame(0, $this->tableCount('outbox'));
+    }
+
+    public function testBothInitialAccountsSetTheirFirstPasswordThroughTheOrdinaryRecoveryFlow(): void
+    {
+        $accounts = [];
+        $assign = $this->pdo->prepare(
+            'INSERT INTO ls_webadmin_user_roles (user_id, role_id, source) '
+            . 'SELECT ?, id, ? FROM ls_webadmin_roles WHERE code = ?'
+        );
+        foreach (['system_superadmin', 'site_admin'] as $role) {
+            $email = $role . '@example.test';
+            $accounts[$email] = $this->seedUser($email, 'invited');
+            $assign->execute([$accounts[$email], 'bootstrap', $role]);
+        }
+        $editor = $this->seedUser('ordinary@example.test', 'invited');
+        $assign->execute([$editor, 'manual', 'editor']);
+        $this->pdo->exec(
+            "UPDATE ls_webadmin_state SET value_text = 'completed' WHERE state_key = 'bootstrap.initial_accounts'"
+        );
+        self::assertSame(0, $this->tableCount('outbox'));
+        self::assertSame(0, $this->tableCount('action_tokens'));
+
+        $request = function (string $email): Response {
+            $page = $this->controller->forgotPasswordForm($this->get('/admin/password/forgot'));
+            [$session] = $this->cookieFrom($page, 'LS_WEBADMIN_PREAUTH');
+            return $this->controller->requestPasswordReset($this->post(
+                '/admin/password/forgot',
+                ['csrf' => $this->hiddenCsrf($page->body()), 'email' => $email],
+                ['LS_WEBADMIN_PREAUTH' => $session]
+            ));
+        };
+        $unknown = $request('unknown@example.test');
+        $pending = $request('ordinary@example.test');
+        self::assertSame(303, $unknown->status());
+        self::assertSame('/admin/password/forgot/sent', $unknown->headers()['Location']);
+        self::assertSame($unknown->headers(), $pending->headers());
+        self::assertSame([], $this->mailSender->deliveries);
+
+        foreach ($accounts as $email => $id) {
+            $deliveryIndex = count($this->mailSender->deliveries);
+            $response = $request($email);
+            self::assertSame($unknown->status(), $response->status());
+            self::assertSame($unknown->headers(), $response->headers());
+            self::assertSame($unknown->body(), $response->body());
+            self::assertCount($deliveryIndex + 1, $this->mailSender->deliveries);
+            $delivery = $this->mailSender->deliveries[$deliveryIndex];
+            self::assertSame($email, $delivery->recipientEmail());
+            self::assertSame('es', $delivery->locale());
+            self::assertSame('password_reset', $this->actionById($delivery->actionTokenId())['purpose']);
+            self::assertSame('invited', $this->userById($id)['status']);
+            self::assertNull($this->credentialByUserId($id)['password_hash']);
+            [$actionSession, $csrf] = $this->bindAndOpen('/admin/password/reset', $delivery->rawToken(), false);
+            $cookies = ['LS_WEBADMIN_ACTION' => $actionSession];
+            $form = $this->controller->resetPassword($this->get('/admin/password/reset', $cookies));
+            self::assertStringContainsString('>' . $email . '</bdi>', $form->body());
+            self::assertStringNotContainsString('name="email"', $form->body());
+            self::assertStringNotContainsString($delivery->rawToken(), $form->body());
+            $completed = $this->controller->completePasswordReset($this->post(
+                '/admin/password/reset',
+                ['csrf' => $csrf, 'password' => self::NEW_PASSWORD, 'password_confirmation' => self::NEW_PASSWORD],
+                $cookies
+            ));
+            self::assertSame(303, $completed->status());
+            self::assertSame('/admin/login/password-reset', $completed->headers()['Location']);
+            self::assertSame('active', $this->userById($id)['status']);
+            self::assertNotNull($this->userById($id)['activated_at']);
+            self::assertNotNull($this->actionById($delivery->actionTokenId())['used_at']);
+            self::assertSame(0, $this->activeAuthenticatedSessions($id));
+            $login = $this->controller->passwordResetCompleted($this->get('/admin/login/password-reset'));
+            self::assertStringNotContainsString($email, $login->body());
+            [$preauth] = $this->cookieFrom($login, 'LS_WEBADMIN_PREAUTH');
+            $signedIn = $this->controller->login($this->post(
+                '/admin/login',
+                ['csrf' => $this->hiddenCsrf($login->body()), 'email' => $email, 'password' => self::NEW_PASSWORD],
+                ['LS_WEBADMIN_PREAUTH' => $preauth]
+            ));
+            self::assertSame(303, $signedIn->status());
+            self::assertSame('/admin', $signedIn->headers()['Location']);
+            self::assertSame(1, $this->activeAuthenticatedSessions($id));
+        }
+        self::assertSame(0, $this->tableCount('outbox'));
+        self::assertSame('invited', $this->userById($editor)['status']);
     }
 
     public function testPasswordResetTransportFailureShowsOnlyGenericRetryResult(): void
@@ -530,6 +619,99 @@ final class WebAdminCredentialActionHttpTest extends TestCase
             $this->credentialByUserId($invitedId)['password_hash']
         ));
         self::assertSame(0, $this->activeAuthenticatedSessions($invitedId));
+    }
+
+    public function testProfileCanChangeOnlyTheSignedInPasswordAndEndsAllOwnSessionsWithoutMail(): void
+    {
+        [$user, $cookies, $form] = $this->profilePasswordForm();
+        $this->seedAuthenticatedSession($user);
+        $other = $this->seedUser('other@example.test', 'active');
+        $this->seedAuthenticatedSession($other);
+        $completed = $this->controller->changeOwnPassword($this->post('/admin/profile/password', $form, $cookies));
+        self::assertSame(303, $completed->status());
+        self::assertSame('/admin/login/password-reset', $completed->headers()['Location']);
+        $this->assertRedirectSecurityHeaders($completed);
+        foreach (['LS_WEBADMIN_SID' => 'Strict', 'LS_WEBADMIN_ACTION' => 'Lax', 'LS_WEBADMIN_PREAUTH' => 'Lax'] as $name => $policy) {
+            [, $cookie] = $this->cookieFrom($completed, $name);
+            $this->assertExpiredSecureHostOnlyCookie($cookie, $name, $policy);
+        }
+        self::assertSame(0, $this->activeAuthenticatedSessions($user));
+        self::assertSame(1, $this->activeAuthenticatedSessions($other));
+        self::assertTrue($this->hasher->verify(self::NEW_PASSWORD, $this->credentialByUserId($user)['password_hash']));
+        self::assertTrue($this->hasher->verify(self::OLD_PASSWORD, $this->credentialByUserId($other)['password_hash']));
+        self::assertSame(0, $this->tableCount('outbox'));
+        self::assertSame([], $this->mailSender->deliveries);
+
+        $login = $this->controller->passwordResetCompleted($this->get('/admin/login/password-reset'));
+        self::assertSame(200, $login->status());
+        self::assertStringContainsString('webadmin-login-notice', $login->body());
+        self::assertStringNotContainsString('profile@example.test', $login->body());
+        $stale = $this->controller->changeOwnPassword($this->post('/admin/profile/password', $form, $cookies));
+        self::assertSame('/admin/login', $stale->headers()['Location']);
+        self::assertSame('', $stale->body());
+    }
+
+    public function testInvalidProfilePasswordsKeepSessionAndDoNotEchoSecretsOrTriggerMail(): void
+    {
+        [$user, $cookies, $form] = $this->profilePasswordForm();
+        $submit = fn (array $overrides) => $this->controller->changeOwnPassword(
+            $this->post('/admin/profile/password', $overrides + $form, $cookies)
+        );
+        self::assertSame(400, $submit(['email' => 'other@example.test'])->status());
+        self::assertSame(400, $submit(['target' => 'other'])->status());
+        self::assertSame(403, $submit(['csrf' => 'forged', 'password_confirmation' => 'mismatch'])->status());
+        foreach ([
+            [['password_confirmation' => 'mismatch'], 'no coinciden'],
+            [['new_password' => 'weak', 'password_confirmation' => 'weak'], 'no cumple'],
+            [['new_password' => self::OLD_PASSWORD, 'password_confirmation' => self::OLD_PASSWORD], 'distinta'],
+            [['current_password' => 'wrong-secret'], 'no es correcta'],
+        ] as [$changes, $reason]) {
+            $failure = $submit($changes);
+            self::assertSame(422, $failure->status());
+            $this->assertHtmlSecurityHeaders($failure);
+            self::assertMatchesRegularExpression('~<details class="webadminPasswordChange"[^>]+ open>~', $failure->body());
+            self::assertStringContainsString('role="alert"', $failure->body());
+            self::assertStringContainsString($reason, html_entity_decode($failure->body()));
+            foreach ([self::OLD_PASSWORD, self::NEW_PASSWORD, 'wrong-secret', 'mismatch'] as $secret) {
+                self::assertStringNotContainsString($secret, $failure->body());
+            }
+        }
+        $submit(['current_password' => 'wrong-secret']);
+        $submit(['current_password' => 'wrong-secret']);
+        self::assertSame(429, $submit([])->status());
+        self::assertSame(1, $this->activeAuthenticatedSessions($user));
+        self::assertTrue($this->hasher->verify(self::OLD_PASSWORD, $this->credentialByUserId($user)['password_hash']));
+        self::assertSame(0, $this->tableCount('outbox'));
+        self::assertSame([], $this->mailSender->deliveries);
+    }
+
+    /** @return array{int, array<string, string>, array<string, string>} */
+    private function profilePasswordForm(): array
+    {
+        $user = $this->seedUser('profile@example.test', 'active');
+        $this->pdo->prepare(
+            "INSERT INTO ls_webadmin_user_roles (user_id, role_id, source) "
+            . "SELECT ?, id, 'manual' FROM ls_webadmin_roles WHERE code = 'editor'"
+        )->execute([$user]);
+        $session = $this->seedAuthenticatedSession($user);
+        $cookies = ['LS_WEBADMIN_SID' => $session];
+        $profile = $this->controller->profile($this->get('/admin/profile', $cookies));
+        self::assertSame(200, $profile->status());
+        $this->assertHtmlSecurityHeaders($profile);
+        self::assertStringContainsString('action="/admin/profile"', $profile->body());
+        self::assertStringContainsString('action="/admin/profile/password" method="post"', $profile->body());
+        self::assertStringContainsString('>profile@example.test</bdi>', $profile->body());
+        self::assertStringNotContainsString('name="email"', $profile->body());
+        self::assertStringNotContainsString($session, $profile->body());
+        self::assertSame(1, substr_count($profile->body(), 'autocomplete="current-password"'));
+        self::assertSame(2, substr_count($profile->body(), 'autocomplete="new-password"'));
+        self::assertStringContainsString('data-auth02-password-policy', $profile->body());
+        return [$user, $cookies, [
+            'csrf' => $this->hiddenCsrf($profile->body()),
+            'current_password' => self::OLD_PASSWORD,
+            'new_password' => self::NEW_PASSWORD,
+            'password_confirmation' => self::NEW_PASSWORD,
+        ]];
     }
 
     public function testPasswordResetRevokesOldSessionsAndNeverAutoLogsIn(): void
@@ -869,7 +1051,7 @@ final class WebAdminCredentialActionHttpTest extends TestCase
     private function seedAuthenticatedSession(int $userId): string
     {
         $token = $this->tokens->generate();
-        $csrf = $this->tokens->generate();
+        $csrf = $this->securityKey->deriveToken('csrf.session', $token);
         $authVersion = (int) $this->userById($userId)['auth_version'];
         $statement = $this->pdo->prepare(
             'INSERT INTO ls_webadmin_sessions '

@@ -82,9 +82,34 @@ final class WebAdminCredentialMailMessageFactoryTest extends TestCase
         yield 'password reset' => [
             WebAdminCredentialMailMessageFactory::KIND_PASSWORD_RESET,
             '/password/reset',
-            'Restablece tu contraseña de gestión web',
-            'Crear una nueva contraseña',
+            'Crea tu contraseña de gestión web',
+            'Elegir mi contraseña',
         ];
+    }
+
+    public function testResetIdentifiesTheSiteAndWorksForFirstAndReplacementPasswords(): void
+    {
+        foreach ([
+            'eu' => ['lehen pasahitza sortzeko', 'aurrekoa aldatzeko', 'Aukeratu pasahitza'],
+            'es' => ['primera contraseña', 'cambiar la que ya tienes', 'Elegir mi contraseña'],
+            'en' => ['first password', 'change your existing password', 'Choose a password'],
+        ] as $locale => $labels) {
+            $token = (new SecureTokenGenerator())->generate();
+            $message = $this->factory()->create(
+                WebAdminCredentialMailMessageFactory::KIND_PASSWORD_RESET,
+                'profile@example.test', $locale, $token
+            );
+            self::assertStringContainsString('<html lang="' . $locale . '">', $message->htmlBody());
+            foreach ([$message->textBody(), $message->htmlBody()] as $body) {
+                self::assertStringContainsString('LiquidStack · portal.example.test', $body);
+                self::assertStringContainsString('/admin/password/reset?token=' . $token, $body);
+                self::assertSame(1, substr_count($body, $token));
+                self::assertStringNotContainsString('/activate?', $body);
+                foreach ($labels as $label) {
+                    self::assertStringContainsString($label, $body);
+                }
+            }
+        }
     }
 
     public function testUndefinedLocaleUsesTheSafeSpanishTemplate(): void

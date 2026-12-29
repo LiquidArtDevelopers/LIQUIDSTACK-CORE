@@ -12,6 +12,8 @@ use App\Core\WebAdmin\CredentialAction\CredentialActionRepository;
 use App\Core\WebAdmin\CredentialAction\CredentialActionService;
 use App\Core\WebAdmin\CredentialAction\CredentialActionSessionSecrets;
 use App\Core\WebAdmin\CredentialAction\CredentialActionStorageException;
+use App\Core\WebAdmin\CredentialAction\InitialPasswordEligibility;
+use App\Core\WebAdmin\CredentialAction\PasswordChangeResult;
 use App\Core\WebAdmin\CredentialAction\PasswordResetRequestResult;
 use App\Core\WebAdmin\CredentialAction\PasswordResetDelivery;
 use App\Core\WebAdmin\Mail\PasswordResetMailSenderInterface;
@@ -66,6 +68,141 @@ final class CredentialActionServiceTest extends TestCase
             'zend.exception_ignore_args',
             $this->previousExceptionTraceSetting
         );
+    }
+
+    /** @return array{string,string} */
+    private function profileSession(int $userId): array
+    {
+        $this->pdo->prepare("INSERT OR IGNORE INTO ls_webadmin_user_roles (user_id, role_id, source)
+            SELECT ?, id, 'manual' FROM ls_webadmin_roles WHERE code='editor'")->execute([$userId]);
+        $session = $this->seedSession($userId, null);
+        $csrf = $this->securityKey->deriveToken('csrf.session', $session);
+        $this->pdo->prepare('UPDATE ls_webadmin_sessions SET csrf_token_hash=? WHERE token_hash=?')
+            ->execute([hash('sha256', $csrf), hash('sha256', $session)]);
+
+        return [$session, $csrf];
+    }
+
+    public function testOwnPasswordChangeRevokesAllRelatedSessionsAndLinksAndDoesNotSendMail(): void
+    {
+        $id = $this->seedUser('profile@example.test', 'active');
+        [$session, $csrf] = $this->profileSession($id);
+        [$otherDevice] = $this->profileSession($id);
+        $other = $this->seedUser('other@example.test', 'active');
+        [$otherSession] = $this->profileSession($other);
+        $otherLink = $this->seedAction($other, 'password_reset', $this->tokens->generate());
+        $raw = $this->tokens->generate();
+        $link = $this->seedAction($id, 'password_reset', $raw);
+        $pending = $this->service->bindActionToken($raw, 'password_reset');
+        self::assertNotNull($pending);
+        $invite = $this->seedAction($id, 'invite', $this->tokens->generate());
+        $this->seedLoginAndRecoveryRateLimits('profile@example.test');
+        $this->clock->advanceSeconds(20);
+        $new = ' Ñandú_2026* ';
+        self::assertSame(PasswordChangeResult::CHANGED, $this->service->changeOwnPassword(
+            $session, $csrf, self::OLD_PASSWORD, $new, '192.0.2.41', 'FictionalBrowser'
+        ));
+        $hash = $this->credentialByUserId($id)['password_hash'];
+        self::assertTrue($this->hasher->verify($new, $hash));
+        self::assertFalse($this->hasher->verify(trim($new), $hash));
+        self::assertFalse($this->hasher->verify(self::OLD_PASSWORD, $hash));
+        self::assertSame(2, $this->userById($id)['auth_version']);
+        self::assertSame('active', $this->userById($id)['status']);
+        foreach ([$session, $otherDevice, $pending->sessionToken()] as $token) {
+            self::assertNotNull($this->sessionByToken($token)['revoked_at']);
+        }
+        foreach ([$link, $invite] as $action) {
+            self::assertNotNull($this->actionById($action)['revoked_at']);
+        }
+        self::assertSame(PasswordChangeResult::DENIED, $this->service->changeOwnPassword(
+            $session, $csrf, $new, self::OLD_PASSWORD
+        ));
+        self::assertNull($this->service->bindActionToken($raw, 'password_reset'));
+        self::assertNull($this->sessionByToken($otherSession)['revoked_at']);
+        self::assertNull($this->actionById($otherLink)['revoked_at']);
+        self::assertSame(1, $this->userById($other)['auth_version']);
+        self::assertSame(3, $this->tableCount('rate_limits'));
+        self::assertSame(0, $this->tableCount('outbox'));
+        self::assertSame([], $this->mailSender->deliveries);
+        $audit = $this->pdo->query("SELECT * FROM ls_webadmin_audit_log
+            WHERE event_code='webadmin.password_change.completed'")->fetch(PDO::FETCH_ASSOC);
+        self::assertSame($id, $audit['actor_user_id']);
+        self::assertSame($this->userById($id)['public_id'], $audit['target_public_id']);
+        self::assertSame('success', $audit['outcome']);
+        self::assertNull($audit['metadata_json']);
+        $logged = json_encode($audit, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        foreach ([$session, $csrf, self::OLD_PASSWORD, $new, $hash, $raw, 'profile@example.test', '192.0.2.41', 'FictionalBrowser'] as $sensitive) {
+            self::assertStringNotContainsString($sensitive, $logged);
+        }
+    }
+
+    public function testChangeRequiresTheLiveProfileSessionCsrfCurrentPasswordAndNewPasswordPolicy(): void
+    {
+        $id = $this->seedUser('profile@example.test', 'active');
+        [$sid, $csrf] = $this->profileSession($id);
+        $original = $this->credentialByUserId($id);
+        $change = fn(string $current, string $next) => $this->service->changeOwnPassword($sid, $csrf, $current, $next);
+        self::assertSame(PasswordChangeResult::DENIED, $this->service->changeOwnPassword(
+            $sid, $this->tokens->generate(), self::OLD_PASSWORD, self::NEW_PASSWORD
+        ));
+        self::assertSame(PasswordChangeResult::CURRENT_INVALID, $change('wrong-test', self::NEW_PASSWORD));
+        self::assertSame(PasswordChangeResult::UNCHANGED, $change(self::OLD_PASSWORD, self::OLD_PASSWORD));
+        foreach (['short', 'alllowercase', 'Aa1!bbb', str_repeat('Q', 1025)] as $invalid) {
+            self::assertSame(PasswordChangeResult::INVALID_NEW, $change(self::OLD_PASSWORD, $invalid));
+        }
+        self::assertNull($this->sessionByToken($sid)['revoked_at']);
+        $this->pdo->exec('UPDATE ls_webadmin_sessions SET auth_version=2');
+        self::assertSame(PasswordChangeResult::DENIED, $change(self::OLD_PASSWORD, self::NEW_PASSWORD));
+        $this->pdo->exec('UPDATE ls_webadmin_sessions SET auth_version=1');
+        $this->pdo->exec("DELETE FROM ls_webadmin_role_capabilities WHERE capability_id IN
+            (SELECT id FROM ls_webadmin_capabilities WHERE code='webadmin.profile.manage_self')");
+        self::assertSame(PasswordChangeResult::DENIED, $change(self::OLD_PASSWORD, self::NEW_PASSWORD));
+        self::assertSame($original, $this->credentialByUserId($id));
+        self::assertSame(1, $this->userById($id)['auth_version']);
+        self::assertSame(0, $this->tableCount('outbox'));
+    }
+
+    public function testChangeLimitsFailedChecksByAccountAndAddressAndAllowsRetryAfterExpiry(): void
+    {
+        $service = $this->service(new CredentialActionRateLimitPolicy(120, 2, 2, 60));
+        $id = $this->seedUser('first@example.test', 'active');
+        [$sid, $csrf] = $this->profileSession($id);
+        [$otherSid, $otherCsrf] = $this->profileSession($id);
+        [$peer, $proof] = $this->profileSession($this->seedUser('second@example.test', 'active'));
+        foreach ([[$sid, $csrf], [$otherSid, $otherCsrf]] as [$token, $secret]) {
+            self::assertSame(PasswordChangeResult::CURRENT_INVALID,
+                $service->changeOwnPassword($token, $secret, 'wrong-test', self::NEW_PASSWORD, '192.0.2.3'));
+        }
+        self::assertSame(PasswordChangeResult::RATE_LIMITED,
+            $service->changeOwnPassword($sid, $csrf, self::OLD_PASSWORD, self::NEW_PASSWORD, '192.0.2.4'));
+        self::assertSame(PasswordChangeResult::RATE_LIMITED,
+            $service->changeOwnPassword($peer, $proof, self::OLD_PASSWORD, self::NEW_PASSWORD, '192.0.2.3'));
+        self::assertSame(2, $this->tableCount('rate_limits'));
+        self::assertSame(1, $this->userById($id)['auth_version']);
+        self::assertNull($this->sessionByToken($sid)['revoked_at']);
+        $this->clock->advanceSeconds(61);
+        self::assertSame(PasswordChangeResult::CHANGED,
+            $service->changeOwnPassword($sid, $csrf, self::OLD_PASSWORD, self::NEW_PASSWORD, '192.0.2.3'));
+    }
+
+    public function testAuditFailureRollsBackPasswordAndRevocations(): void
+    {
+        $id = $this->seedUser('profile@example.test', 'active');
+        [$sid, $csrf] = $this->profileSession($id);
+        $link = $this->seedAction($id, 'password_reset', $this->tokens->generate());
+        $original = $this->credentialByUserId($id);
+        $this->pdo->exec("CREATE TRIGGER reject_change BEFORE INSERT ON ls_webadmin_audit_log
+            WHEN NEW.event_code='webadmin.password_change.completed' BEGIN SELECT RAISE(ABORT,'rollback'); END");
+        try {
+            $this->service->changeOwnPassword($sid, $csrf, self::OLD_PASSWORD, self::NEW_PASSWORD);
+            self::fail('Audit failure must roll back the password change.');
+        } catch (CredentialActionStorageException) {
+            self::assertSame(1, $this->userById($id)['auth_version']);
+            self::assertSame($original, $this->credentialByUserId($id));
+            self::assertNull($this->sessionByToken($sid)['revoked_at']);
+            self::assertNull($this->actionById($link)['revoked_at']);
+            self::assertSame(0, $this->tableCount('audit_log'));
+        }
     }
 
     public function testPasswordResetRequestSendsImmediatelyOnlyForEligibleIdentity(): void
@@ -143,6 +280,162 @@ final class CredentialActionServiceTest extends TestCase
         ] as $secret) {
             self::assertStringNotContainsString($secret, $persisted);
         }
+    }
+
+    private function pendingOwner(string $role = 'site_admin', string $email = 'owner@example.test'): int
+    {
+        $id = $this->seedUser($email, 'invited');
+        $this->pdo->prepare("INSERT INTO ls_webadmin_user_roles (user_id, role_id, source)
+            SELECT ?, id, 'bootstrap' FROM ls_webadmin_roles WHERE code=?")->execute([$id, $role]);
+        $this->pdo->exec("UPDATE ls_webadmin_state SET value_text='completed' WHERE state_key='bootstrap.initial_accounts'");
+
+        return $id;
+    }
+
+    public function testBothUninitializedOwnersSetTheFirstPasswordThroughOrdinaryRecoveryOnly(): void
+    {
+        $tables = WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_');
+        $owners = [
+            'owner@example.test' => $this->pendingOwner(),
+            'maintenance@example.test' => $this->pendingOwner('system_superadmin', 'maintenance@example.test'),
+        ];
+        foreach ($owners as $id) {
+            self::assertTrue(InitialPasswordEligibility::allows($this->pdo, $tables, $id, $this->clock->now()));
+        }
+        self::assertSame([], $this->mailSender->deliveries);
+        self::assertSame(0, $this->tableCount('outbox'));
+        $sent = 0;
+        foreach ($owners as $email => $id) {
+            $result = $this->service->requestPasswordReset($email, '192.0.2.21', null, 'es');
+            self::assertTrue($result->accepted());
+            self::assertFalse($result->deliveryFailed());
+            self::assertSame(PasswordResetRequestResult::PUBLIC_MESSAGE, $result->publicMessageCode());
+            self::assertCount(++$sent, $this->mailSender->deliveries);
+            $delivery = $this->mailSender->deliveries[$sent - 1];
+            self::assertSame($email, $delivery->recipientEmail());
+            self::assertFalse($this->mailSender->transactionObserved);
+            self::assertSame('password_reset', $this->actionById($delivery->actionTokenId())['purpose']);
+            self::assertNull($this->service->bindActionToken($delivery->rawToken(), 'invite'));
+            $secrets = $this->service->bindActionToken($delivery->rawToken(), 'password_reset');
+            self::assertNotNull($secrets);
+            self::assertSame('invited', $this->userById($id)['status']);
+            self::assertNull($this->credentialByUserId($id)['password_hash']);
+            self::assertTrue($this->service->completePasswordReset(
+                $secrets->sessionToken(), $secrets->csrfToken(), self::NEW_PASSWORD
+            )->isCompleted());
+            $user = $this->userById($id);
+            self::assertSame('active', $user['status']);
+            self::assertNotNull($user['activated_at']);
+            self::assertSame(2, $user['auth_version']);
+            self::assertTrue($this->hasher->verify(self::NEW_PASSWORD, $this->credentialByUserId($id)['password_hash']));
+            self::assertFalse(InitialPasswordEligibility::allows($this->pdo, $tables, $id, $this->clock->now()));
+            self::assertNull($this->service->bindActionToken($delivery->rawToken(), 'password_reset'));
+        }
+        self::assertSame(0, $this->tableCount('outbox'));
+        self::assertSame(2, $this->tableCount('action_tokens'));
+    }
+
+    public function testInitialRequestRetiresOnlyOwnOldInvitationsAndReplacesBoundResetOnRetry(): void
+    {
+        $id = $this->pendingOwner();
+        $other = $this->pendingOwner('system_superadmin', 'other@example.test');
+        $invitation = $this->tokens->generate();
+        $legacy = $this->seedAction($id, 'invite', $invitation);
+        $legacySession = $this->service->bindActionToken($invitation, 'invite');
+        self::assertNotNull($legacySession);
+        $this->pdo->exec("INSERT INTO ls_webadmin_outbox (kind,user_id,locale,status) VALUES
+            ('invite',$id,'und','pending'),('invite',$other,'und','pending'),('password_reset',$id,'und','pending')");
+        $this->pdo->exec("INSERT INTO ls_webadmin_outbox (kind,user_id,locale,status,locked_at,lock_token_hash,action_token_id)
+            VALUES ('invite',$id,'und','processing','2026-08-01 05:59:00.000000','" . str_repeat('a',64) . "',$legacy)");
+        $request = fn() => $this->service->requestPasswordReset('owner@example.test', '192.0.2.4');
+        self::assertFalse($request()->deliveryFailed());
+        self::assertSame(['failed','pending','pending','failed'], $this->pdo->query(
+            'SELECT status FROM ls_webadmin_outbox ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+        self::assertNotNull($this->actionById($legacy)['revoked_at']);
+        self::assertNotNull($this->sessionByToken($legacySession->sessionToken())['revoked_at']);
+        $first = $this->mailSender->deliveries[0];
+        $bound = $this->service->bindActionToken($first->rawToken(), 'password_reset');
+        self::assertNotNull($bound);
+        self::assertFalse($request()->deliveryFailed());
+        self::assertNotNull($this->actionById($first->actionTokenId())['revoked_at']);
+        self::assertNotNull($this->sessionByToken($bound->sessionToken())['revoked_at']);
+        self::assertFalse($this->service->completePasswordReset(
+            $bound->sessionToken(), $bound->csrfToken(), self::NEW_PASSWORD
+        )->isCompleted());
+        $last = $this->mailSender->deliveries[1];
+        $this->clock->advanceSeconds(1801);
+        self::assertNull($this->service->bindActionToken($last->rawToken(), 'password_reset'));
+        self::assertFalse($request()->deliveryFailed());
+        self::assertFalse($request()->deliveryFailed());
+        self::assertCount(3, $this->mailSender->deliveries);
+        self::assertNotNull($this->service->bindActionToken($this->mailSender->deliveries[2]->rawToken(), 'password_reset'));
+        self::assertSame('invited', $this->userById($id)['status']);
+    }
+
+    public function testFailedInitialTransportRevokesTheLinkWithoutActivatingAndAllowsAnotherRequest(): void
+    {
+        $id = $this->pendingOwner();
+        $this->mailSender->fail = true;
+        self::assertTrue($this->service->requestPasswordReset('owner@example.test', '192.0.2.11')->deliveryFailed());
+        $failed = $this->mailSender->deliveries[0];
+        self::assertNotNull($this->actionById($failed->actionTokenId())['revoked_at']);
+        self::assertNull($this->service->bindActionToken($failed->rawToken(), 'password_reset'));
+        self::assertSame('invited', $this->userById($id)['status']);
+        $this->mailSender->fail = false;
+        self::assertFalse($this->service->requestPasswordReset('owner@example.test', '192.0.2.11')->deliveryFailed());
+        self::assertNotNull($this->service->bindActionToken($this->mailSender->deliveries[1]->rawToken(), 'password_reset'));
+        self::assertSame(0, $this->tableCount('outbox'));
+    }
+
+    public function testInitialRoleAndCompletionStateAreRecheckedAcrossDeliveryBindingAndConsumption(): void
+    {
+        $id = $this->pendingOwner();
+        $this->mailSender->onSend = function (): void {
+            $this->pdo->exec("UPDATE ls_webadmin_state SET value_text='pending' WHERE state_key='bootstrap.initial_accounts'");
+        };
+        $request = fn() => $this->service->requestPasswordReset('owner@example.test', '192.0.2.4');
+        self::assertTrue($request()->deliveryFailed());
+        self::assertNotNull($this->actionById($this->mailSender->deliveries[0]->actionTokenId())['revoked_at']);
+        $this->mailSender->onSend = null;
+        $this->pdo->exec("UPDATE ls_webadmin_state SET value_text='completed' WHERE state_key='bootstrap.initial_accounts'");
+        self::assertFalse($request()->deliveryFailed());
+        $raw = $this->mailSender->deliveries[1]->rawToken();
+        $this->pdo->exec("UPDATE ls_webadmin_user_roles SET source='manual' WHERE user_id=$id");
+        self::assertNull($this->service->bindActionToken($raw, 'password_reset'));
+        $this->pdo->exec("UPDATE ls_webadmin_user_roles SET source='bootstrap' WHERE user_id=$id");
+        $bound = $this->service->bindActionToken($raw, 'password_reset');
+        self::assertNotNull($bound);
+        $this->pdo->exec("INSERT INTO ls_webadmin_user_roles(user_id,role_id,source)
+            SELECT $id,id,'manual' FROM ls_webadmin_roles WHERE code='editor'");
+        self::assertFalse($this->service->completePasswordReset(
+            $bound->sessionToken(), $bound->csrfToken(), self::NEW_PASSWORD
+        )->isCompleted());
+        self::assertSame('invited', $this->userById($id)['status']);
+        self::assertNull($this->credentialByUserId($id)['password_hash']);
+    }
+
+    public function testInvitationsOutsideTheOriginalBootstrapNeverReceiveAFirstReset(): void
+    {
+        $id = $this->pendingOwner();
+        $other = $this->pendingOwner('editor', 'editor@example.test');
+        $this->pdo->exec("INSERT INTO ls_webadmin_roles(code,label_key,is_protected,is_delegable)
+            VALUES ('delegated_admin','webadmin.roles.delegated_admin',0,0)");
+        $this->pendingOwner('delegated_admin', 'delegate@example.test');
+        $this->pdo->exec("UPDATE ls_webadmin_users SET created_by_user_id=$other WHERE id=$id");
+        foreach (['owner@example.test','editor@example.test','delegate@example.test','nobody@example.test'] as $email) {
+            $result = $this->service->requestPasswordReset($email, '192.0.2.8');
+            self::assertSame(PasswordResetRequestResult::PUBLIC_MESSAGE, $result->publicMessageCode());
+            self::assertFalse($result->deliveryFailed());
+        }
+        $this->pdo->exec("UPDATE ls_webadmin_users SET created_by_user_id=NULL, auth_version=2 WHERE id=$id");
+        $this->service->requestPasswordReset('owner@example.test', '192.0.2.8');
+        $this->pdo->exec("UPDATE ls_webadmin_users SET auth_version=1 WHERE id=$id");
+        $this->pendingOwner('site_admin', 'duplicate@example.test');
+        $this->service->requestPasswordReset('owner@example.test', '192.0.2.8');
+        $this->service->requestPasswordReset('duplicate@example.test', '192.0.2.8');
+        self::assertSame([], $this->mailSender->deliveries);
+        self::assertSame(0, $this->tableCount('action_tokens'));
+        self::assertSame(0, $this->tableCount('outbox'));
     }
 
     public function testPasswordResetRateLimitsUseHmacAndRemainGeneric(): void

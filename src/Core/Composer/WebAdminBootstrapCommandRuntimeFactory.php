@@ -34,7 +34,8 @@ final class WebAdminBootstrapCommandRuntimeFactory implements
         private readonly WebAdminConfigLoader $webAdminConfigLoader = new WebAdminConfigLoader(),
         ?callable $connectionFactoryResolver = null,
         ?ConfiguredMigrationScopeFactory $scopeFactory = null,
-        ?ConfiguredModuleDatabaseConnectionResolver $databaseConnectionResolver = null
+        ?ConfiguredModuleDatabaseConnectionResolver $databaseConnectionResolver = null,
+        private readonly bool $queueInvitations = false
     ) {
         $this->connectionFactoryResolver = $connectionFactoryResolver === null
             ? static fn (
@@ -98,7 +99,8 @@ final class WebAdminBootstrapCommandRuntimeFactory implements
                 $catalog,
                 $scopes,
                 $this->bootstrapEnvironment($environment->values()),
-                $config
+                $config,
+                queueInvitations: $this->queueInvitations
             );
         } catch (WebAdminBootstrapCommandRuntimeException $exception) {
             throw $exception;

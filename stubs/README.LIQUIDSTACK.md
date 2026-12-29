@@ -450,9 +450,8 @@ para configurar la vista, el consentimiento y la sincronización opcional de cue
 
 ## Primera activación de WebAdmin
 
-Con las migraciones a cero, inicializa Media una sola vez en el servidor
-si ya tienes acceso al hosting. Ejecuta allí el onboarding con la `RAIZ`
-HTTPS de producción y comprueba el diagnóstico.
+Después de las migraciones, revisa los dos correos de mantenimiento y
+titular del proyecto. Inicializa Media si está activo y prepara el acceso.
 
 ```powershell
 composer liquidstack:media:init --yes --format=json
@@ -460,22 +459,21 @@ composer liquidstack:webadmin:onboard --yes --format=json
 composer liquidstack:doctor --format=json
 ```
 
-Solo para una instalación local temporal o de pruebas, inicializa su Media
-aislada, arranca `npm run lad` y copia el origen PHP exacto que muestre.
-En otra consola usa ese origen para las invitaciones locales.
+En una base nueva comprueba `awaiting_first_password=2`, `queued_invites=0`
+y `sent=0`. Las dos cuentas se guardan sin contraseña. La instalación no envía
+correo. Antes de entrar confirma que el origen HTTPS y el SMTP de producción
+son los del proyecto. En una prueba local usa el origen anunciado por LAD y
+un capturador de correo.
 
-```powershell
-$LiquidStackOrigin = Read-Host 'Origen PHP anunciado por LAD'
-$env:RAIZ = $LiquidStackOrigin
-composer liquidstack:webadmin:onboard --yes --format=json
-composer liquidstack:doctor --format=json
-Remove-Item Env:RAIZ
-```
+1. Abre el acceso al panel y pulsa «Crear o recuperar contraseña».
+2. Indica el correo de la cuenta que vas a usar y abre el enlace que recibas.
+3. Comprueba el sitio y la dirección que muestra el formulario. Guarda tu
+   contraseña y entra. Si el enlace caduca, pide otro desde el mismo acceso.
 
-Abre las dos invitaciones y activa las cuentas. No repitas onboarding por una
-actualización normal si la DB ya estaba operativa; añadir un módulo sí requiere
-la reconciliación idempotente descrita en el caso 3. La creación de un proyecto
-nuevo pertenece al `README.md` de `liquidstack/base`.
+Cada cuenta se activa por separado. Tras entrar puedes cambiar la clave en
+«Mi perfil». Repetir la instalación conserva las contraseñas y la titularidad.
+Las invitaciones de otros administradores y editores se gestionan desde
+«Equipo del panel». Consulta la [guía del alta](vendor/liquidstack/core/docs/webadmin-bootstrap.md).
 
 ## Variables esenciales
 
@@ -489,7 +487,7 @@ secretos reales.
 | CookieLad | `COOKIE_LAD_KEY`, `COOKIE_LAD_COLOR` | Widget de consentimiento; clave vacía lo desactiva. |
 | DB modular | `LIQUIDSTACK_DB_HOST`, `LIQUIDSTACK_DB_PORT`, `LIQUIDSTACK_DB_NAME`, `LIQUIDSTACK_DB_USER`, `LIQUIDSTACK_DB_PASSWORD`, `LIQUIDSTACK_DB_CHARSET` | Única DB compartida por WebAdmin, Blog y Commerce. |
 | Seguridad | `LIQUIDSTACK_WEBADMIN_SECURITY_KEY` | Clave base64url privada de 43 caracteres; sustituye el valor demo. |
-| Bootstrap | `LIQUIDSTACK_WEBADMIN_SYSTEM_SUPERADMIN_EMAIL`, `LIQUIDSTACK_WEBADMIN_SITE_ADMIN_EMAIL` | Dos invitaciones iniciales distintas. |
+| Bootstrap | `LIQUIDSTACK_WEBADMIN_SYSTEM_SUPERADMIN_EMAIL`, `LIQUIDSTACK_WEBADMIN_SITE_ADMIN_EMAIL` | Dos direcciones distintas para las cuentas protegidas de la primera instalación. |
 | SMTP | `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_NAME` | Transporte compartido de correo. |
 | Formularios | `MAIL_ADMIN`, `MAIL_LAD`, `MAIL_LAD_BIS`, `MAIL_WEB` | Destinatarios; no son credenciales SMTP. |
 | Transporte WebAdmin | `LIQUIDSTACK_WEBADMIN_MAIL_TRANSPORT` | Usa `smtp` o `local_capture_smtp`. |

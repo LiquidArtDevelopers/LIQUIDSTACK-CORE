@@ -92,7 +92,13 @@ final class WebAdminOnboardCommand extends BaseCommand
         $this
             ->setName('liquidstack:webadmin:onboard')
             ->setDescription(
-                'Prepara y entrega el acceso inicial protegido de WebAdmin.'
+                'Prepara las dos cuentas iniciales de WebAdmin sin enviar correos.'
+            )
+            ->addOption(
+                'send-invitations',
+                null,
+                InputOption::VALUE_NONE,
+                'Usa el alta anterior por invitación en lugar de la primera contraseña a petición.'
             )
             ->addOption(
                 'yes',
@@ -134,7 +140,9 @@ final class WebAdminOnboardCommand extends BaseCommand
 
         try {
             $runtime = ($this->runtimeFactory
-                ?? new WebAdminOnboardCommandRuntimeFactory())->create(
+                ?? new WebAdminOnboardCommandRuntimeFactory(
+                    sendInvitations: (bool) $input->getOption('send-invitations')
+                ))->create(
                     $this->projectRoot
                         ?? ProjectRootLocator::fromComposerContext(),
                     $this->coreRoot ?? dirname(__DIR__, 4)
@@ -274,7 +282,9 @@ final class WebAdminOnboardCommand extends BaseCommand
             $input,
             $output,
             new ConfirmationQuestion(
-                'Crear o reconciliar los accesos iniciales y entregar sus invitaciones? [y/N] ',
+                $input->getOption('send-invitations')
+                    ? '¿Preparar las cuentas iniciales y enviar invitaciones? [y/N] '
+                    : '¿Preparar las cuentas para «Crear o recuperar contraseña» sin enviar correo? [y/N] ',
                 false
             )
         );
@@ -306,6 +316,16 @@ final class WebAdminOnboardCommand extends BaseCommand
 
         $readiness = $result->readiness();
         $dispatch = $result->dispatch();
+        if ($ok && $readiness->awaitingFirstPassword() > 0) {
+            $output->writeln(sprintf(
+                '<info>%d cuentas activas y %d pendientes de primera contraseña. '
+                . 'Usa «Crear o recuperar contraseña» en el acceso al panel. No se ha enviado correo.</info>',
+                $readiness->activeIdentities(),
+                $readiness->awaitingFirstPassword()
+            ));
+
+            return;
+        }
         if ($ok) {
             $output->writeln(sprintf(
                 '<info>Acceso inicial listo: %d identidades activas, %d invitaciones entregadas y %d envíos en esta ejecución.</info>',

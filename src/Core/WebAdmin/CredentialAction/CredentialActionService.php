@@ -10,6 +10,7 @@ use App\Core\WebAdmin\Security\ConstantTime;
 use App\Core\WebAdmin\Security\EmailAddress;
 use App\Core\WebAdmin\Security\ExceptionTraceGuard;
 use App\Core\WebAdmin\Security\InvalidEmailAddress;
+use App\Core\WebAdmin\Security\InvalidPassword;
 use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\SecureTokenGenerator;
 use App\Core\WebAdmin\Security\SecurityKey;
@@ -35,6 +36,8 @@ final class CredentialActionService
     private const RESET_IDENTIFIER_ACTION = 'password_reset.identifier';
     private const RESET_IP_ACTION = 'password_reset.ip';
     private const LOGIN_IDENTIFIER_ACTION = 'login.identifier';
+    private const CHANGE_ACCOUNT = 'password_change.account';
+    private const CHANGE_IP = 'password_change.ip';
     private const ACTION_IDLE_TTL_SECONDS = 900;
     private const ACTION_ABSOLUTE_TTL_SECONDS = 1800;
 
@@ -68,9 +71,8 @@ final class CredentialActionService
     }
 
     /**
-     * Invalid, absent, suspended, invited and rate-limited identities remain
-     * indistinguishable. An eligible identity gets one short-lived token and
-     * one immediate SMTP attempt; this path never creates outbox work.
+     * An active account or a pristine, protected bootstrap owner can request
+     * one short-lived reset link. This request never creates outbox work.
      */
     public function requestPasswordReset(
         #[\SensitiveParameter] string $email,
@@ -127,11 +129,16 @@ final class CredentialActionService
                 $now
             );
 
+            $initial = !$limited && $canonicalEmail !== null
+                ? $this->repository->lockPendingInitialInvitations($canonicalEmail) : null;
             $user = $this->repository->findUserCredentialByEmailForUpdate(
                 $canonicalEmail
                     ?? '__invalid__' . hash('sha256', $identifierHash)
             );
-            $eligible = !$limited && $this->isResetRequestEligible($user);
+            $firstPassword = ($user['user_status'] ?? null) === 'invited';
+            $eligible = !$limited && (!$firstPassword || ($initial !== null
+                && $initial['user_id'] === $this->positiveInteger($user['user_id'])))
+                && $this->isResetRequestEligible($user, $now);
             $targetPublicId = null;
             $delivery = null;
             if ($eligible) {
@@ -143,10 +150,14 @@ final class CredentialActionService
                     $user['user_public_id'] ?? null
                 );
                 $rawToken = $this->tokenGenerator->generate();
-                $this->repository->revokeLivePasswordResetTokens(
-                    $userId,
-                    $now
-                );
+                if ($firstPassword) {
+                    // This explicit first request supersedes only this owner's legacy invitations.
+                    $this->repository->retireInitialInvitations($userId, $initial['ids']);
+                    $this->repository->revokeOtherActionTokens($userId, null, $now);
+                    $this->repository->revokeAllUserAndActionSessions($userId, $now);
+                } else {
+                    $this->repository->revokeLivePasswordResetTokens($userId, $now);
+                }
                 $actionTokenId =
                     $this->repository->insertPasswordResetActionToken(
                         $userId,
@@ -321,7 +332,7 @@ final class CredentialActionService
         DateTimeImmutable $now
     ): bool {
         if (
-            !$this->isResetRequestEligible($user)
+            !$this->isResetRequestEligible($user, $now)
             || !$this->passwordResetActionBelongsToDelivery(
                 $delivery,
                 $action
@@ -615,6 +626,88 @@ final class CredentialActionService
         });
     }
 
+    /**
+     * The only target is the authenticated actor. No reset link or email is issued.
+     * Reauthentication, throttling, credential rotation and revocation share one transaction.
+     */
+    public function changeOwnPassword(
+        #[\SensitiveParameter] string $sessionToken,
+        #[\SensitiveParameter] string $csrfToken,
+        #[\SensitiveParameter] string $currentPassword,
+        #[\SensitiveParameter] string $newPassword,
+        #[\SensitiveParameter] string $remoteAddress = '',
+        #[\SensitiveParameter] ?string $userAgent = null
+    ): PasswordChangeResult {
+        $gate = $this->repository->actorGate(
+            $this->config, $this->securityKey, $this->clock, $this->tokenGenerator, $this->passwordHasher
+        );
+        $ipHash = $this->ipSubjectHash($remoteAddress, self::CHANGE_IP);
+        $agentHash = $this->userAgentSubjectHash($userAgent);
+        $loginHash = null;
+        $result = $this->repository->transaction(function () use (
+            $gate, $sessionToken, $csrfToken, $currentPassword, $newPassword, $ipHash, $agentHash, &$loginHash
+        ): PasswordChangeResult {
+            $actor = $gate->authorizeAll($sessionToken, $csrfToken, ['webadmin.access', 'webadmin.profile.manage_self']);
+            if ($actor === null) {
+                return PasswordChangeResult::DENIED;
+            }
+            $id = $actor->userId();
+            $now = $this->now();
+            $accountHash = $this->securityKey->subjectHash(self::CHANGE_ACCOUNT, $actor->userPublicId());
+            // Dedicated buckets shared across sessions, independent from login and email recovery.
+            $account = $this->readRateLimit(self::CHANGE_ACCOUNT, $accountHash, $now);
+            $ip = $this->readRateLimit(self::CHANGE_IP, $ipHash, $now);
+            $audit = function (PasswordChangeResult $result) use (
+                $actor, $id, $ipHash, $agentHash, $now
+            ): PasswordChangeResult {
+                $changed = $result === PasswordChangeResult::CHANGED;
+                $this->repository->insertAuditEvent(
+                    $this->uuidV4(),
+                    $changed ? 'webadmin.password_change.completed' : 'webadmin.password_change.denied',
+                    $changed ? 'success' : 'denied', $changed ? null : $result->value,
+                    $id, $actor->userPublicId(), $ipHash, $agentHash, $now
+                );
+                return $result;
+            };
+            if ($account['blocked'] || $ip['blocked']) {
+                return $audit(PasswordChangeResult::RATE_LIMITED);
+            }
+            $user = $this->repository->findUserCredentialByIdForUpdate($id);
+            if ($user === null || $user['user_public_id'] !== $actor->userPublicId()) {
+                throw new CredentialActionStorageException();
+            }
+            if (!$this->passwordHasher->verify($currentPassword, $this->stringValue($user['password_hash']))) {
+                $this->recordRequest(self::CHANGE_ACCOUNT, $accountHash, $account,
+                    $this->rateLimitPolicy->identifierRequestLimit(), $now);
+                $this->recordRequest(self::CHANGE_IP, $ipHash, $ip, $this->rateLimitPolicy->ipRequestLimit(), $now);
+                return $audit(PasswordChangeResult::CURRENT_INVALID);
+            }
+            if (ConstantTime::equals($currentPassword, $newPassword)) {
+                return $audit(PasswordChangeResult::UNCHANGED);
+            }
+            try {
+                $hash = $this->passwordHasher->hash($newPassword);
+            } catch (InvalidPassword) {
+                return $audit(PasswordChangeResult::INVALID_NEW);
+            }
+            $version = $this->positiveInteger($user['user_auth_version']);
+            $this->repository->replaceCredential($id, $hash, $now);
+            $this->repository->advanceUserAuthenticationVersion($id, $version, 'active', false, $now);
+            $this->repository->revokeOtherActionTokens($id, null, $now);
+            $this->repository->revokeAllUserAndActionSessions($id, $now);
+            $this->repository->deleteRateLimit(self::CHANGE_ACCOUNT, $accountHash);
+            $email = $this->stringValue($user['email_canonical']);
+            $loginHash = $this->identifierSubjectHash($email, $email, self::LOGIN_IDENTIFIER_ACTION);
+
+            return $audit(PasswordChangeResult::CHANGED);
+        }, actorGate: true);
+        if ($result === PasswordChangeResult::CHANGED && $loginHash !== null) {
+            $this->clearLoginLimit($loginHash);
+        }
+
+        return $result;
+    }
+
     public function completeInvitation(
         #[\SensitiveParameter] string $actionSessionToken,
         #[\SensitiveParameter] string $csrfToken,
@@ -740,13 +833,12 @@ final class CredentialActionService
                 $passwordHash,
                 $now
             );
+            $activate = $action['user_status'] === 'invited';
             $this->repository->advanceUserAuthenticationVersion(
                 $userId,
                 $authVersion,
-                $expectedPurpose === self::INVITATION
-                    ? 'invited'
-                    : 'active',
-                $expectedPurpose === self::INVITATION,
+                $activate ? 'invited' : 'active',
+                $activate,
                 $now
             );
             $this->repository->markActionTokenUsed($actionTokenId, $now);
@@ -778,6 +870,15 @@ final class CredentialActionService
             return CredentialActionCompletion::succeeded();
         });
 
+        if ($completion->isCompleted() && is_string($loginIdentifierHash)) {
+            $this->clearLoginLimit($loginIdentifierHash);
+        }
+
+        return $completion;
+    }
+
+    private function clearLoginLimit(string $loginIdentifierHash): void
+    {
         /*
          * Login takes rate-limit locks before the user lock. Cleaning the
          * identifier bucket inside the credential transaction would invert
@@ -785,22 +886,13 @@ final class CredentialActionService
          * grants no authority, so it runs separately and is best-effort after
          * the password/action transaction has committed.
          */
-        if ($completion->isCompleted() && is_string($loginIdentifierHash)) {
-            try {
-                $this->repository->transaction(function () use (
-                    $loginIdentifierHash
-                ): void {
-                    $this->repository->deleteRateLimit(
-                        self::LOGIN_IDENTIFIER_ACTION,
-                        $loginIdentifierHash
-                    );
-                });
-            } catch (CredentialActionStorageException) {
-                // A bounded login lockout may remain until its normal expiry.
-            }
+        try {
+            $this->repository->transaction(function () use ($loginIdentifierHash): void {
+                $this->repository->deleteRateLimit(self::LOGIN_IDENTIFIER_ACTION, $loginIdentifierHash);
+            });
+        } catch (CredentialActionStorageException) {
+            // A bounded login lockout may remain until its normal expiry.
         }
-
-        return $completion;
     }
 
     private function completionPreflight(
@@ -1017,6 +1109,13 @@ final class CredentialActionService
                 && ($action['suspended_at'] ?? null) === null;
         }
 
+        if (($action['user_status'] ?? null) === 'invited') {
+            return $expectedPurpose === self::PASSWORD_RESET
+                && $action['issued_by'] === null
+                && $this->repository->maySetInitialPassword($userId, $now)
+                && CredentialActionRepository::parseTimestamp($action['invited_at']) <= $createdAt;
+        }
+
         if (
             ($action['user_status'] ?? null) !== 'active'
             || ($action['suspended_at'] ?? null) !== null
@@ -1099,8 +1198,12 @@ final class CredentialActionService
     }
 
     /** @param array<string, mixed>|null $user */
-    private function isResetRequestEligible(?array $user): bool
+    private function isResetRequestEligible(?array $user, DateTimeImmutable $now): bool
     {
+        if (($user['user_status'] ?? null) === 'invited') {
+            return $this->repository->maySetInitialPassword($this->positiveInteger($user['user_id']), $now);
+        }
+
         if (
             $user === null
             || ($user['user_status'] ?? null) !== 'active'

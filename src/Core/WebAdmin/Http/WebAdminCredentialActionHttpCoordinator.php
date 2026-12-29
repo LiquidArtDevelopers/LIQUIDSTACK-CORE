@@ -144,7 +144,7 @@ final class WebAdminCredentialActionHttpCoordinator
             (string) $request->form('email'),
             $request->clientIp() ?? '',
             $request->header('user-agent'),
-            'und'
+            $this->renderer->accessLanguage()
         );
 
         $response = $this->responses->withExpiredPreAuthenticationCookie(

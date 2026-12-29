@@ -18,6 +18,7 @@ final class WebAdminHttpControllerFacadeTest extends TestCase
         'activate',
         'actionUnavailable',
         'activationCompleted',
+        'changeOwnPassword',
         'completeActivation',
         'completePasswordReset',
         'editEditor',
@@ -39,6 +40,7 @@ final class WebAdminHttpControllerFacadeTest extends TestCase
         'root',
         'saveProfile',
         'suspendEditor',
+        'transferSiteAdmin',
         'users',
         'usersUpdated',
     ];

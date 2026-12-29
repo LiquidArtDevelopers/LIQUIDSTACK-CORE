@@ -282,8 +282,9 @@ return [
   operador. Si el mismo operador usa un par aprobado en varios proyectos,
   recuperarlo siempre de esa fuente privada; no inventarlo ni codificar PII en
   CORE, la skill, manifests, stubs, `.env.example`, Git o argumentos CLI.
-  Composer nunca escribe `.env`. No crear una contraseña inicial: cada
-  identidad establece la suya mediante el enlace de activación.
+  Composer nunca escribe `.env`. No definir contraseñas iniciales ni almacenar
+  claves de acceso en el equipo, el repositorio, el volcado o la configuración.
+  Las dos cuentas protegidas pueden fijar su primera contraseña desde el acceso.
 - En el perfil `smtp`, tomar el origen de enlaces exclusivamente del perfil
   tipado `RAIZ` + `DEV_MODE` y configurar la cuenta de correo con el bloque
   general `MAIL_HOST`, `MAIL_PORT`, `MAIL_ENCRYPTION`, `MAIL_USERNAME`,
@@ -359,17 +360,15 @@ composer liquidstack:migrate --dry-run
   los bloqueos, sin secretos, y distinguir preparación de invitación.
 - Si ya se inicializó, conservar las identidades de la base. No crear
   cuentas, reenviar invitaciones ni cambiar claves al actualizar CORE. Para
-  un alta nueva, inyectar solo durante el proceso los dos correos distintos
-  del perfil privado del proyecto y entorno. Usar las claves
+  un alta nueva, revisar las dos direcciones autorizadas del proyecto con
   `LIQUIDSTACK_WEBADMIN_SYSTEM_SUPERADMIN_EMAIL` y
   `LIQUIDSTACK_WEBADMIN_SITE_ADMIN_EMAIL`. Si faltan, indicar solo las claves.
   No inferirlas de SMTP ni de formularios.
 - Con autorización para preparar el destino, confirmar copia, migraciones y
-  almacenamiento privado. Con autorización para enviar, verificar transporte
-  y origen, ejecutar `composer liquidstack:webadmin:onboard --yes --format=json`
-  y comprobar las dos entregas dirigidas. Si falla una, revisar su estado
-  antes de reintentar. No despachar la cola general como parte del alta.
-  Retirar el perfil inicial tras verificarla y mantener la clave de seguridad
+  almacenamiento privado. Ejecutar `composer liquidstack:webadmin:onboard --yes --format=json`.
+  En una base nueva deben quedar dos cuentas pendientes de primera contraseña,
+  cero invitaciones en cola y cero envíos. No adelantar el correo mediante
+  invitaciones ni ejecutar el dispatcher general. Mantener la clave de seguridad
   estable. Véase `docs/webadmin-bootstrap.md` del paquete.
 - Entender `runtime_ready` (incluye plantillas, clave, Argon2id y protección de trazas) por
   separado de `bootstrap_ready` (incluye los dos correos, pero no la clave
@@ -433,30 +432,20 @@ composer liquidstack:migrate --dry-run
    WebAdmin —directa o por la dependencia de Blog— continuar obligatoriamente
    con `liquidstack:webadmin:onboard --yes`, un segundo `doctor` y QA HTTP. No
    dar la adopción por terminada en `composer require`, `composer update`, las
-   migraciones o el bootstrap que solo encola.
-2. Tratar el onboarding como una composición explícita e idempotente: crea o
-   reconcilia solo `system_superadmin` y `site_admin`, entrega únicamente sus
-   invitaciones bootstrap abiertas y exige que cada identidad esté activa o
-   tenga una invitación aceptada por SMTP con token entregado, vigente, sin uso
-   y sin revocación. No usar el dispatcher global como sustituto de esta
-   postcondición ni considerar suficiente un lote vacío.
-3. Obtener el par de correos aprobado desde el entorno project-owned o perfil
-   privado del operador y comprobar el transporte del entorno de destino.
-   Para la DB de producción, ejecutar el onboarding desde el servidor con
-   su origen HTTPS para que las invitaciones funcionen fuera del equipo local.
-   La autenticación y aceptación SMTP solo pueden
-   confirmarse al intentar la entrega, ya después del bootstrap; un fallo deja
-   backoff recuperable y el comando debe terminar como incompleto. En
-   automatización usar `liquidstack:webadmin:onboard --yes`; añadir
-   `--format=json` solo junto a `--yes`. La aceptación SMTP no garantiza la
-   entrega final del proveedor o buzón y la activación sigue requiriendo que el
-   destinatario abra el enlace y establezca su contraseña.
-   Una vez verificado el onboarding, retirar esas variables one-shot del
-   entorno del proyecto; la DB pasa a ser la fuente de verdad y una repetición
-   no debe necesitarlas ni sustituir las identidades existentes. `doctor`
-   puede mantener entonces la advertencia no bloqueante
-   `bootstrap_ready=false`, porque mide la capacidad del entorno para iniciar
-   otra DB; no confundirla con el 2/2 ya verificado por `onboard`.
+   migraciones o el bootstrap de bajo nivel.
+2. En la primera instalación, `webadmin:onboard` reserva solo las dos
+   identidades protegidas. Comprobar `ready=true`, `awaiting_first_password=2`,
+   `queued_invites=0` y `sent=0`. La validación no abre SMTP ni lo prueba.
+   Comprobar por separado el origen del sitio y el diagnóstico de correo.
+   El titular elige «Crear o recuperar contraseña», escribe su dirección y
+   abre el último enlace que ha solicitado. Una cuenta activa sigue la
+   recuperación normal. Los editores y delegados invitados requieren su
+   invitación. No enviar correos de prueba sin autorización.
+3. Tras verificar el alta se pueden retirar del entorno los dos correos de
+   configuración inicial. Repetir el alta respeta los propietarios de la DB.
+   `bootstrap_ready=false` puede indicar que faltan esos correos para preparar
+   otra DB. Solo si se solicita expresamente el circuito anterior, utilizar
+   `webadmin:onboard --send-invitations --yes` con transporte verificado.
 4. No ejecutar onboarding desde hooks de `composer install` o
    `composer update`: pueden faltar configuración, migraciones, backup,
    conectividad o autorización para escribir y enviar correo. La automatización
@@ -477,13 +466,12 @@ composer liquidstack:migrate --dry-run
 7. Usar `liquidstack:webadmin:bootstrap --resend-invites` solo con
    confirmación para invitaciones bootstrap ya enviadas o en fallo terminal.
    No sirve para saltar el backoff de filas `pending`/`processing`; revoca los
-   enlaces vivos antes de reencolar y requiere otro onboarding posterior. El
-   onboarding nunca reenvía implícitamente una invitación expirada, enviada sin
-   activar o fallida de forma terminal.
-8. Si SMTP falla y queda retry/backoff, corregir únicamente la configuración o
-   credencial externa, respetar `available_at` y repetir onboarding cuando el
-   trabajo vuelva a ser elegible. No editar intentos, fechas, locks, estados o
-   tokens ni interpretar una ejecución sin filas examinadas como acceso listo.
+   enlaces vivos antes de reencolar. Nunca crea la primera invitación a una
+   cuenta reservada para la recuperación. El alta normal no despacha la cola.
+8. Si SMTP falla en la primera contraseña, corregir la configuración y dejar
+   que el usuario solicite un nuevo enlace. No cambiar estados o tokens a mano.
+   Si se eligió el flujo anterior por invitación, respetar el backoff y repetir
+   el comando con `--send-invitations` al vencer el plazo.
 9. Redaccionar el parámetro `token` de `/activate` y `/password/reset` en los
    access logs del edge, servidor web y APM. El `303` limpia la navegación
    posterior, no el log de la primera petición.
@@ -496,7 +484,7 @@ composer liquidstack:migrate --dry-run
    fallos; no describir el flujo como completamente indistinguible y unificar
    resultados si un proyecto productivo exige esa propiedad.
 
-## Gestionar editores
+## Gestionar el equipo del panel
 
 - Usar exclusivamente la superficie privada `/admin/users` y UUID públicos;
   no añadir IDs internos, roles o capabilities a query strings de resultado.
@@ -505,9 +493,16 @@ composer liquidstack:migrate --dry-run
   `webadmin.users.suspend` y
   `webadmin.users.capabilities.manage`. Ocultar una acción en HTML no sustituye
   su revalidación dentro de la transacción.
-- No permitir que esta UI cree, reasigne, suspenda o modifique
-  `system_superadmin`, `site_admin`, el propio actor ni una identidad con otro
-  rol protegido/no delegable. Las cuentas protegidas solo nacen del bootstrap.
+- Tras la migración 0010, mantenimiento, titular y administrador delegado
+  pueden invitar a administradores delegados y editores. Un editor no invita.
+  Solo las dos cuentas protegidas administran a los delegados. Los permisos
+  de familias y las cuentas del panel se gestionan por separado.
+- Reservar el relevo de `site_admin` a `system_superadmin`. En «Equipo del
+  panel» abrir el administrador delegado activo del cliente, revisar el
+  destinatario y confirmar el traspaso solo con autorización expresa. Se
+  suspenden los accesos del titular anterior y el nuevo debe volver a entrar.
+  Nunca sustituir usuarios protegidos por SQL, editando el perfil inicial
+  o repitiendo el alta.
 - Delegar una capability únicamente cuando el módulo está activo,
   `is_delegable=1` y el actor la posee. Al reemplazar, conservar las
   capabilities inactivas, no delegables o fuera del alcance del actor.

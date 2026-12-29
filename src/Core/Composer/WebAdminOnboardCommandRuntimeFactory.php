@@ -14,7 +14,8 @@ final class WebAdminOnboardCommandRuntimeFactory implements
 
     public function __construct(
         ?WebAdminOnboardMailRuntimeFactoryInterface $mailRuntimeFactory = null,
-        ?WebAdminBootstrapCommandRuntimeFactoryInterface $bootstrapRuntimeFactory = null
+        ?WebAdminBootstrapCommandRuntimeFactoryInterface $bootstrapRuntimeFactory = null,
+        private readonly bool $sendInvitations = false
     ) {
         if ($mailRuntimeFactory === null) {
             $defaultMailFactory = new WebAdminMailDispatchCommandRuntimeFactory();
@@ -28,7 +29,7 @@ final class WebAdminOnboardCommandRuntimeFactory implements
 
         $this->mailRuntimeFactory = $mailRuntimeFactory;
         $this->bootstrapRuntimeFactory = $bootstrapRuntimeFactory
-            ?? new WebAdminBootstrapCommandRuntimeFactory();
+            ?? new WebAdminBootstrapCommandRuntimeFactory(queueInvitations: $sendInvitations);
     }
 
     public function create(
@@ -36,6 +37,15 @@ final class WebAdminOnboardCommandRuntimeFactory implements
         string $coreRoot
     ): WebAdminOnboardCommandRuntimeInterface {
         try {
+            if (!$this->sendInvitations) {
+                $bootstrap = $this->bootstrapRuntimeFactory->create($projectRoot, $coreRoot);
+                if (!$bootstrap instanceof WebAdminOnboardCommandRuntimeInterface) {
+                    throw new WebAdminOnboardCommandRuntimeException('webadmin.onboard.runtime_unavailable');
+                }
+
+                return $bootstrap;
+            }
+
             // Mail configuration, routing, schema and transport are resolved
             // first. No bootstrap mutation is attempted if this preflight
             // cannot construct a usable delivery runtime.

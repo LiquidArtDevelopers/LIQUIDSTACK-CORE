@@ -357,13 +357,11 @@ El orden operativo de una instalación nueva se mantiene en
 `stubs/README.LIQUIDSTACK.md`. A nivel de contrato, Composer nunca aplica
 migraciones, inicializa storage, crea cuentas ni envía invitaciones.
 
-El onboarding nunca forma parte de `composer install` o `composer update`, no
-despacha otras filas del outbox y no reenvía implícitamente invitaciones
-expiradas o fallidas de forma terminal. El bootstrap de bajo nivel continúa
-limitándose a encolar. `--resend-invites` sigue siendo una recuperación
-confirmada para invitaciones bootstrap ya enviadas o fallidas de forma
-terminal; no duplica filas `pending`/`processing` y debe ir seguido de un nuevo
-onboarding o del dispatcher explícito.
+El alta inicial es un paso explícito posterior a las migraciones y ajeno a
+`composer install` y `composer update`. El comando habitual no consume
+ninguna cola de correo. El modo opcional `--send-invitations` conserva la
+entrega dirigida para proyectos que la soliciten. El reenvío explícito solo
+opera sobre invitaciones anteriores y omite las cuentas sin invitación.
 
 ### Base de datos de los módulos
 
@@ -469,20 +467,20 @@ secretos o `.env` no versionado. La directiva
 como en el SAPI que sirve la web; reinicia el proceso correspondiente tras
 cambiar `php.ini`.
 
-El primer onboarding necesita además dos identidades canónicas distintas:
+El [alta inicial de WebAdmin](docs/webadmin-bootstrap.md) necesita dos
+direcciones válidas y distintas, autorizadas para gestionar el proyecto.
 
 ```dotenv
 LIQUIDSTACK_WEBADMIN_SYSTEM_SUPERADMIN_EMAIL=
 LIQUIDSTACK_WEBADMIN_SITE_ADMIN_EMAIL=
 ```
 
-Sus valores son configuración project-owned y pueden inyectarse de forma
-transitoria desde un perfil privado del operador o un gestor de secretos. CORE
-no contiene direcciones personales, no las añade a `.env`, manifiestos o stubs
-y no acepta contraseñas iniciales: cada destinatario establece la suya mediante
-el enlace de activación. Cuando varios proyectos deban usar el mismo par
-operativo, se reutiliza desde esa fuente privada, nunca copiándolo al paquete o
-al repositorio.
+Tras las migraciones, `composer liquidstack:webadmin:onboard --yes` reserva
+las dos cuentas sin contraseña. No se envían invitaciones ni se guardan
+claves provisionales. Cada persona elige «Crear o recuperar contraseña»
+en el acceso y solicita un enlace para su dirección. Si el enlace caduca
+puede pedir otro. El envío requiere correo configurado y un origen correcto.
+Las actualizaciones respetan las contraseñas y la titularidad existentes.
 
 La entrega de invitaciones y recuperaciones usa el bloque SMTP general del
 proyecto en el perfil `smtp`:
@@ -882,8 +880,8 @@ se alinea primero `RAIZ` y se retiran las claves WebAdmin SMTP/FROM legacy. La
 `RAIZ` loopback prevalece en desarrollo. Blog no necesita que SMTP esté
 configurado.
 La secuencia operativa posterior a activar el selector vive en
-`stubs/README.LIQUIDSTACK.md`. El onboarding solo entrega invitaciones de las
-dos cuentas protegidas; el dispatcher general continúa reservado al outbox
+`stubs/README.LIQUIDSTACK.md`. El alta por correo solo entrega invitaciones de las
+dos cuentas protegidas. El dispatcher general continúa reservado al outbox
 ordinario y a su scheduler. Composer no toca DB, storage o SMTP durante un
 update. El contrato de
 rutas, categorías, editor, revisiones, medios, estados y permisos está en

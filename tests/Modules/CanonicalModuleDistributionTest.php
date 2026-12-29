@@ -93,7 +93,7 @@ final class CanonicalModuleDistributionTest extends TestCase
             'sectionBlogSlider02',
             'sectionBlogStack01',
         ], $blog->resources());
-        self::assertCount(69, $blog->projectFiles());
+        self::assertCount(70, $blog->projectFiles());
 
         $targets = array_column($blog->projectFiles(), 'target');
         self::assertSame($targets, array_values(array_unique($targets)));
@@ -109,6 +109,7 @@ final class CanonicalModuleDistributionTest extends TestCase
             'src/js/modules/blog/blogCollectionLoader.js',
             'App/controllers/artBlogArticle01.php',
             'App/templates/_artBlogArticle01.html',
+            'src/scss/_blogEditorialPalette.scss',
             'src/scss/resources/_artBlogArticle01.scss',
             'App/controllers/moduleBlogArchive01.php',
             'App/templates/_moduleBlogArchive01.html',
@@ -231,6 +232,7 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/blog/resources/project/src/scss/resources/_sectionBlogStack01.scss',
             'modules/blog/resources/project/src/scss/resources/_moduleBlogArchive01.scss',
             'modules/blog/resources/project/src/scss/resources/_sectionBlogRelated01.scss',
+            'modules/blog/resources/project/src/scss/_blogEditorialPalette.scss',
             'modules/blog/resources/project/src/scss/resources/_artBlogArticle01.scss',
             'modules/blog/resources/project/src/scss/showroom/blog.scss',
             'modules/commerce/resources/project/App/views/showroom/_commerce.php',
@@ -306,6 +308,6 @@ final class CanonicalModuleDistributionTest extends TestCase
         )));
         self::assertContains('modules/commerce/resources/project/App/app/commerce/CommerceSelection.php', $published);
         self::assertContains('modules/commerce/resources/project/src/js/resources/_commerceBasket.js', $published);
-        self::assertCount(178, $published);
+        self::assertCount(179, $published);
     }
 }

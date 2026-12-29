@@ -274,7 +274,8 @@ final class WebAdminOnboardCommandTest extends TestCase
             new OnboardBootstrapRuntimeFactoryFixture(
                 $calls,
                 new OnboardBootstrapRuntimeFixture($this->readyPlan())
-            )
+            ),
+            sendInvitations: true
         );
 
         try {

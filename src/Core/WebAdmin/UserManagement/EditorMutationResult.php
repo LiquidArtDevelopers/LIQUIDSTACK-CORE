@@ -21,6 +21,7 @@ final class EditorMutationResult
         'resend_invitation',
         'suspend',
         'resume',
+        'transfer_site_admin',
     ];
 
     public function __construct(

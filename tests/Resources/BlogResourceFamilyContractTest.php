@@ -754,7 +754,12 @@ final class BlogResourceFamilyContractTest extends TestCase
         self::assertSame([
             'App/app/_moduleBlogPublicIndex.php',
         ], $groups['public-index-support']);
-        self::assertCount(3, $groups['resource-artBlogArticle01']);
+        self::assertSame([
+            'App/controllers/artBlogArticle01.php',
+            'App/templates/_artBlogArticle01.html',
+            'src/scss/_blogEditorialPalette.scss',
+            'src/scss/resources/_artBlogArticle01.scss',
+        ], $groups['resource-artBlogArticle01']);
         self::assertCount(3, $groups['resource-moduleBlogArchive01']);
         self::assertCount(3, $groups['resource-moduleBlogCategoryBar01']);
         self::assertCount(4, $groups['resource-moduleBlogFilters01']);

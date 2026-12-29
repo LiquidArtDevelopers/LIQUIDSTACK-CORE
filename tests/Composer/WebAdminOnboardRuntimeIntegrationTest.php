@@ -127,13 +127,50 @@ final class WebAdminOnboardRuntimeIntegrationTest extends TestCase
         $this->filesystem->remove($this->temporaryRoot);
     }
 
+    public function testDefaultOnboardingReservesBothAccountsWithoutPasswordMailOrToken(): void
+    {
+        [$project, $pdo] = $this->projectWithAppliedSchema('recovery', true);
+        $env = file($project . '/.env');
+        self::assertIsArray($env);
+        // Keep only DB and the two configured addresses. Do not initialize SMTP.
+        file_put_contents($project . '/.env', implode('', [
+            ...array_slice($env, 0, 4), ...array_slice($env, -2),
+        ]));
+        $transport = new OnboardRuntimeIntegrationTransport();
+        $first = $this->executeOnboarding($project, $pdo, $transport);
+        self::assertSame(Command::SUCCESS, $first['status'], $first['display']);
+        self::assertTrue($first['payload']['ok']);
+        $result = $first['payload']['result'];
+        self::assertSame(2, $result['bootstrap']['created_accounts']);
+        self::assertSame(0, $result['bootstrap']['queued_invites']);
+        self::assertSame(2, $result['readiness']['awaiting_first_password']);
+        self::assertSame(0, $result['readiness']['active_identities']);
+        self::assertSame(0, $result['readiness']['delivered_invitations']);
+        self::assertSame(0, $result['dispatch']['sent']);
+        self::assertSame(2, $this->scalarCount($pdo,
+            'SELECT COUNT(*) FROM ' . self::PREFIX . 'users u JOIN ' . self::PREFIX
+            . "credentials c ON c.user_id = u.id WHERE u.status='invited' AND u.activated_at IS NULL "
+            . 'AND c.password_hash IS NULL AND c.password_set_at IS NULL'
+        ));
+        self::assertSame(0, $this->countRows($pdo, 'outbox'));
+        self::assertSame(0, $this->countRows($pdo, 'action_tokens'));
+        $this->assertSafeOutput($first['display'], []);
+        $this->writeEnvironment($project, false);
+        $again = $this->executeOnboarding($project, $pdo, $transport);
+        self::assertSame(Command::SUCCESS, $again['status'], $again['display']);
+        self::assertFalse($again['payload']['result']['bootstrap']['changed']);
+        self::assertSame([], $transport->messages);
+        self::assertSame(0, $this->countRows($pdo, 'outbox'));
+        self::assertSame(0, $this->countRows($pdo, 'action_tokens'));
+    }
+
     public function testFreshOnboardingDeliversOnlyBootstrapInvitesAndRerunsWithoutBootstrapEnvironment(): void
     {
         [$project, $pdo] = $this->projectWithAppliedSchema('fresh', true);
         $editorOutboxId = $this->queueOlderEditorInvite($pdo);
         $transport = new OnboardRuntimeIntegrationTransport();
 
-        $first = $this->executeOnboarding($project, $pdo, $transport);
+        $first = $this->executeOnboarding($project, $pdo, $transport, sendInvitations: true);
 
         self::assertSame(Command::SUCCESS, $first['status'], $first['display']);
         self::assertTrue($first['payload']['ok']);
@@ -195,7 +232,7 @@ final class WebAdminOnboardRuntimeIntegrationTest extends TestCase
         $this->assertSafeOutput($first['display'], $transport->messages);
 
         $this->writeEnvironment($project, false);
-        $second = $this->executeOnboarding($project, $pdo, $transport);
+        $second = $this->executeOnboarding($project, $pdo, $transport, sendInvitations: true);
 
         self::assertSame(Command::SUCCESS, $second['status'], $second['display']);
         self::assertSame(
@@ -249,7 +286,7 @@ final class WebAdminOnboardRuntimeIntegrationTest extends TestCase
             }
         );
 
-        $result = $this->executeOnboarding($project, $pdo, $transport);
+        $result = $this->executeOnboarding($project, $pdo, $transport, sendInvitations: true);
 
         self::assertSame(Command::FAILURE, $result['status']);
         self::assertFalse($result['payload']['ok']);
@@ -309,7 +346,7 @@ final class WebAdminOnboardRuntimeIntegrationTest extends TestCase
         }
         self::assertStringNotContainsString('@', $result['display']);
 
-        $second = $this->executeOnboarding($project, $pdo, $transport);
+        $second = $this->executeOnboarding($project, $pdo, $transport, sendInvitations: true);
         self::assertSame(Command::FAILURE, $second['status']);
         self::assertSame(
             $this->dispatchCounters(0, 0, 0, 0, 0, 0),
@@ -478,7 +515,8 @@ final class WebAdminOnboardRuntimeIntegrationTest extends TestCase
     private function executeOnboarding(
         string $project,
         PDO $pdo,
-        OnboardRuntimeIntegrationTransport $transport
+        OnboardRuntimeIntegrationTransport $transport,
+        bool $sendInvitations = false
     ): array {
         $connectionFactory = new OnboardRuntimeIntegrationPdoFactory($pdo);
         $connectionResolver = static fn (
@@ -492,11 +530,13 @@ final class WebAdminOnboardRuntimeIntegrationTest extends TestCase
             ): WebAdminMailTransportInterface => $transport
         );
         $bootstrapFactory = new WebAdminBootstrapCommandRuntimeFactory(
-            connectionFactoryResolver: $connectionResolver
+            connectionFactoryResolver: $connectionResolver,
+            queueInvitations: $sendInvitations
         );
         $runtimeFactory = new WebAdminOnboardCommandRuntimeFactory(
             $mailFactory,
-            $bootstrapFactory
+            $bootstrapFactory,
+            $sendInvitations
         );
         $command = new WebAdminOnboardCommand(
             $project,
@@ -508,6 +548,7 @@ final class WebAdminOnboardRuntimeIntegrationTest extends TestCase
         $application->add($command);
         $tester = new CommandTester($command);
         $status = $tester->execute([
+            '--send-invitations' => $sendInvitations,
             '--yes' => true,
             '--format' => 'json',
         ]);
