@@ -359,6 +359,7 @@ body.webadmin {
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
+    padding: .125rem;
     border: 1px solid var(--ls-webadmin-border);
     border-radius: .7rem;
     background: var(--ls-webadmin-surface-strong);
@@ -366,8 +367,12 @@ body.webadmin {
 .webadmin .webadminLanguages > :is(a, span) {
     display: grid;
     place-items: center;
+    flex: none;
     width: 2.75rem;
     min-height: 2.75rem;
+    padding: 0;
+    white-space: nowrap;
+    line-height: 1.2;
     border-radius: .6rem;
     color: var(--ls-webadmin-accent-hover);
     font-weight: 700;
@@ -380,8 +385,10 @@ body.webadmin {
 }
 .webadmin .webadminLanguages > a:hover { text-decoration: underline; }
 .webadmin .webadminAccess-content > .webadminLanguages {
-    align-self: flex-end;
-    justify-self: end;
+    display: flex;
+    width: fit-content;
+    margin-inline-start: auto;
+    margin-block-end: 1.25rem;
 }
 @media (max-width: 34rem) {
     .webadmin .webadminShell-topbar:has(.webadminLanguages) { padding-inline: .5rem; gap: .35rem; }

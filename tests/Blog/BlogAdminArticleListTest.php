@@ -85,9 +85,22 @@ final class BlogAdminArticleListTest extends TestCase
         self::assertStringContainsString('action="/gestor/blog/posts/unpublish"', $html);
         self::assertStringNotContainsString('action="/gestor/blog/posts/trash"', $html);
         self::assertStringContainsString('data-webadmin-dialog', $html);
-        self::assertSame(1, preg_match('~<details class="blogAdminPage__postDetails"><summary[^>]*>(.*?)</summary>~s', $html, $matches));
+        self::assertSame(1, preg_match('~<div class="blogAdminPage__quickMetrics">(.*?)</div>~s', $html, $matches));
         self::assertStringContainsString('SEO 82%', strip_tags($matches[1]));
         self::assertStringContainsString('Vistas 123', strip_tags($matches[1]));
+        self::assertStringContainsString(
+            '<summary class="blogAdminPage__action blogAdminPage__action--metrics"'
+            . ' title="Detalles y m&eacute;tricas" aria-label="Detalles y m&eacute;tricas"'
+            . ' aria-describedby="blog-row-title-' . self::TWO . '">',
+            $html
+        );
+        self::assertStringNotContainsString('blogAdminPage__action--url', $html);
+        self::assertStringContainsString(
+            'data-blog-quick-edit="/gestor/blog/posts/quick-edit?post=' . self::ONE . '&amp;locale=eu"'
+            . ' aria-expanded="false" aria-controls="blog-quick-' . self::TWO . '" title="Edición rápida"',
+            $html
+        );
+        self::assertStringContainsString('id="blog-quick-' . self::TWO . '" aria-label="Edición rápida"', $html);
         self::assertStringContainsString('class="blogAdminPage__scoreDetail"><dt>SEO</dt><dd>', $html);
 
         $read = $renderer->index(
@@ -95,6 +108,9 @@ final class BlogAdminArticleListTest extends TestCase
         );
         self::assertStringNotContainsString(self::COVER, $read);
         self::assertStringNotContainsString('/media/file', $read);
+        self::assertStringNotContainsString('blogAdminPage__action--edit', $read);
+        self::assertStringNotContainsString('blogAdminPage__editTitle', $read);
+        self::assertStringNotContainsString('data-blog-quick-edit', $read);
         self::assertStringNotContainsString('Vistas', $read);
         self::assertStringNotContainsString('123</strong>', $read);
     }

@@ -95,8 +95,7 @@ final class BlogCategoryAdminHttpController
                     self::EDIT_CAPABILITY
                 ),
                 $this->activeLocalePublicPaths(),
-                $this->shellContext($context, '/blog/categories'),
-                $this->canBrowseArticles($context['session'])
+                $this->shellContext($context, '/blog/categories')
             ));
         } catch (BlogCategoryException $exception) {
             return $this->domainFailureForRequest($request, $exception);

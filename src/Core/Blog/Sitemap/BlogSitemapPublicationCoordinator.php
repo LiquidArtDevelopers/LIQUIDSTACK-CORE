@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Blog\Sitemap;
 
 use App\Core\Blog\Sitemap\Cache\PrivateBlogSitemapCacheStorage;
+use App\Core\Blog\Persistence\BlogWriteBatch;
 use App\Core\Blog\Sitemap\Persistence\BlogSitemapStateRepositoryInterface;
 use DateTimeImmutable;
 
@@ -13,8 +14,14 @@ final class BlogSitemapPublicationCoordinator
 {
     public function __construct(
         private readonly BlogSitemapStateRepositoryInterface $stateRepository,
-        private readonly PrivateBlogSitemapCacheStorage $storage
+        private readonly PrivateBlogSitemapCacheStorage $storage,
+        private readonly ?BlogWriteBatch $batch = null
     ) {
+    }
+
+    public function withBatch(BlogWriteBatch $batch): self
+    {
+        return new self($this->stateRepository, $this->storage, $batch);
     }
 
     public function begin(): BlogSitemapPublicationFence
@@ -35,7 +42,7 @@ final class BlogSitemapPublicationCoordinator
                 $state->publicRevision()
             );
 
-            return new BlogSitemapPublicationFence($state, $lease);
+            return new BlogSitemapPublicationFence($state, $lease, $this->batch?->retain($lease) ?? false);
         } catch (\Throwable $exception) {
             $lease->release();
             throw $exception;

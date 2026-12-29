@@ -31,11 +31,9 @@ final class BlogCategoryAdminHtmlRenderer
         array $categories,
         bool $canEdit,
         array $localePublicPaths = [],
-        ?WebAdminShellContext $shell = null,
-        bool $canBrowse = false
+        ?WebAdminShellContext $shell = null
     ): string {
         $editText = WebAdminUi::text('Editar', 'Editatu');
-        $assign = WebAdminUi::text('Asignar categor&iacute;as a un art&iacute;culo', 'Artikulu bati kategoriak esleitu');
         $rows = '';
         foreach ($categories as $category) {
             if (!$category instanceof BlogCategoryLocalization) {
@@ -64,29 +62,7 @@ final class BlogCategoryAdminHtmlRenderer
                 . '<a class="webadminAction webadminAction--primary" data-webadmin-dialog-url href="'
                 . $this->path($basePath . '/new')
                 . '">' . WebAdminUi::text('Crear categor&iacute;a', 'Kategoria sortu') . '</a>'
-                . '<details data-webadmin-dialog>'
-                . '<summary class="webadminAction webadminAction--secondary">'
-                . $assign . '</summary>'
-                . '<div data-webadmin-dialog-body class="blogAdminPage__assignment">'
-                . '<h2>' . $assign . '</h2>'
-                . '<form method="get" action="'
-                . $this->path($basePath . '/assign') . '">'
-                . ($canBrowse ? $this->searchField() :
-                    '<div><label for="category-post">' . WebAdminUi::text('ID p&uacute;blico del art&iacute;culo', 'Artikuluaren ID publikoa')
-                    . '</label><input id="category-post" name="post" type="text" required aria-describedby="category-post-help">'
-                    . '<p id="category-post-help">' . WebAdminUi::text(
-                        'Pide a quien edita el artículo el valor «post» del enlace de edición. Elige el idioma de esa versión.',
-                        'Eskatu artikulua editatzen duenari edizioko estekaren «post» balioa. Aukeratu bertsio horren hizkuntza.'
-                    ) . '</p></div>')
-                . BlogLocaleHtmlRenderer::choices(
-                    $localePublicPaths,
-                    'category-locale',
-                    WebAdminUi::text('Idioma y ruta pública', 'Hizkuntza eta bide publikoa')
-                )
-                . '<button class="webadminAction webadminAction--primary" '
-                . 'type="submit">' . ($canBrowse ? WebAdminUi::text('Buscar artículos', 'Artikuluak bilatu')
-                    : WebAdminUi::text('Gestionar asignaci&oacute;n', 'Esleipena kudeatu')) . '</button>'
-                . '</form></div></details></div>'
+                . '</div>'
             : '';
 
         $title = WebAdminUi::text('Categor&iacute;as del Blog', 'Blogeko kategoriak');
@@ -97,11 +73,10 @@ final class BlogCategoryAdminHtmlRenderer
         if ($canEdit) {
             $steps[] = WebAdminUi::text('Crea la categoría en un idioma. Para traducirla, abre Editar y selecciona Añadir otro idioma.',
                 'Sortu kategoria hizkuntza batean. Itzultzeko, sakatu Editatu eta aukeratu Beste hizkuntza bat gehitu.');
-            $steps[] = $canBrowse
-                ? WebAdminUi::text('Para asignarla, busca el artículo, elige la versión del idioma correcto y marca sus categorías.',
-                    'Kategoria esleitzeko, bilatu artikulua, aukeratu dagokion hizkuntzako bertsioa eta markatu kategoriak.')
-                : WebAdminUi::text('Para asignarla, usa el ID público del artículo y el idioma de la versión que quieres modificar.',
-                    'Esleitzeko, erabili artikuluaren ID publikoa eta aldatu nahi duzun bertsioaren hizkuntza.');
+            $steps[] = WebAdminUi::text(
+                'Asigna una o varias categorías al editar un artículo en la sección Artículos.',
+                'Kategoria bat edo gehiago esleitzeko, ireki artikulua Artikuluak atalean.'
+            );
         }
         return $this->page(
             $title,

@@ -127,14 +127,31 @@ final class BlogPublicFeed
         $repository = $this->catalogRepository
             ?? throw new BlogException(BlogException::STORAGE_UNAVAILABLE);
 
-        return $this->projectCards(
-            $query->locale(),
-            $basePath,
-            $repository->search($query),
-            $repository instanceof BlogPublicCardCategoryRepositoryInterface
-                ? $repository
-                : null
-        );
+        $cards = $repository->search($query);
+        $categories = $repository instanceof BlogPublicCardCategoryRepositoryInterface
+            ? $repository
+            : null;
+        if (!$this->config->publicLanguageFallback) {
+            return $this->projectCards($query->locale(), $basePath, $cards, $categories);
+        }
+
+        // Media and taxonomy lookups are keyed by locale + slug. Restore the
+        // original positions after each batch, even when two slugs coincide.
+        $groups = [];
+        foreach ($cards as $position => $card) {
+            $groups[$card->locale()][$position] = $card;
+        }
+        $items = [];
+        foreach ($groups as $language => $group) {
+            $path = $this->config->publicPath($language)
+                ?? throw new BlogException(BlogException::INVALID_INPUT);
+            $positions = array_keys($group);
+            foreach ($this->projectCards($language, $path, array_values($group), $categories) as $index => $item) {
+                $items[$positions[$index]] = $item;
+            }
+        }
+        ksort($items);
+        return array_values($items);
     }
 
     /**

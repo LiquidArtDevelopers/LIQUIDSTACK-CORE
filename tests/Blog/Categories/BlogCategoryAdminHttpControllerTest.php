@@ -281,26 +281,10 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             "connect-src 'self'",
             $get->headers()['Content-Security-Policy']
         );
-        self::assertStringContainsString(
-            '<legend>Idioma y ruta pública</legend>',
-            $get->body()
-        );
-        self::assertStringContainsString(
-            'name="locale" value="es" required aria-label="Español — /blog"',
-            $get->body()
-        );
-        self::assertStringContainsString(
-            'name="locale" value="en" required aria-label="Inglés — /en/blog"',
-            $get->body()
-        );
-        self::assertStringContainsString(
-            '<details data-webadmin-dialog><summary class="webadminAction webadminAction--secondary">',
-            $get->body()
-        );
-        self::assertStringContainsString(
-            '<div data-webadmin-dialog-body class="blogAdminPage__assignment"><h2>',
-            $get->body()
-        );
+        self::assertStringNotContainsString('/admin/blog/categories/assign', $get->body());
+        self::assertStringNotContainsString('blogAdminPage__assignment', $get->body());
+        self::assertStringNotContainsString('type="search"', $get->body());
+        self::assertStringContainsString('Asigna una o varias categorías al editar un artículo', $get->body());
         self::assertStringNotContainsString('Volver a categor&iacute;as', $get->body());
         self::assertStringContainsString(
             '<a data-webadmin-return class="webadminAction webadminAction--secondary" href="/admin/blog">Volver al Blog',
@@ -309,11 +293,6 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         self::assertStringContainsString(
             '<a class="webadminAction webadminAction--primary" data-webadmin-dialog-url '
                 . 'href="/admin/blog/categories/new">Crear categor&iacute;a</a>',
-            $get->body()
-        );
-        self::assertStringContainsString(
-            '<button class="webadminAction webadminAction--primary" '
-                . 'type="submit">Gestionar asignaci&oacute;n</button>',
             $get->body()
         );
         self::assertStringNotContainsString(
@@ -505,7 +484,7 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         $post = $this->insertPost();
         $path = '/admin/blog/categories/assign';
         $index = $this->controller->index($this->get('/admin/blog/categories'))->body();
-        self::assertStringContainsString('ID p&uacute;blico del art&iacute;culo', $index);
+        self::assertStringNotContainsString('ID p&uacute;blico del art&iacute;culo', $index);
         self::assertStringNotContainsString('name="pick"', $index);
         self::assertSame(403, $this->controller->assignment($this->get($path, ['pick' => '1', 'locale' => 'es']))->status());
         $known = $this->controller->assignment($this->get($path, ['locale' => 'es', 'post' => $post]));
@@ -529,7 +508,7 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         $path = '/admin/blog/categories/assign';
         $search = ['pick' => '1', 'locale' => 'es', 'q' => 'Matrix'];
         $index = $this->controller->index($this->get('/admin/blog/categories'))->body();
-        self::assertStringContainsString('type="search"', $index);
+        self::assertStringNotContainsString('type="search"', $index);
         self::assertStringNotContainsString('id="category-post"', $index);
         $first = $this->controller->assignment($this->get($path, $search));
         self::assertSame(200, $first->status());
@@ -575,7 +554,8 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         $index = $middleware($this->get($root), $this->controller->index(...))->body();
         self::assertStringContainsString('Blogeko kategoriak', $index);
         self::assertStringContainsString('Kategoriak nola erabili', $index);
-        self::assertStringContainsString('Gaztelania — /blog', $index);
+        self::assertStringContainsString('Kategoria bat edo gehiago esleitzeko', $index);
+        self::assertStringNotContainsString('/categories/assign', $index);
         $create = $middleware($this->get($root . '/new'), $this->controller->newCategory(...))->body();
         self::assertStringContainsString('eskola-irteerak', $create);
         self::assertStringContainsString('Kategoria gorde</button><a', $create);

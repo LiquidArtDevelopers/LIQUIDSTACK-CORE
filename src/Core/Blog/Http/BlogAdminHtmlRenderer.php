@@ -164,8 +164,7 @@ final class BlogAdminHtmlRenderer
             }
             $rowTitleId = 'blog-row-title-'
                 . $summary->localizationPublicId();
-            $actions = '<div class="blogAdminPage__rowActions">'
-                . '<a class="blogAdminPage__action '
+            $actions = '<a class="blogAdminPage__action '
                 . 'blogAdminPage__action--view webadminAction webadminAction--secondary" href="' . $viewHref . '"'
                 . $viewLinkAttributes
                 . ' title="' . $this->escape($viewLabel) . '"'
@@ -176,15 +175,36 @@ final class BlogAdminHtmlRenderer
             $heading = '<span id="' . $rowTitleId . '">'
                 . $this->escape($summary->h1()) . '</span>';
             $canOpenEditor = $canEdit && $canViewMedia;
+            $quickPanel = '';
             if ($canOpenEditor) {
                 $edit = $this->pathWithQuery($basePath, '/editor', [
                     'post' => $summary->postPublicId(),
                     'locale' => $summary->locale(),
                 ]);
+                $editLabel = WebAdminUi::text('Editar', 'Editatu');
                 $heading = '<a class="blogAdminPage__editTitle webadminAction webadminAction--secondary" href="' . $edit
-                    . '" title="' . WebAdminUi::text('Editar', 'Editatu') . '">' . $heading
-                    . '<span class="blogAdminPage__action blogAdminPage__action--edit">'
-                    . $this->actionIcon('edit', WebAdminUi::text('Editar', 'Editatu')) . '</span></a>';
+                    . '" title="' . $this->escape($summary->h1()) . '">' . $heading . '</a>';
+                $actions .= '<a class="blogAdminPage__action blogAdminPage__action--edit '
+                    . 'webadminAction webadminAction--secondary" href="' . $edit
+                    . '" title="' . $editLabel . '" aria-label="' . $editLabel
+                    . '" aria-describedby="' . $rowTitleId . '">'
+                    . $this->actionIcon('edit', $editLabel) . '</a>';
+                if ($csrf !== '') {
+                    $quickId = 'blog-quick-' . $summary->localizationPublicId();
+                    $quickLabel = WebAdminUi::text('Edición rápida', 'Edizio azkarra');
+                    $quickUrl = $this->pathWithQuery($basePath, '/posts/quick-edit', [
+                        'post' => $summary->postPublicId(),
+                        'locale' => $summary->locale(),
+                    ]);
+                    $actions .= '<button type="button" class="blogAdminPage__action blogAdminPage__action--quick '
+                        . 'webadminAction webadminAction--secondary" hidden data-blog-quick-edit="' . $quickUrl
+                        . '" aria-expanded="false" aria-controls="' . $quickId . '" title="' . $quickLabel
+                        . '" aria-label="' . $quickLabel . '" aria-describedby="' . $rowTitleId . '">'
+                        . $this->actionIcon('quick', $quickLabel) . '</button>';
+                    $quickPanel = '<section class="blogAdminPage__quickPanel" id="' . $quickId
+                        . '" aria-label="' . $quickLabel . '" aria-describedby="' . $rowTitleId
+                        . '" hidden></section>';
+                }
             } else {
                 $actions .= '<span class="blogAdminPage__readOnly">'
                     . WebAdminUi::text('Solo lectura', 'Irakurtzeko soilik') . '</span>';
@@ -198,11 +218,13 @@ final class BlogAdminHtmlRenderer
                         'locale' => $summary->locale(),
                     ]
                 );
-                $actions .= '<a class="blogAdminPage__action '
+                // Keep the optional draft URL action at the leading edge, also in tab order.
+                $actions = '<a class="blogAdminPage__action '
                     . 'blogAdminPage__action--url webadminAction webadminAction--secondary" href="' . $urlManager
                     . '" title="' . WebAdminUi::text('Estado URL', 'URLaren egoera') . '" aria-label="' . WebAdminUi::text('Estado URL', 'URLaren egoera')
                     . '" aria-describedby="' . $rowTitleId
-                    . '">' . $this->actionIcon('url', WebAdminUi::text('Estado URL', 'URLaren egoera')) . '</a>';
+                    . '">' . $this->actionIcon('url', WebAdminUi::text('Estado URL', 'URLaren egoera')) . '</a>'
+                    . $actions;
             }
             if (
                 ($canDuplicate || $canAddLocalization)
@@ -254,7 +276,7 @@ final class BlogAdminHtmlRenderer
                     . $this->actionIcon('delete', WebAdminUi::text('Borrar: retira primero', 'Ezabatzeko, kendu lehenik argitalpena'))
                     . '</span>';
             }
-            $actions .= '</div>';
+            $actions = '<div class="blogAdminPage__rowActions">' . $actions . '</div>';
 
             $metric = null;
             $analyticsDetails = '';
@@ -299,31 +321,38 @@ final class BlogAdminHtmlRenderer
                 $basePath,
                 $thumbnails[$summary->localizationPublicId()] ?? null
             ) : '';
-            $rows .= '<li class="blogAdminPage__post">'
-                . $this->postSummary(
-                    $summary,
-                    $bulkCell . $picture . '<h2>' . $heading . '</h2>',
-                    $actions,
-                    $viewerProfile,
-                    $summary->status()
-                )
-                . '<details class="blogAdminPage__postDetails">'
-                . '<summary aria-describedby="' . $rowTitleId . '">'
+            $metrics = '<div class="blogAdminPage__quickMetrics">'
                 . '<span class="blogAdminPage__quickMetric">SEO '
                 . ($seoScore === null ? '&mdash;' : '<span class="blogAdminPage__seoScore blogAdminPage__seoScore--'
                     . $this->escape($seoScore->band()) . '">' . $seoScore->percentage() . '%</span>') . '</span>'
                 . ($showAnalytics ? '<span class="blogAdminPage__quickMetric">'
                     . WebAdminUi::text('Vistas', 'Ikustaldiak') . ' <strong>'
                     . ($metric?->pageViews() ?? '&mdash;') . '</strong></span>' : '')
-                . '<span class="webadminAction webadminAction--secondary webadminAction--compact">'
-                . ($showAnalytics ? WebAdminUi::text('Detalles y m&eacute;tricas', 'Xehetasunak eta metrikak') : WebAdminUi::text('Detalles', 'Xehetasunak'))
-                . '</span></summary><dl>'
+                . '</div>';
+            $detailsLabel = $showAnalytics
+                ? WebAdminUi::text('Detalles y métricas', 'Xehetasunak eta metrikak')
+                : WebAdminUi::text('Detalles', 'Xehetasunak');
+            $detailsTitle = htmlentities($detailsLabel, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $rows .= '<li class="blogAdminPage__post">'
+                . $this->postSummary(
+                    $summary,
+                    $bulkCell . $picture . '<h2>' . $heading . '</h2>',
+                    $actions,
+                    $viewerProfile,
+                    $summary->status(),
+                    $metrics
+                )
+                . '<details class="blogAdminPage__postDetails">'
+                . '<summary class="blogAdminPage__action blogAdminPage__action--metrics"'
+                . ' title="' . $detailsTitle . '" aria-label="' . $detailsTitle
+                . '" aria-describedby="' . $rowTitleId . '">'
+                . $this->actionIcon('metrics', $detailsLabel) . '</summary><dl>'
                 . '<div><dt>' . WebAdminUi::text('Autor', 'Egilea') . '</dt><dd>' . $this->authorCell($summary) . '</dd></div>'
                 . '<div><dt>' . WebAdminUi::text('Categor&iacute;as', 'Kategoriak') . '</dt><dd>' . $this->categoryCell($summary)
                 . '</dd></div><div class="blogAdminPage__scoreDetail"><dt>SEO</dt><dd>' . $this->seoScoreCell($seoScore)
                 . '</dd></div><div><dt>Index / Follow</dt><dd>'
                 . $this->robotsCell($summary) . '</dd></div>'
-                . $analyticsDetails . '</dl></details></li>';
+                . $analyticsDetails . '</dl></details>' . $quickPanel . '</li>';
         }
         $create = $canEdit && $canViewMedia
             ? '<p class="blogAdminPage__primaryAction"><a class="'
@@ -693,7 +722,8 @@ final class BlogAdminHtmlRenderer
         string $heading,
         string $actions,
         ?WebAdminPublicProfile $viewerProfile,
-        string $status
+        string $status,
+        string $metrics = ''
     ): string {
         return '<div class="blogAdminPage__postMain">'
             . '<div class="blogAdminPage__postHeading">' . $heading . '</div>'
@@ -702,7 +732,7 @@ final class BlogAdminHtmlRenderer
             . $this->postStatus($status)
             . '<span><span class="webadmin-srOnly">' . WebAdminUi::text('Actualizado', 'Eguneratuta') . ' </span>'
             . $this->escape($this->adminDate($summary->updatedAt(), $viewerProfile))
-            . '</span></div>' . $actions . '</div>';
+            . '</span></div>' . $metrics . $actions . '</div>';
     }
 
     private function adminDate(
@@ -1250,6 +1280,9 @@ final class BlogAdminHtmlRenderer
                 . '<circle cx="12" cy="12" r="2.5"/>',
             'edit' => '<path d="m4 20 4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Z"/>'
                 . '<path d="m14.5 7.5 3 3"/>',
+            'metrics' => '<path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/>',
+            'quick' => '<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/>'
+                . '<circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>',
             'url' => '<path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/>'
                 . '<path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/>',
             'duplicate' => '<rect x="8" y="8" width="11" height="11" rx="1.5"/>'

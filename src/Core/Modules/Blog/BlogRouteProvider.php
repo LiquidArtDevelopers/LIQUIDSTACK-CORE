@@ -16,6 +16,7 @@ use App\Core\Blog\EditorPreferences\Http\BlogEditorPreferencesRequestPolicy;
 use App\Core\Blog\Http\BlogAdminRuntimeIssueReporterInterface;
 use App\Core\Blog\Http\PhpErrorLogBlogAdminRuntimeIssueReporter;
 use App\Core\Blog\Http\BlogStructuredEditorHttpController;
+use App\Core\Blog\Http\BlogStructuredEditorHttpResponseFactory;
 use App\Core\Blog\Http\BlogStructuredEditorRequestPolicy;
 use App\Core\Blog\Http\BlogStructuredEditorHttpRuntimeInterface;
 use App\Core\Http\Request;
@@ -160,6 +161,8 @@ final class BlogRouteProvider implements ModuleRouteProviderInterface
             ['POST', $prefix . '/posts/url-resolution', 'finalizeUrl'],
             ['POST', $prefix . '/posts/duplicate', 'duplicate'],
             ['POST', $prefix . '/posts/bulk', 'bulk'],
+            ['GET', $prefix . '/posts/quick-edit', 'quickEdit'],
+            ['POST', $prefix . '/posts/quick-edit', 'quickEdit'],
             ['POST', $prefix . '/posts/trash', 'trashPost'],
             ['POST', $prefix . '/posts/restore', 'restoreFromTrash'],
             ['GET', $prefix . '/posts/updated', 'updated'],
@@ -274,6 +277,11 @@ final class BlogRouteProvider implements ModuleRouteProviderInterface
         return $this->handle('updated', $request);
     }
 
+    public function quickEdit(Request $request): Response
+    {
+        return $this->handleStructured('quickEdit', $request);
+    }
+
     public function editor(Request $request): Response
     {
         return $this->handleStructured('edit', $request);
@@ -385,17 +393,13 @@ final class BlogRouteProvider implements ModuleRouteProviderInterface
 
             return $this->unavailable();
         }
-        if (!$this->structuredRequestIsAllowed($operation, $request)) {
-            return $this->response(400, 'Bad request');
-        }
-        if (!$this->transportPolicy->accepts(
-            $request,
-            $this->runtimeContext->environment()
-        )) {
-            return $this->response(400, 'Bad request');
+        $json = $operation === 'quickEdit' ? new BlogStructuredEditorHttpResponseFactory($this->webAdminConfig) : null;
+        if (!$this->structuredRequestIsAllowed($operation, $request)
+            || !$this->transportPolicy->accepts($request, $this->runtimeContext->environment())) {
+            return $json?->json(400, ['ok' => false, 'error' => 'invalid']) ?? $this->response(400, 'Bad request');
         }
         if ($request->cookie($this->webAdminConfig->cookieName()) === null) {
-            return $this->response(303, '', [
+            return $json?->json(401, ['ok' => false, 'error' => 'session_expired']) ?? $this->response(303, '', [
                 'Location' => $this->webAdminConfig->basePath() . '/login',
             ]);
         }
@@ -555,6 +559,7 @@ final class BlogRouteProvider implements ModuleRouteProviderInterface
     ): bool {
         return match ($operation) {
             'edit' => $this->structuredRequestPolicy->acceptsEditor($request),
+            'quickEdit' => $this->structuredRequestPolicy->acceptsQuickEdit($request),
             'save' => $this->structuredRequestPolicy->acceptsSave($request),
             'publish' =>
                 $this->structuredRequestPolicy->acceptsPublish($request),

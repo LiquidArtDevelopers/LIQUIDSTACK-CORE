@@ -59,6 +59,18 @@
 
     const confirmationCopy = (form) => {
         const title = form.dataset.blogTitle?.trim() || ui('este art\u00edculo', 'artikulu hau');
+        if (form.dataset.blogConfirmAction === 'quick-publish') {
+            return {
+                title: ui('Confirmar publicación', 'Berretsi argitalpena'),
+                message: ui(`¿Quieres publicar los cambios de «${title}»? Serán visibles en la web.`, `«${title}» artikuluaren aldaketak argitaratu? Webgunean ikusiko dira.`)
+                    + (form.dataset.blogSlugChanged === 'true'
+                        ? ui(' La dirección anterior dejará de funcionar. Si ya la has compartido, configura una redirección en el gestor de URL.',
+                            ' Aurreko helbideak ez du funtzionatuko. Dagoeneko partekatu baduzu, ezarri birbideratze bat URLen kudeatzailean.')
+                        : ''),
+                confirm: ui('Guardar y publicar', 'Gorde eta argitaratu'),
+                variant: 'warning',
+            };
+        }
         if (form.dataset.blogConfirmAction === 'unpublish') {
             return {
                 title: ui('Retirar publicaci\u00f3n', 'Kendu argitalpena'),
@@ -899,6 +911,295 @@
             });
     };
 
+    // Quick edit has its own versioned endpoint. Never copy or resubmit the
+    // article body, media, tag list or private drafts from the full editor.
+    const quickSelector = 'button[data-blog-quick-edit]';
+    const versionFields = ['lock_version', 'category_workspace_version', 'category_assignment_version', 'tag_workspace_version'];
+    let quick = null;
+
+    const quickError = (code) => ({
+        pending_draft: ui('Hay cambios privados pendientes. Revísalos en el editor antes de publicar.', 'Berrikusteko aldaketa pribatuak daude. Berrikusi editorean argitaratu aurretik.'),
+        editor_required: ui('Abre el editor completo para modificar este artículo.', 'Ireki editore osoa artikulu hau aldatzeko.'),
+        conflict: ui('Otra persona ha hecho cambios. Vuelve a abrir la edición rápida para ver la última versión.', 'Beste norbaitek aldaketak egin ditu. Ireki berriro edizio azkarra azken bertsioa ikusteko.'),
+        forbidden: ui('No tienes permiso para hacer este cambio.', 'Ez duzu aldaketa hau egiteko baimenik.'),
+        session_expired: ui('La sesión ha caducado. Vuelve a iniciar sesión.', 'Saioa iraungi da. Hasi saioa berriro.'),
+        invalid: ui('Revisa el título, la dirección y las categorías.', 'Berrikusi izenburua, helbidea eta kategoriak.'),
+        publish_incomplete: ui('Faltan datos para publicar. Revisa el artículo en el editor.', 'Argitaratzeko datuak falta dira. Berrikusi artikulua editorean.'),
+        slug_conflict: ui('Esta dirección ya está en uso. Escribe otra.', 'Helbide hau erabilita dago. Idatzi beste bat.'),
+    }[code] || ui('No se pudo completar la operación. Comprueba el artículo antes de reintentar.', 'Ezin izan da eragiketa amaitu. Egiaztatu artikulua berriro saiatu aurretik.'));
+
+    const quickMessage = (state, message, error = false) => {
+        state.notice.dataset.state = error ? 'error' : 'neutral';
+        state.notice.textContent = message;
+    };
+
+    const animateQuick = (panel, expanding, startHeight = 0) => {
+        panel.getAnimations?.().forEach(animation => animation.cancel());
+        const finish = () => {
+            if (!expanding && quick?.panel !== panel) {
+                panel.hidden = true;
+                panel.replaceChildren();
+            }
+        };
+        if (!panel.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            finish();
+            return;
+        }
+        const animation = panel.animate(
+            [{ height: startHeight + 'px', opacity: startHeight ? 1 : .2 }, { height: panel.scrollHeight + 'px', opacity: 1 }],
+            { duration: expanding ? 220 : 160, easing: 'ease-out', direction: expanding ? 'normal' : 'reverse' }
+        );
+        animation.onfinish = finish;
+    };
+
+    const closeQuick = (state, focus = true) => {
+        if (state !== quick) return;
+        quick = null;
+        state.request.abort();
+        state.trigger.setAttribute('aria-expanded', 'false');
+        state.panel.inert = true;
+        if (focus) state.trigger.focus({ preventScroll: true });
+        animateQuick(state.panel, false);
+    };
+
+    const canLeaveQuick = () => {
+        if (!quick) return true;
+        if (!quick.busy && !quick.dirty) return true;
+        if (!quick.busy) quickMessage(quick, ui(
+            'Guarda o cancela los cambios antes de continuar.',
+            'Jarraitu aurretik, gorde edo bertan behera utzi aldaketak.'
+        ), true);
+        quick.notice.focus();
+        return false;
+    };
+
+    const quickRequest = async (state, body = null) => {
+        const response = await window.fetch(body ? state.url.pathname : state.url.href, {
+            method: body ? 'POST' : 'GET',
+            credentials: 'same-origin',
+            redirect: 'manual',
+            cache: 'no-store',
+            headers: { Accept: 'application/json', 'X-LiquidStack-Editor': 'async' },
+            body,
+            signal: state.request.signal,
+        });
+        if (response.type === 'opaqueredirect' || response.status === 401) throw new Error('session_expired');
+        if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('unavailable');
+        const result = await response.json();
+        if (!response.ok || result?.ok !== true) throw new Error(result?.error || 'unavailable');
+        return result;
+    };
+
+    const saveQuick = async (state, body) => {
+        state.busy = true;
+        state.form.setAttribute('aria-busy', 'true');
+        state.fields.disabled = true;
+        quickMessage(state, ui('Guardando cambios…', 'Aldaketak gordetzen…'));
+        try {
+            const result = await quickRequest(state, body);
+            if (state !== quick) return;
+            if (result.status !== body.get('status') || !Number.isInteger(result.lock_version)) {
+                throw new Error('unavailable');
+            }
+        } catch (error) {
+            if (state !== quick) return;
+            state.busy = false;
+            state.fields.disabled = false;
+            state.form.removeAttribute('aria-busy');
+            quickMessage(state, quickError(error.message), true);
+            state.notice.focus();
+            return;
+        }
+        const id = state.panel.id;
+        closeQuick(state, false);
+        const refreshed = await loadCatalog(new URL(window.location.href), 'none', false);
+        if (!refreshed) {
+            catalogStatus(ui('Cambios guardados. Recarga el listado para verlos.', 'Aldaketak gorde dira. Kargatu zerrenda berriro ikusteko.'), 'success');
+            return;
+        }
+        catalogStatus(ui('Cambios guardados.', 'Aldaketak gorde dira.'), 'success');
+        const panel = document.getElementById(id);
+        const trigger = panel?.closest('.blogAdminPage__post')?.querySelector(quickSelector);
+        (trigger || document.querySelector(resultsSelector + ' [role="region"]'))?.focus({ preventScroll: true });
+    };
+
+    const buildQuickForm = (state, data) => {
+        if (data.post !== state.url.searchParams.get('post') || data.locale !== state.url.searchParams.get('locale')
+            || !data.csrf || typeof data.h1 !== 'string' || (data.slug != null && typeof data.slug !== 'string')
+            || !['draft', 'published'].includes(data.status) || typeof data.robots_index !== 'boolean'
+            || typeof data.can_publish !== 'boolean' || typeof data.can_assign_categories !== 'boolean'
+            || versionFields.some(key => !Number.isInteger(data[key]) || data[key] < 0)
+            || !Array.isArray(data.categories) || data.categories.some(category => !category.id
+                || typeof category.label !== 'string' || typeof category.selected !== 'boolean')) {
+            throw new Error('unavailable');
+        }
+        if (data.status === 'published' && !data.can_publish) throw new Error('editor_required');
+
+        const form = element('form', 'blogAdminPage__quickForm');
+        const fields = element('fieldset', 'blogAdminPage__quickFields');
+        fields.append(element('legend', 'webadmin-srOnly', state.trigger.title));
+        const textField = (label, name, value) => {
+            const wrapper = element('label', 'blogAdminPage__quickField', label);
+            const input = element('input', '');
+            input.type = 'text';
+            input.name = name;
+            input.value = value ?? '';
+            wrapper.append(input);
+            fields.append(wrapper);
+            return input;
+        };
+        const h1 = textField(ui('Título (H1)', 'Izenburua (H1)'), 'h1', data.h1);
+        h1.required = true;
+        h1.maxLength = 255;
+        const slug = textField(ui('Dirección (slug)', 'Helbidea (slug)'), 'slug', data.slug);
+        slug.pattern = '[a-z0-9]+(?:-[a-z0-9]+)*';
+        slug.maxLength = 190;
+        slug.autocapitalize = 'none';
+        slug.spellcheck = false;
+        slug.title = ui('Usa minúsculas sin acentos, números y guiones.', 'Erabili azenturik gabeko letra xeheak, zenbakiak eta marratxoak.');
+        const publication = element('label', 'blogAdminPage__quickField', ui('Estado', 'Egoera'));
+        const status = element('select', '');
+        status.name = 'status';
+        status.append(new Option(ui('Borrador', 'Zirriborroa'), 'draft'), new Option(ui('Publicado', 'Argitaratuta'), 'published'));
+        status.value = data.status;
+        status.disabled = !data.can_publish;
+        publication.append(status);
+        fields.append(publication);
+        const checkbox = (container, name, value, checked, text) => {
+            const label = element('label', 'blogAdminPage__quickCheck');
+            const input = element('input', '');
+            input.type = 'checkbox';
+            input.name = name;
+            input.value = value;
+            input.checked = checked;
+            label.append(input, element('span', '', text));
+            container.append(label);
+            return input;
+        };
+        const seo = checkbox(fields, 'robots_index', '1', data.robots_index, ui(
+            'Permitir indexación (SEO)', 'Baimendu indexazioa (SEO)'
+        ));
+        seo.disabled = data.robots_index_locked === true;
+        if (data.can_assign_categories) {
+            const categories = element('fieldset', 'blogAdminPage__quickCategories');
+            categories.append(element('legend', '', ui('Categorías', 'Kategoriak')));
+            for (const option of data.categories) checkbox(categories, 'categories[]', option.id, option.selected, option.label);
+            if (!data.categories.length) categories.append(element('span', '', ui('Sin categorías en este idioma.', 'Ez dago kategoriarik hizkuntza honetan.')));
+            fields.append(categories);
+        }
+
+        const controls = element('div', 'blogAdminPage__quickControls');
+        const cancel = element('button', 'webadminAction webadminAction--secondary', ui('Cancelar', 'Utzi'));
+        cancel.type = 'button';
+        cancel.addEventListener('click', () => closeQuick(state));
+        const save = element('button', 'webadminAction webadminAction--primary', ui('Guardar', 'Gorde'));
+        save.type = 'submit';
+        controls.append(cancel, save);
+        fields.append(controls);
+        form.method = 'post';
+        form.action = state.url.pathname;
+        form.append(fields);
+        const values = () => {
+            const body = new URLSearchParams();
+            for (const key of ['post', 'locale', 'csrf', ...versionFields]) body.set(key, data[key]);
+            body.set('h1', h1.value.trim());
+            body.set('slug', slug.value.trim());
+            body.set('status', status.value);
+            body.set('robots_index', seo.checked ? '1' : '0');
+            if (data.can_assign_categories) {
+                body.set('assign_categories', '1');
+                fields.querySelectorAll('[name="categories[]"]:checked').forEach(input => body.append('categories[]', input.value));
+            }
+            return body;
+        };
+        const initial = values().toString();
+        const validate = () => {
+            h1.setCustomValidity(!h1.value.trim() ? ui('Escribe un título.', 'Idatzi izenburua.')
+                : new TextEncoder().encode(h1.value.trim()).length > 255
+                    ? ui('Acorta el título a 255 bytes como máximo.', 'Laburtu izenburua, 255 byte gehienez.') : '');
+            slug.required = status.value === 'published';
+            state.dirty = values().toString() !== initial;
+            save.disabled = !state.dirty;
+        };
+        form.addEventListener('input', validate);
+        form.addEventListener('change', validate);
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            if (state !== quick || state.busy) return;
+            validate();
+            if (!state.dirty || !form.reportValidity()) return;
+            if ((status.value === 'published' || data.status === 'published') && !approvedConfirmationForms.delete(form)) {
+                form.dataset.blogConfirmAction = status.value === 'published' ? 'quick-publish' : 'unpublish';
+                form.dataset.blogTitle = h1.value.trim();
+                form.dataset.blogSlugChanged = String(data.status === 'published' && slug.value.trim() !== data.slug);
+                openConfirmation(form, save);
+                return;
+            }
+            void saveQuick(state, values());
+        });
+        validate();
+        state.form = form;
+        state.fields = fields;
+        const height = state.panel.getBoundingClientRect().height;
+        quickMessage(state, '');
+        state.shell.append(form);
+        animateQuick(state.panel, true, height);
+        if (document.activeElement === state.trigger) h1.focus({ preventScroll: true });
+    };
+
+    const openQuick = async trigger => {
+        if (!canLeaveQuick()) return;
+        if (quick) {
+            const toggle = quick.trigger === trigger;
+            closeQuick(quick, toggle);
+            if (toggle) return;
+        }
+        cancelCatalogInteraction();
+        const url = new URL(trigger.dataset.blogQuickEdit, window.location.href);
+        if (url.origin !== window.location.origin || url.pathname !== catalogPath.replace(/\/$/, '') + '/posts/quick-edit') return;
+        const panel = document.getElementById(trigger.getAttribute('aria-controls'));
+        const row = trigger.closest('.blogAdminPage__post');
+        const editor = row?.querySelector('.blogAdminPage__action--edit');
+        if (!panel || !editor || !row.contains(panel)) return;
+        const shell = element('div', 'blogAdminPage__quickShell');
+        const header = element('div', 'blogAdminPage__quickHeader');
+        const full = element('a', 'webadminAction webadminAction--secondary webadminAction--compact', ui('Abrir editor completo', 'Ireki editore osoa'));
+        full.href = editor.href;
+        header.append(element('h3', '', trigger.title), full);
+        const notice = element('p', 'blogAdminPage__quickNotice');
+        notice.tabIndex = -1;
+        notice.setAttribute('role', 'status');
+        shell.append(header, notice);
+        const state = { trigger, panel, notice, shell, url, request: new AbortController() };
+        quick = state;
+        trigger.setAttribute('aria-expanded', 'true');
+        panel.inert = false;
+        panel.hidden = false;
+        panel.replaceChildren(shell);
+        quickMessage(state, ui('Cargando el artículo…', 'Artikulua kargatzen…'));
+        animateQuick(panel, true);
+        panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !state.busy && !event.defaultPrevented) {
+                event.preventDefault();
+                if (canLeaveQuick()) closeQuick(state);
+            }
+        }, { signal: state.request.signal });
+        try {
+            const data = await quickRequest(state);
+            if (state === quick) buildQuickForm(state, data);
+        } catch (error) {
+            if (state === quick) quickMessage(state, quickError(error.message), true);
+        }
+    };
+
+    const initializeQuickEdits = root => {
+        if (!catalogForm || !root.querySelectorAll || typeof HTMLDialogElement !== 'function') return;
+        root.querySelectorAll(quickSelector).forEach(trigger => {
+            trigger.hidden = false;
+            trigger.addEventListener('click', () => void openQuick(trigger), { signal: controller.signal });
+        });
+    };
+
     const fallbackCatalogNavigation = (destination) => {
         window.location.assign(destination.href);
     };
@@ -909,6 +1210,11 @@
         fallbackOnFailure,
         focusResults = false
     ) => {
+        if (!canLeaveQuick()) {
+            restoreCommittedCatalogValues();
+            return false;
+        }
+        if (quick) closeQuick(quick, false);
         cancelCatalogRequest();
         const requestController = new AbortController();
         catalogRequestController = requestController;
@@ -981,6 +1287,7 @@
             currentResults.replaceWith(importedResults);
             initializeLanguageFlows(importedResults);
             initializeBulk(importedResults);
+            initializeQuickEdits(importedResults);
             syncCatalogForm(incomingForm);
             rememberCatalogValues();
             if (typeof parsed.title === 'string' && parsed.title !== '') {
@@ -1167,8 +1474,14 @@
     initializeCatalog();
     initializeLanguageFlows();
     initializeBulk();
+    initializeQuickEdits(document);
 
     if (typeof window.addEventListener === 'function') {
+        window.addEventListener('beforeunload', event => {
+            if (!quick?.dirty && !quick?.busy) return;
+            event.preventDefault();
+            event.returnValue = true;
+        }, { signal: controller.signal });
         window.addEventListener('pageshow', () => {
             languageFlowStates.forEach((state) => {
                 if (state.submitting) {
@@ -1266,6 +1579,7 @@
 
     window[stateKey] = {
         dispose() {
+            if (quick) closeQuick(quick, false);
             clearLiveSearchTimer();
             cancelCatalogRequest();
             controller.abort();

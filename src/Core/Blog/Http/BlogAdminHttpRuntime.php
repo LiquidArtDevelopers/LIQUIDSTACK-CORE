@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Blog\Http;
 
 use App\Core\Blog\Admin\BlogArticleThumbnails;
+use App\Core\Blog\Admin\BlogQuickEditService;
 use App\Core\Blog\BlogException;
 use App\Core\Blog\BlogPostVariant;
 use App\Core\Blog\BlogService;
@@ -83,7 +84,8 @@ class BlogAdminHttpRuntime implements
         private readonly ?BlogSeoCatalogProjectionService
             $optionalSeoCatalog = null,
         public readonly ?BlogArticleThumbnails $articleThumbnails = null,
-        private readonly ?Closure $previewFeed = null
+        private readonly ?Closure $previewFeed = null,
+        public readonly ?BlogQuickEditService $quickEdit = null
     ) {
         $this->navigation = $navigation ?? new WebAdminNavigationCatalog();
     }

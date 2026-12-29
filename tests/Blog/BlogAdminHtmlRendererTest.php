@@ -119,7 +119,13 @@ final class BlogAdminHtmlRendererTest extends TestCase
         self::assertStringNotContainsString('blogAdminPage__tableViewport', $html);
         self::assertStringNotContainsString('data-blog-admin-pagination', $html);
         self::assertStringNotContainsString('P&aacute;gina 1', $html);
-        self::assertSame(1, substr_count($html, 'href="/admin/blog/editor?'));
+        self::assertSame(2, substr_count($html, 'href="/admin/blog/editor?'));
+        self::assertMatchesRegularExpression(
+            '~<h2><a class="blogAdminPage__editTitle [^"]+" href="([^"]+)"[^>]*><span[^>]*>[^<]*</span></a></h2>'
+            . '.*?blogAdminPage__action--view[^>]*>.*?</a><a class="blogAdminPage__action blogAdminPage__action--edit '
+            . '[^"]+" href="\1" title="Editar" aria-label="Editar" aria-describedby="blog-row-title-[^"]+">~s',
+            $html
+        );
         self::assertStringContainsString(
             '<h2><a class="blogAdminPage__editTitle webadminAction webadminAction--secondary"',
             $html
@@ -836,13 +842,17 @@ final class BlogAdminHtmlRendererTest extends TestCase
         );
         $publishedRow = substr($html, $publishedRowStart);
         self::assertSame(
-            5,
+            7,
             substr_count($draftRow, 'class="blogAdminPage__action ')
         );
         self::assertSame(
-            4,
+            6,
             substr_count($publishedRow, 'class="blogAdminPage__action ')
         );
+        preg_match_all('/class="blogAdminPage__action blogAdminPage__action--([a-z]+)/', $draftRow, $draftActions);
+        preg_match_all('/class="blogAdminPage__action blogAdminPage__action--([a-z]+)/', $publishedRow, $publishedActions);
+        self::assertSame(['url', 'view', 'edit', 'quick', 'duplicate', 'delete', 'metrics'], $draftActions[1]);
+        self::assertSame(['view', 'edit', 'quick', 'duplicate', 'retire', 'metrics'], $publishedActions[1]);
         self::assertMatchesRegularExpression(
             '/name="destination_locale" value="en"[^>]* disabled/',
             $html

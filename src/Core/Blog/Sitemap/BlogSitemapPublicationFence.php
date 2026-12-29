@@ -11,7 +11,8 @@ final class BlogSitemapPublicationFence
 {
     public function __construct(
         private readonly BlogSitemapState $state,
-        private readonly BlogSitemapCacheLease $lease
+        private readonly BlogSitemapCacheLease $lease,
+        private readonly bool $retained = false
     ) {
     }
 
@@ -22,6 +23,6 @@ final class BlogSitemapPublicationFence
 
     public function release(): void
     {
-        $this->lease->release();
+        if (!$this->retained) $this->lease->release();
     }
 }

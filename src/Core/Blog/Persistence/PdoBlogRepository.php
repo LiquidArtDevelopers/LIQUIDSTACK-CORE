@@ -59,7 +59,8 @@ final class PdoBlogRepository implements
         private readonly bool $robotsSettingsEnabled = false,
         ?MigrationScope $adminUserScope = null,
         private readonly bool $adminCategoryProjectionEnabled = false,
-        private readonly bool $reservedCategoryPolicyEnabled = false
+        private readonly bool $reservedCategoryPolicyEnabled = false,
+        private readonly ?BlogWriteBatch $batch = null
     ) {
         try {
             $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -286,6 +287,14 @@ final class PdoBlogRepository implements
 
     public function transactional(callable $operation): mixed
     {
+        if (!$this->transactionActive && $this->batch?->owns($this->pdo)) {
+            $this->transactionActive = true;
+            try {
+                return $this->batch->step($operation);
+            } finally {
+                $this->transactionActive = false;
+            }
+        }
         if ($this->transactionActive || $this->pdo->inTransaction()) {
             throw new BlogPersistenceException();
         }

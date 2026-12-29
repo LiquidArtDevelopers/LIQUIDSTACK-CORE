@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Blog;
 
+use App\Core\Blog\BlogService;
+use App\Core\Blog\Configuration\BlogConfig;
+use App\Core\Blog\Persistence\BlogRepositoryInterface;
+use App\Core\Blog\PublicFeed\BlogPublicFeed;
 use App\Core\Blog\Persistence\BlogPersistenceException;
 use App\Core\Blog\PublicFeed\BlogPublicArchivePeriodsQuery;
 use App\Core\Blog\PublicFeed\BlogPublicArchiveQuery;
@@ -101,6 +105,60 @@ final class BlogPublicCatalogRepositoryTest extends TestCase
             $cards[0]->publishedAt()->format('Y-m-d H:i:s.u')
         );
         self::assertArrayNotHasKey('body_text', $cards[0]->toArray());
+    }
+
+    public function testLanguageFallbackPicksOnePublishedVariantPerPostBeforePagination(): void
+    {
+        $this->insertPost(8, [
+            $this->draft(801, 'es', 'aun-invisible', 'Aun invisible', 'Borrador', 'Texto'),
+            $this->published(802, 'eu', 'animatrix', 'Baserrian', 'Bidean', 'Hemen.', '2030-07-07 10:00:00.000000'),
+        ], ['news']);
+        $repository = new PdoBlogPublicCatalogRepository($this->pdo, $this->scope, listingLocales: ['eu', 'es']);
+        $config = new BlogConfig(
+            ['eu' => '/albisteak', 'es' => '/es/noticias'],
+            '/blog-sitemap.xml', 'ls_blog_', 'test', publicLanguageFallback: true
+        );
+        $feed = new BlogPublicFeed(
+            $config,
+            new BlogService($this->createMock(BlogRepositoryInterface::class)),
+            catalogRepository: $repository
+        );
+        $categories = new \App\Core\Blog\Categories\Persistence\PdoBlogCategoryRepository(
+            $this->pdo, $this->scope, listingLocales: ['eu', 'es']
+        );
+        foreach (['eu', 'es'] as $locale) {
+            $filters = $categories->publicFilters($locale);
+            self::assertCount(2, $filters);
+            foreach ($filters as $filter) {
+                $filtered = $feed->cardsForQuery(new BlogPublicCatalogQuery($locale, categorySlugs: [$filter->slug()]));
+                self::assertCount($filter->publishedPostCount(), $filtered);
+            }
+        }
+        $first = $feed->cardsForQuery(new BlogPublicCatalogQuery('es', limit: 2));
+        $rest = $feed->cardsForQuery(new BlogPublicCatalogQuery('es', offset: 2));
+        $cards = [...$first, ...$rest];
+        self::assertCount(2, $first);
+        self::assertSame(
+            ['animatrix', 'primer-empate', 'matrix-reloaded', 'porcentaje-literal', 'animatrix', 'sin-categoria'],
+            array_column($cards, 'slug')
+        );
+        self::assertSame(['eu', 'es', 'es', 'es', 'es', 'es'], array_column($cards, 'locale'));
+        self::assertSame('/albisteak/animatrix', rtrim($cards[0]['url'], '/'));
+        self::assertSame('/es/noticias/animatrix', rtrim($cards[4]['url'], '/'));
+        self::assertSame('albisteak', $cards[0]['categories'][0]['slug']);
+        self::assertSame('cine', $cards[4]['categories'][0]['slug']);
+        $latest = $feed->cardsForQuery(new BlogPublicCatalogQuery('es', excludeSlug: 'animatrix'));
+        self::assertCount(5, $latest);
+        self::assertSame('eu', $latest[0]['locale']);
+        $basque = $feed->cardsForQuery(new BlogPublicCatalogQuery('eu'));
+        self::assertCount(6, $basque);
+        self::assertContains('matrix-birkargatuta', array_column($basque, 'slug'));
+        self::assertNotContains('matrix-reloaded', array_column($basque, 'slug'));
+        self::assertSame([], $feed->cardsForQuery(new BlogPublicCatalogQuery('eu', search: 'Reloaded')));
+        self::assertSame(['animatrix'], array_column(
+            $feed->cardsForQuery(new BlogPublicCatalogQuery('es', search: 'Baserrian')), 'slug'
+        ));
+        self::assertSame([], $feed->cardsForQuery(new BlogPublicCatalogQuery('es', search: 'Aun invisible')));
     }
 
     public function testSearchIsCaseInsensitiveAcrossEveryAllowedField(): void

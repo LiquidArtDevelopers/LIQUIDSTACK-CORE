@@ -223,6 +223,7 @@ function liquidstack_blog_resource_context(
                 . '-heading',
             'url' => $url,
             'title' => $title,
+            'locale' => $value('locale'),
             'excerpt' => $excerpt,
             'datetime' => $date->format('Y-m-d'),
             'date_text' => $dateText,
@@ -685,6 +686,10 @@ function liquidstack_blog_resource_card(
         }
     }
 
+    $languageInfo = liquidstack_blog_resource_language(
+        $item['locale'] ?? null,
+        strtolower((string) ($GLOBALS['lang'] ?? 'es'))
+    );
     $ctaLabel = trim($ctaLabel);
     $cta = $ctaLabel === ''
         ? ''
@@ -703,14 +708,42 @@ function liquidstack_blog_resource_card(
         . $bind('published_at', 'data-lang-datetime')
         . ($catalogKey !== '' && ($item['catalog_date_field'] ?? '') !== 'published_text' ? ' data-lang-format="date"' : '')
         . '>' . $escape($item['date_text'])
-        . '</time></p>' . $categories . '<' . $tag . ' id="'
+        . '</time>' . $languageInfo['badge'] . '</p>' . $categories . '<' . $tag . ' id="'
         . $escape($item['id']) . '">'
         . '<a href="' . $escape($item['url']) . '"'
         . $bind((string) ($item['catalog_title_field'] ?? 'title'))
-        . $bind('url', 'data-lang-href') . '>'
+        . $bind('url', 'data-lang-href') . $languageInfo['link'] . '>'
         . $escape($item['title']) . '</a></' . $tag . '>'
-        . '<p class="' . $escape($resource . '-excerpt') . '"' . $bind('excerpt') . '>'
+        . '<p class="' . $escape($resource . '-excerpt') . '"' . $bind('excerpt') . $languageInfo['text'] . '>'
         . $escape($item['excerpt']) . '</p>' . $cta . '</article>';
+}
+
+/**
+ * A translated list can link to an article in its original language.
+ * Keep UI labels in the page language and mark only the foreign text.
+ *
+ * @return array{link:string,text:string,badge:string}
+ */
+function liquidstack_blog_resource_language(mixed $value, string $language): array
+{
+    $locale = is_string($value) ? strtolower(trim($value)) : '';
+    if ($locale === $language || preg_match('/\A[a-z]{2,3}(?:-[a-z0-9]{2,8})*\z/', $locale) !== 1) {
+        return ['link' => '', 'text' => '', 'badge' => ''];
+    }
+    $labels = [
+        'es' => ['eu' => 'En euskera', 'en' => 'En inglés', 'fr' => 'En francés'],
+        'eu' => ['es' => 'Gaztelaniaz', 'en' => 'Ingelesez', 'fr' => 'Frantsesez'],
+        'en' => ['eu' => 'In Basque', 'es' => 'In Spanish', 'fr' => 'In French'],
+        'fr' => ['eu' => 'En basque', 'es' => 'En espagnol', 'en' => 'En anglais'],
+    ];
+    $label = $labels[$language][$locale] ?? strtoupper($locale);
+    $text = ' lang="' . $locale . '"';
+    return [
+        'link' => $text . ' hreflang="' . $locale . '"',
+        'text' => $text,
+        'badge' => ' <span class="blog-card-language">· <strong>'
+            . liquidstack_blog_resource_escape($label) . '</strong></span>',
+    ];
 }
 
 function liquidstack_blog_resource_heading(array $context): string

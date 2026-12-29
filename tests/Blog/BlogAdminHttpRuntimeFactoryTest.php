@@ -5,6 +5,15 @@ declare(strict_types=1);
 use App\Core\Blog\BlogDraft;
 use App\Core\Blog\BlogException;
 use App\Core\Blog\BlogService;
+use App\Core\Blog\Categories\BlogCategoryDraft;
+use App\Core\Blog\Categories\BlogCategoryService;
+use App\Core\Blog\Categories\Persistence\PdoBlogCategoryRepository;
+use App\Core\Blog\StructuredContent\Editing\BlogStructuredDraft;
+use App\Core\Http\Request;
+use App\Core\Modules\Blog\BlogRouteProvider;
+use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\WebAdmin\WebAdminRouteProvider;
+use App\Core\Routing\ModuleRouteCollection;
 use App\Core\Blog\Audit\BlogMutationAuditEvent;
 use App\Core\Blog\Audit\BlogMutationAuditStorageException;
 use App\Core\Blog\Audit\WebAdminBlogMutationAuditAdapter;
@@ -171,6 +180,178 @@ final class BlogAdminHttpRuntimeFactoryTest extends TestCase
             $this->previousTraceSetting
         );
         $this->filesystem->remove($this->projectRoot);
+    }
+
+    private function quickEditFixture(): array
+    {
+        $this->applyMigrations();
+        $this->seedAuthorizedActor();
+        $ids = array_map(static fn ($n) => sprintf('a0000000-0000-4000-8000-%012d', $n), range(1, 150));
+        $factory = $this->factory($ids);
+        $runtime = $factory->create($this->context(), WebAdminConfig::defaults());
+        $gate = $runtime->mutationGate($this->sessionToken, $this->csrfToken, 'blog.articles.edit');
+        $post = $runtime->service()->createPost($gate, 'es', $this->draft())->postPublicId();
+        $categories = new BlogCategoryService(
+            new PdoBlogCategoryRepository($this->pdo, MigrationScope::forTablePrefix('blog', 'ls_blog_')),
+            clock: $this->clock
+        );
+        foreach (['clase', 'taller'] as $label) {
+            $categories->create($gate, 'es', new BlogCategoryDraft(ucfirst($label), $label));
+        }
+        $routes = new ModuleRouteCollection();
+        (new WebAdminRouteProvider())->registerRoutes($routes, $this->context());
+        (new BlogRouteProvider($factory))->registerRoutes($routes, $this->context());
+        $call = function (?array $form = null, int $status = 200, bool $authenticated = true) use ($routes, $post): array {
+            $query = $form === null ? ['post'=>$post, 'locale'=>'es'] : [];
+            $request = Request::fromInput([
+                'REQUEST_METHOD'=>$form === null ? 'GET' : 'POST',
+                'REQUEST_URI'=>'/admin/blog/posts/quick-edit' . ($query ? '?' . http_build_query($query) : ''),
+                'HTTPS'=>'on',
+            ], $query, $form ?? [], $authenticated ? ['LS_WEBADMIN_SID'=>$this->sessionToken] : [],
+                ['Content-Type'=>'application/x-www-form-urlencoded', 'Accept'=>'application/json']);
+            $response = $routes->dispatch($request);
+            self::assertNotNull($response);
+            self::assertSame($status, $response->status(), $response->body());
+            self::assertStringContainsString('no-store', $response->headers()['Cache-Control']);
+            self::assertFalse($this->pdo->inTransaction());
+            return json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);
+        };
+        $fields = static function (array $data): array {
+            $form = array_intersect_key($data, array_flip(['post','locale','csrf','h1','slug','status','lock_version',
+                'category_workspace_version','category_assignment_version','tag_workspace_version']));
+            $form['robots_index'] = $data['robots_index'] ? '1' : '0';
+            return array_map('strval', $form);
+        };
+        return [$call, $fields, $runtime, $gate, $post, $categories];
+    }
+
+    public function testQuickEditPreservesContentAndAppliesCategoriesAndPublicationTogether(): void
+    {
+        [$call, $fields, $runtime, $gate, $post] = $this->quickEditFixture();
+        $initial = $call();
+        self::assertCount(2, $initial['categories']);
+        self::assertArrayNotHasKey('document', $initial);
+        self::assertArrayNotHasKey('body_text', $initial);
+        $draft = ['h1'=>'Nuevo título', 'slug'=>''] + $fields($initial);
+        self::assertSame('draft', $call($draft)['status']);
+        self::assertSame('conflict', $call($draft, 409)['error']);
+        $data = $call();
+        self::assertSame('', $data['slug']);
+        $publish = ['status'=>'published', 'assign_categories'=>'1', 'categories'=>array_column($data['categories'], 'id'),
+            'slug'=>'noticia', 'robots_index'=>'0'] + $fields($data);
+        self::assertSame('published', $call($publish)['status']);
+        $page = $runtime->service()->resolvePublished('es', 'noticia');
+        self::assertSame('Nuevo título', $page->draft()->h1());
+        self::assertSame($this->draft()->bodyText(), $page->draft()->bodyText());
+        self::assertSame($this->draft()->seoTitle(), $page->draft()->seoTitle());
+        self::assertSame('noindex,follow', $page->draft()->robotsPreferences()->directive());
+        $data = $call();
+        self::assertSame([true,true], array_column($data['categories'], 'selected'));
+        $editor = $runtime->structuredEditor();
+        $document = $editor->loadEditor($post, 'es')->workingSnapshot()->documentSha256();
+        $update = ['h1'=>'Texto público', 'assign_categories'=>'1', 'categories'=>[$data['categories'][0]['id']]] + $fields($data);
+        self::assertSame('published', $call($update)['status']);
+        self::assertSame([true,false], array_column($call()['categories'], 'selected'));
+        self::assertSame($document, $editor->loadEditor($post, 'es')->workingSnapshot()->documentSha256());
+        self::assertSame('published', $call(['assign_categories'=>'1'] + $fields($call()))['status']);
+        self::assertSame([false,false], array_column($call()['categories'], 'selected'));
+        self::assertSame('published', $call(['slug'=>'ultima-noticia'] + $fields($call()))['status']);
+        self::assertNotNull($runtime->service()->resolvePublished('es', 'ultima-noticia'));
+        self::assertNull($runtime->service()->resolvePublished('es', 'noticia'));
+        self::assertSame('draft', $call(['status'=>'draft'] + $fields($call()))['status']);
+        self::assertNull($runtime->service()->resolvePublished('es', 'ultima-noticia'));
+    }
+
+    public function testQuickEditRejectsPrivateDraftAndRollsBackEveryWriteWhenPublicationFails(): void
+    {
+        [$call, $fields, $runtime, $gate, $post] = $this->quickEditFixture();
+        $initial = $call();
+        $this->filesystem->dumpFile($this->projectRoot . '/public/blog/reserved', 'fixture');
+        $attempt = ['h1'=>'Must roll back', 'slug'=>'reserved', 'status'=>'published',
+            'assign_categories'=>'1', 'categories'=>array_column($initial['categories'], 'id')] + $fields($initial);
+        $auditCount = $this->tableCount('ls_webadmin_audit_log');
+        self::assertSame('slug_conflict', $call($attempt, 409)['error']);
+        self::assertSame($auditCount, $this->tableCount('ls_webadmin_audit_log'));
+        self::assertSame($initial, $call());
+        self::assertSame('published', $call(['slug'=>'valid'] + $attempt)['status']);
+        $published = $call();
+        $edit = ['slug'=>'reserved', 'h1'=>'Do not leave a draft', 'assign_categories'=>'1'] + $fields($published);
+        self::assertSame('slug_conflict', $call($edit, 409)['error']);
+        self::assertSame($published, $call());
+        $editor = $runtime->structuredEditor();
+        $state = $editor->loadEditor($post, 'es');
+        $private = new BlogStructuredDraft('Confidential revision', $state->workingSnapshot()->document(), 'private');
+        $stored = $editor->save($gate, $post, 'es', $published['lock_version'], $private);
+        self::assertSame('conflict', $call($edit, 409)['error']);
+        self::assertSame(['ok'=>false,'error'=>'pending_draft'], $call(null, 409));
+        $edit['lock_version'] = (string) $stored->lockVersion();
+        self::assertSame('pending_draft', $call($edit, 409)['error']);
+        self::assertSame('pending_draft', $call(['status'=>'draft'] + $edit, 409)['error']);
+        self::assertSame('Must roll back', $runtime->service()->resolvePublished('es', 'valid')->draft()->h1());
+        self::assertSame($private->snapshotSha256(), $editor->loadEditor($post, 'es')->workingSnapshot()->snapshotSha256());
+    }
+
+    public function testQuickEditUsesExistingDraftCategoryVersionAndNeverPublishesPendingTagChanges(): void
+    {
+        [$call, $fields, $runtime, $gate, $post] = $this->quickEditFixture();
+        $initial = $call();
+        $call(['assign_categories'=>'1', 'categories'=>[$initial['categories'][0]['id']]] + $fields($initial));
+        $draft = $call();
+        self::assertGreaterThan(0, $draft['category_workspace_version']);
+        self::assertSame([true,false], array_column($draft['categories'], 'selected'));
+        self::assertSame('conflict', $call(['status'=>'published'] + $fields($initial), 409)['error']);
+        $call(['status'=>'published'] + $fields($draft));
+        $published = $call();
+        self::assertSame([true,false], array_column($published['categories'], 'selected'));
+        $runtime->tagService()->assignToVariant($gate, $post, 'es', $published['lock_version'], 0, 'Pending');
+        self::assertSame('pending_draft', $call(null, 409)['error']);
+        self::assertSame('conflict', $call(['h1'=>'Another title'] + $fields($published), 409)['error']);
+        self::assertSame($initial['h1'], $runtime->service()->resolvePublished('es', $initial['slug'])->draft()->h1());
+    }
+
+    public function testQuickEditKeepsUntranslatedCategoriesWithoutShowingAPartialSelection(): void
+    {
+        [$call, $fields, , $gate, $post, $categories] = $this->quickEditFixture();
+        $category = $categories->create($gate, 'en', new BlogCategoryDraft('School', 'school'))->categoryPublicId();
+        $categories->assignToPost($gate, $post, [$category]);
+        $data = $call();
+        self::assertFalse($data['can_assign_categories']);
+        self::assertSame([], $data['categories']);
+        $call(['h1'=>'Una noticia'] + $fields($data));
+        self::assertSame([$category], $categories->assignedToPost($post));
+    }
+
+    public function testQuickEditRequiresSessionCsrfAndPermissionsAndRejectsArbitraryInput(): void
+    {
+        [$call, $fields] = $this->quickEditFixture();
+        self::assertSame('session_expired', $call(null, 401, false)['error']);
+        $initial = $call();
+        $form = $fields($initial);
+        self::assertSame('forbidden', $call(['csrf'=>'wrong'] + $form, 403)['error']);
+        foreach ([
+            ['categories'=>[]], ['document_json'=>'{}'], ['status'=>'deleted'], ['robots_follow'=>'1'],
+            ['lock_version'=>'01'], ['assign_categories'=>'1', 'categories'=>array_fill(0, 2, $initial['categories'][0]['id'])],
+        ] as $invalid) {
+            self::assertSame('invalid', $call($invalid + $form, 400)['error']);
+        }
+        foreach (['category_workspace_version','category_assignment_version','tag_workspace_version'] as $name) {
+            self::assertSame('conflict', $call([$name=>'1'] + $form, 409)['error']);
+        }
+        self::assertSame('invalid', $call(['assign_categories'=>'1','categories'=>[self::REQUEST_PUBLIC_ID]] + $form, 422)['error']);
+        $this->pdo->exec('DELETE FROM ls_webadmin_user_roles');
+        $this->pdo->exec("INSERT INTO ls_webadmin_user_capabilities (user_id,capability_id)
+            SELECT $this->actorUserId, id FROM ls_webadmin_capabilities
+            WHERE code IN ('webadmin.access','blog.articles.view','blog.articles.edit','webadmin.media.view')");
+        $reduced = $call();
+        self::assertFalse($reduced['can_publish']);
+        self::assertFalse($reduced['can_assign_categories']);
+        self::assertSame([], $reduced['categories']);
+        self::assertSame('forbidden', $call(['assign_categories'=>'1'] + $form, 403)['error']);
+        self::assertSame('forbidden', $call(['status'=>'published'] + $form, 403)['error']);
+        self::assertSame('draft', $call(['h1'=>'Still editable'] + $form)['status']);
+        $this->pdo->exec("DELETE FROM ls_webadmin_user_capabilities WHERE capability_id IN
+            (SELECT id FROM ls_webadmin_capabilities WHERE code='blog.articles.edit')");
+        self::assertSame('forbidden', $call(null, 403)['error']);
     }
 
     public function testFactoryComposesOneSharedPdoAndAtomicWebAdminAudit(): void

@@ -941,18 +941,9 @@
         var count = characters(control.value);
         var byteCount = bytes(control.value);
         var issue = forcedIssue || entryTechnicalIssue(context, control);
-        var message = count + editorText(' caracteres.', ' karaktere.');
-        if (
-            Number.isInteger(definition.editorial_min_characters)
-            && Number.isInteger(definition.editorial_max_characters)
-        ) {
-            message += editorText(' Recomendaci\u00f3n SEO orientativa: ', ' SEO gomendioa: ')
-                + definition.editorial_min_characters + '\u2013'
-                + definition.editorial_max_characters + editorText(' caracteres.', ' karaktere.');
-        } else if (Number.isInteger(definition.editorial_max_characters)) {
-            message += editorText(' Recomendaci\u00f3n SEO orientativa: hasta ', ' SEO gomendioa: gehienez ')
-                + definition.editorial_max_characters + editorText(' caracteres.', ' karaktere.');
-        }
+        var message = count + (count === 1
+            ? editorText(' carácter', ' karaktere')
+            : editorText(' caracteres', ' karaktere'));
         var editorial = control.value !== '' && (
             (
                 Number.isInteger(definition.editorial_min_characters)
@@ -974,7 +965,7 @@
             feedback.dataset.state = 'error';
             control.setAttribute('aria-invalid', 'true');
         } else if (editorial) {
-            message += editorText(' No cumple esa recomendaci\u00f3n; el borrador se puede guardar.', ' Ez du gomendioa betetzen. Zirriborroa gorde dezakezu.');
+            message += editorText(' · Fuera del rango sugerido', ' · Gomendatutako tartetik kanpo');
             feedback.dataset.state = 'advisory';
             control.setAttribute('aria-invalid', 'false');
         } else {
@@ -24028,7 +24019,9 @@
             ? mediaOption(context, cover.media_asset_public_id)
             : null;
         var fragment = document.createDocumentFragment();
-        var heading = element('h3', '', editorText('Cabecera del artículo', 'Artikuluaren goiburua'));
+        var layout = element('details', 'blogEditor__headerLayout');
+        layout.open = !cover || Boolean(context.headerControls.querySelector('.blogEditor__headerLayout[open]'));
+        layout.append(element('summary', '', editorText('Diseño de la cabecera', 'Goiburuaren diseinua')));
         var live = element('p', 'blogEditor__headerStatus');
         live.dataset.blogHeaderStatus = 'true';
         live.setAttribute('role', 'status');
@@ -24077,7 +24070,7 @@
         moduleGroup.append(moduleChoices);
 
         var mediaGroup = element('div', 'blogEditor__headerMedia');
-        mediaGroup.append(element('h4', '', editorText('Imagen destacada activa', 'Uneko irudi nabarmena')));
+        mediaGroup.append(element('h4', '', editorText('Imagen destacada', 'Irudi nabarmena')));
         var mediaPreview = element('figure', 'blogEditor__headerMediaPreview');
         if (selectedMedia && selectedMedia.thumbnailUrl) {
             var previewImage = document.createElement('img');
@@ -24141,7 +24134,7 @@
             mediaGroup.append(chooseHeaderMedia);
         }
         if (cover) {
-            mediaGroup.append(v2ConfigButtonGroup(
+            layout.append(v2ConfigButtonGroup(
                 context,
                 editorText('Posici\u00f3n vertical de la imagen', 'Irudiaren kokapen bertikala'),
                 cover.presentation.object_position_y || 'center',
@@ -24156,7 +24149,8 @@
             ));
         }
 
-        fragment.append(heading, live, heroGroup, moduleGroup, mediaGroup);
+        layout.append(live, heroGroup, moduleGroup);
+        fragment.append(mediaGroup, layout);
         context.headerControls.replaceChildren(fragment);
         context.headerSettings.dataset.enhanced = 'true';
     }

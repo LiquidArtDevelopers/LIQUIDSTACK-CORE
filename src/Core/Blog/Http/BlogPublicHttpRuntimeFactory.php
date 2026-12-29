@@ -186,10 +186,11 @@ final class BlogPublicHttpRuntimeFactory implements
                 $registry,
                 $scopes
             );
+            $listingLocales = $config->publicLanguageFallback ? array_keys($config->publicPaths()) : [];
             $categoryProjection = $categorySchemaReady
                 ? new BlogCategoryPublicProjectionService(
                     $config,
-                    new PdoBlogCategoryRepository($pdo, $blogScope)
+                    new PdoBlogCategoryRepository($pdo, $blogScope, listingLocales: $listingLocales)
                 )
                 : null;
             $tagsReady = $this->migrationFeatureGate->isReady(
@@ -214,7 +215,8 @@ final class BlogPublicHttpRuntimeFactory implements
                 ? new PdoBlogPublicCatalogRepository(
                     $pdo,
                     $blogScope,
-                    $tagsReady
+                    $tagsReady,
+                    $listingLocales
                 )
                 : null;
             $structuredMigrationApplied = $this->migrationFeatureGate->isReady(

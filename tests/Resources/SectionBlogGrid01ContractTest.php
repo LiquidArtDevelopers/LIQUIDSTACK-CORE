@@ -167,6 +167,22 @@ final class SectionBlogGrid01ContractTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/\{[^}]+\}/', $html);
     }
 
+    public function testOtherLanguageIsAnnouncedOnTheActualLinkAndTheExcerptOnlyWhenNeeded(): void
+    {
+        $items = [
+            ['h1' => 'Albistea', 'locale' => 'eu', 'url' => '/eu/berria', 'excerpt' => 'Kaixo', 'published_at' => '2026-07-30'],
+            ['h1' => 'Noticia', 'locale' => 'es', 'url' => '/es/nueva', 'excerpt' => 'Hola', 'published_at' => '2026-07-29'],
+        ];
+        foreach (['sectionBlogGrid01', 'moduleBlogGrid02', 'sectionBlogRelated01'] as $name) {
+            $html = controller($name, 3, ['items_data' => $items, 'items' => 2]);
+            $xpath = $this->createXpath($html);
+            self::assertCount(1, $xpath->query('//article//a[@lang="eu" and @hreflang="eu" and @href="/eu/berria"]'));
+            self::assertCount(1, $xpath->query('//article//p[@lang="eu" and contains(.,"Kaixo")]'));
+            self::assertCount(1, $xpath->query('//article//span[@class="blog-card-language" and contains(.,"En euskera")]'));
+            self::assertCount(0, $xpath->query('//article//a[@lang="es"]'));
+        }
+    }
+
     public function testInjectedEmptyOrInvalidListsNeverFallBackToFixtures(): void
     {
         $empty = controller('sectionBlogGrid01', 0, [

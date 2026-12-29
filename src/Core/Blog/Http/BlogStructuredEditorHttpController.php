@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\Blog\Admin\BlogQuickEditConflict;
+use App\Core\Blog\Categories\BlogCategoryException;
 use App\Core\Blog\BlogDraft;
 use App\Core\Blog\BlogException;
 use App\Core\Blog\Routing\BlogPublicationRouteGuard;
@@ -138,6 +140,70 @@ final class BlogStructuredEditorHttpController
             return $this->domainFailure($request, $exception);
         } catch (Throwable) {
             return $this->responses->plain(503, 'Service unavailable');
+        }
+    }
+
+    public function quickEdit(Request $request): Response
+    {
+        $error = fn (int $status, string $code): Response =>
+            $this->responses->json($status, ['ok' => false, 'error' => $code]);
+        if (!$this->acceptsTransport($request) || !$this->requestPolicy->acceptsQuickEdit($request)) {
+            return $error(400, 'invalid');
+        }
+        $write = $request->method() === 'POST';
+        $input = $write ? $request->formParams() : $request->queryParams();
+        $permissions = [BlogAdminHttpController::VIEW_CAPABILITY, BlogAdminHttpController::EDIT_CAPABILITY, MediaService::VIEW_CAPABILITY];
+        if (isset($input['assign_categories'])) $permissions[] = BlogCategoryAdminHttpController::EDIT_CAPABILITY;
+        $context = $this->authorizedContext($request, $permissions, $write);
+        if ($context instanceof Response) {
+            return in_array($context->status(), [303, 401], true)
+                ? $error(401, 'session_expired') : $error(403, 'forbidden');
+        }
+        $runtime = $this->runtime;
+        if (!$runtime instanceof BlogAdminHttpRuntime || $runtime->quickEdit === null) {
+            return $error(409, 'editor_required');
+        }
+        if (!in_array($input['locale'], $runtime->languages(), true)) return $error(400, 'invalid');
+        $session = $context['session'];
+        try {
+            if (!$write) {
+                $auth = $runtime->authorization();
+                return $this->responses->json(200, [
+                    'ok' => true, 'csrf' => $context['csrf'],
+                    'can_publish' => $auth->hasCapability($session, BlogAdminHttpController::PUBLISH_CAPABILITY),
+                ] + $runtime->quickEdit->describe($input['post'], $input['locale'],
+                    $auth->hasCapability($session, BlogCategoryAdminHttpController::EDIT_CAPABILITY)));
+            }
+            $stored = $runtime->quickEdit->apply(
+                $input,
+                $runtime->mutationGateAll($session, $input['csrf'], $permissions),
+                $runtime->mutationGateAll($session, $input['csrf'], [...$permissions, BlogAdminHttpController::PUBLISH_CAPABILITY]),
+                function (string $locale, string $slug) use ($runtime): void {
+                    $this->publicationRouteGuard->assertAvailable($runtime->projectRoot(), $runtime->blogConfig(), $locale, $slug);
+                }
+            );
+            return $this->responses->json(200, [
+                'ok' => true, 'status' => $stored->status(), 'lock_version' => $stored->lockVersion(),
+            ]);
+        } catch (BlogQuickEditConflict $e) {
+            return $error(409, $e->pendingDraft ? 'pending_draft' : 'editor_required');
+        } catch (BlogDocumentException) {
+            return $error(409, 'editor_required');
+        } catch (BlogException|BlogCategoryException|BlogStructuredContentException $e) {
+            return match ($e->issueCode()) {
+                BlogException::ACTOR_GATE_FAILED => $error(403, 'forbidden'),
+                BlogException::LOCK_CONFLICT, BlogCategoryException::LOCK_CONFLICT,
+                BlogException::INVALID_STATE, BlogCategoryException::NOT_FOUND => $error(409, 'conflict'),
+                BlogException::POST_NOT_FOUND, BlogException::VARIANT_NOT_FOUND,
+                BlogCategoryException::POST_NOT_FOUND => $error(404, 'conflict'),
+                BlogException::SLUG_CONFLICT => $error(409, 'slug_conflict'),
+                BlogException::PUBLISH_INCOMPLETE => $error(422, 'publish_incomplete'),
+                BlogException::INVALID_INPUT, BlogStructuredContentException::INVALID_INPUT,
+                BlogCategoryException::INVALID_INPUT => $error(422, 'invalid'),
+                default => $error(503, 'unavailable'),
+            };
+        } catch (Throwable) {
+            return $error(503, 'unavailable');
         }
     }
 

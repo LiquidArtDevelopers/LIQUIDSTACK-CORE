@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\Blog\Categories\BlogCategoryService;
 use App\Core\Http\Request;
 use App\Core\WebAdmin\Http\WebAdminHttpRequestPolicy;
 
@@ -31,6 +32,40 @@ final class BlogStructuredEditorRequestPolicy
     public function acceptsEditor(Request $request): bool
     {
         return $this->acceptsVariantNavigation($request, false);
+    }
+
+    public function acceptsQuickEdit(Request $request): bool
+    {
+        if ($request->method() !== 'POST') return $this->acceptsEditor($request);
+        if (!$request->isValid() || $request->queryParams() !== []
+            || strtolower(trim((string) strtok($request->header('content-type', ''), ';'))) !== 'application/x-www-form-urlencoded'
+            || !$this->validIdentity($request)) return false;
+
+        $form = $request->formParams();
+        $versions = ['category_workspace_version', 'category_assignment_version', 'tag_workspace_version'];
+        $required = ['post', 'locale', 'csrf', 'h1', 'slug', 'robots_index', 'status', 'lock_version', ...$versions];
+        foreach ($required as $name) {
+            if (!is_string($form[$name] ?? null)) return false;
+        }
+        foreach ($versions as $name) {
+            if (!$this->validNonNegativeVersion($form[$name])) return false;
+        }
+        if (!$this->validBooleanFlag($form['robots_index']) || !in_array($form['status'], ['draft', 'published'], true)) {
+            return false;
+        }
+        if (array_key_exists('assign_categories', $form)) {
+            if ($form['assign_categories'] !== '1') return false;
+            $required[] = 'assign_categories';
+            $required[] = 'categories';
+            $categories = $form['categories'] ?? [];
+            if (!is_array($categories) || !array_is_list($categories) || count($categories) > BlogCategoryService::MAX_ASSIGNMENTS) return false;
+            $seen = [];
+            foreach ($categories as $id) {
+                if (!is_string($id) || !preg_match(self::UUID, $id) || isset($seen[$id])) return false;
+                $seen[$id] = true;
+            }
+        }
+        return array_diff(array_keys($form), $required) === [];
     }
 
     public function acceptsPreview(Request $request): bool

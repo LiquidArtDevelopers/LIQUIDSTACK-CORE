@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Core\Blog\Http;
 
 use App\Core\Blog\Admin\BlogArticleThumbnails;
+use App\Core\Blog\Admin\BlogQuickEditService;
+use App\Core\Blog\Categories\Audit\WebAdminBlogCategoryAuditAdapter;
+use App\Core\Blog\Persistence\BlogWriteBatch;
 use App\Core\Blog\Audit\WebAdminBlogMutationAuditAdapter;
 use App\Core\Blog\Analytics\PdoBlogAnalyticsRepository;
 use App\Core\Blog\BlogService;
@@ -395,6 +398,7 @@ final class BlogAdminHttpRuntimeFactory implements
                 $registry,
                 $scopes
             ) ? new PdoBlogUrlHistoryRepository($pdo, $blogScope) : null;
+            $batch = new BlogWriteBatch($pdo);
             $blogRepository = new PdoBlogRepository(
                 $pdo,
                 $blogScope,
@@ -402,7 +406,8 @@ final class BlogAdminHttpRuntimeFactory implements
                 $robotsPreferencesReady,
                 $webAdminScope,
                 $categoryAdministrationReady,
-                reservedCategoryPolicyEnabled: $categoryAdministrationReady
+                reservedCategoryPolicyEnabled: $categoryAdministrationReady,
+                batch: $batch
             );
             $contentRepository = new PdoBlogStructuredContentRepository(
                 $pdo,
@@ -459,6 +464,7 @@ final class BlogAdminHttpRuntimeFactory implements
                     $exception->issueCode()
                 );
             }
+            $sitemapCoordinator = $sitemapCoordinator?->withBatch($batch);
             $service = new BlogService(
                 $blogRepository,
                 $this->uuidGenerator,
@@ -500,16 +506,16 @@ final class BlogAdminHttpRuntimeFactory implements
                     ->supportsQuarantineDeletion($pdo, $registry, $webAdminScope)
             );
             $editorMediaCatalog = new WebAdminMediaCatalogAdapter($mediaRepository);
-            $editorCategoryCatalog = $categoryAdministrationReady
-                ? new BlogCategoryEditorCatalogAdapter(
-                    new BlogCategoryService(
-                        new PdoBlogCategoryRepository($pdo, $blogScope),
-                        $this->uuidGenerator,
-                        $this->clock,
-                        workflowRepository: $workflowRepository
-                    )
+            $categoryService = $categoryAdministrationReady
+                ? new BlogCategoryService(
+                    new PdoBlogCategoryRepository($pdo, $blogScope, $privateDraftPublicationReady, $batch),
+                    $this->uuidGenerator,
+                    $this->clock,
+                    new WebAdminBlogCategoryAuditAdapter($pdo, $tables, $this->uuidGenerator),
+                    workflowRepository: $workflowRepository
                 )
                 : null;
+            $editorCategoryCatalog = $categoryService === null ? null : new BlogCategoryEditorCatalogAdapter($categoryService);
             $tagService = $tagsAdministrationReady
                 && $tagRepository !== null
                     ? new BlogTagService(
@@ -577,6 +583,10 @@ final class BlogAdminHttpRuntimeFactory implements
                 $tagService,
                 $seoCatalog,
                 new BlogArticleThumbnails($pdo, $blogScope, $mediaRepository),
+                quickEdit: $workflowRepository !== null && $robotsPreferencesReady
+                    ? new BlogQuickEditService(
+                        $batch, $service, $structuredEditor, $workflowRepository, $categoryService, $tagRepository
+                    ) : null,
                 previewFeed: !$categoryAdministrationReady ? null : static function () use (
                     $pdo, $blogScope, $webAdminScope, $tagsPublicReady, $blogConfig, $service
                 ): BlogPublicFeed {

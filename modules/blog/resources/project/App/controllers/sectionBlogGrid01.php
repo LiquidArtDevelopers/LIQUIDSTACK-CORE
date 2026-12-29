@@ -230,6 +230,7 @@ function controller_sectionBlogGrid01(
                 'url' => $url,
                 'title' => $title,
                 'link_title' => $title,
+                'locale' => $valueFromItem($item, 'locale'),
                 'excerpt' => $excerpt,
                 'date' => $date,
                 'media' => liquidstack_blog_resource_preferred_media(
@@ -284,6 +285,7 @@ function controller_sectionBlogGrid01(
     foreach ($itemsData as $index => $item) {
         $itemHeadingId = $idPrefix . '-item-' . ($index + 1) . '-heading';
         $keys = $item['language_keys'];
+        $languageInfo = liquidstack_blog_resource_language($item['locale'] ?? null, $language);
         $linkLanguageAttribute = is_array($keys)
             ? ' data-lang="' . $escapeAttribute($keys['link']) . '"'
             : '';
@@ -302,7 +304,7 @@ function controller_sectionBlogGrid01(
             . $escapeAttribute($itemHeadingId) . '">'
             . $media
             . '<' . $itemTag . ' id="' . $escapeAttribute($itemHeadingId) . '">'
-            . '<a' . $linkLanguageAttribute
+            . '<a' . $linkLanguageAttribute . $languageInfo['link']
             . ' href="' . $escapeAttribute($item['url']) . '"'
             . ' title="' . $escapeAttribute($item['link_title']) . '">'
             . $escapeText($item['title']) . '</a>'
@@ -310,9 +312,9 @@ function controller_sectionBlogGrid01(
             . '<p class="sectionBlogGrid01-date"><time'
             . $dateLanguageAttribute
             . ' datetime="' . $escapeAttribute($item['date']['datetime']) . '">'
-            . $escapeText($item['date']['text']) . '</time></p>'
+            . $escapeText($item['date']['text']) . '</time>' . $languageInfo['badge'] . '</p>'
             . '<p class="sectionBlogGrid01-excerpt"'
-            . $excerptLanguageAttribute . '>'
+            . $excerptLanguageAttribute . $languageInfo['text'] . '>'
             . $escapeText($item['excerpt']) . '</p>'
             . '</article>';
     }

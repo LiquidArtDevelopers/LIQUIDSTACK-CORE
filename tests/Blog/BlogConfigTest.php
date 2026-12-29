@@ -112,6 +112,18 @@ PHP);
         ]);
     }
 
+    public function testLanguageFallbackIsOptInAndStrictlyBoolean(): void
+    {
+        self::assertFalse($this->load(['eu', 'es'])->publicLanguageFallback);
+        $this->writeConfig("<?php return ['public_language_fallback' => true];");
+        $config = $this->load(['eu', 'es']);
+        self::assertTrue($config->publicLanguageFallback);
+        self::assertTrue($config->toSafeArray()['public_language_fallback']);
+        $this->writeConfig("<?php return ['public_language_fallback' => 'false'];");
+        $this->expectException(BlogConfigException::class);
+        $this->load(['eu', 'es']);
+    }
+
     public function testProjectCanSelectDedicatedLiquidStackConnection(): void
     {
         $this->writeConfig(<<<'PHP'

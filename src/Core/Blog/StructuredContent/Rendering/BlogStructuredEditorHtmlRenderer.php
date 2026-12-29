@@ -441,6 +441,7 @@ final class BlogStructuredEditorHtmlRenderer
             )
             . $this->metadata(
                 $presentationDraft,
+                $document,
                 $readOnly,
                 $formId,
                 $dummyCategoryAssigned
@@ -467,7 +468,6 @@ final class BlogStructuredEditorHtmlRenderer
                     )
                     : $this->tagReadOnly($variant, $tagOptions))
                 : '')
-            . $this->templateControl($document, $readOnly, $formId)
             . $this->publicationControl(
                 $basePath,
                 $csrf,
@@ -527,13 +527,20 @@ final class BlogStructuredEditorHtmlRenderer
 
         return '<div class="blogEditor__tags" '
             . 'aria-labelledby="blog-editor-tags-title">'
-            . '<h3 id="blog-editor-tags-title">' . WebAdminUi::text('Etiquetas', 'Etiketak') . '</h3>'
-            . '<p>' . WebAdminUi::text('Se guardan para ', 'Hizkuntza honetarako gordetzen dira: ') . '<strong>'
+            . '<div class="webadminHelpHeading"><h3 id="blog-editor-tags-title">'
+            . WebAdminUi::text('Etiquetas', 'Etiketak') . '</h3>'
             . $this->entryLocale($variant->locale())
-            . '</strong>' . WebAdminUi::text(
-                '. Quitar una etiqueta solo la desasigna de este art&iacute;culo.',
-                '. Etiketa bat kentzean artikulu honetatik soilik kentzen da.'
-            ) . '</p><form method="post" action="'
+            . WebAdminContextHelp::steps(WebAdminUi::text('Cómo usar las etiquetas', 'Nola erabili etiketak'), [
+                WebAdminUi::text(
+                    'Las etiquetas se guardan para el idioma de esta versión del artículo.',
+                    'Etiketak artikuluaren bertsio honen hizkuntzan gordetzen dira.'
+                ),
+                WebAdminUi::text(
+                    'Al quitar una etiqueta de esta versión, los demás artículos la conservan.',
+                    'Bertsio honetatik etiketa bat kentzen baduzu, beste artikuluek etiketa hori izaten jarraituko dute.'
+                ),
+            ])
+            . '</div><form method="post" action="'
             . $this->path($basePath . '/tags/assign') . '" '
             . 'data-blog-tag-assignment-form>'
             . $this->hidden('csrf', $csrf)
@@ -553,10 +560,7 @@ final class BlogStructuredEditorHtmlRenderer
             . $statusId . '" data-blog-tag-csv>'
             . '<p id="' . $helpId . '" class="blogEditor__fieldHelp">'
             . WebAdminUi::text('Hasta ', 'Gehienez ') . BlogTagService::MAX_TAGS_PER_VARIANT
-            . WebAdminUi::text(
-                ' etiquetas separadas por comas. Con JavaScript, pulsa Intro o escribe una coma para a&ntilde;adirlas.',
-                ' etiketa, komaz bereizita. JavaScript gaituta badago, sakatu Sartu edo idatzi koma bat etiketak gehitzeko.'
-            ) . '</p>'
+            . WebAdminUi::text(' etiquetas separadas por comas.', ' etiketa, komaz bereizita.') . '</p>'
             . '<ul class="blogEditor__tagList" data-blog-tag-list '
             . 'aria-label="' . WebAdminUi::text('Etiquetas asignadas', 'Esleitutako etiketak') . '">' . $items . '</ul>'
             . '<button class="webadminAction webadminAction--secondary" type="submit">' . WebAdminUi::text('Guardar etiquetas', 'Gorde etiketak') . '</button>'
@@ -573,12 +577,12 @@ final class BlogStructuredEditorHtmlRenderer
 
         return '<div class="blogEditor__tags" data-blog-tag-readonly '
             . 'aria-labelledby="blog-editor-tags-title">'
-            . '<h3 id="blog-editor-tags-title">' . WebAdminUi::text('Etiquetas', 'Etiketak') . '</h3>'
-            . '<p>' . WebAdminUi::text('Asignadas para ', 'Hizkuntza honi esleituta: ') . '<strong>'
-            . $this->entryLocale($variant->locale())
-            . '</strong>. ' . WebAdminUi::text('Vista de solo lectura.', 'Irakurtzeko soilik.') . '</p>'
+            . '<div class="webadminHelpHeading"><h3 id="blog-editor-tags-title">'
+            . WebAdminUi::text('Etiquetas', 'Etiketak') . '</h3>'
+            . $this->entryLocale($variant->locale()) . '</div>'
+            . '<p>' . WebAdminUi::text('Vista de solo lectura.', 'Irakurtzeko soilik.') . '</p>'
             . '<ul class="blogEditor__tagList" '
-            . 'aria-label="Etiquetas asignadas">' . $items . '</ul></div>';
+            . 'aria-label="' . WebAdminUi::text('Etiquetas asignadas', 'Esleitutako etiketak') . '">' . $items . '</ul></div>';
     }
 
     /**
@@ -688,10 +692,19 @@ final class BlogStructuredEditorHtmlRenderer
             . 'data-blog-category-tools data-blog-category-endpoint="'
             . $categoryBasePath . '" data-blog-category-locale="'
             . $this->escape($locale) . '">'
-            . '<h3 id="blog-editor-categories-title">' . WebAdminUi::text('Categor&iacute;as', 'Kategoriak') . '</h3>'
-            . '<p>' . WebAdminUi::text('Se muestran las categor&iacute;as de ', 'Hizkuntza honetako kategoriak erakusten dira: ') . '<strong>'
+            . '<div class="webadminHelpHeading"><h3 id="blog-editor-categories-title">'
+            . WebAdminUi::text('Categor&iacute;as', 'Kategoriak') . '</h3>'
             . $this->entryLocale($locale)
-            . '</strong>. ' . WebAdminUi::text('El idioma de esta entrada no cambia aqu&iacute;.', 'Sarreraren hizkuntza ez da hemen aldatzen.') . '</p>'
+            . WebAdminContextHelp::steps(WebAdminUi::text('Cómo elegir las categorías', 'Nola aukeratu kategoriak'), [
+                WebAdminUi::text(
+                    'La bandera indica en qué idioma se muestran las categorías. Aquí se conserva el idioma del artículo.',
+                    'Banderak kategoriak zer hizkuntzatan ageri diren adierazten du. Hemen artikuluaren hizkuntza ez da aldatzen.'
+                ),
+                WebAdminUi::text(
+                    'Marca las opciones que correspondan y pulsa «Guardar categorías».',
+                    'Markatu dagozkion aukerak eta sakatu «Gorde kategoriak».'
+                ),
+            ]) . '</div>'
             . '<form method="post" action="'
             . $this->path($basePath . '/categories/assign') . '" '
             . 'data-blog-category-assignment-form '
@@ -956,6 +969,7 @@ final class BlogStructuredEditorHtmlRenderer
 
     private function metadata(
         BlogDraft $draft,
+        BlogDocument $document,
         bool $readOnly,
         string $formId,
         bool $dummyCategoryAssigned
@@ -971,16 +985,29 @@ final class BlogStructuredEditorHtmlRenderer
         $robots = $draft->robotsPreferences();
         $robotsDisabled = $readOnly || $dummyCategoryAssigned;
         $robotsHelp = 'blog-editor-robots-help';
+        $h1Advice = WebAdminUi::text('Recomendaci&oacute;n SEO orientativa: 20&ndash;80 caracteres.', 'SEO gomendioa: 20&ndash;80 karaktere.');
+        $slugAdvice = WebAdminUi::text('Recomendaci&oacute;n SEO orientativa: hasta 75 caracteres.', 'SEO gomendioa: gehienez 75 karaktere.');
+        $titleAdvice = WebAdminUi::text('Recomendaci&oacute;n SEO orientativa: 30&ndash;65 caracteres.', 'SEO gomendioa: 30&ndash;65 karaktere.');
+        $descriptionAdvice = WebAdminUi::text('Recomendaci&oacute;n SEO orientativa: 120&ndash;160 caracteres.', 'SEO gomendioa: 120&ndash;160 karaktere.');
+        $excerptAdvice = WebAdminUi::text('Este texto acompa&ntilde;a al art&iacute;culo en sus listados.', 'Testu hau artikuluarekin batera agertzen da zerrendetan.');
 
         return '<div class="blogEditor__metadata" '
             . 'aria-labelledby="blog-editor-metadata-title">'
-            . '<h3 id="blog-editor-metadata-title">' . WebAdminUi::text('Informaci&oacute;n del art&iacute;culo', 'Artikuluaren informazioa') . '</h3>'
-            . '<p id="blog-editor-h1-help">' . WebAdminUi::text(
+            . '<h3 id="blog-editor-metadata-title" class="webadmin-srOnly">' . WebAdminUi::text('Informaci&oacute;n del art&iacute;culo', 'Artikuluaren informazioa') . '</h3>'
+            . '<p id="blog-editor-h1-help" class="webadmin-srOnly">' . WebAdminUi::text(
                 'El H1 pertenece al art&iacute;culo y nunca forma parte de sus bloques.',
                 'H1 izenburua artikuluarena da eta ez da blokeen parte.'
             ) . '</p><div '
             . 'class="blogEditor__metadataGrid">'
-            . '<div><label for="blog-editor-h1">' . WebAdminUi::text('T&iacute;tulo del art&iacute;culo (H1)', 'Artikuluaren izenburua (H1)') . '</label><input '
+            . '<div>' . $this->metadataLabel(
+                'blog-editor-h1',
+                WebAdminUi::text('Título del artículo (H1)', 'Artikuluaren izenburua (H1)'),
+                WebAdminUi::text(
+                    'Este es el título principal. Escríbelo una sola vez. Para los apartados del artículo utiliza H2 o H3.',
+                    'Hau da izenburu nagusia. Idatzi behin bakarrik. Artikuluko ataletarako, erabili H2 edo H3.'
+                ),
+                $h1Advice
+            ) . '<input '
             . 'id="blog-editor-h1" name="h1" type="text"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="h1"'
             . ' value="'
@@ -991,9 +1018,18 @@ final class BlogStructuredEditorHtmlRenderer
                 $h1Feedback,
                 'h1',
                 BlogDraft::MAX_H1_BYTES,
-                WebAdminUi::text('Recomendaci&oacute;n SEO orientativa: 20&ndash;80 caracteres.', 'SEO gomendioa: 20&ndash;80 karaktere.')
+                $h1Advice
             ) . '</div>'
-            . '<div><label for="blog-editor-slug">' . WebAdminUi::text('Direcci&oacute;n del art&iacute;culo', 'Artikuluaren helbidea') . '</label><input '
+            . $this->templateControl($document, $readOnly, $formId)
+            . '<div>' . $this->metadataLabel(
+                'blog-editor-slug',
+                WebAdminUi::text('Dirección del artículo', 'Artikuluaren helbidea'),
+                WebAdminUi::text(
+                    'Escribe la última parte de la dirección con minúsculas sin acentos, números y guiones entre palabras.',
+                    'Idatzi helbidearen azken zatia letra xehez, azenturik gabe. Zenbakiak ere erabil ditzakezu. Bereizi hitzak marratxoz.'
+                ),
+                $slugAdvice
+            ) . '<input '
             . 'id="blog-editor-slug" name="slug" type="text"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="slug"'
             . ' pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value="'
@@ -1004,9 +1040,17 @@ final class BlogStructuredEditorHtmlRenderer
                 $slugFeedback,
                 'slug',
                 BlogDraft::MAX_SLUG_BYTES,
-                WebAdminUi::text('Recomendaci&oacute;n SEO orientativa: hasta 75 caracteres.', 'SEO gomendioa: gehienez 75 karaktere.')
+                $slugAdvice
             ) . '</div>'
-            . '<div><label for="blog-editor-seo-title">' . WebAdminUi::text('T&iacute;tulo en buscadores', 'Bilatzaileetako izenburua') . '</label>'
+            . '<div>' . $this->metadataLabel(
+                'blog-editor-seo-title',
+                WebAdminUi::text('Título en buscadores', 'Bilatzaileetako izenburua'),
+                WebAdminUi::text(
+                    'Resume el tema de la noticia. Este título puede aparecer en los resultados de búsqueda.',
+                    'Laburbildu albistearen gaia. Izenburu hau bilaketa-emaitzetan ager daiteke.'
+                ),
+                $titleAdvice
+            )
             . '<input id="blog-editor-seo-title" name="seo_title" '
             . 'type="text"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="seo_title"'
@@ -1017,9 +1061,17 @@ final class BlogStructuredEditorHtmlRenderer
                 $titleFeedback,
                 'seo_title',
                 BlogDraft::MAX_SEO_TITLE_BYTES,
-                WebAdminUi::text('Recomendaci&oacute;n SEO orientativa: 30&ndash;65 caracteres.', 'SEO gomendioa: 30&ndash;65 karaktere.')
+                $titleAdvice
             ) . '</div>'
-            . '<div><label for="blog-editor-description">' . WebAdminUi::text('Descripci&oacute;n en buscadores', 'Bilatzaileetako deskribapena') . '</label>'
+            . '<div>' . $this->metadataLabel(
+                'blog-editor-description',
+                WebAdminUi::text('Descripción en buscadores', 'Bilatzaileetako deskribapena'),
+                WebAdminUi::text(
+                    'Cuenta en una o dos frases qué encontrará quien abra la noticia desde el buscador.',
+                    'Azaldu esaldi batean edo bitan zer aurkituko duen albistea bilatzailetik irekitzen duenak.'
+                ),
+                $descriptionAdvice
+            )
             . '<textarea id="blog-editor-description" '
             . 'name="meta_description"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="meta_description"'
@@ -1031,10 +1083,17 @@ final class BlogStructuredEditorHtmlRenderer
                 $descriptionFeedback,
                 'meta_description',
                 BlogDraft::MAX_META_DESCRIPTION_BYTES,
-                WebAdminUi::text('Recomendaci&oacute;n SEO orientativa: 120&ndash;160 caracteres.', 'SEO gomendioa: 120&ndash;160 karaktere.')
+                $descriptionAdvice
             ) . '</div>'
-            . '<div class="blogEditor__metadataWide"><label '
-            . 'for="blog-editor-excerpt">' . WebAdminUi::text('Extracto', 'Laburpena') . '</label><textarea '
+            . '<div class="blogEditor__metadataWide">' . $this->metadataLabel(
+                'blog-editor-excerpt',
+                WebAdminUi::text('Extracto', 'Laburpena'),
+                WebAdminUi::text(
+                    'Destaca la idea principal sin repetir el título.',
+                    'Nabarmendu ideia nagusia izenburua errepikatu gabe.'
+                ),
+                $excerptAdvice
+            ) . '<textarea '
             . 'id="blog-editor-excerpt" name="excerpt"' . $form
             . ' data-blog-limit-scope="entry" data-blog-limit-field="excerpt"'
             . ' aria-describedby="' . $excerptFeedback
@@ -1043,7 +1102,8 @@ final class BlogStructuredEditorHtmlRenderer
             . '</textarea>' . $this->metadataFeedback(
                 $excerptFeedback,
                 'excerpt',
-                BlogDraft::MAX_EXCERPT_BYTES
+                BlogDraft::MAX_EXCERPT_BYTES,
+                $excerptAdvice
             ) . '</div></div>'
             . '<fieldset class="blogEditor__robots" '
             . 'data-blog-robots-controls data-blog-dummy-category="'
@@ -1077,18 +1137,26 @@ final class BlogStructuredEditorHtmlRenderer
             . '</p></fieldset></div>';
     }
 
+    private function metadataLabel(string $id, string $label, string $hint, string $advice): string
+    {
+        return '<div class="webadminHelpHeading"><label for="' . $id . '">'
+            . $this->escape($label) . '</label>'
+            . WebAdminContextHelp::steps($label, [
+                $hint,
+                html_entity_decode($advice, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            ]) . '</div>';
+    }
+
     private function metadataFeedback(
         string $id,
         string $field,
         int $limit,
-        string $advice = ''
+        string $advice
     ): string {
         return '<p id="' . $id . '" class="blogEditor__fieldFeedback" '
             . 'data-blog-field-feedback="' . $field . '" '
             . 'data-blog-technical-limit="' . $limit . '" '
-            . 'aria-live="polite">' . ($advice === ''
-                ? WebAdminUi::text('Este texto acompa&ntilde;a al art&iacute;culo en sus listados.', 'Testu hau artikuluarekin batera agertzen da zerrendetan.')
-                : $advice) . '</p>';
+            . 'aria-live="polite"><span class="webadmin-srOnly">' . $advice . '</span></p>';
     }
 
     /** @param list<BlogEditorMediaOption> $mediaOptions */

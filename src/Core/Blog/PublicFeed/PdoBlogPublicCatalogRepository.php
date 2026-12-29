@@ -37,10 +37,12 @@ final class PdoBlogPublicCatalogRepository implements
     private readonly string $tags;
     private readonly string $tagRelations;
 
+    /** @param list<string> $listingLocales Configured public locales in fallback order. */
     public function __construct(
         private readonly PDO $pdo,
         MigrationScope $scope,
-        private readonly bool $tagsReady = false
+        private readonly bool $tagsReady = false,
+        private readonly array $listingLocales = []
     ) {
         try {
             $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -101,17 +103,15 @@ final class PdoBlogPublicCatalogRepository implements
     public function search(BlogPublicCatalogQuery $query): array
     {
         try {
+            [$localePredicate, $parameters] = $this->listingLocalePredicate($query);
             $sql = 'SELECT l.locale, l.slug, l.h1, l.excerpt, '
                 . 'l.published_at, l.updated_at FROM ' . $this->posts
                 . ' p JOIN ' . $this->localizations
-                . ' l ON l.post_id = p.id WHERE l.locale = :locale '
-                . 'AND l.status = :status AND l.slug IS NOT NULL '
+                . ' l ON l.post_id = p.id WHERE ' . $localePredicate
+                . ' AND l.status = :status AND l.slug IS NOT NULL '
                 . 'AND l.excerpt IS NOT NULL '
                 . 'AND l.published_at IS NOT NULL';
-            $parameters = [
-                'locale' => [$query->locale(), PDO::PARAM_STR],
-                'status' => [BlogPostVariant::PUBLISHED, PDO::PARAM_STR],
-            ];
+            $parameters['status'] = [BlogPostVariant::PUBLISHED, PDO::PARAM_STR];
             [$reservedSql, $reservedParameters] =
                 $this->reservedCategoryPredicate('p', 'catalog_reserved');
             $sql .= $reservedSql;
@@ -200,7 +200,8 @@ final class PdoBlogPublicCatalogRepository implements
                 $sql .= $articleHolders === [] ? ' AND 1 = 0' : ' AND l.slug IN (' . implode(', ', $articleHolders) . ')';
             }
             if ($query->excludeSlug() !== null) {
-                $sql .= ' AND l.slug <> :exclude_slug';
+                $sql .= ' AND (l.locale <> :exclude_locale OR l.slug <> :exclude_slug)';
+                $parameters['exclude_locale'] = [$query->locale(), PDO::PARAM_STR];
                 $parameters['exclude_slug'] = [
                     $query->excludeSlug(),
                     PDO::PARAM_STR,
@@ -766,6 +767,44 @@ final class PdoBlogPublicCatalogRepository implements
         return "CAST(strftime('"
             . ($part === 'year' ? '%Y' : '%m')
             . "', l.published_at) AS INTEGER)";
+    }
+
+    /**
+     * Pick a published variant by post identity before sorting or paging.
+     * Explicit slug selections and tags stay locale-specific. Category
+     * filters use the shared post relation.
+     *
+     * @return array{string, array<string, array{string, int}>}
+     */
+    private function listingLocalePredicate(BlogPublicCatalogQuery $query): array
+    {
+        $locale = $query->locale();
+        if (count($this->listingLocales) < 2
+            || !in_array($locale, $this->listingLocales, true)
+            || $query->articleSlugs() !== null
+            || $query->tagSlugs() !== []
+        ) {
+            return ['l.locale = :locale', ['locale' => [$locale, PDO::PARAM_STR]]];
+        }
+
+        $parameters = ['pick_status' => [BlogPostVariant::PUBLISHED, PDO::PARAM_STR]];
+        $allowed = [];
+        $priority = [];
+        foreach (array_values(array_unique([$locale, ...$this->listingLocales])) as $index => $candidate) {
+            $allowed[] = ':pick_language_' . $index;
+            $priority[] = 'WHEN :pick_priority_' . $index . ' THEN ' . $index;
+            $parameters['pick_language_' . $index] = [$candidate, PDO::PARAM_STR];
+            $parameters['pick_priority_' . $index] = [$candidate, PDO::PARAM_STR];
+        }
+        return [
+            'l.locale = (SELECT pick.locale FROM ' . $this->localizations
+            . ' pick WHERE pick.post_id = p.id AND pick.status = :pick_status'
+            . ' AND pick.locale IN (' . implode(', ', $allowed) . ')'
+            . ' AND pick.slug IS NOT NULL AND pick.excerpt IS NOT NULL'
+            . ' AND pick.published_at IS NOT NULL ORDER BY CASE pick.locale '
+            . implode(' ', $priority) . ' END LIMIT 1)',
+            $parameters,
+        ];
     }
 
     private function catalogOrder(BlogPublicCatalogQuery $query): string

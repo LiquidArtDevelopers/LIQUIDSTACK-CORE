@@ -34,10 +34,13 @@ final class PdoBlogCategoryRepository implements
     private readonly string $categoryWorkspaceItems;
     private bool $transactionActive = false;
 
+    /** @param list<string> $listingLocales Public languages included in filter counts. */
     public function __construct(
         private readonly PDO $pdo,
         MigrationScope $scope,
-        private readonly bool $privateCategoryWorkspaceReady = false
+        private readonly bool $privateCategoryWorkspaceReady = false,
+        private readonly ?\App\Core\Blog\Persistence\BlogWriteBatch $batch = null,
+        private readonly array $listingLocales = []
     ) {
         try {
             $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -92,6 +95,14 @@ final class PdoBlogCategoryRepository implements
 
     public function transactional(callable $operation): mixed
     {
+        if (!$this->transactionActive && $this->batch?->owns($this->pdo)) {
+            $this->transactionActive = true;
+            try {
+                return $this->batch->step($operation);
+            } finally {
+                $this->transactionActive = false;
+            }
+        }
         if ($this->transactionActive || $this->pdo->inTransaction()) {
             throw new BlogCategoryPersistenceException();
         }
@@ -600,6 +611,16 @@ final class PdoBlogCategoryRepository implements
     {
         $queryLimit =
             BlogCategoryRepositoryInterface::PUBLIC_FILTER_OVERFLOW_QUERY_LIMIT;
+        // Count each post once even if multiple translations are public.
+        $language = 'pl.locale = cl.locale';
+        $localeParams = [];
+        if (count($this->listingLocales) > 1 && in_array($locale, $this->listingLocales, true)) {
+            foreach (array_values($this->listingLocales) as $index => $candidate) {
+                $localeParams['listed_' . $index] = $candidate;
+            }
+            $language = 'pl.locale IN (:' . implode(', :', array_keys($localeParams)) . ')'
+                . ' AND pl.slug IS NOT NULL AND pl.excerpt IS NOT NULL AND pl.published_at IS NOT NULL';
+        }
         $statement = $this->prepare(
             'SELECT c.public_id AS category_public_id, cl.locale, cl.slug, '
             . 'cl.name, COUNT(DISTINCT p.id) AS published_count FROM '
@@ -607,8 +628,8 @@ final class PdoBlogCategoryRepository implements
             . ' cl ON cl.category_id = c.id JOIN ' . $this->relations
             . ' pc ON pc.category_id = c.id JOIN ' . $this->posts
             . ' p ON p.id = pc.post_id JOIN ' . $this->postLocalizations
-            . " pl ON pl.post_id = p.id AND pl.locale = cl.locale "
-            . "AND pl.status = 'published' WHERE cl.locale = :locale "
+            . ' pl ON pl.post_id = p.id AND ' . $language
+            . " AND pl.status = 'published' WHERE cl.locale = :locale "
             . 'AND cl.slug <> :filter_reserved_slug '
             . 'AND NOT EXISTS (SELECT 1 FROM ' . $this->relations
             . ' reserved_pc JOIN ' . $this->localizations
@@ -618,7 +639,7 @@ final class PdoBlogCategoryRepository implements
             . 'GROUP BY c.id, c.public_id, cl.locale, cl.slug, cl.name '
             . 'ORDER BY cl.name, c.public_id LIMIT ' . $queryLimit
         );
-        $this->execute($statement, [
+        $this->execute($statement, $localeParams + [
             'locale' => $locale,
             'filter_reserved_slug' =>
                 BlogReservedCategoryPolicy::DUMMY_SLUG,
