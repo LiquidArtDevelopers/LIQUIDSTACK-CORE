@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.56.1] - 2026-12-29
+
+### SchoolPress
+
+- El estudio y la hemeroteca identifican sus hojas de estilo y scripts por el contenido publicado. Las entradas incluyen todas las dependencias de cada revisión para evitar una pantalla en blanco al volver con una caché anterior.
+- En los proyectos que usan SchoolPress, añadir la compilación compartida de las dos entradas tras copiar los recursos, según [la guía de SchoolPress](docs/schoolpress.md#caché-del-lector-y-del-estudio). Volver a compilar y desplegar el proyecto con el nuevo bloqueo de Composer.
+
 ## [1.56.0] - 2026-12-29
 
 ### Publicación y gestión de contenidos
