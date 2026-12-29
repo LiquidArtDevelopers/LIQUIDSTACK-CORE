@@ -1,7 +1,7 @@
 import {L,h,locale,applyLanguage,languagesFor,languageNames,animals,animal,face,icon,brand,markLogo,applyIdentity,message,watchPhotos} from './text.js';
 import {photoDesk} from './photos.js';
 import {customize} from './identity.js';
-import {desk, editStory, profiles, storyDialog} from './desk.js?v=1.54.2';
+import {desk, editStory, profiles, storyDialog} from './desk.js';
 import {edition} from './edition.js';
 import {createExpiryTimer} from './expiry.js';
 import {confirmsChange} from './confirmation.js';

@@ -136,6 +136,27 @@ final class SchoolPress
         }
     }
 
+    /** Only fingerprint local assets in the template head, never article or classroom content. */
+    private function versionHead(string $html): string
+    {
+        $end = strpos($html, '</head>');
+        if ($end === false) return $html;
+        $head = substr($html, 0, $end);
+        $root = $this->context->projectRoot() . '/public/assets/egunkaria/';
+        $head = preg_replace_callback(
+            '~\b(src|href)="/assets/egunkaria/((?:lib/)?[a-zA-Z0-9_-]+\.(?:js|css))"~',
+            static function (array $match) use ($root): string {
+                $file = $root . $match[2];
+                if (!is_file($file)) $file = dirname(self::UI) . '/' . $match[2];
+                if (!is_readable($file)) return $match[0];
+                $hash = hash_file('sha256', $file);
+                return $hash ? substr($match[0], 0, -1) . '?v=' . substr($hash, 0, 16) . '"' : $match[0];
+            },
+            $head
+        );
+        return $head === null ? $html : $head . substr($html, $end);
+    }
+
     public function studio(bool $pupilEntry = false, bool $teacherEntry = false): Response
     {
         $navigation = $pupilEntry ? $this->navigation() : [];
@@ -144,7 +165,7 @@ final class SchoolPress
             '<!-- site:menu -->' => $navigation['menu'] ?? '',
             '<!-- teacher:example -->' => $teacherEntry && !$pupilEntry ? $this->teacherExample() : '',
         ]);
-        return self::response(200, $html, 'text/html; charset=utf-8');
+        return self::response(200, $this->versionHead($html), 'text/html; charset=utf-8');
     }
 
     public function reader(Request $request): Response
@@ -177,7 +198,7 @@ final class SchoolPress
         $data = $this->read($number);
         $data['identity'] = $this->display($data['identity']);
         $html = Publication::render($data, (string) file_get_contents(self::UI), $this->origin . $path, $this->navigation());
-        return self::response(200, $html, 'text/html; charset=utf-8', true);
+        return self::response(200, $this->versionHead($html), 'text/html; charset=utf-8', true);
     }
 
     public function api(Request $request, ?array $teacher = null): Response

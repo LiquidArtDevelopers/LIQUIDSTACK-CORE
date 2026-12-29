@@ -90,3 +90,11 @@ La opción se activa en `App/config/schoolpress.php` mediante una función que d
 Incluir únicamente `issue` (número y fecha del ejemplar), `pages` (páginas con identificadores de piezas y juegos) y `stories` (textos, imágenes del catálogo, intervenciones y avatares de lectura). Revisar nombres y datos personales, usar identificadores de ejemplo y excluir credenciales, notas, historiales y enlaces. El fichero no debe contener un volcado de la base de la redacción.
 
 Solo la respuesta HTML de WebAdmin tras validar sesión y acceso carga el ejemplo. No se guarda en la base de datos ni se incorpora a la API, al aula, a la hemeroteca o al mapa del sitio. El botón de impresión permite generar una copia local que debe mantenerse privada.
+
+## Caché del lector y del estudio
+
+Tras copiar los recursos, compilar las entradas de JavaScript con el Vite del proyecto.
+Importar `buildSchoolPressEntries` de `vendor/liquidstack/core/resources/schoolpress/build-entries.mjs` y ejecutar
+`await buildSchoolPressEntries(build, output)` con el directorio absoluto de salida de Egunkaria.
+Cada entrada incluye sus dependencias. El HTML identifica los scripts y estilos por el contenido real publicado.
+Conservar el resto de los recursos y validar el lector y el panel con la caché de la versión anterior.

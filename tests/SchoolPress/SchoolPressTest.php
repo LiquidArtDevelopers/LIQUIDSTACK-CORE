@@ -188,6 +188,23 @@ PHP);
         self::assertStringContainsString('/assets/egunkaria/ui.js?v=', $desk->studio(teacherEntry:true)->body());
     }
 
+    public function testCachedStudioAndStyleReferencesFollowThePublishedBytes(): void
+    {
+        $dir = $this->ctx->projectRoot() . '/public/assets/egunkaria';
+        mkdir($dir, 0700, true);
+        $desk = new SchoolPress($this->ctx);
+        file_put_contents($dir . '/photos.css', 'p{}');
+        foreach (['revision-one', 'revision-two'] as $contents) {
+            file_put_contents($dir . '/ui.js', $contents);
+            foreach ([$desk->studio(teacherEntry:true), $desk->studio(pupilEntry:true)] as $result) {
+                $html = $result->body();
+                self::assertStringContainsString('ui.js?v=' . substr(hash('sha256', $contents), 0, 16) . '"', $html);
+                self::assertStringContainsString('photos.css?v=' . substr(hash('sha256', 'p{}'), 0, 16) . '"', $html);
+                self::assertStringNotContainsString('1.54.2', $html);
+            }
+        }
+    }
+
     public function testPanelCountsOnlyWorkAwaitingReviewWithoutInstallingOrChangingThePaper(): void
     {
         $project = $this->ctx->projectRoot();
