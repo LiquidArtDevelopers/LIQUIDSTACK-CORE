@@ -146,6 +146,7 @@ final class WebAdminUserManagementHttpCoordinator
             (string) $request->form('display_name'),
             (string) $request->form('email'),
             $capabilities,
+            locale: $this->renderer->accessLanguage(),
             role: $profile
         );
         if ($result->status() === EditorInviteResult::INVITED) {
@@ -309,7 +310,7 @@ final class WebAdminUserManagementHttpCoordinator
             self::USERS_SUSPEND,
             fn (string $token, string $csrf, string $target):
                 EditorMutationResult => $this->runtime->userManagement()
-                    ->resumeEditor($token, $csrf, $target)
+                    ->resumeEditor($token, $csrf, $target, $this->renderer->accessLanguage())
         );
     }
 
@@ -320,7 +321,7 @@ final class WebAdminUserManagementHttpCoordinator
             self::USERS_INVITE,
             fn (string $token, string $csrf, string $target):
                 EditorMutationResult => $this->runtime->userManagement()
-                    ->resendInvitation($token, $csrf, $target)
+                    ->resendInvitation($token, $csrf, $target, $this->renderer->accessLanguage())
         );
     }
 

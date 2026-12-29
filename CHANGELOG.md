@@ -4,6 +4,22 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.54.2] - 2026-12-29
+
+### SchoolPress
+
+- Los reintentos tras perder la respuesta de guardado o envío conservan
+  un único texto. La revisión y la publicación consultan el resultado si
+  se corta la conexión. Con varios números, la maqueta exige identificar
+  el ejemplar. La pestaña anterior deja de cerrar la nueva sesión del alumno.
+- Volver a publicar los recursos de la redacción, incluido `confirmation.js`.
+  No requiere migraciones.
+
+### WebAdmin
+
+- La invitación, el reenvío y la reactivación de perfiles desde el panel
+  usan el idioma configurado para el acceso al proyecto.
+
 ## [1.54.1] - 2026-12-29
 
 ### SchoolPress

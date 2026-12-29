@@ -6,6 +6,7 @@ use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\Modules\Blog\BlogMigrationProvider;
 use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
@@ -41,6 +42,7 @@ final class WebAdminUserManagementHttpTest extends TestCase
     private static ?string $passwordHash = null;
 
     private PDO $pdo;
+    private WebAdminHttpRuntime $runtime;
     private WebAdminHttpController $controller;
     private SecurityKey $securityKey;
     private SecureTokenGenerator $tokens;
@@ -112,23 +114,22 @@ final class WebAdminUserManagementHttpTest extends TestCase
             $hasher,
             $this->tokens
         );
-        $this->controller = new WebAdminHttpController(
-            new WebAdminHttpRuntime(
-                $config,
-                $authentication,
-                $authorization,
-                null,
-                $management,
-                new WebAdminNavigationCatalog([
-                    new WebAdminNavigationItem(
-                        'feature',
-                        'Funcionalidad privada',
-                        '/feature',
-                        self::FEATURE_VIEW
-                    ),
-                ])
-            )
+        $this->runtime = new WebAdminHttpRuntime(
+            $config,
+            $authentication,
+            $authorization,
+            null,
+            $management,
+            new WebAdminNavigationCatalog([
+                new WebAdminNavigationItem(
+                    'feature',
+                    'Funcionalidad privada',
+                    '/feature',
+                    self::FEATURE_VIEW
+                ),
+            ])
         );
+        $this->controller = new WebAdminHttpController($this->runtime);
     }
 
     protected function tearDown(): void
@@ -644,7 +645,7 @@ final class WebAdminUserManagementHttpTest extends TestCase
             ['user_id' => $user['id']]
         );
         self::assertSame('invite', $outbox['kind']);
-        self::assertSame('und', $outbox['locale']);
+        self::assertSame('es', $outbox['locale']);
         self::assertSame('pending', $outbox['status']);
         self::assertSame(0, (int) $outbox['attempts']);
         self::assertSame(1, $this->auditCount('webadmin.editor.invited'));
@@ -662,6 +663,49 @@ final class WebAdminUserManagementHttpTest extends TestCase
             $updated->body()
         );
         $this->assertHtmlResponse($updated);
+    }
+
+    public function testInvitationResendAndResumeUseTheProjectAccessLanguage(): void
+    {
+        $root = sys_get_temp_dir() . '/webadmin-invitation-' . bin2hex(random_bytes(6));
+        $file = $root . '/App/config/webadmin-brand.php';
+        self::assertTrue(mkdir(dirname($file), 0700, true));
+        try {
+            file_put_contents($file, "<?php return ['name' => 'Eskola', 'locale' => 'eu-ES'];");
+            $controller = new WebAdminHttpController($this->runtime, project: new ModuleRuntimeContext($root));
+        } finally {
+            unlink($file);
+            rmdir(dirname($file));
+            rmdir($root . '/App');
+            rmdir($root);
+        }
+
+        $admin = $this->seedAdmin();
+        [$token, $csrf] = $this->seedSession($admin['id']);
+        $pending = $this->seedUser('pending@example.test', 'Pendiente', 'invited', 'editor');
+        $this->assertRedirect($controller->inviteEditor($this->post(
+            '/admin/users/invite',
+            $token,
+            ['csrf' => $csrf, 'email' => 'new@example.test', 'display_name' => '']
+        )), '/admin/users/updated');
+        $target = ['csrf' => $csrf, 'target' => $pending['public_id']];
+        $this->assertRedirect($controller->resendEditorInvitation($this->post(
+            '/admin/users/invite/resend', $token, $target
+        )), '/admin/users/updated');
+        self::assertSame(['eu', 'eu'], $this->pdo->query(
+            "SELECT locale FROM ls_webadmin_outbox WHERE status = 'pending' ORDER BY id"
+        )->fetchAll(PDO::FETCH_COLUMN));
+
+        $this->assertRedirect($controller->suspendEditor($this->post(
+            '/admin/users/suspend', $token, $target
+        )), '/admin/users/updated');
+        $this->assertRedirect($controller->resumeEditor($this->post(
+            '/admin/users/resume', $token, $target
+        )), '/admin/users/updated');
+        self::assertSame('eu', $this->row(
+            "SELECT locale FROM ls_webadmin_outbox WHERE user_id = ? AND status = 'pending'",
+            [$pending['id']]
+        )['locale']);
     }
 
     public function testExistingAndInvalidInvitationResponsesDoNotEnumerate(): void
