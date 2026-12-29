@@ -1,0 +1,81 @@
+/* Same seeded LAD artwork when motion, scripts or WebGL are unavailable. */
+.webadminAccess #webadmin-login-article .artAuth02-copy::before {
+    background: url("./lad-filaments.webp") center / min(100%, 88vh) auto no-repeat;
+}
+
+.webadminAccess #webadmin-login-article .artAuth02-copy.webadminAccess-live::before {
+    background: none;
+}
+
+.webadminAccess-water {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    visibility: hidden;
+}
+
+.webadminAccess-live .webadminAccess-water {
+    visibility: visible;
+}
+
+.webadminAccess .webadminAccess-motion {
+    position: absolute;
+    inset-inline-end: var(--access-space);
+    inset-block-end: calc(var(--access-space) - 0.8rem);
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-height: 0;
+    padding: 0;
+    border: 1px solid #878c8b;
+    color: #fff;
+    background: rgb(0 0 0 / 80%);
+}
+
+.webadminAccess .webadminAccess-motion[hidden] {
+    display: none;
+}
+
+.webadminAccess .webadminAccess-motion::before {
+    content: "";
+    box-sizing: border-box;
+    width: 0.72rem;
+    height: 0.86rem;
+    border-inline: 0.23rem solid currentColor;
+}
+
+.webadminAccess .webadminAccess-motion.is-paused::before {
+    width: 0;
+    height: 0;
+    margin-inline-start: 0.17rem;
+    border: 0.49rem solid transparent;
+    border-inline-start: 0.78rem solid currentColor;
+    border-inline-end: 0;
+}
+
+.webadminAccess .webadminAccess-motion:hover {
+    color: var(--access-mint);
+    border-color: currentColor;
+    background: #000;
+}
+
+.webadminAccess .webadminAccess-motion:focus-visible {
+    outline: 3px solid var(--access-mint);
+    outline-offset: 3px;
+}
+
+@media (max-width: 52rem) {
+    .webadminAccess #webadmin-login-article .artAuth02-copy::before {
+        left: 20%;
+        background-size: auto 110%;
+    }
+
+    .webadminAccess .webadminAccess-motion {
+        inset-inline-end: 0.875rem;
+        inset-block-end: 0.875rem;
+    }
+}

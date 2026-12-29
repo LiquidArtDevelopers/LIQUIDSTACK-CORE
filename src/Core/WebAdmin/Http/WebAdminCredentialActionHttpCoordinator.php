@@ -303,7 +303,8 @@ final class WebAdminCredentialActionHttpCoordinator
             $this->responses->rootPath(),
             $purpose,
             $csrf->csrfToken(),
-            false
+            false,
+            $csrf->accountEmail()
         ));
     }
 
@@ -416,7 +417,8 @@ final class WebAdminCredentialActionHttpCoordinator
             $this->responses->rootPath(),
             $purpose,
             $csrf->csrfToken(),
-            true
+            true,
+            $csrf->accountEmail()
         ));
     }
 }

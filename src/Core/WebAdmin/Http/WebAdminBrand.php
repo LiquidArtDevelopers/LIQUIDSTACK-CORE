@@ -11,7 +11,8 @@ final class WebAdminBrand
 {
     private function __construct(
         public readonly string $name,
-        public readonly ?string $logo
+        public readonly ?string $logo,
+        public readonly string $locale
     ) {
     }
 
@@ -36,6 +37,7 @@ final class WebAdminBrand
             $logo = null;
         }
 
-        return new self(trim($name), $logo);
+        $locale = is_string($brand['locale'] ?? null) ? $brand['locale'] : '';
+        return new self(trim($name), $logo, WebAdminAuthLabels::locale($locale));
     }
 }

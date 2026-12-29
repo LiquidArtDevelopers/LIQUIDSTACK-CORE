@@ -268,7 +268,7 @@ final class WebAdminAuthenticationHttpCoordinator
     {
         return $this->loginFormWithNotice(
             $request,
-            'Tu acceso se ha activado. Ya puedes iniciar sesión.'
+            $this->renderer->loginNotice(activated: true)
         );
     }
 
@@ -276,7 +276,7 @@ final class WebAdminAuthenticationHttpCoordinator
     {
         return $this->loginFormWithNotice(
             $request,
-            'Tu contraseña se ha actualizado. Ya puedes iniciar sesión.'
+            $this->renderer->loginNotice(activated: false)
         );
     }
 

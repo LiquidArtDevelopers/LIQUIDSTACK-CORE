@@ -11,11 +11,13 @@ use InvalidArgumentException;
 final class CredentialActionCsrfToken
 {
     private readonly OpaqueSecret $csrfToken;
+    private readonly ?OpaqueSecret $account;
 
     public function __construct(
         #[\SensitiveParameter] string $csrfToken,
         private readonly string $purpose,
-        private readonly DateTimeImmutable $expiresAt
+        private readonly DateTimeImmutable $expiresAt,
+        #[\SensitiveParameter] ?string $account = null
     ) {
         if (!CredentialActionService::isSupportedPurpose($purpose)) {
             throw new InvalidArgumentException(
@@ -23,6 +25,12 @@ final class CredentialActionCsrfToken
             );
         }
         $this->csrfToken = OpaqueSecret::fromString($csrfToken);
+        $this->account = $account === null ? null : OpaqueSecret::fromString($account);
+    }
+
+    public function accountEmail(): ?string
+    {
+        return $this->account?->reveal();
     }
 
     public function csrfToken(): string

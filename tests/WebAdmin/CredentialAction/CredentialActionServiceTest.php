@@ -399,6 +399,9 @@ final class CredentialActionServiceTest extends TestCase
         );
         self::assertInstanceOf(CredentialActionCsrfToken::class, $resolvedCsrf);
         self::assertSame($secrets->csrfToken(), $resolvedCsrf->csrfToken());
+        self::assertSame('invite@example.test', $resolvedCsrf->accountEmail());
+        self::assertStringNotContainsString('invite@example.test', print_r($resolvedCsrf, true));
+        self::assertStringNotContainsString('invite@example.test', var_export($resolvedCsrf, true));
         self::assertSame(
             CredentialActionService::INVITATION,
             $resolvedCsrf->purpose()

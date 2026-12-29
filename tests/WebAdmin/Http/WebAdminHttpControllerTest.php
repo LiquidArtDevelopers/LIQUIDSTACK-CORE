@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\Request;
 use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
@@ -158,6 +159,30 @@ final class WebAdminHttpControllerTest extends TestCase
         self::assertNull($this->authentication->resolveAuthenticatedSession(
             $authenticatedToken
         ));
+    }
+
+    public function testLoginUsesProjectOriginInsteadOfHostOrForwardedHeaders(): void
+    {
+        $controller = new WebAdminHttpController(
+            new WebAdminHttpRuntime(
+                WebAdminConfig::defaults(),
+                $this->authentication,
+                new WebAdminAuthorizationService($this->pdo, WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_'))
+            ),
+            project: new ModuleRuntimeContext(__DIR__, ['RAIZ' => 'https://site.example.test/'])
+        );
+        $form = $controller->loginForm(Request::fromServer([
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => '/admin/login',
+            'HTTPS' => 'on',
+            'HTTP_HOST' => 'alias.example.test',
+            'HTTP_X_FORWARDED_HOST' => 'forwarded.example.test',
+            'REMOTE_ADDR' => '192.0.2.1',
+        ]));
+        self::assertSame(200, $form->status());
+        self::assertStringContainsString('<strong>site.example.test</strong>', $form->body());
+        self::assertStringNotContainsString('alias.example.test', $form->body());
+        self::assertStringNotContainsString('forwarded.example.test', $form->body());
     }
 
     public function testValidCredentialWithoutAccessCapabilityIsGenericFailure(): void

@@ -318,6 +318,7 @@ final class WebAdminCredentialActionHttpTest extends TestCase
         self::assertSame(303, $binding->status());
         self::assertSame('/admin/activate', $binding->headers()['Location']);
         $this->assertRedirectSecurityHeaders($binding);
+        self::assertStringNotContainsString('invited@example.test', $binding->body());
         self::assertStringNotContainsString(
             $rawToken,
             $binding->body() . json_encode(
@@ -357,6 +358,10 @@ final class WebAdminCredentialActionHttpTest extends TestCase
         );
         self::assertStringNotContainsString($rawToken, $clean->body());
         self::assertStringNotContainsString($actionSession, $clean->body());
+        self::assertStringContainsString('Cuenta <bdi dir="ltr">invited@example.test</bdi>', $clean->body());
+        self::assertStringNotContainsString('signed-in@example.test', $clean->body());
+        self::assertStringNotContainsString('name="email"', $clean->body());
+        self::assertStringNotContainsString('invited@example.test', json_encode($clean->headers(), JSON_THROW_ON_ERROR));
         self::assertMatchesRegularExpression(
             '/\A[A-Za-z0-9_-]{43}\z/',
             $this->hiddenCsrf($clean->body())
@@ -392,6 +397,7 @@ final class WebAdminCredentialActionHttpTest extends TestCase
 
         foreach ([$crossed, $expired] as $response) {
             self::assertSame(303, $response->status());
+            self::assertStringNotContainsString('@example.test', $response->body());
             self::assertSame(
                 '/admin/action-unavailable',
                 $response->headers()['Location']
@@ -442,6 +448,7 @@ final class WebAdminCredentialActionHttpTest extends TestCase
         $this->assertHtmlSecurityHeaders($mismatch);
         self::assertSame([], $mismatch->headerValues('Set-Cookie'));
         self::assertStringContainsString('role="alert"', $mismatch->body());
+        self::assertStringContainsString('>reset-errors@example.test</bdi>', $mismatch->body());
         self::assertNull($this->sessionByToken($actionSession)['revoked_at']);
         self::assertNull($this->actionById($actionId)['used_at']);
 
@@ -455,6 +462,7 @@ final class WebAdminCredentialActionHttpTest extends TestCase
             ['LS_WEBADMIN_ACTION' => $actionSession]
         ));
         self::assertSame(422, $weak->status());
+        self::assertStringContainsString('>reset-errors@example.test</bdi>', $weak->body());
         $this->assertHtmlSecurityHeaders($weak);
         self::assertSame([], $weak->headerValues('Set-Cookie'));
         self::assertNull($this->sessionByToken($actionSession)['revoked_at']);
@@ -539,6 +547,13 @@ final class WebAdminCredentialActionHttpTest extends TestCase
             $rawToken,
             false
         );
+        $actionPage = $this->get('/admin/password/reset', ['LS_WEBADMIN_ACTION' => $actionSession]);
+        $form = $this->controller->resetPassword($actionPage);
+        self::assertSame(200, $form->status());
+        self::assertStringContainsString('>reset-success@example.test</bdi>', $form->body());
+        self::assertStringNotContainsString('name="email"', $form->body());
+        self::assertStringNotContainsString($rawToken, $form->body());
+        self::assertStringNotContainsString($actionSession, $form->body());
 
         $completed = $this->controller->completePasswordReset($this->post(
             '/admin/password/reset',
@@ -569,6 +584,13 @@ final class WebAdminCredentialActionHttpTest extends TestCase
         self::assertNotNull($this->actionById($actionId)['used_at']);
         self::assertNotNull($this->sessionByToken($oldAuth)['revoked_at']);
         self::assertNotNull($this->sessionByToken($actionSession)['revoked_at']);
+        $replay = $this->controller->resetPassword($actionPage);
+        self::assertSame('/admin/action-unavailable', $replay->headers()['Location']);
+        foreach ([$completed, $replay, $this->controller->actionUnavailable($this->get('/admin/action-unavailable')),
+            $this->controller->passwordResetCompleted($this->get('/admin/login/password-reset'))] as $response) {
+            self::assertStringNotContainsString('reset-success@example.test', $response->body());
+            self::assertStringNotContainsString('webadminAccess-account', $response->body());
+        }
         self::assertSame(0, $this->activeAuthenticatedSessions($userId));
         self::assertStringNotContainsString(
             'LS_WEBADMIN_SID=',
@@ -614,6 +636,7 @@ final class WebAdminCredentialActionHttpTest extends TestCase
         );
         self::assertStringNotContainsString($rawToken, $response->body());
         self::assertStringNotContainsString($actionSession, $response->body());
+        self::assertStringNotContainsString('forged-csrf@example.test', $response->body());
         self::assertNull($this->actionById($actionId)['used_at']);
         self::assertSame(
             $oldHash,

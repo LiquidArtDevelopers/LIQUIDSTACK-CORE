@@ -111,6 +111,67 @@ final class WebAdminBrandTest extends TestCase
         }
     }
 
+    public function testBasqueAccessFormsIdentifyTheConfiguredSiteAndPreserveRoutes(): void
+    {
+        $this->projectBrand(['name' => 'Gure Eskola', 'locale' => 'eu-ES']);
+        $renderer = new WebAdminHtmlRenderer(authRenderer: WebAdminAuthHtmlRenderer::forProject(
+            $this->root,
+            ['RAIZ' => 'https://eskola.example.test/', 'HTTP_HOST' => 'unexpected.example.test']
+        ));
+        $login = $renderer->login('/kudeatu', 'csrf', true);
+        $reset = $renderer->credentialAction('/kudeatu', 'password_reset', 'csrf', true, 'test&test@example.test');
+        $activation = $renderer->credentialAction('/kudeatu', 'invite', 'csrf', false);
+        $forgot = $renderer->forgotPassword('/kudeatu', 'csrf');
+        foreach ([
+            $login, $reset, $activation, $forgot, $renderer->actionUnavailable('/kudeatu'),
+            $renderer->forgotPasswordSent('/kudeatu'), $renderer->forgotPasswordUnavailable('/kudeatu'),
+        ] as $html) {
+            self::assertStringContainsString('<html lang="eu">', $html);
+            self::assertStringContainsString('Gure Eskola', $html);
+            self::assertStringContainsString('>eskola.example.test</bdi>', $html);
+            self::assertStringContainsString('Administrazio-panela', $html);
+            self::assertStringContainsString('Joan webgunera', $html);
+            self::assertStringNotContainsString('unexpected.example.test', $html);
+            self::assertStringNotContainsString('contrase&ntilde;a', $html);
+            if ($html !== $reset) {
+                self::assertStringNotContainsString('webadminAccess-account', $html);
+            }
+        }
+        self::assertStringContainsString('action="/kudeatu/login"', $login);
+        self::assertStringContainsString('Hasi saioa', $login);
+        self::assertStringContainsString('Helbide elektronikoa', $login);
+        self::assertStringContainsString('Pasahitza ahaztu duzu?', $login);
+        self::assertStringContainsString('Ezin izan da saioa hasi', $login);
+        self::assertStringContainsString('data-auth-label-hide="Ezkutatu pasahitza"', $login);
+        self::assertStringContainsString('Eskatu jarraibideak', $forgot);
+        self::assertStringContainsString('Aktibatu kontua', $activation);
+        self::assertStringContainsString('Aldatu pasahitza', $reset);
+        self::assertStringContainsString('Gutxienez 8 karaktere', $reset);
+        self::assertStringContainsString('Berretsi pasahitza', $reset);
+        self::assertStringContainsString('Gorde pasahitza', $reset);
+        self::assertStringContainsString('Kontua <bdi dir="ltr">test&amp;test@example.test</bdi>', $reset);
+        self::assertStringNotContainsString('name="email"', $reset);
+        self::assertStringContainsString('Kontua aktibatu da', $renderer->loginNotice(true));
+        self::assertStringContainsString('Pasahitza aldatu da', $renderer->loginNotice(false));
+    }
+
+    public function testCanonicalDomainCanIdentifyAnUnbrandedLoginAndInvalidConfigurationIsNotEchoed(): void
+    {
+        $login = WebAdminAuthHtmlRenderer::forProject($this->root, ['RAIZ' => 'https://site.example.test:8443'])
+            ->login('/manage', 'csrf', false);
+        self::assertStringContainsString('<strong>site.example.test:8443</strong>', $login);
+        self::assertStringContainsString('<html lang="es">', $login);
+        $this->projectBrand(['name' => 'Taller', 'locale' => 'unsupported']);
+        $bad = WebAdminAuthHtmlRenderer::forProject($this->root, [
+            'RAIZ' => 'https://secret@unexpected.example.test/',
+            'HTTP_HOST' => 'unexpected.example.test',
+        ])->login('/manage', 'csrf', false);
+        self::assertStringContainsString('<html lang="es">', $bad);
+        self::assertStringContainsString('<strong>Taller</strong>', $bad);
+        self::assertStringNotContainsString('unexpected.example.test', $bad);
+        self::assertStringNotContainsString('secret', $bad);
+    }
+
     public function testCredentialScreensKeepTheConsumerNameWhenTheLogoCannotBeServed(): void
     {
         foreach (['https://example.test/a.png', '//example.test/a.png', '/assets/img/missing.svg'] as $path) {

@@ -10,6 +10,15 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 - El centro puede mantener la navegación de su web en la hemeroteca, los ejemplares y el acceso del alumnado mediante la opción `navigation` de `App/config/schoolpress.php`. Para activarla, actualizar los recursos del periódico y seguir `docs/schoolpress.md`. Los centros sin menú propio conservan la cabecera anterior. Sin migraciones.
 
+- La opción `teacherExample` abre una copia privada de lectura en la revisión docente. Los datos se guardan fuera del directorio público. El ejemplo queda separado de la redacción y no ocupa un número del periódico.
+
+### WebAdmin
+
+- El acceso muestra el centro y el dominio del proyecto. La animación de partículas responde al puntero, admite pausa y respeta la preferencia de movimiento reducido. Los formularios de activación y cambio de contraseña muestran la cuenta vinculada al enlace validado.
+- Los proyectos que quieran los formularios de acceso en euskera pueden fijar `'locale' => 'eu'` en `App/config/webadmin-brand.php`. Se mantiene el castellano por defecto.
+- Editores incluye ayudas contextuales para invitar, elegir permisos y consultar el estado de una cuenta. Se conservan los permisos actuales y las cuentas protegidas.
+- Actualizar el paquete con Composer y sincronizar los recursos de WebAdmin. No se requieren cambios de esquema.
+
 ## [1.52.0] - 2026-12-28
 
 ### SchoolPress y Accounts

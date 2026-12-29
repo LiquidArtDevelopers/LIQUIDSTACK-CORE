@@ -583,8 +583,17 @@
             "sha256:08889d3f2b9eee159c572c02f7ff399d49da698426e3fd0b574e62bb504916b1",
             "sha256:6f1fad9903b2ded14677f32b8cfca6d682bf547b1b1d5bebceb2661a2f6d5cad"
         ],
+        "modules/webadmin/published/assets/lad-filaments.webp": [
+            "sha256:4735c6200e1cd8ae7af515ef12fa4e72ec93c8743650f78dfe737eee23a6f395"
+        ],
         "modules/webadmin/published/assets/lad-liquid-metal.webp": [
             "sha256:177f2689c27d615ee893e418db1b12c4b94cd1bd0e3a9f011750a4682b3e1a87"
+        ],
+        "modules/webadmin/published/assets/webadmin-access.css": [
+            "sha256:6801f6941ef849a2767b2bee048b987ba1c532899074a56de82d820d38c8c819"
+        ],
+        "modules/webadmin/published/assets/webadmin-access.js": [
+            "sha256:f927bff480dce5439d477a00e8e350c6762294f1056e3d06747fe32eb06d5f42"
         ],
         "modules/webadmin/published/assets/webadmin-calendar.css": [
             "sha256:13f4453d0471b236cc3b33761905e4fd56d0bbb5a272618c765dd35b74d71113",
@@ -625,6 +634,7 @@
             "sha256:1dce358f890eb19029b2e7f325c9c577b0797359b01707aed044666882e5ae21"
         ],
         "modules/webadmin/published/assets/webadmin.css": [
+            "sha256:09a469a55042338e64f8354a2dc195da524b38ba5433ca2eaff6238d0e9324c5",
             "sha256:1c6938f47c4236d7867ac1a164dc3fd127eed9592320b48fb2f401bf696c4656",
             "sha256:3e014255c2b3eeec4889be0ab7c47fa6def1218bb26734d7fead5c94a15dbd48",
             "sha256:431167fe8533720c79e99bf2d35742f7d15148c41665affecb6e286736bd8dc3",
@@ -638,6 +648,7 @@
         ],
         "modules/webadmin/published/assets/webadmin.js": [
             "sha256:16e0001577912fdc5ca78e2d2bbba77db3c308ead231f257fa2ac45231ddc67f",
+            "sha256:22dd602d1c96bec63fbd5a8040452d004f42408798b806a658feeae402b24b71",
             "sha256:24db76ed478c420c64ae0bcdf990908599cf8fad3184b6908900569f4dec4bfd",
             "sha256:46b6050ab47a8f103c2ef9f63ba7104e37bce00a24a59fdf0cf3e72fac2b91f5",
             "sha256:555bd74ab851add438fda8d1b55f30424ef819e46ccbd573c1afcde04da1bdb6",

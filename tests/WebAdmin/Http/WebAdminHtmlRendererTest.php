@@ -158,7 +158,7 @@ final class WebAdminHtmlRendererTest extends TestCase
     public function testEveryViewIsACompleteSemanticPrivateDocument(): void
     {
         $documents = [
-            $this->renderer->login('/admin', 'csrf', false),
+            'login' => $this->renderer->login('/admin', 'csrf', false),
             $this->renderer->dashboard('/admin', 'csrf'),
             $this->renderer->editorList(
                 '/admin',
@@ -199,7 +199,8 @@ final class WebAdminHtmlRendererTest extends TestCase
             $this->renderer->actionUnavailable('/admin'),
         ];
 
-        foreach ($documents as $html) {
+        $assets = dirname(__DIR__, 3) . '/modules/webadmin/published/assets/';
+        foreach ($documents as $screen => $html) {
             self::assertStringStartsWith(
                 '<!doctype html><html lang="es"><head>',
                 $html
@@ -218,15 +219,22 @@ final class WebAdminHtmlRendererTest extends TestCase
             self::assertMatchesRegularExpression('/<(?:article|section)[\\s>]/', $html);
             self::assertStringContainsString('aria-labelledby="', $html);
             self::assertStringContainsString('<h1 id="', $html);
-            self::assertStringEndsWith(
-                '<script src="'
-                    . WebAdminPageDocumentRenderer::SCRIPT_PATH . '?v='
-                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/webadmin/published/assets/webadmin.js'), 0, 12)
-                    . '" defer></script></body></html>',
-                $html
-            );
+            $scripts = '<script src="' . WebAdminPageDocumentRenderer::SCRIPT_PATH . '?v='
+                . substr(hash_file('sha256', $assets . 'webadmin.js'), 0, 12) . '" defer></script>';
+            if ($screen === 'login') {
+                $scripts .= '<script src="/assets/modules/webadmin/webadmin-access.js?v='
+                    . substr(hash_file('sha256', $assets . 'webadmin-access.js'), 0, 12) . '" defer></script>';
+                self::assertStringContainsString(
+                    '<link rel="stylesheet" href="/assets/modules/webadmin/webadmin-access.css?v='
+                        . substr(hash_file('sha256', $assets . 'webadmin-access.css'), 0, 12) . '">',
+                    $html
+                );
+            } else {
+                self::assertStringNotContainsString('/assets/modules/webadmin/webadmin-access.', $html);
+            }
+            self::assertStringEndsWith($scripts . '</body></html>', $html);
             self::assertStringNotContainsString('<style', $html);
-            self::assertSame(1, substr_count($html, '<script '));
+            self::assertSame($screen === 'login' ? 2 : 1, substr_count($html, '<script '));
             self::assertStringNotContainsString('<script>', $html);
         }
     }
@@ -507,6 +515,23 @@ final class WebAdminHtmlRendererTest extends TestCase
             $html
         );
         self::assertStringNotContainsString('name="role"', $html);
+    }
+
+    public function testEditorGuidesFollowTheActiveModulesAndInvitationPermission(): void
+    {
+        $base = '/panel';
+        $plain = $this->renderer->editorInvite($base, 'csrf', []);
+        $school = new \App\Core\WebAdmin\Http\WebAdminShellContext(
+            $base, 'csrf', '/users', true,
+            [new WebAdminNavigationItem('webadmin', 'Periódico escolar', '/schoolpress', 'webadmin.access')]
+        );
+        $invite = $this->renderer->editorInvite($base, 'csrf', [], false, $school);
+        self::assertStringNotContainsString('publicar en el periódico escolar', $plain);
+        self::assertStringContainsString('publicar en el periódico escolar', $invite);
+        self::assertStringContainsString('¿Qué permisos elijo?', $invite);
+        self::assertSame(1, substr_count($invite, 'class="webadminHelp"'));
+        self::assertStringContainsString('¿Cómo doy acceso al panel?', $this->renderer->editorList($base, [], null, true));
+        self::assertStringNotContainsString('¿Cómo doy acceso al panel?', $this->renderer->editorList($base, [], null, false));
     }
 
     public function testEditorListHidesInviteAndPaginationWithoutPermissionOrCursor(): void

@@ -478,6 +478,19 @@ final class CredentialActionService
         #[\SensitiveParameter] string $actionSessionToken,
         string $expectedPurpose
     ): ?BoundCredentialAction {
+        $form = $this->boundActionCsrfToken($actionSessionToken, $expectedPurpose);
+
+        return $form === null ? null : new BoundCredentialAction($form->purpose(), $form->expiresAt());
+    }
+
+    /**
+     * The form can identify only the recipient of the validated action.
+     * Resolve the address in the same transaction, never from the login session.
+     */
+    public function boundActionCsrfToken(
+        #[\SensitiveParameter] string $actionSessionToken,
+        string $expectedPurpose
+    ): ?CredentialActionCsrfToken {
         $this->assertPurpose($expectedPurpose);
         if (!$this->tokenGenerator->hasValidFormat($actionSessionToken)) {
             return null;
@@ -488,7 +501,7 @@ final class CredentialActionService
             $actionSessionToken,
             $expectedPurpose,
             $now
-        ): ?BoundCredentialAction {
+        ): ?CredentialActionCsrfToken {
             $locked = $this->lockActionSessionAndAction(
                 $actionSessionToken
             );
@@ -536,39 +549,18 @@ final class CredentialActionService
                 $idleExpiresAt
             );
 
-            return new BoundCredentialAction(
+            return new CredentialActionCsrfToken(
+                $this->csrfTokenForSession($actionSessionToken),
                 $expectedPurpose,
                 $this->earliest(
                     CredentialActionRepository::parseTimestamp(
                         $action['expires_at'] ?? null
                     ),
                     $absoluteExpiresAt
-                )
+                ),
+                $this->stringValue($action['email_canonical'])
             );
         });
-    }
-
-    /**
-     * Returns the stable action-bound CSRF value after resolving the exact
-     * expected purpose. This is the post-redirect form-rendering primitive.
-     */
-    public function boundActionCsrfToken(
-        #[\SensitiveParameter] string $actionSessionToken,
-        string $expectedPurpose
-    ): ?CredentialActionCsrfToken {
-        $bound = $this->resolveBoundAction(
-            $actionSessionToken,
-            $expectedPurpose
-        );
-        if ($bound === null) {
-            return null;
-        }
-
-        return new CredentialActionCsrfToken(
-            $this->csrfTokenForSession($actionSessionToken),
-            $bound->purpose(),
-            $bound->expiresAt()
-        );
     }
 
     /**

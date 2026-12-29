@@ -1622,6 +1622,7 @@ body.webadmin {
 
 .webadminAccess-site > div {
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .webadminAccess-site span {
@@ -1629,6 +1630,25 @@ body.webadmin {
     color: var(--access-muted);
     font-size: 0.9rem;
     margin-top: 0.2rem;
+}
+
+.webadminAccess-domain {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 650;
+    line-height: 1.35;
+}
+
+.webadminAccess .webadminAccess-account {
+    margin: -0.75rem 0 1.35rem;
+    font-size: 0.95rem;
+    color: var(--access-muted);
+    overflow-wrap: anywhere;
+}
+
+.webadminAccess-account bdi {
+    color: var(--access-ink);
+    font-weight: 700;
 }
 
 .webadminAccess .webadminAccess-content h1 {
@@ -2189,6 +2209,46 @@ body.webadmin {
 
 .webadmin .webadminMedia [data-webadmin-media-card] details[open] > summary::after {
     transform: translateY(.1rem) rotate(225deg);
+}
+
+.webadmin .webadminHelpHeading {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+.webadmin .webadminHelp > summary {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    list-style: none;
+    cursor: pointer;
+    border-radius: 50%;
+    color: var(--ls-webadmin-accent-hover);
+}
+.webadmin .webadminHelp > summary::-webkit-details-marker { display: none; }
+.webadmin .webadminHelp > summary > span {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    font-weight: 700;
+    background: var(--ls-webadmin-accent-soft);
+    border: 1px solid currentColor;
+}
+.webadmin .webadminHelp > summary:is(:hover, :focus-visible) > span {
+    color: var(--ls-webadmin-surface);
+    background: var(--ls-webadmin-accent-hover);
+}
+.webadmin .webadminHelp ol { padding-inline-start: 1.5rem; margin: 0; }
+.webadmin .webadminHelp li { padding-inline-start: .25rem; line-height: 1.5; }
+.webadmin .webadminHelp li + li { margin-block-start: .8rem; }
+.webadmin .webadminHelp li::marker { color: var(--ls-webadmin-accent-hover); font-weight: 700; }
+.webadmin .webadminDialog [data-webadmin-dialog-content] > .webadminHelpHeading:first-child {
+    padding-inline-end: 2.875rem;
+    margin-bottom: .75rem;
 }
 
 .webadmin .webadminAccount {

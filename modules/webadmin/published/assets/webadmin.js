@@ -1068,6 +1068,7 @@
                 if (body.matches('[data-webadmin-switch]')) bindPanels(body);
                 body.querySelectorAll('[data-webadmin-switch]').forEach(bindPanels);
                 body.querySelectorAll('.webadminPermissions').forEach(bindPermissionCount);
+                bindOpeners(body);
                 if (body.classList.contains('webadminCommerce')) protectProductDraft(body);
                 openDialog(opener, body, opener.closest('main'));
             } catch (error) {
@@ -1077,26 +1078,29 @@
             }
         }
 
-        document.querySelectorAll('details[data-webadmin-dialog] > summary, a[data-webadmin-dialog-url]')
-            .forEach(function (opener) {
-                opener.setAttribute('aria-haspopup', 'dialog');
-                opener.addEventListener('click', function (event) {
-                    if (event.defaultPrevented) return;
-                    if (opener instanceof HTMLAnchorElement) {
-                        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey
-                            || event.altKey || opener.origin !== location.origin) return;
-                        event.preventDefault();
-                        openEditor(opener);
-                        return;
-                    }
-                    var host = opener.parentElement;
-                    var body = host.querySelector(':scope > [data-webadmin-dialog-body]');
-                    if (body) {
-                        event.preventDefault();
-                        openDialog(opener, body, host);
-                    }
+        function bindOpeners(scope) {
+            scope.querySelectorAll('details[data-webadmin-dialog] > summary, a[data-webadmin-dialog-url]')
+                .forEach(function (opener) {
+                    opener.setAttribute('aria-haspopup', 'dialog');
+                    opener.addEventListener('click', function (event) {
+                        if (event.defaultPrevented) return;
+                        if (opener instanceof HTMLAnchorElement) {
+                            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey
+                                || event.altKey || opener.origin !== location.origin) return;
+                            event.preventDefault();
+                            openEditor(opener);
+                            return;
+                        }
+                        var host = opener.parentElement;
+                        var body = host.querySelector(':scope > [data-webadmin-dialog-body]');
+                        if (body) {
+                            event.preventDefault();
+                            openDialog(opener, body, host);
+                        }
+                    });
                 });
-            });
+        }
+        bindOpeners(document);
     }
 
     function protectProductDraft(body) {

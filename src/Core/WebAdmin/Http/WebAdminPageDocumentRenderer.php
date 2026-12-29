@@ -38,7 +38,8 @@ final class WebAdminPageDocumentRenderer
     public function render(
         string $title,
         string $body,
-        ?WebAdminPageAssets $assets = null
+        ?WebAdminPageAssets $assets = null,
+        string $language = 'es'
     ): string
     {
         $assets ??= new WebAdminPageAssets();
@@ -60,7 +61,8 @@ final class WebAdminPageDocumentRenderer
             $scripts .= '<script src="' . self::assetUrl($script, $assets->revision) . '" defer></script>';
         }
 
-        return '<!doctype html><html lang="es"><head><meta charset="utf-8">'
+        return '<!doctype html><html lang="' . htmlspecialchars($language, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+            . '"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<meta name="robots" content="noindex,nofollow,noarchive">'
             . self::FAVICON_LINK

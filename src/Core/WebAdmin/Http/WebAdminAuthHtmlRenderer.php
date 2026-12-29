@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\Http;
 
+use App\Core\Environment\ProjectRuntimeProfile;
 use InvalidArgumentException;
 
 /**
@@ -13,13 +14,30 @@ use InvalidArgumentException;
  */
 final class WebAdminAuthHtmlRenderer
 {
+    public readonly WebAdminAuthLabels $labels;
+
     public function __construct(
         private readonly WebAdminResourceTemplateRenderer $resources =
             new WebAdminResourceTemplateRenderer(),
         private readonly WebAdminPageDocumentRenderer $documents =
             new WebAdminPageDocumentRenderer(),
-        private readonly ?WebAdminBrand $brand = null
+        private readonly ?WebAdminBrand $brand = null,
+        private readonly ?ProjectRuntimeProfile $site = null
     ) {
+        $this->labels = new WebAdminAuthLabels($brand?->locale ?? 'es');
+    }
+
+    /** @param array<string,mixed> $environment */
+    public static function forProject(string $root, #[\SensitiveParameter] array $environment): self
+    {
+        try {
+            $site = ProjectRuntimeProfile::fromEnvironment($environment);
+        } catch (InvalidArgumentException) {
+            // An unconfigured origin must never fall back to request headers.
+            $site = null;
+        }
+
+        return new self(brand: WebAdminBrand::forProject($root), site: $site);
     }
 
     public function login(
@@ -37,7 +55,7 @@ final class WebAdminAuthHtmlRenderer
         if ($failed) {
             $feedback .= '<p id="webadmin-login-error" role="alert" '
                 . 'aria-live="assertive">'
-                . 'No se pudo iniciar sesi&oacute;n con esos datos.</p>';
+                . $this->labels->html('loginError') . '</p>';
         }
 
         $form = $this->resources->render(
@@ -45,7 +63,7 @@ final class WebAdminAuthHtmlRenderer
             $this->loginValues($basePath, $csrf, $feedback)
         );
 
-        return $this->authDocument('Iniciar sesi&oacute;n', 'webadmin-login', $form);
+        return $this->authDocument($this->labels->html('login'), 'webadmin-login', $form);
     }
 
     public function forgotPassword(string $basePath, string $csrf): string
@@ -62,52 +80,52 @@ final class WebAdminAuthHtmlRenderer
                 '{form-method}' => 'post',
                 '{hidden-fields}' => $this->csrfInput($csrf),
                 '{legend-lang-attr}' => '',
-                '{legend-text}' => 'Solicitar instrucciones',
+                '{legend-text}' => $this->labels->html('request'),
                 '{intro-lang-attr}' => '',
-                '{intro-text}' => 'Si existe una cuenta disponible para ese '
-                    . 'correo, enviaremos un enlace de un solo uso.',
+                '{intro-text}' => $this->labels->html('recoverIntro'),
                 '{email-id}' => $prefix . '-email',
                 '{email-name}' => 'email',
                 '{email-autocomplete}' => 'username',
                 '{email-hint-id}' => $prefix . '-email-description',
                 '{email-error-id}' => $prefix . '-email-error',
                 '{email-label-lang-attr}' => '',
-                '{email-label-text}' => 'Correo electr&oacute;nico',
+                '{email-label-text}' => $this->labels->html('email'),
                 '{email-placeholder-lang-attr}' => '',
-                '{email-placeholder}' => 'nombre@dominio.com',
+                '{email-placeholder}' => $this->labels->html('emailExample'),
                 '{email-hint-lang-attr}' => '',
-                '{email-hint-text}' => 'Escribe el correo asociado a tu acceso.',
+                '{email-hint-text}' => $this->labels->html('emailHint'),
                 '{email-error-slot}' => '',
                 '{submit-lang-attr}' => '',
-                '{submit-text}' => 'Enviar instrucciones',
+                '{submit-text}' => $this->labels->html('send'),
                 '{feedback-slot}' => '',
                 '{secondary-action-slot}' => '<a href="'
                     . $this->path($basePath, '/login')
-                    . '">Volver al acceso</a>',
+                    . '">' . $this->labels->html('back') . '</a>',
             ]
         );
 
-        return $this->authDocument('Recuperar contrase&ntilde;a', $prefix, $form);
+        return $this->authDocument($this->labels->html('recover'), $prefix, $form);
     }
 
     public function credentialAction(
         string $basePath,
         string $purpose,
         string $csrf,
-        bool $failed
+        bool $failed,
+        #[\SensitiveParameter] ?string $account = null
     ): string {
         $presentation = match ($purpose) {
             'invite' => [
                 'prefix' => 'webadmin-credential-action',
-                'title' => 'Activar acceso',
+                'title' => $this->labels->html('activate'),
                 'action' => '/activate',
-                'button' => 'Activar acceso',
+                'button' => $this->labels->html('activate'),
             ],
             'password_reset' => [
                 'prefix' => 'webadmin-credential-action',
-                'title' => 'Cambiar contrase&ntilde;a',
+                'title' => $this->labels->html('change'),
                 'action' => '/password/reset',
-                'button' => 'Guardar contrase&ntilde;a',
+                'button' => $this->labels->html('save'),
             ],
             default => throw new InvalidArgumentException(
                 'Unsupported credential action purpose.'
@@ -116,9 +134,7 @@ final class WebAdminAuthHtmlRenderer
         $prefix = $presentation['prefix'];
         $feedback = $failed
             ? '<p id="webadmin-credential-action-error" role="alert" '
-                . 'aria-live="assertive">No se '
-                . 'pudo completar la operaci&oacute;n. Revisa los datos e '
-                . 'int&eacute;ntalo de nuevo.</p>'
+                . 'aria-live="assertive">' . $this->labels->html('actionError') . '</p>'
             : '';
         $form = $this->resources->render(
             '_moduleFormAuthPassword02.html',
@@ -131,7 +147,11 @@ final class WebAdminAuthHtmlRenderer
             )
         );
 
-        return $this->authDocument($presentation['title'], $prefix, $form);
+        // Display-only context. The POST still accepts just CSRF and the two passwords.
+        $recipient = $account === null ? '' : '<p class="webadminAccess-account">'
+            . $this->labels->html('account') . ' <bdi dir="ltr">' . $this->escape($account) . '</bdi></p>';
+
+        return $this->authDocument($presentation['title'], $prefix, $recipient . $form);
     }
 
     /** @return array<string, string> */
@@ -151,41 +171,40 @@ final class WebAdminAuthHtmlRenderer
             '{form-method}' => 'post',
             '{hidden-fields}' => $this->csrfInput($csrf),
             '{legend-lang-attr}' => '',
-            '{legend-text}' => 'Datos de acceso',
+            '{legend-text}' => $this->labels->html('loginLegend'),
             '{intro-lang-attr}' => '',
-            '{intro-text}' => 'Usa el correo y la contrase&ntilde;a de tu '
-                . 'cuenta de gesti&oacute;n.',
+            '{intro-text}' => $this->labels->html('loginIntro'),
             '{email-id}' => 'webadmin-email',
             '{email-name}' => 'email',
             '{email-hint-id}' => 'webadmin-email-description',
             '{email-error-id}' => 'webadmin-email-error',
             '{email-label-lang-attr}' => '',
-            '{email-label-text}' => 'Correo electr&oacute;nico',
+            '{email-label-text}' => $this->labels->html('email'),
             '{email-placeholder-lang-attr}' => '',
-            '{email-placeholder}' => 'nombre@dominio.com',
+            '{email-placeholder}' => $this->labels->html('emailExample'),
             '{email-hint-lang-attr}' => '',
-            '{email-hint-text}' => 'Usa el correo asociado a tu acceso.',
+            '{email-hint-text}' => $this->labels->html('emailHint'),
             '{email-error-slot}' => '',
             '{password-id}' => 'webadmin-password',
             '{password-name}' => 'password',
             '{password-hint-id}' => 'webadmin-password-description',
             '{password-error-id}' => 'webadmin-password-error',
             '{password-label-lang-attr}' => '',
-            '{password-label-text}' => 'Contrase&ntilde;a',
+            '{password-label-text}' => $this->labels->html('password'),
             '{password-placeholder-lang-attr}' => '',
-            '{password-placeholder}' => 'Escribe tu contrase&ntilde;a',
+            '{password-placeholder}' => $this->labels->html('passwordExample'),
             '{password-hint-lang-attr}' => '',
-            '{password-hint-text}' => 'Introduce tu contrase&ntilde;a actual.',
+            '{password-hint-text}' => $this->labels->html('passwordHint'),
             '{password-error-slot}' => '',
             '{toggle-show-lang-attr}' => '',
-            '{toggle-show-text}' => 'Mostrar contrase&ntilde;a',
-            '{toggle-hide-text}' => 'Ocultar contrase&ntilde;a',
+            '{toggle-show-text}' => $this->labels->html('show'),
+            '{toggle-hide-text}' => $this->labels->html('hide'),
             '{submit-lang-attr}' => '',
-            '{submit-text}' => 'Entrar al panel',
+            '{submit-text}' => $this->labels->html('loginButton'),
             '{feedback-slot}' => $feedback,
             '{secondary-action-slot}' => '<a href="'
                 . $this->path($basePath, '/password/forgot')
-                . '">&iquest;Has olvidado tu contrase&ntilde;a?</a>',
+                . '">' . $this->labels->html('forgot') . '</a>',
         ];
     }
 
@@ -208,36 +227,34 @@ final class WebAdminAuthHtmlRenderer
             '{form-method}' => 'post',
             '{hidden-fields}' => $this->csrfInput($csrf),
             '{legend-lang-attr}' => '',
-            '{legend-text}' => 'Define tu contrase&ntilde;a',
+            '{legend-text}' => $this->labels->html('define'),
             '{intro-lang-attr}' => '',
-            '{intro-text}' => 'Completa y confirma la nueva contrase&ntilde;a.',
-            '{requirements-label}' => 'Requisitos de la contrase&ntilde;a',
+            '{intro-text}' => $this->labels->html('defineIntro'),
+            '{requirements-label}' => $this->labels->html('requirements'),
             '{requirement-length-lang-attr}' => '',
-            '{requirement-length-text}' => '8 caracteres o m&aacute;s',
+            '{requirement-length-text}' => $this->labels->html('length'),
             '{requirement-lowercase-lang-attr}' => '',
-            '{requirement-lowercase-text}' => 'Una min&uacute;scula',
+            '{requirement-lowercase-text}' => $this->labels->html('lowercase'),
             '{requirement-uppercase-lang-attr}' => '',
-            '{requirement-uppercase-text}' => 'Una may&uacute;scula',
+            '{requirement-uppercase-text}' => $this->labels->html('uppercase'),
             '{requirement-number-lang-attr}' => '',
-            '{requirement-number-text}' => 'Un n&uacute;mero',
+            '{requirement-number-text}' => $this->labels->html('number'),
             '{requirement-symbol-lang-attr}' => '',
-            '{requirement-symbol-text}' => 'Un signo',
+            '{requirement-symbol-text}' => $this->labels->html('symbol'),
             '{requirement-match-lang-attr}' => '',
-            '{requirement-match-text}' => 'Ambas coinciden',
-            '{summary-progress}' => 'Has completado %complete% de %total% '
-                . 'requisitos.',
-            '{summary-complete}' => 'Todos los requisitos est&aacute;n completos.',
+            '{requirement-match-text}' => $this->labels->html('match'),
+            '{summary-progress}' => $this->labels->html('progress'),
+            '{summary-complete}' => $this->labels->html('complete'),
             '{password-id}' => 'webadmin-new-password',
             '{password-name}' => 'password',
             '{password-hint-id}' => 'webadmin-new-password-description',
             '{password-error-id}' => 'webadmin-new-password-error',
             '{password-label-lang-attr}' => '',
-            '{password-label-text}' => 'Nueva contrase&ntilde;a',
+            '{password-label-text}' => $this->labels->html('newPassword'),
             '{password-placeholder-lang-attr}' => '',
-            '{password-placeholder}' => 'Nueva contrase&ntilde;a',
+            '{password-placeholder}' => $this->labels->html('newPassword'),
             '{password-hint-lang-attr}' => '',
-            '{password-hint-text}' => 'Debe cumplir todos los requisitos '
-                . 'indicados.',
+            '{password-hint-text}' => $this->labels->html('newHint'),
             '{password-error-slot}' => '',
             '{confirmation-id}' => 'webadmin-password-confirmation',
             '{confirmation-name}' => 'password_confirmation',
@@ -246,15 +263,15 @@ final class WebAdminAuthHtmlRenderer
             '{confirmation-error-id}' =>
                 'webadmin-password-confirmation-error',
             '{confirmation-label-lang-attr}' => '',
-            '{confirmation-label-text}' => 'Confirma la contrase&ntilde;a',
+            '{confirmation-label-text}' => $this->labels->html('confirm'),
             '{confirmation-placeholder-lang-attr}' => '',
-            '{confirmation-placeholder}' => 'Repite la contrase&ntilde;a',
+            '{confirmation-placeholder}' => $this->labels->html('repeat'),
             '{confirmation-hint-lang-attr}' => '',
-            '{confirmation-hint-text}' => 'Repite la nueva contrase&ntilde;a.',
+            '{confirmation-hint-text}' => $this->labels->html('repeatHint'),
             '{confirmation-error-slot}' => '',
             '{toggle-show-lang-attr}' => '',
-            '{toggle-show-text}' => 'Mostrar contrase&ntilde;a',
-            '{toggle-hide-text}' => 'Ocultar contrase&ntilde;a',
+            '{toggle-show-text}' => $this->labels->html('show'),
+            '{toggle-hide-text}' => $this->labels->html('hide'),
             '{submit-lang-attr}' => '',
             '{submit-text}' => $submit,
             '{feedback-slot}' => $feedback,
@@ -265,13 +282,12 @@ final class WebAdminAuthHtmlRenderer
     public function forgotPasswordSent(string $basePath): string
     {
         return $this->authDocument(
-            'Revisa tu correo',
+            $this->labels->html('checkMail'),
             'webadmin-forgot-sent',
-            '<div class="webadminAccess-message"><p role="status" aria-live="polite">Si existe una cuenta '
-            . 'disponible para el correo indicado, recibir&aacute;s las instrucciones '
-            . 'para continuar.</p>'
+            '<div class="webadminAccess-message"><p role="status" aria-live="polite">'
+            . $this->labels->html('sent') . '</p>'
             . '<p><a href="' . $this->path($basePath, '/login')
-            . '">Volver al acceso</a></p>'
+            . '">' . $this->labels->html('back') . '</a></p>'
             . '</div>'
         );
     }
@@ -279,14 +295,14 @@ final class WebAdminAuthHtmlRenderer
     public function forgotPasswordUnavailable(string $basePath): string
     {
         return $this->authDocument(
-            'No se pudo completar la solicitud',
+            $this->labels->html('mailError'),
             'webadmin-forgot-unavailable',
-            '<div class="webadminAccess-message"><p role="alert" aria-live="assertive">No hemos podido enviar '
-            . 'las instrucciones en este momento. Int&eacute;ntalo de nuevo.</p>'
+            '<div class="webadminAccess-message"><p role="alert" aria-live="assertive">'
+            . $this->labels->html('mailRetry') . '</p>'
             . '<p><a href="' . $this->path($basePath, '/password/forgot')
-            . '">Volver a intentarlo</a></p>'
+            . '">' . $this->labels->html('retry') . '</a></p>'
             . '<p><a href="' . $this->path($basePath, '/login')
-            . '">Volver al acceso</a></p>'
+            . '">' . $this->labels->html('back') . '</a></p>'
             . '</div>'
         );
     }
@@ -294,17 +310,15 @@ final class WebAdminAuthHtmlRenderer
     public function actionUnavailable(string $basePath): string
     {
         return $this->authDocument(
-            'Enlace no disponible',
+            $this->labels->html('unavailable'),
             'webadmin-action-unavailable',
-            '<div class="webadminAccess-message"><p role="alert" aria-live="assertive">Este enlace no es v&aacute;lido '
-            . 'o ya no est&aacute; disponible.</p>'
-            . '<p>Si estabas activando tu acceso, pide al administrador que '
-            . 'reenv&iacute;e la invitaci&oacute;n. Si ya ten&iacute;as contrase&ntilde;a, '
-            . 'puedes solicitar otro enlace.</p>'
+            '<div class="webadminAccess-message"><p role="alert" aria-live="assertive">'
+            . $this->labels->html('invalid') . '</p>'
+            . '<p>' . $this->labels->html('newLink') . '</p>'
             . '<p><a href="' . $this->path($basePath, '/password/forgot')
-            . '">Recuperar una contrase&ntilde;a existente</a></p>'
+            . '">' . $this->labels->html('recoverExisting') . '</a></p>'
             . '<p><a href="' . $this->path($basePath, '/login')
-            . '">Volver al acceso</a></p>'
+            . '">' . $this->labels->html('back') . '</a></p>'
             . '</div>'
         );
     }
@@ -312,12 +326,16 @@ final class WebAdminAuthHtmlRenderer
     /** Compose all credential screens with the same local identity and no public page dependencies. */
     private function authDocument(string $title, string $prefix, string $content): string
     {
-        $site = $this->escape($this->brand?->name ?? 'LiquidStack');
+        $authority = $this->site?->authority();
+        $site = $this->escape($this->brand?->name ?? $authority ?? 'LiquidStack');
         $logo = $this->brand?->logo === null ? ''
             : '<img src="' . $this->escape($this->brand->logo) . '" alt="">';
+        $domain = $authority !== null && $this->brand !== null && $this->brand->name !== $authority
+            ? '<bdi class="webadminAccess-domain" dir="ltr">' . $this->escape($authority) . '</bdi>'
+            : '';
         $identity = '<div class="webadminAccess-site">' . $logo . '<div><strong>' . $site
-            . '</strong><span>Panel de administraci&oacute;n</span></div></div>';
-        $credit = $this->brand === null ? '' : '<span class="webadminAccess-credit" lang="en">'
+            . '</strong><span>' . $this->labels->html('admin') . '</span>' . $domain . '</div></div>';
+        $credit = $this->brand === null && $authority === null ? '' : '<span class="webadminAccess-credit" lang="en">'
             . 'Powered by <strong>LiquidStack</strong></span>';
 
         $body = '<main class="webadminAccess">' . $this->resources->render(
@@ -334,14 +352,20 @@ final class WebAdminAuthHtmlRenderer
                 '{support-lang-attr}' => '',
                 '{support-text}' => '',
                 '{aside-slot}' => $credit,
-                '{form-slot}' => '<div class="webadminAccess-home"><a href="/">Ir a la web</a></div>'
+                '{form-slot}' => '<div class="webadminAccess-home"><a href="/">'
+                    . $this->labels->html('website') . '</a></div>'
                     . '<div class="webadminAccess-content">' . $identity
                     . '<h1 id="' . $prefix . '-title">' . $title . '</h1>'
                     . $content . '</div>',
             ]
         ) . '</main>';
 
-        return $this->documents->render($title . ' · ' . $site, $body);
+        $assets = $prefix === 'webadmin-login' ? new WebAdminPageAssets(
+            stylesheets: ['/assets/modules/webadmin/webadmin-access.css'],
+            scripts: ['/assets/modules/webadmin/webadmin-access.js']
+        ) : null;
+
+        return $this->documents->render($title . ' · ' . $site, $body, $assets, $this->labels->language);
     }
 
     private function csrfInput(string $csrf): string

@@ -497,7 +497,8 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
                 $this->runtimeFactory->create(
                     $this->runtimeContext,
                     $this->configuration
-                )
+                ),
+                project: $this->runtimeContext
             );
 
             return $this->controller->{$method}($request);

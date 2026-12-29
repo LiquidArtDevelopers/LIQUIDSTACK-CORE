@@ -41,6 +41,11 @@ final class WebAdminHtmlRenderer
         );
     }
 
+    public function loginNotice(bool $activated): string
+    {
+        return $this->authRenderer->labels->text($activated ? 'activated' : 'updated');
+    }
+
     /** @param list<WebAdminNavigationItem> $moduleNavigation */
     public function dashboard(
         string $basePath,
@@ -209,7 +214,16 @@ final class WebAdminHtmlRenderer
             'Editores',
             '<article class="webadminAccount webadminAccount--list" aria-labelledby="webadmin-users-title">'
             . '<header class="webadminActionGroup">'
-            . '<h1 id="webadmin-users-title">Editores</h1>'
+            . '<div class="webadminHelpHeading"><h1 id="webadmin-users-title">Editores</h1>'
+            . ($canInvite ? WebAdminContextHelp::steps('¿Cómo doy acceso al panel?', [
+                'Pulsa «Invitar editor» y escribe el correo de la persona que va a entrar.',
+                'Elige los permisos que necesita y pulsa «Enviar invitación».',
+                'La persona recibe un enlace para crear su contraseña.',
+                'En «Gestionar editor» puedes revisar el estado de la invitación y cambiar los permisos.',
+            ]) : WebAdminContextHelp::steps('¿Qué puedo consultar aquí?', [
+                'Busca el correo del editor y comprueba su estado.',
+                'Para dar de alta a otra persona, pide a un administrador que la invite.',
+            ])) . '</div>'
             . $inviteLink . '</header>'
             . $listing
             . '<div class="webadminActionGroup">' . $nextLink
@@ -243,7 +257,8 @@ final class WebAdminHtmlRenderer
         return $this->shellRenderer->render(
             'Invitar editor',
             '<article class="webadminAccount" data-webadmin-dialog-content aria-labelledby="webadmin-user-invite-title">'
-            . '<h1 id="webadmin-user-invite-title">Invitar editor</h1>'
+            . '<div class="webadminHelpHeading"><h1 id="webadmin-user-invite-title">Invitar editor</h1>'
+            . $this->invitationHelp($shell) . '</div>'
             . '<p id="webadmin-user-invite-description">Introduce el correo y marca '
             . 'solo los permisos que necesita esta persona.</p>'
             . $feedback
@@ -365,7 +380,12 @@ final class WebAdminHtmlRenderer
             'Gestionar editor',
             '<article class="webadminAccount" aria-labelledby="webadmin-user-edit-title">'
             . '<header class="webadminActionGroup">'
-            . '<h1 id="webadmin-user-edit-title">Gestionar editor</h1>'
+            . '<div class="webadminHelpHeading"><h1 id="webadmin-user-edit-title">Gestionar editor</h1>'
+            . WebAdminContextHelp::steps('¿Qué significa el estado del editor?', [
+                'Invitación pendiente. Aún tiene que abrir el enlace del correo y crear su contraseña.',
+                'Activo. Ya puede acceder al panel con sus permisos.',
+                'Suspendido. No puede entrar hasta que se reactive su cuenta.',
+            ]) . '</div>'
             . $this->backToUsers($basePath) . '</header>'
             . $feedback
             . '<dl><div><dt>Nombre</dt><dd>' . $this->escape($displayName)
@@ -377,6 +397,20 @@ final class WebAdminHtmlRenderer
             . $actions . '</article>',
             $shell
         );
+    }
+
+    private function invitationHelp(WebAdminShellContext $shell): string
+    {
+        $steps = ['Usa el correo de quien va a entrar. Puedes dejar el nombre vacío.'];
+        foreach ($shell->moduleNavigation() as $item) {
+            if ($item->suffix() === '/schoolpress') {
+                $steps[] = 'El acceso al panel ya permite revisar y publicar en el periódico escolar. Para eso basta con la invitación.';
+            }
+        }
+        $steps[] = 'Abre cada grupo y marca solo las tareas que va a realizar. Podrás cambiarlas más adelante.';
+        $steps[] = '«Consultar editores» permite ver el listado. Solo los administradores pueden invitar a otras personas.';
+        $steps[] = 'Revisa el correo antes de enviar. La persona elegirá su propia contraseña.';
+        return WebAdminContextHelp::steps('¿Qué permisos elijo?', $steps);
     }
 
     public function editorOperationCompleted(
@@ -426,13 +460,15 @@ final class WebAdminHtmlRenderer
         string $basePath,
         string $purpose,
         string $csrf,
-        bool $failed
+        bool $failed,
+        #[\SensitiveParameter] ?string $account = null
     ): string {
         return $this->authRenderer->credentialAction(
             $basePath,
             $purpose,
             $csrf,
-            $failed
+            $failed,
+            $account
         );
     }
 

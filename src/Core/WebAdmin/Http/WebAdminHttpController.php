@@ -6,6 +6,7 @@ namespace App\Core\WebAdmin\Http;
 
 use App\Core\Http\Request;
 use App\Core\Http\Response;
+use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Support\Paths;
 
 /**
@@ -25,12 +26,14 @@ final class WebAdminHttpController
     public function __construct(
         WebAdminHttpRuntime $runtime,
         ?WebAdminHttpRequestPolicy $requestPolicy = null,
-        ?WebAdminHtmlRenderer $renderer = null
+        ?WebAdminHtmlRenderer $renderer = null,
+        ?ModuleRuntimeContext $project = null
     ) {
         $requestPolicy ??= new WebAdminHttpRequestPolicy();
         $renderer ??= new WebAdminHtmlRenderer(
-            authRenderer: new WebAdminAuthHtmlRenderer(
-                brand: WebAdminBrand::forProject(Paths::projectRoot())
+            authRenderer: WebAdminAuthHtmlRenderer::forProject(
+                $project?->projectRoot() ?? Paths::projectRoot(),
+                $project?->environment() ?? []
             )
         );
         $responses = new WebAdminHttpResponseFactory($runtime->config());
