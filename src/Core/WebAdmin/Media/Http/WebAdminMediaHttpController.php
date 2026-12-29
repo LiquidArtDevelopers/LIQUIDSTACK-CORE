@@ -122,7 +122,9 @@ final class WebAdminMediaHttpController
                 $context['session'],
                 $context['csrf'],
                 $request->clientIp(),
-                (string) $request->form('idempotency_key')
+                (string) $request->form('idempotency_key'),
+                (string) $request->form('alt'),
+                (string) $request->form('title')
             );
 
             if ($async) {
@@ -140,15 +142,27 @@ final class WebAdminMediaHttpController
                     'width' => (string) $asset->thumbnailWidth(),
                 ], '', '&', PHP_QUERY_RFC3986);
 
-                return $this->responses->json(200, [
-                    'ok' => true,
-                    'media' => [
-                        'public_id' => $asset->publicId(),
-                        'label' => $asset->label(),
-                        'thumbnail_width' => $asset->thumbnailWidth(),
-                        'thumbnail_url' => $thumbnailUrl,
-                    ],
-                ]);
+                $media = [
+                    'public_id' => $asset->publicId(),
+                    'label' => $asset->label(),
+                    'thumbnail_width' => $asset->thumbnailWidth(),
+                    'thumbnail_url' => $thumbnailUrl,
+                ];
+                // Existing upload consumers expect the exact four-field projection.
+                if ($request->form('alt') !== null || $request->form('title') !== null) {
+                    $service = $this->runtime->media();
+                    $items = $service->picker(new MediaPickerQuery(publicId: $publicId))->items();
+                    if (count($items) !== 1 || $items[0]->publicId() !== $publicId) {
+                        throw new MediaException('webadmin.media.catalog_lookup_failed');
+                    }
+                    $media += $service->imageText($publicId)->toArray() + [
+                        'source_width' => $items[0]->sourceWidth(),
+                        'source_height' => $items[0]->sourceHeight(),
+                        'variants' => $items[0]->variants(),
+                    ];
+                }
+
+                return $this->responses->json(200, ['ok' => true, 'media' => $media]);
             }
 
             return $this->responses->redirect(
@@ -166,6 +180,8 @@ final class WebAdminMediaHttpController
                     [409, 'idempotency_conflict', 'La subida ya fue procesada con otros datos.'],
                 'webadmin.media.storage_quota_exceeded' =>
                     [507, 'storage_quota_exceeded', 'No queda espacio disponible para la imagen.'],
+                'webadmin.media.image_text_invalid' =>
+                    [422, 'image_text_invalid', 'Revisa el texto alternativo y el título de la imagen.'],
                 'webadmin.media.label_invalid',
                 'webadmin.media.source_type_rejected',
                 'webadmin.media.source_signature_mismatch',
@@ -221,6 +237,10 @@ final class WebAdminMediaHttpController
                 $canUpload,
                 $this->runtime->acceptsAvifSource()
             );
+            foreach ($payload['items'] as $index => $item) {
+                $payload['items'][$index] += $this->runtime->media()
+                    ->imageText($item['public_id'])->toArray();
+            }
             $response = $this->responses->json(200, $payload);
 
             return $request->method() === 'HEAD'

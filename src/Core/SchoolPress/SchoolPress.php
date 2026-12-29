@@ -18,8 +18,10 @@ final class SchoolPress
     private readonly string $origin;
     private const UI = __DIR__ . '/../../../resources/schoolpress/ui/index.html';
 
-    public function __construct(private readonly ModuleRuntimeContext $context)
-    {
+    public function __construct(
+        private readonly ModuleRuntimeContext $context,
+        private readonly ?\Closure $media = null
+    ) {
         $this->config = require $context->projectRoot() . '/App/config/schoolpress.php';
         $this->origin = ProjectRuntimeProfile::fromEnvironment($context->environment())->origin();
     }
@@ -43,6 +45,14 @@ final class SchoolPress
             if (!@mkdir($dir, 0700) && !is_dir($dir)) throw new RuntimeException('Storage unavailable');
         }
         return $dir;
+    }
+
+    /** @param list<string> $ids @return list<string> */
+    public static function photosInUse(ModuleRuntimeContext $context, array $ids): array
+    {
+        if (!$context->environmentIsUsable()) throw new RuntimeException('Storage unavailable');
+        $dir = self::storage($context);
+        return $dir === null ? [] : Classroom::photosInUse($dir, $ids);
     }
 
     /** @return array{stories:int,issues:int}|null */
@@ -78,7 +88,7 @@ final class SchoolPress
         $dir = self::storage($this->context);
         $initial = $this->config['identity'];
         if ($dir && is_file($dir . '/schoolpress.sqlite')) {
-            return (new Classroom($dir, $initial))->publication($number);
+            return (new Classroom($dir, $initial, media: $this->media))->publication($number);
         }
         if ($number !== null) throw new RequestError('missing', 404);
         return ['issues' => [], 'identity' => $initial + ['logo' => '', 'version' => 1]];
@@ -144,6 +154,10 @@ final class SchoolPress
             return self::response(405)->withAddedHeader('Allow', 'GET, HEAD');
         }
         $path = $request->path();
+        if (preg_match('~^/egunkaria/irudia/([a-f0-9-]{36})$~D', $path, $match)) {
+            $response = $this->photo($request, 'media:' . $match[1], 'large', true);
+            return $request->method() === 'HEAD' ? $response->withoutBody() : $response;
+        }
         if (preg_match('~^/egunkaria/identity-logo/([a-f0-9]{64})$~D', $path, $match)) {
             $dir = self::storage($this->context);
             $logo = $dir && is_file($dir . '/schoolpress.sqlite')
@@ -169,6 +183,10 @@ final class SchoolPress
     public function api(Request $request, ?array $teacher = null): Response
     {
         try {
+            if (array_key_exists('photo', $request->queryParams())) {
+                if ($request->method() !== 'GET') return self::response(405)->withAddedHeader('Allow', 'GET');
+                return $this->photo($request, $request->query('photo'), $request->query('size'), false, $teacher);
+            }
             $post = null;
             if ($request->method() === 'POST') {
                 if ($request->header('origin') !== $this->origin || $request->header('sec-fetch-site') === 'cross-site') {
@@ -180,12 +198,12 @@ final class SchoolPress
                 if ($request->bodySize() > 573440) throw new RequestError('invalid', 413);
                 $post = json_decode($request->body(), true, 12);
                 if (!is_array($post) || !is_string($post['action'] ?? null)) throw new RequestError('invalid', 400);
-                if ($request->bodySize() > 131072 && (!$teacher || $post['action'] !== 'identity')) {
+                if ($request->bodySize() > 131072 && (!$teacher || !in_array($post['action'], ['identity','photos'], true))) {
                     throw new RequestError('invalid', 413);
                 }
             }
             $dir = self::storage($this->context, true);
-            $room = new Classroom($dir, $this->config['identity'], $teacher);
+            $room = new Classroom($dir, $this->config['identity'], $teacher, $this->media);
             $csrf = (string) $request->header('X-CSRF');
             if ($teacher !== null) {
                 $idle = $teacher['idleSeconds'];
@@ -204,16 +222,39 @@ final class SchoolPress
         }
     }
 
-    private function pupil(string $dir, Request $request, Classroom $room, ?array $post, string $csrf): array
+    private function photo(Request $request, mixed $key, mixed $size, bool $public, ?array $teacher = null): Response
+    {
+        if (!PhotoAlbum::valid($key) || !in_array($size, ['thumb','large'], true)) return self::response(404);
+        $dir = self::storage($this->context);
+        if (!$dir || !is_file($dir . '/schoolpress.sqlite')) return self::response(404);
+        $room = new Classroom($dir, $this->config['identity'], $teacher, $this->media);
+        $session = $teacher;
+        if (!$public && !$teacher) {
+            if (!$request->cookie('SCHOOLPRESS')) return self::response(404);
+            // Image fetches never renew an idle session, change the open issue or issue a login token.
+            $this->startSession($dir, $request, true);
+            $session = $_SESSION ?? [];
+        }
+        $bytes = $room->photo($key, $size, $session);
+        return $bytes === null ? self::response(404) : self::response(200, $bytes, 'image/avif');
+    }
+
+    private function startSession(string $dir, Request $request, bool $readOnly = false): void
     {
         if (session_status() !== PHP_SESSION_NONE) throw new RuntimeException('Session conflict');
         session_name('SCHOOLPRESS');
         if (!session_start([
+            'read_and_close' => $readOnly,
             'save_handler' => 'files', 'save_path' => $dir, 'use_strict_mode' => 1,
             'use_only_cookies' => 1, 'cookie_path' => '/egunkaria/ikasleak/api',
             'cookie_secure' => $request->isSecureTransport(), 'cookie_httponly' => 1,
             'cookie_samesite' => 'Strict', 'cache_limiter' => '', 'gc_maxlifetime' => 900,
         ])) throw new RuntimeException('Session unavailable');
+    }
+
+    private function pupil(string $dir, Request $request, Classroom $room, ?array $post, string $csrf): array
+    {
+        $this->startSession($dir, $request);
         try {
             $before = $_SESSION['csrf'] ?? null;
             if ($post === null && isset($request->queryParams()['entry'])) $_SESSION = [];

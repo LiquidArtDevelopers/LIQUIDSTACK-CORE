@@ -12,6 +12,17 @@ Copiar los recursos estáticos de resources/schoolpress/ui a public/assets/egunk
 
 Registrar SchoolPress::sitemap como proveedor en App/config/sitemaps.php para /sitemap-egunkaria.xml. El índice contiene la hemeroteca /egunkaria/ y solo los números publicados. El lector funciona sin sesión. Las direcciones privadas quedan fuera del mapa.
 
+## Selección docente de fotos
+
+1. Subir las fotos a **Media** con permiso de subida. Cada activo guarda sus variantes AVIF y, cuando se aportan, un título y un texto alternativo privados. Conservar también los metadatos de los activos en las copias del almacén.
+2. En **Egunkaria → Argazkiak** buscar las fotos, marcar las permitidas y pulsar **Gorde**. Se necesita acceso docente y permiso de lectura de Media. El lápiz permite adaptar los textos para el periódico. **Aukeratutakoak** reúne las marcadas, incluso las de otras páginas. La selección inicial está vacía y admite hasta 100 fotos activas.
+3. En **Irudia**, el alumnado con sesión activa puede buscar y elegir entre las autorizadas. También puede seguir sin foto. Las referencias de los seis dibujos originales se conservan en trabajos anteriores y en la muestra docente.
+4. Para retirar una foto del periódico, desmarcarla y guardar. La retirada hace desaparecer la imagen de trabajos y números publicados, conserva los textos y mantiene el activo en Media. Marcarla de nuevo permite elegirla en adelante. Las copias ya descargadas o impresas quedan fuera del alcance de esta operación.
+
+La selección cuenta como uso en Media. El servidor comprueba cada referencia. La ruta privada de miniaturas del alumnado utiliza la sesión del aula y la ruta pública de imágenes requiere que la foto siga autorizada y aparezca en un número publicado. El catálogo completo se consulta con la sesión de WebAdmin. La biblioteca y el periódico siguen funcionando por separado si la selección está vacía.
+
+Antes de actualizar, hacer una copia coherente de la base SQLite del periódico. La primera petición a la API del aula migra su esquema de v1 a v2 dentro de una transacción. La lectura pública y el contador de pendientes admiten v1 sin modificarla. Para volver al código anterior es necesaria la copia previa.
+
 ## Uso
 
 1. Entrar desde WebAdmin en Periódico escolar, con el permiso webadmin.access. Las cuentas de familias son independientes.

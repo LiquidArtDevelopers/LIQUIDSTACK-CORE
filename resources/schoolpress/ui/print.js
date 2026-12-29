@@ -17,7 +17,7 @@ export async function printIssue(ctx,pages,lang,ink,button) {
     if(id.startsWith('widget-'))return `<article class="widget-piece">${widgetHTML(id,lang)}</article>`;
     const story=stories.get(id);
     if(!story)throw Error('missing');
-    return `<article class="story"><div class="kicker">${kindLabel(story.kind,lang)}</div>${storyText(story,lang)}</article>`;
+    return `<article class="story"><div class="kicker">${kindLabel(story.kind,lang)}</div>${storyText(story,lang,ctx)}</article>`;
   };
   const dispose=()=>{
     print.remove();
@@ -31,10 +31,24 @@ export async function printIssue(ctx,pages,lang,ink,button) {
       ${ids.map(piece).join('')}</section>`).join('');
     print.querySelectorAll('article:has(.dialogue) .print').forEach(image=>image.closest('article').prepend(image));
     print.querySelectorAll('.ws-game .ws-title').forEach(title=>title.prepend(t('Hizki-zopa · ','Sopa de letras · ')));
+    // El navegador puede reutilizar la imagen ya decodificada en pantalla incluso con no-store.
+    // Una petición nueva obliga a comprobar la autorización vigente al imprimir.
+    const stamp=String(Date.now());
+    print.querySelectorAll('img[data-school-photo]').forEach(img=>{
+      const url=new URL(img.src);
+      url.searchParams.set('print',stamp);
+      img.src=url.href;
+    });
     document.body.append(print);
     await fillForecast(print);
     await document.fonts.ready;
-    await Promise.all([...print.querySelectorAll('img')].map(img=>img.decode()));
+    await Promise.all([...print.querySelectorAll('img')].map(async img=>{
+      try { await img.decode(); }
+      catch(error) {
+        if(!img.hasAttribute('data-school-photo'))throw error;
+        img.closest('figure.print')?.remove();
+      }
+    }));
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(!button?.isConnected && button){dispose();return;}
     window.addEventListener('afterprint',dispose,{once:true});

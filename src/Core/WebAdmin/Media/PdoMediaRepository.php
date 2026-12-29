@@ -159,6 +159,9 @@ final class PdoMediaRepository implements MediaPickerCatalogRepositoryInterface
             if ($query->search() !== null) {
                 $conditions[] = "a.label LIKE :search ESCAPE '!'";
             }
+            if ($query->publicId() !== null) {
+                $conditions[] = 'a.public_id = :public_id';
+            }
             $where = $conditions === []
                 ? '' : 'WHERE ' . implode(' AND ', $conditions) . ' ';
             $statement = $this->pdo->prepare(
@@ -173,6 +176,9 @@ final class PdoMediaRepository implements MediaPickerCatalogRepositoryInterface
                 . 'ORDER BY a.created_at DESC, a.id DESC '
                 . 'LIMIT :limit OFFSET :offset'
             );
+            if ($query->publicId() !== null) {
+                $statement->bindValue('public_id', $query->publicId(), PDO::PARAM_STR);
+            }
             if ($query->search() !== null) {
                 $literal = str_replace(
                     ['!', '%', '_'],
@@ -338,7 +344,7 @@ final class PdoMediaRepository implements MediaPickerCatalogRepositoryInterface
                 : '';
             $statement = $this->pdo->prepare(
                 'SELECT a.public_id, a.label, '
-                . 'MIN(v.width) AS thumbnail_width FROM '
+                . 'MIN(v.width) AS thumbnail_width, MAX(v.width) AS large_width FROM '
                 . $this->tables->table('media_assets') . ' a JOIN '
                 . $this->tables->table('media_variants') . ' v '
                 . 'ON v.asset_id = a.id' . $quarantineJoin
@@ -353,7 +359,8 @@ final class PdoMediaRepository implements MediaPickerCatalogRepositoryInterface
                 $asset = new MediaCatalogAsset(
                     $this->uuid($row['public_id'] ?? null),
                     $this->label($row['label'] ?? null),
-                    $this->positiveInt($row['thumbnail_width'] ?? null)
+                    $this->positiveInt($row['thumbnail_width'] ?? null),
+                    $this->positiveInt($row['large_width'] ?? null)
                 );
                 $byPublicId[$asset->publicId()] = $asset;
             }

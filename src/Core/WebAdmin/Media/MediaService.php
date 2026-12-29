@@ -61,6 +61,10 @@ final class MediaService
         $statuses = $this->usageProviders->statuses($publicIds);
         foreach ($items as &$item) {
             $publicId = (string) ($item['public_id'] ?? '');
+            $text = $this->imageText($publicId);
+            if ($text->title !== '' || $text->alt !== '') {
+                $item += $text->toArray();
+            }
             $item['usage_status'] = ($statuses[$publicId]
                 ?? MediaUsageStatus::Unknown)->value;
         }
@@ -112,9 +116,12 @@ final class MediaService
         #[\SensitiveParameter] string $sessionToken,
         #[\SensitiveParameter] string $csrfToken,
         ?string $clientIp,
-        string $idempotencyKey = ''
+        string $idempotencyKey = '',
+        string $alt = '',
+        string $title = ''
     ): string {
         $label = $this->validLabel($label);
+        $text = new MediaImageText($alt, $title);
         $staging = $this->storage->createStagingDirectory();
         $publicId = null;
         $promoted = false;
@@ -130,6 +137,7 @@ final class MediaService
 
             $resolvedPublicId = $this->repository->transaction(function () use (
                 $processed,
+                $text,
                 $label,
                 $sessionToken,
                 $csrfToken,
@@ -164,6 +172,9 @@ final class MediaService
                         $processed->sourceSha256()
                     );
                 if ($existingPublicId !== null) {
+                    if ($this->imageText($existingPublicId)->toArray() !== $text->toArray()) {
+                        throw new MediaException('webadmin.media.idempotency_conflict');
+                    }
                     $this->storage->removeStaging($staging);
                     $stagingReleased = true;
 
@@ -204,6 +215,12 @@ final class MediaService
                     throw new MediaException('webadmin.media.storage_quota_exceeded');
                 }
 
+                if ($text->alt !== '' || $text->title !== '') {
+                    if (!$this->storage instanceof MediaImageTextStorageInterface) {
+                        throw new MediaException('webadmin.media.image_text_unavailable');
+                    }
+                    $this->storage->stageImageText($staging, $text);
+                }
                 $this->storage->promote($staging, $publicId);
                 $promoted = true;
                 $assetId = $this->repository->insertAsset(
@@ -352,6 +369,14 @@ final class MediaService
         }
     }
 
+    /** Only for an active asset already returned by the private catalog. */
+    public function imageText(string $publicId): MediaImageText
+    {
+        return $this->storage instanceof MediaImageTextStorageInterface
+            ? $this->storage->imageText($publicId)
+            : new MediaImageText();
+    }
+
     /** @return list<string> */
     public function knownPublicIds(int $limit = 10_000): array
     {
@@ -366,23 +391,31 @@ final class MediaService
      */
     public function catalogAsset(string $publicId): ?MediaCatalogAsset
     {
+        return $this->catalogAssets([$publicId])[$publicId] ?? null;
+    }
+
+    /**
+     * @param list<string> $publicIds Distinct UUIDs, limited by the catalog.
+     * @return array<string, MediaCatalogAsset> Active assets keyed by UUID.
+     */
+    public function catalogAssets(array $publicIds): array
+    {
         if (!$this->repository instanceof MediaCatalogRepositoryInterface) {
             throw new MediaException('webadmin.media.catalog_unavailable');
         }
 
-        $assets = $this->repository->catalogAssetsByPublicIds([$publicId]);
-        if ($assets === []) {
-            return null;
-        }
-        if (
-            count($assets) !== 1
-            || !$assets[0] instanceof MediaCatalogAsset
-            || !hash_equals($publicId, $assets[0]->publicId())
-        ) {
-            throw new MediaException('webadmin.media.catalog_lookup_failed');
+        $assets = $this->repository->catalogAssetsByPublicIds($publicIds);
+        $result = [];
+        foreach ($assets as $asset) {
+            if (!$asset instanceof MediaCatalogAsset
+                || !in_array($asset->publicId(), $publicIds, true)
+                || isset($result[$asset->publicId()])) {
+                throw new MediaException('webadmin.media.catalog_lookup_failed');
+            }
+            $result[$asset->publicId()] = $asset;
         }
 
-        return $assets[0];
+        return $result;
     }
 
     private function validLabel(string $label): string

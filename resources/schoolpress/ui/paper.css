@@ -227,7 +227,7 @@ nav button:hover,nav button[aria-current]{color:var(--green)}
 .language-status{font-size:.92rem;color:var(--green)}
 @media(max-width:730px){.language-options button{margin:.5rem 0;width:100%}}
 .profile label:has(input[type=checkbox]){cursor:pointer;gap:.5rem;text-align:start;min-height:44px}
-.editor{width:min(100%,900px)}
+.editor{width:min(100%,900px);margin-top:.5rem}
 .saved{font-size:.92rem;color:var(--green)}
 .steps{position:relative;justify-content:space-between;margin:1.1rem 0 .3rem;gap:.5rem}
 .steps button{font-weight:750;color:#61594d;min-height:48px;padding:.3rem}

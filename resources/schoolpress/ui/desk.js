@@ -1,12 +1,12 @@
-import {L,h,icon,animal,face,picture,imageOptions,mounts,stateBadge,kindLabel,message,languageNames,languagesFor,locale,paperLanguage} from './text.js';
+import {L,h,icon,animal,face,picture,storyImage,mounts,stateBadge,kindLabel,message,languageNames,languagesFor,locale,paperLanguage} from './text.js';
 import {bindGuest,bindInterview,conversation,emptyPair,guestButton,missingTurn} from './interview.js';
 import {bindPad,writingPad} from './pad.js';
 import {storySteps} from './steps.js';
 
 const title = s => h(s.title.trim() || L('Izenbururik gabe','Sin título'));
 const note = s => s.note ? `<aside class="note"><b>${L('Irakaslearen oharra','Nota del profe')}</b><p>${h(s.note)}</p></aside>` : '';
-export const storyText = (s,lang=locale) => `<h2>${title(s)}</h2>
-  ${s.lead?`<p class="lead">${h(s.lead)}</p>`:''}${picture(s,lang)}
+export const storyText = (s,lang=locale,ctx) => `<h2>${title(s)}</h2>
+  ${s.lead?`<p class="lead">${h(s.lead)}</p>`:''}${picture(s,lang,ctx)}
   ${s.kind==='interview'?conversation(s,false,lang):`<div class="prose">${h(s.body)}</div>`}`;
 
 export function storyDialog(ctx,s,reading = false) {
@@ -14,7 +14,7 @@ export function storyDialog(ctx,s,reading = false) {
   const lang=reading?paperLanguage(ctx.data):locale;
   const d = ctx.modal(`<article class="story" lang="${lang}">
     <div class="kicker">${kindLabel(s.kind,lang)} ${reading?'':stateBadge(s)}</div>
-    ${storyText(s,lang)}
+    ${storyText(s,lang,ctx)}
     ${reading?'':note(s)}
     </article>
     ${review?`<form class="review">
@@ -132,6 +132,8 @@ export function desk(ctx) {
     <h2 class="section-title">${L('Nire lanak','Mis textos')}</h2>
     <div class="stories">${stories.length ? stories.map(row).join(''):`<p>${L('Zure lehen lana hemen agertuko da.','Aquí verás tu primer texto.')}</p>`}</div>
     </section>`;
+  if(teacher() && data.photosUnavailable)main.querySelector('.review-heading').insertAdjacentHTML('afterend',
+    `<p class="note" role="status">${L('Argazkiak ez daude erabilgarri une honetan. Saiatu geroago.','Las fotos no están disponibles en este momento. Inténtalo más tarde.')}</p>`);
   if(teacher())main.querySelector('.audit-open').onclick=()=>historyDialog(ctx);
   if(teacher() && ctx.hasExample)main.querySelector('.example-open').onclick=()=>ctx.go('example');
   main.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>ctx.go('edit',{kind:b.dataset.new}));
@@ -264,6 +266,22 @@ export function profiles(ctx) {
   });
 }
 
+// El buscador del alumnado filtra la selección del docente sin consultar la biblioteca privada.
+function album(ctx,s) {
+  const photos=ctx.data.photos ?? [];
+  if(ctx.data.photosUnavailable)return `<p class="hint">${L('Oraingoz ezin dira argazkiak ikusi. Saiatu geroago.','Ahora no se pueden ver las fotos. Prueba más tarde.')}</p>`;
+  if(!photos.length)return `<p class="hint">${L('Irakasleak aukeratutako argazkiak hemen agertuko dira. Irudirik gabe ere jarrai dezakezu.',
+    'Aquí aparecerán las fotos que elija tu profe. Puedes continuar sin imagen.')}</p>`;
+  return `<label class="album-search">${L('Bilatu argazki bat','Busca una foto')}
+    <input type="search" maxlength="120" autocomplete="off"></label>
+    <div class="album">${photos.map(p=>{
+      const img=storyImage(p.key,ctx,locale,'thumb');
+      return img?`<button data-image="${h(p.key)}" aria-pressed="${s.image===p.key}">
+        <img data-school-photo loading="lazy" src="${h(img.src)}" alt="${h(img.alt)}"><span>${h(p.title)}</span></button>`:'';
+    }).join('')}</div>
+    <p class="hint album-empty" role="status" hidden>${L('Ez dugu argazkirik aurkitu. Saiatu beste hitz batekin.','No hemos encontrado fotos. Prueba con otra palabra.')}</p>`;
+}
+
 // El texto se guarda en el idioma en que escribe el alumnado. Cambiar la interfaz conserva el borrador.
 export function editStory(ctx,s) {
   const {main} = ctx;
@@ -296,6 +314,7 @@ export function editStory(ctx,s) {
       const {id,version,kind,title,lead,image,fastener}=s;
       const content=interview?{pairs:s.pairs.map(pair=>({...pair})),guest:s.guest,farewell:s.farewell}:{body:s.body};
       const story={id,version,kind,title,lead,...content,image,fastener};
+      if(id && !image && ctx.data.photosUnavailable)story.keepPhoto=true;
       if(!id)story.createId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
       pending={seq:generation,story};
     }
@@ -303,13 +322,27 @@ export function editStory(ctx,s) {
     status(L('Gordetzen…','Guardando…'));
     saving=(async()=>{
       try {
-        const result=await ctx.request({action:'save',story});
+        let result,removed=false;
+        try {result=await ctx.request({action:'save',story});}
+        catch(error) {
+          // Solo ante una retirada inequívoca. Una caída de Media conserva la foto y el reintento original.
+          if(!error.rejected || error.message!=='photos' || !story.image.startsWith('media:'))throw error;
+          if(s.image===story.image)s.image='';
+          story.image='';
+          removed=true;
+          result=await ctx.request({action:'save',story});
+        }
         const newStory=result.stories.find(a=>a.id===result.savedId);
         s.id=newStory.id;
         s.version=newStory.version;
+        if(story.keepPhoto && !s.image && newStory.image)s.image=newStory.image;
         pending=null;
         changed=seq!==generation;
         status(changed?unsaved():saved());
+        if(removed || story.keepPhoto && !result.photosUnavailable){
+          if(step>=2)paint();
+          if(removed)ctx.notify(L('Argazkia jada ezin da erabili. Testua gordeta dago.','La foto ya no está disponible. Tu texto está guardado.'));
+        }
       } catch(e) {
         if(e.rejected)pending=null;
         status(unsaved());
@@ -342,14 +375,14 @@ export function editStory(ctx,s) {
     }
     if(step===2) return `<div class="collage">
       <div><h2>${L('Aukeratu irudia','Elige una imagen')}</h2>
-      <div class="album">${Object.entries(imageOptions()).map(([k,[file,name]])=>
-        `<button data-image="${k}" aria-pressed="${s.image===k}"><img src="/assets/egunkaria/art/${file}" alt="${name}"></button>`).join('')}</div>
+      ${album(ctx,s)}
       <button data-image="" class="text-btn" aria-pressed="${!s.image}">${icon(!s.image?'tick':'close')}${L('Irudirik gabe','Sin imagen')}</button>
       <div class="mounts">${Object.entries(mounts()).map(([k,label])=>`<button data-mount="${k}" aria-pressed="${!!s.image && s.fastener===k}" ${!s.image?'disabled':''}>
         <img src="/assets/egunkaria/art/${k}.svg" alt="">${label}</button>`).join('')}</div></div>
-      <div class="mount-preview">${picture(s)||`<img src="/assets/egunkaria/art/camera.svg" width="120" alt="">`}</div></div>`;
-    return `<article class="story">${storyText(s)}</article>`;
+      <div class="mount-preview">${preview()}</div></div>`;
+    return `<article class="story">${storyText(s,locale,ctx)}</article>`;
   }
+  const preview=()=>picture(s,locale,ctx)||'<img src="/assets/egunkaria/art/camera.svg" width="120" alt="">';
   function paint(focus=false) {
     main.innerHTML=`<section class="editor">
       <div class="editor-head"><h1>${kindLabel(s.kind)}</h1></div>
@@ -373,15 +406,31 @@ export function editStory(ctx,s) {
       bindPad(content,padSizes);
       content.oninput=e=>{s[e.target.name]=e.target.value;mark();};
     }
+    const search=content.querySelector('.album-search input');
+    if(search)search.oninput=()=>{
+      const normalize=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+      const query=normalize(search.value);
+      const choices=content.querySelector('.album');
+      for(const b of choices.children)b.hidden=!normalize(b.textContent+' '+b.querySelector('img').alt).includes(query);
+      choices.scrollTop=0;
+      content.querySelector('.album-empty').hidden=!!choices.querySelector('button:not([hidden])');
+    };
     content.querySelectorAll('[data-image],[data-mount]').forEach(b=>b.onclick=()=>{
       if(b.hasAttribute('data-image')) s.image=b.dataset.image;
       else s.fastener=b.dataset.mount;
-      mark();paint();
+      mark();
+      content.querySelectorAll('[data-image]').forEach(option=>option.setAttribute('aria-pressed',String(option.dataset.image===s.image)));
+      content.querySelectorAll('[data-mount]').forEach(option=>{
+        option.disabled=!s.image;
+        option.setAttribute('aria-pressed',String(!!s.image && option.dataset.mount===s.fastener));
+      });
+      content.querySelector('.mount-preview').innerHTML=preview();
+      content.querySelector('.text-btn[data-image]').innerHTML=icon(s.image?'close':'tick')+L('Irudirik gabe','Sin imagen');
       const clipped=main.querySelector('.mount-preview .print');
       if (clipped && window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         gsap.from(clipped, {rotation:-8,scale:.94,duration:.38,ease:'back.out(1.7)',clearProps:'transform'});
       }
-      main.querySelector(b.hasAttribute('data-image')?`[data-image="${s.image}"]`:`[data-mount="${s.fastener}"]`).focus({preventScroll:true});
+      b.focus({preventScroll:true});
     });
     main.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>move(+b.dataset.step));
     main.querySelector('.prev').onclick=()=>step?move(step-1):ctx.go();

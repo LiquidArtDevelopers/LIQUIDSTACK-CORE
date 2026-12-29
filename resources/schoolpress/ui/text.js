@@ -51,12 +51,36 @@ export function imageOptions(code=locale) {
 export function mounts() {
   return {pin:L('Txintxeta','Chincheta'),peg:L('Pintza','Pinza'),stitch:L('Josita','Cosido'),tape:L('Zeloa','Celo')};
 }
-export function picture(s,code=locale) {
-  const img = imageOptions(code)[s.image];
+// Las ilustraciones fijas solo se conservan para trabajos antiguos y el ejemplar de muestra.
+export function storyImage(key,ctx,code=locale,size='large') {
+  if (!key) return null;
+  const examples=imageOptions(code);
+  if(Object.hasOwn(examples,key)) {
+    const [file,alt]=examples[key];
+    return {src:'/assets/egunkaria/art/'+file,alt,style:file.endsWith('avif')?'photo':'illustration'};
+  }
+  const item=ctx?.data.photos?.find(p=>p.key===key);
+  if(!item || !/^media:[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(key))return null;
+  const src=ctx.publicView ? '/egunkaria/irudia/'+key.slice(6)
+    : ctx.apiPath+'?'+new URLSearchParams({photo:key,size});
+  return {src,alt:item.alt,title:item.title,style:'photo',media:true};
+}
+// Si la autorización cambia mientras se lee un número, queda el texto sin la foto retirada.
+export function watchPhotos() {
+  document.addEventListener('error',event=>{
+    const img=event.target;
+    if(!img.matches?.('img[data-school-photo]'))return;
+    const figure=img.closest('figure.print');
+    if(figure)figure.remove();
+    else img.hidden=true;
+  },true);
+}
+export function picture(s,code=locale,ctx) {
+  const img = storyImage(s.image,ctx,code);
   if (!img) return '';
   const attach = Object.hasOwn(mounts(),s.fastener) ? s.fastener : 'tape';
-  return `<figure class="print ${img[0].endsWith('avif')?'photo':'illustration'}">
-    <img class="shot" src="/assets/egunkaria/art/${img[0]}" alt="${h(img[1])}"><img class="fastener ${attach}" src="/assets/egunkaria/art/${attach}.svg" alt=""></figure>`;
+  return `<figure class="print ${img.style}">
+    <img class="shot" ${img.media?`data-school-photo title="${h(img.title)}" `:''}src="${h(img.src)}" alt="${h(img.alt)}"><img class="fastener ${attach}" src="/assets/egunkaria/art/${attach}.svg" alt=""></figure>`;
 }
 export function stateLabel(value) {
   return ({draft:L('Zirriborroa','Borrador'),sent:L('Berrikusteko','En revisión'),
@@ -84,6 +108,7 @@ export function applyIdentity(i) {
   document.title=[i.name,i.tagline||i.school].join(' · ');
 }
 export const message = code => ({
+  photos:L('Berrikusi argazkiak. Baliteke baten bat jada erabilgarri ez egotea.','Revisa las fotos. Es posible que alguna ya no esté disponible.'),
   logo:L('Aukeratu PNG, JPG edo WebP irudi bat. Gehienez 400 KiB, 4096 px alde bakoitzean eta 8 megapixel.','Elige un PNG, JPG o WebP de hasta 400 KiB, 4096 px por lado y 8 megapíxeles.'),
   emptyIssue:L('Bete edo kendu orri hutsak.','Completa o quita las páginas vacías.'),
   missing:L('Ezin izan dugu zenbaki hori aurkitu.','No hemos encontrado ese número.'),

@@ -12,7 +12,7 @@ use PDO;
  */
 final class Issues
 {
-    public function __construct(private readonly PDO $db)
+    public function __construct(private readonly PDO $db, private readonly PhotoAlbum $photos)
     {
     }
 
@@ -140,6 +140,7 @@ final class Issues
                 'returnIssue', 'withdrawIssue' => 'draft',
             };
             $snapshot = null;
+            if ($action === 'withdrawIssue') $this->photos->withdraw($id);
             if ($status !== 'draft') {
                 $pages = self::splitLayout($issue['layout'], $issue['sizes']);
                 if (!$pages || in_array([], $pages, true)) {
@@ -147,6 +148,7 @@ final class Issues
                 }
                 $stories = $this->approvedStories($issue['layout']);
                 if ($status === 'published') {
+                    $this->photos->publish($id, $stories);
                     // La cabecera del colegio se consulta al leer, fuera de la instantánea del número.
                     $issue = self::summary($issue);
                     $issue['status'] = $status;

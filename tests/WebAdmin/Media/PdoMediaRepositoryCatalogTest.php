@@ -72,6 +72,13 @@ final class PdoMediaRepositoryCatalogTest extends TestCase
         self::assertCount(1, $literal->items());
         self::assertSame('Árbol 100%_ real', $literal->items()[0]->label());
         self::assertSame(480, $literal->items()[0]->thumbnailWidth());
+        $id = $literal->items()[0]->publicId();
+        $exact = $repository->pickerPage(new MediaPickerQuery(publicId: $id));
+        self::assertCount(1, $exact->items());
+        self::assertSame($id, $exact->items()[0]->publicId());
+        $matched = $repository->catalogAssetsByPublicIds([$id]);
+        self::assertSame(480, $matched[0]->thumbnailWidth());
+        self::assertSame(900, $matched[0]->largeWidth());
         self::assertSame([
             ['width' => 480, 'height' => 320, 'bytes' => 100],
             ['width' => 900, 'height' => 600, 'bytes' => 250],
@@ -221,6 +228,7 @@ final class PdoMediaRepositoryCatalogTest extends TestCase
         $pdo->exec(
             'CREATE TABLE ls_webadmin_media_variants ('
             . 'asset_id INTEGER NOT NULL, width INTEGER NOT NULL, '
+            . "mime TEXT NOT NULL DEFAULT 'image/avif', "
             . 'height INTEGER NOT NULL, bytes INTEGER NOT NULL)'
         );
 

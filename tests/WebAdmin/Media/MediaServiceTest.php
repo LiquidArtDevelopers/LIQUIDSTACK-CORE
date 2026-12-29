@@ -31,6 +31,8 @@ use App\Core\WebAdmin\Media\MediaRepositoryInterface;
 use App\Core\WebAdmin\Media\MediaService;
 use App\Core\WebAdmin\Media\MediaUploadRateLimits;
 use App\Core\WebAdmin\Media\MediaStorageInterface;
+use App\Core\WebAdmin\Media\PdoMediaRepository;
+use App\Core\WebAdmin\Media\PrivateMediaStorage;
 use App\Core\WebAdmin\Media\MediaStoredVariant;
 use App\Core\WebAdmin\Media\Http\WebAdminMediaHttpController;
 use App\Core\WebAdmin\Media\Http\WebAdminMediaHttpRuntime;
@@ -453,6 +455,73 @@ final class MediaServiceTest extends TestCase
         self::assertSame('/admin/media/updated', $response->headers()['Location']);
     }
 
+    public function testLibraryDefaultsSurviveReloadAndIdempotentUploadWithoutSqlChanges(): void
+    {
+        $root = $this->temporaryUpload . '-private';
+        $storage = new PrivateMediaStorage(dirname(__DIR__, 3), $root);
+        $storage->initialize();
+        $repository = new PdoMediaRepository(
+            $this->pdo,
+            WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_')
+        );
+        $text = ['alt' => 'Árbol con dos pájaros', 'title' => 'Udako "argia"'];
+        try {
+            $first = $this->controller($this->service(storage: $storage, repository: $repository))
+                ->upload($this->authenticatedUploadRequest(true, $text));
+            self::assertSame(200, $first->status(), $first->body());
+            $result = json_decode($first->body(), true, 16, JSON_THROW_ON_ERROR)['media'];
+            self::assertSame($text['alt'], $result['alt']);
+            self::assertSame($text['title'], $result['title']);
+            self::assertSame(600, $result['source_width']);
+            self::assertSame([['width' => 480, 'height' => 320, 'bytes' => 100]], $result['variants']);
+
+            $service = $this->service(
+                storage: new PrivateMediaStorage(dirname(__DIR__, 3), $root),
+                repository: $repository
+            );
+            $controller = $this->controller($service);
+            $assets = $service->catalogAssets([self::ASSET_ID, self::REQUEST_ID]);
+            self::assertSame([self::ASSET_ID], array_keys($assets));
+            self::assertSame(480, $assets[self::ASSET_ID]->largeWidth());
+            $again = $controller->upload($this->authenticatedUploadRequest(true, $text));
+            self::assertSame($first->body(), $again->body());
+            $conflict = $controller->upload($this->authenticatedUploadRequest(true, [
+                'alt' => $text['alt'], 'title' => 'Otro título',
+            ]));
+            self::assertSame(409, $conflict->status(), $conflict->body());
+            $catalog = $controller->catalog($this->authenticatedRequest(
+                'GET', '/admin/media/catalog', [], ['Accept' => 'application/json',
+                    'X-LiquidStack-Media-Picker' => 'async']
+            ));
+            self::assertSame(200, $catalog->status());
+            $page = json_decode($catalog->body(), true, 16, JSON_THROW_ON_ERROR);
+            self::assertArrayNotHasKey('csrf', $page);
+            self::assertCount(1, $page['items']);
+            self::assertSame($text['alt'], $page['items'][0]['alt']);
+            self::assertSame($text['title'], $page['items'][0]['title']);
+            self::assertSame($result['variants'], $page['items'][0]['variants']);
+            self::assertSame(0, $storage->diagnostic()['staging_count']);
+        } finally {
+            (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
+        }
+    }
+
+    public function testOptionalTextRejectsUnknownFieldsMarkupAndNonSingleLineData(): void
+    {
+        foreach ([
+            ['alt' => str_repeat('ñ', 251)],
+            ['title' => "dos\nlíneas"],
+            ['title' => '<script>'],
+        ] as $invalid) {
+            $response = $this->controller()->upload($this->authenticatedUploadRequest(true, $invalid));
+            self::assertSame(422, $response->status(), $response->body());
+            self::assertStringContainsString('image_text_invalid', $response->body());
+        }
+        $unknown = $this->controller()->upload($this->authenticatedUploadRequest(true, ['asset' => 'other']));
+        self::assertSame(400, $unknown->status());
+        self::assertSame([], $this->events->all());
+    }
+
     public function testPrivatePickerCatalogRequiresSessionAndReturnsSafeJson(): void
     {
         $query = new MediaPickerQuery('Árbol', 1, 24);
@@ -491,6 +560,8 @@ final class MediaServiceTest extends TestCase
             JSON_THROW_ON_ERROR
         );
         self::assertSame(self::ASSET_ID, $payload['items'][0]['public_id']);
+        self::assertSame('', $payload['items'][0]['alt']);
+        self::assertSame('', $payload['items'][0]['title']);
         self::assertSame(1800, $payload['items'][0]['source_width']);
         self::assertArrayNotHasKey('storage_key', $payload['items'][0]);
         self::assertArrayNotHasKey('sha256', $payload['items'][0]);
@@ -551,11 +622,15 @@ final class MediaServiceTest extends TestCase
         self::assertNotContains('repository.asset.insert', $this->events->all());
     }
 
-    private function service(?MediaUploadRateLimits $limits = null): MediaService
+    private function service(
+        ?MediaUploadRateLimits $limits = null,
+        ?MediaStorageInterface $storage = null,
+        ?MediaRepositoryInterface $repository = null
+    ): MediaService
     {
         return new MediaService(
-            $this->repository,
-            $this->storage,
+            $repository ?? $this->repository,
+            $storage ?? $this->storage,
             new MediaTestProcessor($this->events, $this->processorIssue),
             new WebAdminMutationActorGate(
                 $this->pdo,
@@ -571,7 +646,7 @@ final class MediaServiceTest extends TestCase
         );
     }
 
-    private function controller(): WebAdminMediaHttpController
+    private function controller(?MediaService $service = null): WebAdminMediaHttpController
     {
         $tables = WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_');
         $config = WebAdminConfig::defaults();
@@ -592,7 +667,7 @@ final class MediaServiceTest extends TestCase
             $config,
             $authentication,
             $authorization,
-            $this->service(),
+            $service ?? $this->service(),
             new WebAdminNavigationCatalog([
                 new WebAdminNavigationItem(
                     'webadmin',
@@ -620,7 +695,7 @@ final class MediaServiceTest extends TestCase
         );
     }
 
-    private function authenticatedUploadRequest(bool $async = false): Request
+    private function authenticatedUploadRequest(bool $async = false, array $extra = []): Request
     {
         return Request::fromInput(
             [
@@ -634,7 +709,7 @@ final class MediaServiceTest extends TestCase
                 'csrf' => $this->csrfToken,
                 'label' => 'Portada',
                 'idempotency_key' => self::REQUEST_ID,
-            ],
+            ] + $extra,
             [WebAdminConfig::defaults()->cookieName() => $this->sessionToken],
             $async ? [
                 'Accept' => 'application/json',

@@ -12,7 +12,7 @@ final class SchoolPressRetryTest extends TestCase
     private const IDENTITY = ['name'=>'Test', 'shortName'=>'T', 'school'=>'Eskola', 'tagline'=>'Egunkaria', 'theme'=>'baserri'];
     private const STORY = [
         'id'=>'', 'version'=>0, 'kind'=>'news', 'title'=>'Gaur', 'lead'=>'Lead', 'body'=>'A',
-        'image'=>'garden', 'fastener'=>'tape', 'createId'=>'1234567890abcdef1234567890abcdef',
+        'image'=>'', 'fastener'=>'tape', 'createId'=>'1234567890abcdef1234567890abcdef',
     ];
     private string $root;
     private Classroom $room;
@@ -113,7 +113,7 @@ final class SchoolPressRetryTest extends TestCase
         $this->write(['action'=>'save', 'story'=>$edit]);
         $again = $this->write(['action'=>'save', 'story'=>$edit]);
         self::assertSame(2, $again['stories'][0]['version']);
-        $other = ['image'=>'bridge'] + $edit;
+        $other = ['lead'=>'Edited lead'] + $edit;
         $this->denied(fn()=>$this->write(['action'=>'save', 'story'=>$other]), 409, 'conflict');
         $send = ['action'=>'submit', 'id'=>$id, 'version'=>2];
         $this->write($send);

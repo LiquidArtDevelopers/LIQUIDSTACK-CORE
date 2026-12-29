@@ -186,7 +186,8 @@ final class WebAdminMediaHttpRuntimeFactory implements
             $usageProviders = $this->usageRegistryFactory->create(
                 $pdo,
                 $registry,
-                $usageScopes
+                $usageScopes,
+                $context
             );
             $clock = new SystemClock();
             $uuid = new RandomUuidV4Generator();

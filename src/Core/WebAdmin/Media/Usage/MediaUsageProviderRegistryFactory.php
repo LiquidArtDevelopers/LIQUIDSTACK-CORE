@@ -6,6 +6,9 @@ namespace App\Core\WebAdmin\Media\Usage;
 
 use App\Core\Modules\Migrations\MigrationScopeCollection;
 use App\Core\Modules\ModuleRegistry;
+use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Modules\WebAdmin\SchoolPressProvider;
+use App\Core\SchoolPress\SchoolPressMediaUsage;
 use App\Core\WebAdmin\Media\MediaException;
 use PDO;
 use ReflectionClass;
@@ -15,7 +18,8 @@ final class MediaUsageProviderRegistryFactory
     public function create(
         PDO $pdo,
         ModuleRegistry $registry,
-        MigrationScopeCollection $scopes
+        MigrationScopeCollection $scopes,
+        ?ModuleRuntimeContext $context = null
     ): MediaUsageProviderRegistry {
         $providers = [];
         $complete = true;
@@ -56,6 +60,9 @@ final class MediaUsageProviderRegistryFactory
             $providers[] = $provider;
         }
 
+        if ($context && $registry->isEnabled('webadmin') && SchoolPressProvider::availableIn($context->projectRoot())) {
+            $providers[] = new SchoolPressMediaUsage($context);
+        }
         return new MediaUsageProviderRegistry($providers, $complete);
     }
 }

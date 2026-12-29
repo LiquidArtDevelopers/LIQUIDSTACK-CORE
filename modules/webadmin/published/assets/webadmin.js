@@ -253,7 +253,7 @@
                 label.dataset.webadminMediaIdleLabel = label.textContent || '';
             }
             label.textContent = submitting
-                ? 'Procesando y guardando…'
+                ? (form.dataset.webadminMediaProcessing || 'Procesando y guardando…')
                 : label.dataset.webadminMediaIdleLabel;
         }
         setWebAdminLoader(loader, submitting);
@@ -269,6 +269,7 @@
 
         var input = form.querySelector('[data-webadmin-media-file]');
         var fileName = form.querySelector('[data-webadmin-media-file-name]');
+        var emptyFileName = fileName && fileName.textContent || 'Ningún archivo seleccionado';
 
         function updateFileName() {
             if (!(input instanceof HTMLInputElement)) {
@@ -280,7 +281,7 @@
             if (fileName instanceof HTMLElement) {
                 fileName.textContent = selected
                     ? selected.name
-                    : 'Ningún archivo seleccionado';
+                    : emptyFileName;
                 fileName.dataset.webadminMediaFileSelected = selected
                     ? 'true'
                     : 'false';
@@ -344,6 +345,11 @@
             clear.disabled = input.value.length === 0;
             if (cards.length === 0) {
                 status.textContent = '';
+            } else if (document.documentElement && document.documentElement.lang === 'eu') {
+                status.textContent = query === ''
+                    ? cards.length + ' irudi orri honetan.'
+                    : visible === 0 ? 'Ez dago emaitzarik orri honetan.'
+                        : cards.length + ' iruditik ' + visible + ' ikusgai.';
             } else if (query === '') {
                 status.textContent = cards.length === 1
                     ? '1 imagen en esta página.'
