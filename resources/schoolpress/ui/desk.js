@@ -86,12 +86,13 @@ function historyDialog(ctx) {
   show('all');
 }
 
-function reviewDesk(data,stories,row) {
+function reviewDesk(data,stories,row,hasExample) {
   const pending=data.issues.filter(i=>i.status==='review');
   const sent=stories.filter(s=>s.status==='sent');
   const others=stories.filter(s=>s.status!=='sent');
   return `<div class="review-heading"><img src="/assets/egunkaria/art/notebook.svg" alt="">
     <h1>${L('Berrikusteko','Por revisar')}</h1>
+    ${hasExample?`<button class="example-open">${icon('eye')}${L('Adibidea ikusi','Ver ejemplo')}</button>`:''}
     <button class="audit-open" aria-haspopup="dialog">${icon('save')}${L('Historia','Historial')}</button></div>
     <div class="review-inbox">
       <section><h2>${icon('pen')}${L('Testuak','Textos')} <b>${sent.length}</b></h2>
@@ -118,7 +119,7 @@ export function desk(ctx) {
     <span><small>${teacher()?animal(s.owner)+' · ':''}${kindLabel(s.kind)}</small>
     <strong>${title(s)}</strong></span>${stateBadge(s)}${icon('arrow')}
   </button>`;
-  main.innerHTML=teacher()?`<section class="dashboard review-desk">${reviewDesk(data,stories,row)}</section>`:`<section class="dashboard">
+  main.innerHTML=teacher()?`<section class="dashboard review-desk">${reviewDesk(data,stories,row,ctx.hasExample)}</section>`:`<section class="dashboard">
     <div class="welcome">
       <div><h1>${L('Kaixo, ','¡Hola, ')+animal(data.actor)+'!'}</h1>
       <p>${L('Zer egin nahi duzu gaur?','¿Qué quieres hacer hoy?')}</p></div>
@@ -132,6 +133,7 @@ export function desk(ctx) {
     <div class="stories">${stories.length ? stories.map(row).join(''):`<p>${L('Zure lehen lana hemen agertuko da.','Aquí verás tu primer texto.')}</p>`}</div>
     </section>`;
   if(teacher())main.querySelector('.audit-open').onclick=()=>historyDialog(ctx);
+  if(teacher() && ctx.hasExample)main.querySelector('.example-open').onclick=()=>ctx.go('example');
   main.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>ctx.go('edit',{kind:b.dataset.new}));
   main.querySelectorAll('[data-review-issue]').forEach(b=>b.onclick=async()=>{
     b.disabled=true;

@@ -114,7 +114,7 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
                     ->withAddedHeader('Set-Cookie', 'LS_PRESS_RETURN=1; Path=' . $base
                         . '; Max-Age=300; HttpOnly; SameSite=Lax' . ($request->isSecureTransport() ? '; Secure' : ''));
             }
-            if ($action === 'teacher') return $press->studio();
+            if ($action === 'teacher') return $press->studio(teacherEntry: true);
             return $press->api($request, [
                 'actor' => 'teacher', 'epoch' => 1, 'csrf' => $csrf->csrfToken(),
                 'issueId' => (int) $request->header('X-Issue') ?: null,

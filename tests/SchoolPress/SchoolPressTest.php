@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Http\Request;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Modules\WebAdmin\SchoolPressProvider;
+use App\Core\Routing\ModuleRouteCollection;
 use App\Core\SchoolPress\Classroom;
 use App\Core\SchoolPress\RequestError;
 use App\Core\SchoolPress\SchoolPress;
@@ -122,6 +123,54 @@ PHP);
         }
         self::assertStringNotContainsString('id="school"', $press->studio()->body());
         self::assertStringNotContainsString('/menu.css', $press->studio()->body());
+    }
+
+    public function testExampleIsLoadedOnlyForAuthenticatedTeacherHtml(): void
+    {
+        $config = $this->ctx->projectRoot() . '/App/config/schoolpress.php';
+        $original = require $config;
+        file_put_contents($config, '<?php return ' . var_export($original, true) . <<<'PHP'
+ + ['teacherExample' => static function (): array {
+    file_put_contents(__DIR__ . '/called', 'x', FILE_APPEND);
+    return ['issue'=>['number'=>1,'date'=>'2026-01-01'], 'pages'=>[['demo']], 'stories'=>[
+        ['id'=>'demo','kind'=>'news','title'=>'PRIVATE_EXAMPLE</script><script>','lead'=>'','body'=>'Demo',
+         'image'=>'','fastener'=>'tape']
+    ]];
+}];
+PHP);
+        $marker = dirname($config) . '/called';
+        $press = new SchoolPress($this->ctx);
+        $get = static fn(string $path) => Request::fromInput([
+            'REQUEST_METHOD'=>'GET', 'REQUEST_URI'=>$path, 'HTTPS'=>'on', 'HTTP_HOST'=>'example.test',
+        ]);
+        $routes = new ModuleRouteCollection();
+        $routes->claimPrefix('webadmin', '/admin', static fn() => SchoolPress::response(404),
+            static fn() => SchoolPress::response(405));
+        (new SchoolPressProvider())->registerRoutes($routes, $this->ctx);
+        self::assertSame(['/admin/login'], $routes->dispatch($get('/admin/schoolpress'))->headerValues('Location'));
+        self::assertSame(401, $routes->dispatch($get('/admin/schoolpress/api'))->status());
+        $this->teach(['action'=>'layout','issueId'=>1,'layoutVersion'=>1,'pages'=>[['widget-maze:34']]]);
+        $this->teach(['action'=>'submitIssue','issueId'=>1,'layoutVersion'=>2]);
+        $this->teach(['action'=>'publishIssue','issueId'=>1,'layoutVersion'=>3]);
+        foreach ([
+            $press->studio(), $press->studio(pupilEntry:true, teacherEntry:true),
+            $routes->dispatch($get('/egunkaria/ikasleak/')),
+            $routes->dispatch($get('/egunkaria/ikasleak/api')),
+            $press->api($get('/admin/schoolpress/api'), $this->teacher + ['idleSeconds'=>300]),
+            $press->reader($get('/egunkaria/')), $press->reader($get('/egunkaria/1/')),
+        ] as $response) {
+            self::assertSame(200, $response->status());
+            self::assertStringNotContainsString('PRIVATE_EXAMPLE', $response->body());
+            self::assertStringNotContainsString('teacher-example', $response->body());
+        }
+        self::assertSame([['path'=>'/egunkaria/'],['path'=>'/egunkaria/1/']], SchoolPress::sitemap($this->ctx));
+        self::assertFileDoesNotExist($marker);
+        $response = $press->studio(teacherEntry:true);
+        self::assertSame('x', file_get_contents($marker));
+        self::assertSame(['no-store'], $response->headerValues('Cache-Control'));
+        self::assertStringContainsString('id="teacher-example"', $response->body());
+        self::assertStringContainsString('PRIVATE_EXAMPLE\u003C', $response->body());
+        self::assertStringNotContainsString('PRIVATE_EXAMPLE</script>', $response->body());
     }
 
     public function testOnlyRatifiedIssuesAreIndexableAndWithdrawalIsImmediate(): void

@@ -99,12 +99,32 @@ final class SchoolPress
         return $render instanceof \Closure ? $render() : [];
     }
 
-    public function studio(bool $pupilEntry = false): Response
+    /** Only the authenticated WebAdmin HTML route opts in. A missing example must not block the classroom. */
+    private function teacherExample(): string
+    {
+        $load = $this->config['teacherExample'] ?? null;
+        if (!$load instanceof \Closure) return '';
+        try {
+            $example = $load();
+            if (!is_array($example) || !is_array($example['issue'] ?? null)
+                || !is_array($example['pages'] ?? null) || !$example['pages']
+                || !is_array($example['stories'] ?? null)) return '';
+            $data = array_intersect_key($example, array_flip(['issue', 'pages', 'stories']));
+            return '<script type="application/json" id="teacher-example">' .
+                json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG |
+                    JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT, 16) . '</script>';
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    public function studio(bool $pupilEntry = false, bool $teacherEntry = false): Response
     {
         $navigation = $pupilEntry ? $this->navigation() : [];
         $html = strtr((string) file_get_contents(self::UI), [
             '<!-- site:head -->' => $navigation['head'] ?? '',
             '<!-- site:menu -->' => $navigation['menu'] ?? '',
+            '<!-- teacher:example -->' => $teacherEntry && !$pupilEntry ? $this->teacherExample() : '',
         ]);
         return self::response(200, $html, 'text/html; charset=utf-8');
     }

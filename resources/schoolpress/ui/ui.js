@@ -12,6 +12,9 @@ let state, view = 'home', detail = null, timer, navigating = false, life;
 // Al cambiar de perfil en un equipo compartido, retira de las demás pestañas la vista anterior.
 const deskPath=location.pathname.replace(/\/$/,'');
 const teacherDesk=deskPath.endsWith('/schoolpress');
+const exampleNode=teacherDesk && byId('teacher-example');
+const example=exampleNode?JSON.parse(exampleNode.textContent):null;
+if(exampleNode)exampleNode.remove();
 const adminBase=teacherDesk?deskPath.slice(0,-'/schoolpress'.length):'';
 const profilesChannel=!teacherDesk && typeof BroadcastChannel==='function'?new BroadcastChannel('schoolpress-pupils'):null;
 profilesChannel?.addEventListener('message',()=>{
@@ -29,6 +32,7 @@ function clearDesk(){
   life?.destroy?.();
   life=null;
   popup.close();
+  popup.replaceChildren();
   main.replaceChildren();
   bar.replaceChildren();
   location.replace(teacherDesk?adminBase+'/login':'/egunkaria/ikasleak/');
@@ -122,9 +126,12 @@ async function go(next = 'home', args = null, options = {}) {
     if (cycle) { next=view; args=detail; }
     if (options.refresh || cycle) await request(null,{entry:!logged()});
     if (!logged() || next==='edition' && !state.layoutVersion || next==='profiles' && !teacher()) next='home';
+    if (next==='example' && (!teacher() || !example)) next='home';
+    if (cycle && next==='example') args=life?.position;
     // Al consultar nuevas aprobaciones, mantener la hoja que se está maquetando.
     if(next==='edition' && view===next && !args && life?.issueId===state.issue?.id) args=life.position;
     popup.close();
+    if(view==='example')popup.replaceChildren();
     life?.destroy?.();
     view=next;
     detail=args;
@@ -133,6 +140,7 @@ async function go(next = 'home', args = null, options = {}) {
   finally { navigating=false; }
 }
 const ctx = { celebrate,get data(){return state;},teacher,main,modal,request,notify,go,onForm,read:s=>storyDialog(ctx,s),
+  hasExample:!!example,
   customize:()=>{if(teacher())customize(ctx,()=>life?.flush?.());} };
 function header() {
   const home = view === 'home';
@@ -232,11 +240,14 @@ function render(cycle=false) {
   applyIdentity(state.identity);
   header();
   main.removeAttribute('aria-busy');
-  main.className=view;
+  main.className=view==='example'?'edition':view;
   byId('colophon').innerHTML=`<span>LiquidStack · Liquid Art Developers</span>
     ${logged()?'':`<a href="/egunkaria/" class="issue-archive">${icon('page')}${L('Hemeroteka','Hemeroteca')}</a>`}
     <span>${privacy()}</span>`;
-  life = !logged()?landing():view==='edition'?edition(ctx,detail):view==='profiles'?profiles(ctx):
+  life = !logged()?landing():view==='example'?edition({
+    main,modal,notify,publicView:true,teacher:()=>false,backToReview:()=>go('home'),
+    data:{...example,identity:state.identity},
+  },detail):view==='edition'?edition(ctx,detail):view==='profiles'?profiles(ctx):
     view==='edit'?editStory(ctx,detail):desk(ctx);
   if (logged() && !reduced.matches && window.gsap) {
     const entrants=main.querySelectorAll('.choices button, .welcome .portrait, .roster .row, .sheet');

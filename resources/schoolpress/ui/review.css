@@ -1,15 +1,18 @@
 /* Mesa de revisión. Los trabajos y las páginas tienen decisiones independientes. */
-.review-heading,.audit-open,.review-inbox h2,.unlock-profile,.review-count{
+.review-heading,.audit-open,.example-open,.example-heading,.example-back,.review-inbox h2,.unlock-profile,.review-count{
   display:flex;align-items:center;gap:.55rem
 }
 .review-heading{gap:1rem;margin-bottom:1.55rem}
 .review-heading img{width:clamp(54px,8vw,95px);transform:rotate(-8deg)}
-.audit-open,.unlock-profile{
+.audit-open,.example-open,.example-back,.unlock-profile{
   color:var(--green);min-height:44px;font-weight:850;font-size:.95rem
 }
-.audit-open{margin-left:auto}
-.audit-open .icon{width:2em;height:2em}
-.audit-open:hover,.unlock-profile:hover,.review-inbox [data-review-issue]:hover{color:var(--red)}
+.review-heading:has(.example-open),.example-heading{flex-wrap:wrap}
+.example-heading{justify-content:space-between;margin-bottom:.75rem;color:var(--red)}
+.review-heading h1:has(~.example-open){margin-right:auto}
+.audit-open:first-of-type{margin-left:auto}
+.audit-open .icon,.example-open .icon,.example-back .icon{width:2em;height:2em}
+.audit-open:hover,.example-open:hover,.example-back:hover,.unlock-profile:hover,.review-inbox [data-review-issue]:hover{color:var(--red)}
 .review-inbox{display:grid;grid-template-columns:1.22fr 1fr;gap:clamp(.85rem,3vw,2rem);align-items:start}
 .review-inbox section,.review-inbox .row>*{min-width:0}
 .review-inbox h2{
@@ -74,6 +77,8 @@
 }
 .audit-dialog footer,.audit-dialog [role=status]{font-size:.87rem;color:var(--muted);margin-top:.42rem}
 @media(max-width:730px){
+  .review-heading:has(.example-open) h1{flex:1 0 66%}
+  .review-heading .example-open{margin-right:auto}
   .review-inbox{grid-template-columns:minmax(0,1fr)}
   .review-heading{gap:.55rem;margin-bottom:1.15rem}
   .review-heading h1{font-size:clamp(1.88rem,7.3vw,2.6rem)}

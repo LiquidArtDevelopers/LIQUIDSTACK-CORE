@@ -360,7 +360,10 @@ export function edition(ctx,position) {
     unbind?.();
     const ids=pages[current];
     reviewedPages?.add(current);
-    main.innerHTML=`${publicView?'':issueBar(issue,teacher)}<div class="edit-bar">
+    main.innerHTML=`${ctx.backToReview?`<div class="example-heading">
+      <button class="example-back">${icon('back')}${L('Berrikuspenera itzuli','Volver a revisión')}</button>
+      <strong>${L('Adibide pribatua · Irakasleentzat bakarrik','Ejemplo privado · Solo para docentes')}</strong>
+    </div>`:''}${publicView?'':issueBar(issue,teacher)}<div class="edit-bar">
       <div class="arrange">
         ${preview?`${locked?'':`<button class="primary toggle">${icon('pen')}${L('Maketatu','Maquetar')}</button>`}
           <button class="secondary ink" aria-pressed="${ink}">${icon('ink')}${L('Zuri-beltzean','Blanco y negro')}</button>
@@ -402,6 +405,7 @@ export function edition(ctx,position) {
       });
     });
     if(!publicView)bindIssues(ctx,issue,pages,flush,()=>version,reviewedPages);
+    if(ctx.backToReview)$('.example-back').onclick=ctx.backToReview;
     if(!locked){
       $('.toggle').onclick=()=>{preview=!preview;shelfOpen=startShelf();render('.toggle');};
       $('.retry').onclick=()=>save(true);
