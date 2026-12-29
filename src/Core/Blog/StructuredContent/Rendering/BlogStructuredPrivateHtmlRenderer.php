@@ -50,7 +50,8 @@ final class BlogStructuredPrivateHtmlRenderer
         $reading = new BlogArticleReadingLayout(
             $this->documents->renderMain($document),
             $variant->locale(),
-            $customCss
+            $customCss,
+            $document->showIndex()
         );
         $headerMedia = $this->documents->headerMedia($document);
         $draft = $presentationDraft ?? $variant->draft();
@@ -332,24 +333,29 @@ final class BlogStructuredPrivateHtmlRenderer
         }
         $html = '';
         foreach ($assets->stylesheets() as $url) {
-            if ($url === '/assets/modules/blog/blog-public.css') {
-                $file = dirname(__DIR__, 5) . '/modules/blog/published/assets/blog-public.css';
-                $digest = is_readable($file) ? hash_file('sha256', $file) : false;
-                if ($digest !== false) $url .= '?v=' . substr($digest, 0, 12);
-            }
             $html .= '<link rel="stylesheet" href="'
-                . $this->escape($url) . '">';
+                . $this->escape($this->previewResourceUrl($url)) . '">';
         }
         foreach ($assets->moduleScripts() as $url) {
             $html .= '<script type="module" src="'
                 . $this->escape($url) . '"></script>';
         }
         foreach ($assets->deferredScripts() as $url) {
-            $html .= '<script src="' . $this->escape($url)
+            $html .= '<script src="' . $this->escape($this->previewResourceUrl($url))
                 . '" defer></script>';
         }
 
         return $html;
+    }
+
+    private function previewResourceUrl(string $url): string
+    {
+        if (!in_array($url, ['/assets/modules/blog/blog-public.css', '/assets/modules/blog/blog-public.js'], true)) {
+            return $url;
+        }
+        $file = dirname(__DIR__, 5) . '/modules/blog/published/assets/' . basename($url);
+        $digest = is_readable($file) ? hash_file('sha256', $file) : false;
+        return $digest === false ? $url : $url . '?v=' . substr($digest, 0, 12);
     }
 
     private function isValidCspNonce(string $nonce): bool

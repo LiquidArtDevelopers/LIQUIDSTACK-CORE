@@ -1711,8 +1711,8 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
         display: block;
         width: 100%;
         height: auto;
-        max-height: clamp(12rem, 44vw, 19rem);
-        aspect-ratio: 2;
+        max-height: none;
+        aspect-ratio: 16 / 9;
         object-fit: cover;
         overflow: hidden;
 
@@ -1803,7 +1803,7 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
         display: grid;
         grid-template-columns: 52% 48%;
         align-content: center;
-        min-height: clamp(21rem, 25vw, 40rem);
+        min-height: min(27vw, 43.2rem);
 
         > .hero07-media, > .blogArticleHero-media {
             position: absolute;
@@ -1825,7 +1825,7 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
 
         .blogArticleHero-heading {
             width: 100%;
-            padding: 2.5rem 0;
+            padding: 1.25rem 0;
         }
     }
 }

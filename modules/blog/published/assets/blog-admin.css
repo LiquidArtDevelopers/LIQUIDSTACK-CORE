@@ -3493,7 +3493,8 @@
         position: relative;
         width: 100%;
         max-width: none;
-        height: clamp(12rem, 44cqw, 19rem);
+        height: auto;
+        aspect-ratio: 16 / 9;
         min-height: 0;
         &::after { display: none; }
     }
@@ -3529,12 +3530,13 @@
     }
     @container blog-composition (min-width: 62rem) {
         grid-template-columns: 52% 48%;
-        min-height: clamp(21rem, 25cqw, 40rem);
+        min-height: min(27cqw, 43.2rem);
         & > .blogEditor__builderModule--image {
             position: absolute;
             inset: 0 0 0 auto;
             width: 48%;
             height: 100%;
+            aspect-ratio: auto;
             clip-path: polygon(10% 0, 100% 0, 100% 100%, 0 100%);
         }
         & > .blogEditor__postHeaderContent {
@@ -3542,7 +3544,7 @@
             justify-self: end;
             margin: 0;
             width: min(100%, 39rem);
-            padding: 2.5rem 1.75rem 2.5rem 2.25rem;
+            padding: 1.25rem 1.75rem 1.25rem 2.25rem;
         }
     }
 }
@@ -3887,7 +3889,7 @@
 
 /* The guide and its controls belong to the reading column. Reserve the two
    1.5rem editing gutters outside the text, including for partial widths. */
-.webadmin .blogEditor__builderContainer--section
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section
     > :is(.blogEditor__builderModule--text, .blogEditor__builderModule--heading,
         .blogEditor__builderModule--paragraph, .blogEditor__builderModule--list)[data-width]:not(:has(.blogEditor__advancedPreview)) {
     --blog-reading-inset: max(0px, (100% - var(--ls-blog-editor-reading-width) - 3rem) / 2);

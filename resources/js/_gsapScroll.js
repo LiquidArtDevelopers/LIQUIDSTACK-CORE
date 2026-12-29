@@ -121,6 +121,26 @@ function isModifiedClick(event) {
     || event.altKey;
 }
 
+function scrollToAnchor(target, initial = false) {
+  if (!smoother) return;
+  disableNativeSmoothScroll();
+  if (initial) ScrollTrigger.refresh();
+
+  // El índice de lectura reserva espacio para la cabecera fija en CSS.
+  const margin = target.closest('.artBlogArticle01-reading')
+    ? Number.parseFloat(window.getComputedStyle(target).scrollMarginTop)
+    : 0;
+  const offset = Number.isFinite(margin) && margin > 0 ? margin : 0;
+  if (initial && Math.abs(target.getBoundingClientRect().top - offset) <= 1) return;
+
+  if (offset && reducedMotionQuery.matches) {
+    // Sin suavizado, el salto nativo ya tiene en cuenta scroll-margin-top.
+    target.scrollIntoView({ block: 'start', behavior: 'instant' });
+    return;
+  }
+  smoother.scrollTo(target, !reducedMotionQuery.matches, offset ? `top ${offset}px` : 'top top');
+}
+
 /** Manejador unificado para los clics en los enlaces/botones internos con '#' */
 function handleAnchorClick(event) {
   if (event.defaultPrevented || isModifiedClick(event)) {
@@ -152,12 +172,7 @@ function handleAnchorClick(event) {
     window.history.pushState(null, "", hash);
   }
 
-  const useSmoothScroll = !reducedMotionQuery.matches;
-
-  if (smoother) {
-    disableNativeSmoothScroll();
-    smoother.scrollTo(target, useSmoothScroll, "top top");
-  }
+  scrollToAnchor(target);
 }
 
 /** Coloca una sola vez la página en el hash recibido al abrir la URL. */
@@ -168,20 +183,7 @@ function handleInitialHashLoad() {
 
   const target = getHashTarget(initialHash);
 
-  if (!target || !smoother) {
-    return;
-  }
-
-  disableNativeSmoothScroll();
-  ScrollTrigger.refresh();
-
-  // Si el navegador ya dejó visible el destino, no repetimos el movimiento.
-  if (Math.abs(target.getBoundingClientRect().top) <= 1) {
-    return;
-  }
-
-  // Deja el suavizado únicamente en manos de ScrollSmoother.
-  smoother.scrollTo(target, !reducedMotionQuery.matches, "top top");
+  if (target) scrollToAnchor(target, true);
 }
 
 // Event listeners centralizados
@@ -193,9 +195,5 @@ window.addEventListener("load", handleInitialHashLoad, { once: true });
 // Maneja cambios posteriores en el hash mediante la barra de direcciones o historial
 window.addEventListener("hashchange", () => {
   const target = getHashTarget(window.location.hash);
-  if (target && smoother) {
-    disableNativeSmoothScroll();
-    const useSmoothScroll = !reducedMotionQuery.matches;
-    smoother.scrollTo(target, useSmoothScroll, "top top");
-  }
+  if (target) scrollToAnchor(target);
 });

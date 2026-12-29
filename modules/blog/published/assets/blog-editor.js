@@ -3882,19 +3882,18 @@
 
     function validV2DocumentWithMode(documentValue, allowIncomplete) {
         var incomplete = allowIncomplete === true;
-        var hasHeader = plainObject(documentValue)
-            && Object.prototype.hasOwnProperty.call(documentValue, 'header');
         if (
-            !exactKeys(
+            !requiredAndOptionalKeys(
                 documentValue,
-                hasHeader
-                    ? ['schema', 'version', 'template', 'header', 'blocks']
-                    : ['schema', 'version', 'template', 'blocks']
+                ['schema', 'version', 'template', 'blocks'],
+                ['header', 'show_index']
             )
             || documentValue.schema !== SCHEMA
             || documentValue.version !== VERSION
             || !TEMPLATES.includes(documentValue.template)
-            || (hasHeader && !validHeaderSelection(
+            || (Object.prototype.hasOwnProperty.call(documentValue, 'show_index')
+                && typeof documentValue.show_index !== 'boolean')
+            || (Object.prototype.hasOwnProperty.call(documentValue, 'header') && !validHeaderSelection(
                 documentValue.header,
                 documentValue.template
             ))
@@ -18995,23 +18994,42 @@
         return wrapper;
     }
 
+    // Match BlogArticleReadingLayout on the document itself. Editing controls,
+    // the header image and a one- or two-column grid are not full-bleed content.
+    function usesReadingLayout(documentValue) {
+        var eligible = true;
+        v2Walk(documentValue, function (location) {
+            var node = location.node;
+            if (!eligible || (location.topLevel && node.type === 'image')) return;
+            var presentation = node.presentation || {};
+            var container = ['section', 'div', 'article'].includes(node.type);
+            var text = ['paragraph', 'heading', 'list'].includes(node.type);
+            if ((node.layout && node.layout.columns.length > 2)
+                || (container && (presentation.background || presentation.text_color
+                    || ['s', 'm', 'l'].includes(presentation.padding)))
+                || (!text && (['40', '60', '80'].includes(presentation.width)
+                    || ['center', 'end'].includes(presentation.align)))
+                || (node.type === 'image' && ['wide', 'cover'].includes(node.display))
+                || (['paragraph', 'embed'].includes(node.type) && node.css)) {
+                eligible = false;
+            }
+        });
+        return eligible;
+    }
+
     // Keep controls out of the article flow. An outline is a view of existing
     // headings, never a new editable block or part of the serialized document.
-    function v2ReadingCanvas(context, post, main) {
-        if (!main.querySelector || !main.querySelectorAll
-            || main.querySelector('.blogEditor__advancedPreview, .blogEditor__builderColumn, '
-                + '.blogEditor__builderContainer:not([data-background="none"]), '
-                + '.blogEditor__builderContainer:is([data-padding="s"],[data-padding="m"],[data-padding="l"]), '
-                + '.blogEditor__builderModule--embed, .blogEditor__builderModule--image[data-width]:not([data-width="full"])')) return;
+    function renderReadingOutline(context, post, main) {
+        if (!main.querySelectorAll || !usesReadingLayout(context.documentValue)) return;
         post.dataset.reading = 'true';
+        if (context.documentValue.show_index === false) return;
         var headings = Array.from(main.querySelectorAll(
             '.blogEditor__previewHeading:is([data-semantic-tag="h2"],[data-semantic-tag="h3"])'
         )).filter(function (heading) { return heading.textContent.trim() !== ''; });
         if (headings.length < 2) return;
         var outline = element('details', 'blogEditor__outline');
         outline.open = context.outlineOpen !== false;
-        outline.append(element('summary', '', document.documentElement.lang === 'eu'
-            ? 'Artikulu honetan' : 'En este artículo'));
+        outline.append(element('summary', '', editorText('En este artículo', 'Artikulu honetan')));
         outline.addEventListener('toggle', function () { context.outlineOpen = outline.open; });
         var list = element('ol');
         headings.forEach(function (heading) {
@@ -19019,9 +19037,11 @@
             var link = element('button', '', heading.textContent.trim());
             link.type = 'button';
             link.addEventListener('click', function () {
+                // Flat v1 documents do not have selectable layout nodes.
                 var block = heading.closest('[data-blog-v2-selectable]');
-                block.scrollIntoView({ block: 'center' });
-                block.focus({ preventScroll: true });
+                if (!block) heading.tabIndex = -1;
+                heading.scrollIntoView({ block: 'center' });
+                (block || heading).focus({ preventScroll: true });
             });
             item.append(link);
             list.append(item);
@@ -19076,7 +19096,7 @@
             ));
             main.append(v2InsertPoint(context, rootTarget, index + 1));
         }
-        v2ReadingCanvas(context, post, main);
+        renderReadingOutline(context, post, main);
         post.append(main);
         context.blockList.append(post);
     }
@@ -19146,6 +19166,7 @@
                 editorText('Añade una sección H2 o contenido para empezar a construir.', 'Gehitu H2 atal bat edo edukia hasteko.')
             ));
         }
+        renderReadingOutline(context, post, main);
         post.append(main);
         context.blockList.append(post);
     }
@@ -20350,6 +20371,9 @@
     function renderV2(context) {
         normalizeUnifiedTextModules(context.documentValue);
         context.controlNumber = 0;
+        if (context.indexControl) {
+            context.indexControl.checked = context.documentValue.show_index !== false;
+        }
         if (
             context.selectedNodeId
             && !v2Location(context.documentValue, context.selectedNodeId)
@@ -25737,6 +25761,23 @@
         }
         v2BindInspectorTabs(context);
         v2BindTemplate(context);
+        var indexControl = context.inspectorRoot
+            && context.inspectorRoot.querySelector('[data-blog-show-index]');
+        if (indexControl instanceof HTMLInputElement) {
+            context.indexControl = indexControl;
+            indexControl.disabled = context.readOnly;
+            indexControl.addEventListener('change', function () {
+                if (context.readOnly) return;
+                if (indexControl.checked) {
+                    delete context.documentValue.show_index;
+                    context.outlineOpen = true;
+                } else {
+                    context.documentValue.show_index = false;
+                }
+                sync(context);
+                refreshV2Canvas(context);
+            });
+        }
         if (context.h1Input) {
             context.h1Input.addEventListener('input', function () {
                 refreshV2Canvas(context);

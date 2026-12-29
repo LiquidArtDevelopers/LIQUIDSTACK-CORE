@@ -445,6 +445,7 @@ final class BlogStructuredEditorHtmlRenderer
                 $formId,
                 $dummyCategoryAssigned
             )
+            . $this->articleIndexControl($document)
             . ($canAssignCategories
                 ? $this->categoryAssignment(
                     $basePath,
@@ -753,6 +754,27 @@ final class BlogStructuredEditorHtmlRenderer
             . 'aria-live="polite"></p></div></dialog><noscript><p><a class="webadminAction webadminAction--secondary" href="'
             . $this->query($basePath . '/categories', ['locale' => $locale])
             . '">' . WebAdminUi::text('Gestionar categor&iacute;as', 'Kudeatu kategoriak') . '</a></p></noscript></div>';
+    }
+
+    private function articleIndexControl(BlogDocument $document): string
+    {
+        if ($document->version() !== BlogDocument::LAYOUT_VERSION) {
+            return '';
+        }
+
+        // The editor writes this setting into document_json, never as a second form field.
+        return '<fieldset class="blogEditor__robots"><legend>'
+            . WebAdminUi::text('Lectura', 'Irakurketa') . '</legend>'
+            . '<label for="blog-editor-show-index"><input id="blog-editor-show-index" '
+            . 'type="checkbox" data-blog-show-index disabled'
+            . ($document->showIndex() ? ' checked' : '')
+            . ' aria-describedby="blog-editor-show-index-help"> '
+            . WebAdminUi::text('Mostrar el índice del artículo', 'Erakutsi artikuluaren aurkibidea')
+            . '</label><p id="blog-editor-show-index-help" role="note">'
+            . WebAdminUi::text(
+                'En la vista de lectura, el índice aparece si hay al menos dos títulos H2 o H3.',
+                'Irakurketa-ikuspegian, aurkibidea agertzeko H2 edo H3 mailako bi izenburu behar dira gutxienez.'
+            ) . '</p></fieldset>';
     }
 
     private function templateControl(

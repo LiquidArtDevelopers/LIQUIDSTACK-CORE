@@ -8,6 +8,8 @@ use App\Core\Blog\Http\BlogPublicHtmlRenderer;
 use App\Core\Blog\Preview\BlogPreviewAssetContext;
 use App\Core\Blog\Preview\BlogPreviewAssetSet;
 use App\Core\Blog\StructuredContent\Document\BlogDocument;
+use App\Core\Blog\StructuredContent\Document\BlogDocumentCodec;
+use App\Core\Blog\StructuredContent\Document\BlogDocumentException;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentTemplateRegistry;
 use App\Core\Blog\StructuredContent\Presentation\BlogHeaderSelection;
 use App\Core\Blog\StructuredContent\Rendering\BlogArticleReadingLayout;
@@ -21,6 +23,41 @@ use Symfony\Component\Process\Process;
 
 final class BlogArticleReadingLayoutTest extends TestCase
 {
+    public function testIndexPreferenceRoundTripsWithoutChangingTheReadingColumnOrExistingDocuments(): void
+    {
+        $data = [
+            'schema' => BlogDocument::SCHEMA,
+            'version' => BlogDocument::LAYOUT_VERSION,
+            'template' => BlogDocumentTemplateRegistry::ARTICLE_BASIC,
+            'blocks' => [[
+                'id' => $this->id(1),
+                'type' => 'section',
+                'children' => [[
+                    'id' => $this->id(2),
+                    'type' => 'paragraph',
+                    'content' => [['type' => 'heading', 'level' => 2, 'content' => [['type' => 'text', 'text' => 'Kaixo', 'marks' => []]]]],
+                    'presentation' => ['width' => 'full', 'align' => 'start', 'text_align' => 'start'],
+                ]],
+            ]],
+        ];
+        $codec = new BlogDocumentCodec();
+        $default = BlogDocument::fromArray($data);
+        self::assertTrue($default->showIndex());
+        self::assertSame($codec->encode($default), $codec->encode(BlogDocument::fromArray($data + ['show_index' => true])));
+        $saved = $codec->encode(BlogDocument::fromArray($data + ['show_index' => false]));
+        self::assertFalse($codec->decodeDraft($saved)->showIndex());
+        $document = $codec->decode($saved);
+        self::assertFalse($document->showIndex());
+        $main = '<div class="blogDocument blogDocument--layout"><h2 id="one">Bat</h2><h2 id="two">Bi</h2><p>Kaixo</p></div>';
+        self::assertStringContainsString('<aside', (new BlogArticleReadingLayout($main, 'eu'))->html());
+        $html = (new BlogArticleReadingLayout($main, 'eu', showIndex: $document->showIndex()))->html();
+        self::assertStringNotContainsString('<aside', $html);
+        self::assertStringContainsString('artBlogArticle01-reading', $html);
+        self::assertStringContainsString($main, $html);
+        $this->expectException(BlogDocumentException::class);
+        BlogDocument::fromArray($data + ['show_index' => 'false']);
+    }
+
     public function testMagazineIsIdenticalInPublicMainAndPreviewWithoutRewritingTheDocument(): void
     {
         $blocks = [[

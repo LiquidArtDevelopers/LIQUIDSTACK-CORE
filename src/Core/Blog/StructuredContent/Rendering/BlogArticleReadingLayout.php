@@ -30,7 +30,8 @@ final class BlogArticleReadingLayout
     public function __construct(
         private readonly string $main,
         private readonly string $locale,
-        string $scopedCss = ''
+        string $scopedCss = '',
+        bool $showIndex = true
     ) {
         $this->labels = match (strtolower(substr($locale, 0, 2))) {
             'es' => ['En este artículo', 'Ampliar imagen', 'Cerrar imagen', 'min de lectura'],
@@ -79,6 +80,9 @@ final class BlogArticleReadingLayout
         $words = preg_match_all('/\S+/u', (string) $text);
         $this->minutes = (int) ceil($words / 225);
 
+        if (!$showIndex) {
+            return;
+        }
         $links = [];
         foreach ($query->query('//h2[@id] | //h3[@id]') as $node) {
             if (!$node instanceof DOMElement) {
@@ -146,10 +150,13 @@ final class BlogArticleReadingLayout
             $parts[] = trim($category);
         }
         if ($publishedAt !== null) {
-            $date = class_exists(IntlDateFormatter::class)
-                ? IntlDateFormatter::formatObject($publishedAt, IntlDateFormatter::LONG, $this->locale)
+            // A date-only label avoids server times and ICU's literal Basque suffix placeholders.
+            $date = class_exists(IntlDateFormatter::class) && strtolower(substr($this->locale, 0, 2)) !== 'eu'
+                ? IntlDateFormatter::formatObject($publishedAt, [IntlDateFormatter::LONG, IntlDateFormatter::NONE], $this->locale)
                 : false;
-            $parts[] = is_string($date) ? $date : $publishedAt->format('d/m/Y');
+            $parts[] = is_string($date) ? $date : $publishedAt->format(
+                strtolower(substr($this->locale, 0, 2)) === 'eu' ? 'Y/m/d' : 'd/m/Y'
+            );
         }
         if ($this->minutes > 0) {
             $parts[] = $this->minutes . ' ' . $this->labels[3];

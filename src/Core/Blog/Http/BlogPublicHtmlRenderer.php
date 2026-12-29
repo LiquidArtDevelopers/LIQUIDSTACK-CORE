@@ -322,7 +322,9 @@ final class BlogPublicHtmlRenderer
                 (string) $localizedPublicationDate,
                 $publishedAt
             );
-        $reading = new BlogArticleReadingLayout($main, $variant->locale(), $customCss);
+        $reading = new BlogArticleReadingLayout(
+            $main, $variant->locale(), $customCss, $document?->showIndex() ?? true
+        );
         $categories = $taxonomies['categories'] ?? [];
         $category = is_array($categories) && $categories !== []
             ? ($categories[array_key_last($categories)]['name'] ?? null) : null;

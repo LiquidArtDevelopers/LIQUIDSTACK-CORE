@@ -22,6 +22,7 @@ final class BlogDocument
      *   version: int,
      *   template: string,
      *   header?: array{hero: ?string, h1_module: string},
+     *   show_index?: bool,
      *   blocks: list<array<string, mixed>>
      * } $data
      */
@@ -60,6 +61,11 @@ final class BlogDocument
         return $this->data['header'] ?? null;
     }
 
+    public function showIndex(): bool
+    {
+        return $this->data['show_index'] ?? true;
+    }
+
     /** @return list<array<string, mixed>> */
     public function blocks(): array
     {
@@ -81,6 +87,7 @@ final class BlogDocument
      *   version: int,
      *   template: string,
      *   header?: array{hero: ?string, h1_module: string},
+     *   show_index?: bool,
      *   blocks: list<array<string, mixed>>
      * }
      */

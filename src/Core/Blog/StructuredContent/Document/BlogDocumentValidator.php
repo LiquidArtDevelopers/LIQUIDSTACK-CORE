@@ -163,6 +163,7 @@ final class BlogDocumentValidator
      *   version: int,
      *   template: string,
      *   header?: array{hero: ?string, h1_module: string},
+     *   show_index?: bool,
      *   blocks: list<array<string, mixed>>
      * }
      */
@@ -170,6 +171,13 @@ final class BlogDocumentValidator
     {
         $hasHeader = array_key_exists('header', $document);
         $expectedKeys = ['schema', 'version', 'template', 'blocks'];
+        if (($document['version'] ?? null) === BlogDocument::LAYOUT_VERSION
+            && array_key_exists('show_index', $document)) {
+            if (!is_bool($document['show_index'])) {
+                throw new BlogDocumentException(BlogDocumentException::INVALID_DOCUMENT);
+            }
+            $expectedKeys[] = 'show_index';
+        }
         if ($hasHeader) {
             $expectedKeys[] = 'header';
         }
@@ -207,6 +215,7 @@ final class BlogDocumentValidator
      *   version: int,
      *   template: string,
      *   header?: array{hero: ?string, h1_module: string},
+     *   show_index?: bool,
      *   blocks: list<array<string, mixed>>
      * }
      */
@@ -340,6 +349,10 @@ final class BlogDocumentValidator
                 $document['header'],
                 $template
             );
+        }
+        // Keep the canonical representation of existing articles unchanged.
+        if (($document['show_index'] ?? true) === false) {
+            $normalized['show_index'] = false;
         }
         $normalized['blocks'] = $blocks;
         $expectedCoverCount = BlogDocumentTemplateRegistry::hasCover($template)
