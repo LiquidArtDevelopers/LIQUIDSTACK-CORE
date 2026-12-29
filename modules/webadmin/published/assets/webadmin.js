@@ -1073,7 +1073,6 @@
                 body.querySelectorAll('[data-webadmin-switch]').forEach(bindPanels);
                 body.querySelectorAll('.webadminPermissions').forEach(bindPermissionCount);
                 bindOpeners(body);
-                if (body.classList.contains('webadminCommerce')) protectProductDraft(body);
                 openDialog(opener, body, opener.closest('main'));
             } catch (error) {
                 window.location.assign(opener.href);
@@ -1107,79 +1106,6 @@
         bindOpeners(document);
     }
 
-    function protectProductDraft(body) {
-        var changed = new Set();
-        var prompt;
-        function track(event) {
-            var field = event.target;
-            if (!field.form) return;
-            var dirty = field instanceof HTMLSelectElement
-                ? Array.from(field.options).some(function (option) { return option.selected !== option.defaultSelected; })
-                : field.value !== field.defaultValue;
-            if (dirty) changed.add(field);
-            else changed.delete(field);
-        }
-        body.addEventListener('input', track);
-        body.addEventListener('change', track);
-        body.addEventListener('click', function (event) {
-            if (changed.size && event.target.closest('a:not([data-webadmin-dialog-close])')
-                && !window.confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) event.preventDefault();
-        });
-        body.addEventListener('webadmin:dialog-before-close', function (event) {
-            if (!changed.size) return;
-            event.preventDefault();
-            if (prompt) {
-                prompt.querySelector('button').focus();
-                return;
-            }
-            prompt = document.createElement('div');
-            prompt.className = 'webadminCommerce-confirm';
-            prompt.setAttribute('role', 'alert');
-            var message = document.createElement('strong');
-            message.textContent = 'Tienes cambios sin guardar.';
-            var keep = document.createElement('button');
-            keep.type = 'button';
-            keep.className = 'webadminAction';
-            keep.textContent = 'Seguir editando';
-            var discard = document.createElement('button');
-            discard.type = 'button';
-            discard.className = 'webadminAction webadminAction--danger';
-            discard.textContent = 'Descartar cambios';
-            var previous = document.activeElement;
-            keep.addEventListener('click', function () {
-                prompt.remove();
-                prompt = null;
-                if (previous) previous.focus();
-            });
-            discard.addEventListener('click', function () { body.closest('dialog').close(); });
-            prompt.append(message, keep, discard);
-            body.insertBefore(prompt, body.querySelector('.webadminSwitch'));
-            keep.focus();
-        });
-        // Photos and classification have independent save endpoints.
-        body.addEventListener('submit', function (event) {
-            if (Array.from(changed).some(function (field) { return field.form !== event.target; })
-                && !window.confirm('Se guardará solo esta sección y se perderán los cambios de las otras. ¿Continuar?')) {
-                event.preventDefault();
-            }
-        });
-    }
-
-    function bindCommerceSlugs(root) {
-        root.addEventListener('input', function (event) {
-            var field = event.target;
-            if (!(field instanceof HTMLInputElement) || !field.form || !field.closest('.webadminCommerce')) return;
-            if (field.name === 'price' && field.value.includes(',')) {
-                field.value = field.value.replace(',', '.');
-            }
-            var slug = field.form.elements.namedItem('slug');
-            if (!(slug instanceof HTMLInputElement) || slug.defaultValue !== '') return;
-            if (field === slug) slug.dataset.manual = 'true';
-            if (!['name', 'title'].includes(field.name) || slug.dataset.manual) return;
-            slug.value = field.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-                .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-        });
-    }
 
     function bindProfileTimeZone(input) {
         if (
@@ -1247,7 +1173,6 @@
     function init() {
         document.querySelectorAll('[data-webadmin-switch]').forEach(bindPanels);
         document.querySelectorAll('.webadminPermissions').forEach(bindPermissionCount);
-        document.querySelectorAll('.webadminShell-main').forEach(bindCommerceSlugs);
         bindActionDialogs();
         document.querySelectorAll('.webadminShell-main :is(.formsAdmin-table, .calendarAdmin-list, .accountsAdmin-tableScroll)')
             .forEach(bindTableViewport);

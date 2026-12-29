@@ -32,7 +32,7 @@ use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use DateTimeImmutable;
 use Throwable;
 
-final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository implements CommerceCatalogRepositoryInterface
+final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository implements CommerceCatalogEditingRepositoryInterface
 {
     private const MAX_CATEGORY_DEPTH = 32;
     private const MAX_PUBLIC_CATEGORY_FILTER_IDS = 500;
@@ -141,6 +141,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             ) !== null) {
                 throw new CommerceConflictException(CommerceConflictException::DUPLICATE);
             }
+            $this->checkLocalizedSlug($source);
             $this->write(
                 'INSERT INTO ' . $this->products . ' ('
                     . 'public_id, sku, editorial_status, availability_status, '
@@ -169,6 +170,28 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
         });
     }
 
+    private function checkLocalizedSlug(
+        ProductLocalizationDraft|CategoryLocalizationDraft|TagLocalizationDraft $draft,
+        ?int $currentId = null
+    ): void {
+        if ($draft->slug() === null) {
+            return;
+        }
+        [$table, $ownerId] = match (true) {
+            $draft instanceof CategoryLocalizationDraft => [$this->categoryLocalizations, 'category_id'],
+            $draft instanceof TagLocalizationDraft => [$this->tagLocalizations, 'tag_id'],
+            default => [$this->productLocalizations, 'product_id'],
+        };
+        $owner = $this->one(
+            'SELECT ' . $ownerId . ' FROM ' . $table
+                . ' WHERE locale = :locale AND slug = :slug' . $this->forUpdate(),
+            ['locale' => $draft->locale(), 'slug' => $draft->slug()]
+        );
+        if ($owner !== null && $this->positiveInt($owner[$ownerId] ?? null) !== $currentId) {
+            throw new CommerceConflictException(CommerceConflictException::DUPLICATE_SLUG);
+        }
+    }
+
     public function saveProductLocalization(
         string $productPublicId,
         ProductLocalizationDraft $draft,
@@ -193,36 +216,38 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             if ($this->positiveInt($product['lock_version'] ?? null) !== $expectedLockVersion) {
                 throw new CommerceConflictException(CommerceConflictException::STALE);
             }
-            $affected = $this->write(
-                'UPDATE ' . $this->productLocalizations . ' SET '
-                    . 'title = :title, slug = :slug, summary = :summary, '
-                    . 'description = :description, seo_title = :seo_title, '
-                    . 'seo_description = :seo_description, '
-                    . 'translation_status = :translation_status, '
-                    . 'lock_version = lock_version + 1, updated_at = :updated_at '
-                    . 'WHERE product_id = :product_id AND locale = :locale',
-                [
-                    'title' => $draft->title(),
-                    'slug' => $draft->slug(),
-                    'summary' => $draft->summary(),
-                    'description' => $draft->description(),
-                    'seo_title' => $draft->seoTitle(),
-                    'seo_description' => $draft->seoDescription(),
-                    'translation_status' => $draft->translationStatus()->value,
-                    'updated_at' => $timestamp,
-                    'product_id' => $this->positiveInt($product['id'] ?? null),
-                    'locale' => $draft->locale(),
-                ]
-            );
-            if ($affected !== 1) {
-                throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
-            }
-            $this->touchProduct(
-                $this->positiveInt($product['id'] ?? null),
-                $expectedLockVersion,
-                $timestamp
-            );
+            $productId = $this->positiveInt($product['id'] ?? null);
+            $this->updateLocalizationLocked($productId, $draft, $timestamp);
+            $this->touchProduct($productId, $expectedLockVersion, $timestamp);
         });
+    }
+
+    private function updateLocalizationLocked(int $productId, ProductLocalizationDraft $draft, string $timestamp): void
+    {
+        $this->checkLocalizedSlug($draft, $productId);
+        if ($this->write(
+            'UPDATE ' . $this->productLocalizations . ' SET '
+                . 'title = :title, slug = :slug, summary = :summary, '
+                . 'description = :description, seo_title = :seo_title, '
+                . 'seo_description = :seo_description, '
+                . 'translation_status = :translation_status, '
+                . 'lock_version = lock_version + 1, updated_at = :updated_at '
+                . 'WHERE product_id = :product_id AND locale = :locale',
+            [
+                'title' => $draft->title(),
+                'slug' => $draft->slug(),
+                'summary' => $draft->summary(),
+                'description' => $draft->description(),
+                'seo_title' => $draft->seoTitle(),
+                'seo_description' => $draft->seoDescription(),
+                'translation_status' => $draft->translationStatus()->value,
+                'updated_at' => $timestamp,
+                'product_id' => $productId,
+                'locale' => $draft->locale(),
+            ]
+        ) !== 1) {
+            throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
+        }
     }
 
     public function saveProductDetails(
@@ -234,11 +259,46 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
         ?Money $price,
         DateTimeImmutable $now
     ): void {
-        $productPublicId = CommerceInput::uuid($productPublicId);
-        if ($expectedLockVersion < 1
-            || $editorialStatus === ProductEditorialStatus::ACTIVE
-        ) {
+        if ($editorialStatus === ProductEditorialStatus::ACTIVE) {
             throw new CommerceValidationException('Invalid product detail update.');
+        }
+        $this->persistDetails(
+            $productPublicId, $draft, $expectedLockVersion, $editorialStatus,
+            $availabilityStatus, $price, $now
+        );
+    }
+
+    public function saveAndActivateProduct(
+        string $productPublicId,
+        ProductLocalizationDraft $draft,
+        int $expectedLockVersion,
+        ProductAvailabilityStatus $availabilityStatus,
+        ?Money $price,
+        string $primaryLocale,
+        array $basePaths,
+        DateTimeImmutable $now
+    ): void {
+        $this->persistDetails(
+            $productPublicId, $draft, $expectedLockVersion, ProductEditorialStatus::ACTIVE,
+            $availabilityStatus, $price, $now, $primaryLocale, $basePaths
+        );
+    }
+
+    /** @param array<string, string> $basePaths */
+    private function persistDetails(
+        string $productPublicId,
+        ProductLocalizationDraft $draft,
+        int $expectedLockVersion,
+        ?ProductEditorialStatus $editorialStatus,
+        ProductAvailabilityStatus $availabilityStatus,
+        ?Money $price,
+        DateTimeImmutable $now,
+        ?string $primaryLocale = null,
+        array $basePaths = []
+    ): void {
+        $productPublicId = CommerceInput::uuid($productPublicId);
+        if ($expectedLockVersion < 1) {
+            throw new CommerceValidationException('Invalid product version.');
         }
         $timestamp = CommerceInput::formatUtc($now);
         $this->transactional(function () use (
@@ -248,6 +308,8 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             $editorialStatus,
             $availabilityStatus,
             $price,
+            $primaryLocale,
+            $basePaths,
             $timestamp
         ): void {
             $product = $this->productRow($productPublicId, true);
@@ -257,30 +319,16 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             if ($this->positiveInt($product['lock_version'] ?? null) !== $expectedLockVersion) {
                 throw new CommerceConflictException(CommerceConflictException::STALE);
             }
-            $productId = $this->positiveInt($product['id'] ?? null);
-            if ($this->write(
-                'UPDATE ' . $this->productLocalizations . ' SET '
-                    . 'title = :title, slug = :slug, summary = :summary, '
-                    . 'description = :description, seo_title = :seo_title, '
-                    . 'seo_description = :seo_description, '
-                    . 'translation_status = :translation_status, '
-                    . 'lock_version = lock_version + 1, updated_at = :updated_at '
-                    . 'WHERE product_id = :product_id AND locale = :locale',
-                [
-                    'title' => $draft->title(),
-                    'slug' => $draft->slug(),
-                    'summary' => $draft->summary(),
-                    'description' => $draft->description(),
-                    'seo_title' => $draft->seoTitle(),
-                    'seo_description' => $draft->seoDescription(),
-                    'translation_status' => $draft->translationStatus()->value,
-                    'updated_at' => $timestamp,
-                    'product_id' => $productId,
-                    'locale' => $draft->locale(),
-                ]
-            ) !== 1) {
-                throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
+            if ($primaryLocale !== null) {
+                if (!$availabilityStatus->acceptsInquiries()) {
+                    throw new CommerceConflictException(CommerceConflictException::INACTIVE_PRODUCT);
+                }
+                if (($product['canonical_category_id'] ?? null) === null) {
+                    throw new CommerceConflictException(CommerceConflictException::CATEGORY_REQUIRED);
+                }
             }
+            $productId = $this->positiveInt($product['id'] ?? null);
+            $this->updateLocalizationLocked($productId, $draft, $timestamp);
             $currentEditorial = ProductEditorialStatus::from(
                 (string) ($product['editorial_status'] ?? '')
             );
@@ -300,6 +348,9 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 ]
             ) !== 1) {
                 throw new CommerceConflictException(CommerceConflictException::STALE);
+            }
+            if ($primaryLocale !== null) {
+                $this->refreshPathsLocked($productId, $productPublicId, $primaryLocale, $basePaths, $timestamp);
             }
         });
     }
@@ -389,6 +440,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 }
                 $parentId = $this->positiveInt($parent['id'] ?? null);
             }
+            $this->checkLocalizedSlug($source);
             $this->write(
                 'INSERT INTO ' . $this->categories . ' ('
                     . 'public_id, parent_id, lock_version, created_at, updated_at) '
@@ -449,6 +501,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             if ($this->positiveInt($category['lock_version'] ?? null) !== $expectedLockVersion) {
                 throw new CommerceConflictException(CommerceConflictException::STALE);
             }
+            $this->checkLocalizedSlug($draft, $this->positiveInt($category['id'] ?? null));
             if ($this->write(
                 'UPDATE ' . $this->categoryLocalizations . ' SET name = :name, '
                     . 'slug = :slug, translation_status = :status, '
@@ -553,6 +606,40 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
         string $canonicalCategoryPublicId,
         DateTimeImmutable $now
     ): void {
+        $this->persistClassification($productPublicId, $categoryPublicIds, $canonicalCategoryPublicId, $now);
+    }
+
+    public function assignProductTaxonomies(
+        string $productPublicId,
+        array $categoryPublicIds,
+        string $canonicalCategoryPublicId,
+        array $tagPublicIds,
+        ?int $expectedLockVersion,
+        string $primaryLocale,
+        array $basePaths,
+        DateTimeImmutable $now
+    ): void {
+        $this->persistClassification(
+            $productPublicId, $categoryPublicIds, $canonicalCategoryPublicId, $now,
+            $this->uniquePublicIds($tagPublicIds, 50, true), $expectedLockVersion, $primaryLocale, $basePaths
+        );
+    }
+
+    /**
+     * @param list<string> $categoryPublicIds
+     * @param list<string>|null $tags Null preserves the existing tags for category-only callers.
+     * @param array<string, string> $basePaths
+     */
+    private function persistClassification(
+        string $productPublicId,
+        array $categoryPublicIds,
+        string $canonicalCategoryPublicId,
+        DateTimeImmutable $now,
+        ?array $tags = null,
+        ?int $expectedLockVersion = null,
+        ?string $primaryLocale = null,
+        array $basePaths = []
+    ): void {
         $productPublicId = CommerceInput::uuid($productPublicId);
         $canonicalCategoryPublicId = CommerceInput::uuid($canonicalCategoryPublicId);
         $ids = $this->uniquePublicIds($categoryPublicIds, 100);
@@ -564,11 +651,20 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             $productPublicId,
             $ids,
             $canonicalCategoryPublicId,
+            $tags,
+            $expectedLockVersion,
+            $primaryLocale,
+            $basePaths,
             $timestamp
         ): void {
             $product = $this->productRow($productPublicId, true);
             if ($product === null) {
                 throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
+            }
+            if ($expectedLockVersion !== null
+                && $this->positiveInt($product['lock_version'] ?? null) !== $expectedLockVersion
+            ) {
+                throw new CommerceConflictException(CommerceConflictException::STALE);
             }
             $internalIds = [];
             foreach ($ids as $publicId) {
@@ -600,6 +696,15 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                     'product_id' => $productId,
                 ]
             );
+            if ($tags !== null) {
+                $this->replaceTagsLocked($productId, $tags);
+            }
+            if ($primaryLocale !== null
+                && $product['editorial_status'] === ProductEditorialStatus::ACTIVE->value
+                && (int) ($product['canonical_category_id'] ?? 0) !== $internalIds[$canonicalCategoryPublicId]
+            ) {
+                $this->refreshPathsLocked($productId, $productPublicId, $primaryLocale, $basePaths, $timestamp);
+            }
         });
     }
 
@@ -628,6 +733,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             $source,
             $timestamp
         ): void {
+            $this->checkLocalizedSlug($source);
             $this->write(
                 'INSERT INTO ' . $this->tags . ' (public_id, created_at, updated_at) '
                     . 'VALUES (:public_id, :created_at, :updated_at)',
@@ -663,6 +769,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             if ($tag === null) {
                 throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
             }
+            $this->checkLocalizedSlug($draft, $this->positiveInt($tag['id'] ?? null));
             if ($this->write(
                 'UPDATE ' . $this->tagLocalizations . ' SET name = :name, '
                     . 'slug = :slug, translation_status = :status, '
@@ -702,35 +809,41 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
             }
             $productId = $this->positiveInt($product['id'] ?? null);
-            $tagIds = [];
-            foreach ($ids as $publicId) {
-                $tag = $this->one(
-                    'SELECT id FROM ' . $this->tags . ' WHERE public_id = :public_id'
-                        . $this->forUpdate(),
-                    ['public_id' => $publicId]
-                );
-                if ($tag === null) {
-                    throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
-                }
-                $tagIds[] = $this->positiveInt($tag['id'] ?? null);
-            }
-            $this->write(
-                'DELETE FROM ' . $this->productTags . ' WHERE product_id = :product_id',
-                ['product_id' => $productId]
-            );
-            foreach ($tagIds as $tagId) {
-                $this->write(
-                    'INSERT INTO ' . $this->productTags
-                        . ' (product_id, tag_id) VALUES (:product_id, :tag_id)',
-                    ['product_id' => $productId, 'tag_id' => $tagId]
-                );
-            }
+            $this->replaceTagsLocked($productId, $ids);
             $this->write(
                 'UPDATE ' . $this->products . ' SET lock_version = lock_version + 1, '
                     . 'updated_at = :updated_at WHERE id = :id',
                 ['updated_at' => $timestamp, 'id' => $productId]
             );
         });
+    }
+
+    /** @param list<string> $ids */
+    private function replaceTagsLocked(int $productId, array $ids): void
+    {
+        $tagIds = [];
+        foreach ($ids as $publicId) {
+            $tag = $this->one(
+                'SELECT id FROM ' . $this->tags . ' WHERE public_id = :public_id'
+                    . $this->forUpdate(),
+                ['public_id' => $publicId]
+            );
+            if ($tag === null) {
+                throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
+            }
+            $tagIds[] = $this->positiveInt($tag['id'] ?? null);
+        }
+        $this->write(
+            'DELETE FROM ' . $this->productTags . ' WHERE product_id = :product_id',
+            ['product_id' => $productId]
+        );
+        foreach ($tagIds as $tagId) {
+            $this->write(
+                'INSERT INTO ' . $this->productTags
+                    . ' (product_id, tag_id) VALUES (:product_id, :tag_id)',
+                ['product_id' => $productId, 'tag_id' => $tagId]
+            );
+        }
     }
 
     public function defineAttribute(
@@ -758,6 +871,12 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                     throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
                 }
                 $categoryId = $this->positiveInt($category['id'] ?? null);
+            }
+            if ($this->one(
+                'SELECT id FROM ' . $this->attributes . ' WHERE code = :code' . $this->forUpdate(),
+                ['code' => $draft->code()]
+            ) !== null) {
+                throw new CommerceConflictException(CommerceConflictException::DUPLICATE);
             }
             $this->write(
                 'INSERT INTO ' . $this->attributes . ' ('
@@ -842,6 +961,13 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             $type = CommerceAttributeType::from((string) ($attribute['type'] ?? ''));
             if (!in_array($type, [CommerceAttributeType::SELECT, CommerceAttributeType::MULTISELECT], true)) {
                 throw new CommerceValidationException('Only selectable attributes have options.');
+            }
+            if ($this->one(
+                'SELECT id FROM ' . $this->attributeOptions
+                    . ' WHERE attribute_id = :attribute_id AND code = :code' . $this->forUpdate(),
+                ['attribute_id' => $this->positiveInt($attribute['id'] ?? null), 'code' => $code]
+            ) !== null) {
+                throw new CommerceConflictException(CommerceConflictException::DUPLICATE);
             }
             $this->write(
                 'INSERT INTO ' . $this->attributeOptions . ' ('
@@ -1041,23 +1167,13 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
         if ($expectedLockVersion < 1 || $basePaths === []) {
             throw new CommerceValidationException('Invalid activation request.');
         }
-        $paths = [];
-        foreach ($basePaths as $locale => $basePath) {
-            if (!is_string($locale) || !is_string($basePath)) {
-                throw new CommerceValidationException('Invalid localized base path.');
-            }
-            $paths[CommerceInput::locale($locale)] = CommerceInput::basePath($basePath);
-        }
-        if (!isset($paths[$primaryLocale])) {
-            throw new CommerceValidationException('Primary public base path is missing.');
-        }
         $timestamp = CommerceInput::formatUtc($now);
 
         $this->transactional(function () use (
             $productPublicId,
             $expectedLockVersion,
             $primaryLocale,
-            $paths,
+            $basePaths,
             $timestamp
         ): void {
             $product = $this->productRow($productPublicId, true);
@@ -1072,30 +1188,9 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             )->acceptsInquiries()) {
                 throw new CommerceConflictException(CommerceConflictException::INACTIVE_PRODUCT);
             }
-            $locales = $this->all(
-                'SELECT locale FROM ' . $this->productLocalizations
-                    . ' WHERE product_id = :product_id ORDER BY locale ASC'
-                    . $this->forUpdate(),
-                ['product_id' => $this->positiveInt($product['id'] ?? null)]
+            $this->refreshPathsLocked(
+                $this->positiveInt($product['id'] ?? null), $productPublicId, $primaryLocale, $basePaths, $timestamp
             );
-            if (count($locales) !== count($paths)) {
-                throw new CommerceValidationException('Every active locale needs a public path.');
-            }
-            foreach ($locales as $row) {
-                $locale = is_string($row['locale'] ?? null)
-                    ? CommerceInput::locale($row['locale'])
-                    : throw new CommercePersistenceException();
-                if (!isset($paths[$locale])) {
-                    throw new CommerceValidationException('Every active locale needs a public path.');
-                }
-                $this->refreshPublicPathLocked(
-                    $productPublicId,
-                    $locale,
-                    $primaryLocale,
-                    $paths[$locale],
-                    $timestamp
-                );
-            }
             if ($this->write(
                 'UPDATE ' . $this->products . ' SET editorial_status = :status, '
                     . 'lock_version = lock_version + 1, updated_at = :updated_at '
@@ -2085,6 +2180,51 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
         }
 
         return $value;
+    }
+
+    /** @param array<string, string> $basePaths */
+    private function refreshPathsLocked(
+        int $productId,
+        string $productPublicId,
+        string $primaryLocale,
+        array $basePaths,
+        string $timestamp
+    ): void {
+        $primaryLocale = CommerceInput::locale($primaryLocale);
+        $paths = [];
+        foreach ($basePaths as $locale => $basePath) {
+            if (!is_string($locale) || !is_string($basePath)) {
+                throw new CommerceValidationException('Invalid localized base path.');
+            }
+            $paths[CommerceInput::locale($locale)] = CommerceInput::basePath($basePath);
+        }
+        if (!isset($paths[$primaryLocale])) {
+            throw new CommerceValidationException('Primary public base path is missing.');
+        }
+        $locales = $this->all(
+            'SELECT locale FROM ' . $this->productLocalizations
+                . ' WHERE product_id = :product_id ORDER BY locale ASC'
+                . $this->forUpdate(),
+            ['product_id' => $productId]
+        );
+        if (count($locales) !== count($paths)) {
+            throw new CommerceValidationException('Every active locale needs a public path.');
+        }
+        foreach ($locales as $row) {
+            $locale = is_string($row['locale'] ?? null)
+                ? CommerceInput::locale($row['locale'])
+                : throw new CommercePersistenceException();
+            if (!isset($paths[$locale])) {
+                throw new CommerceValidationException('Every active locale needs a public path.');
+            }
+            $this->refreshPublicPathLocked(
+                $productPublicId,
+                $locale,
+                $primaryLocale,
+                $paths[$locale],
+                $timestamp
+            );
+        }
     }
 
     private function refreshPublicPathLocked(

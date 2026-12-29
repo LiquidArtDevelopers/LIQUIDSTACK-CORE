@@ -414,6 +414,12 @@
             "sha256:66c3bec715a633e035ff4b1a1d5ef6e3c30da406466d9775cc6393937f5877e8",
             "sha256:8ad671c20ce95534bda20339f4baa88608368e3a4097a5aff077762ce2914e44"
         ],
+        "modules/commerce/published/assets/admin.css": [
+            "sha256:0aa55568ae03585d06ad36a7f6379aed372c658537c9338feb5e766c4e13528a"
+        ],
+        "modules/commerce/published/assets/admin.js": [
+            "sha256:98233500205915cead7633370922e997edeed6ecba9f0d3a9c26743410184b4c"
+        ],
         "modules/commerce/resources/project/App/app/_moduleCommercePublic.php": [
             "sha256:23748569c65a5675a404f5fa955e8193a9dfa7c172d0dd0b239879d7ba874972",
             "sha256:53f004f25786dc04b402642bfd3fcbf0e68d8cb21dd8c6d6749e0b4b48bd5512",
@@ -671,6 +677,7 @@
             "sha256:6d6909287853cc15cc16d1cd03fe9e0cbbef2da0455fa3380500376c8ea372ec",
             "sha256:75362da8859459fa857b7471984e272d45bc6244a31d3637038991c71cf6d772",
             "sha256:7777c1e6414178312802e2e62127c67020feca4e0968450a362ee1c2680055be",
+            "sha256:a3974bd822da45612287ef661cd8dbe09873e35fa17273d0cfd35d3f053c527b",
             "sha256:deeb60edd7d3bf141b5b694fa8a4877e3a9ab28a0a7db279037f95af5af4aa11"
         ],
         "modules/webadmin/resources/project/App/app/_moduleCalendarPublicCollections.php": [

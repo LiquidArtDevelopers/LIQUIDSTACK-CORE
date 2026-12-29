@@ -86,12 +86,16 @@ final class WebAdminHtmlRenderer
         );
 
         $assets = $shell->assets();
+        // The dashboard can open the same product editor without navigating to Commerce.
+        $catalog = array_filter($shell->moduleNavigation(),
+            static fn(WebAdminNavigationItem $item): bool => $item->suffix() === '/commerce');
         $dashboardShell = new WebAdminShellContext(
             $shell->basePath(), $shell->logoutCsrf(), $shell->activePath(),
             $shell->showUsersLink(), $shell->moduleNavigation(), $shell->inspectorHtml(),
             new WebAdminPageAssets(
-                [...$assets->stylesheets(), '/assets/modules/webadmin/webadmin-dashboard.css'],
-                $assets->scripts(),
+                [...$assets->stylesheets(), '/assets/modules/webadmin/webadmin-dashboard.css',
+                    ...($catalog ? ['/assets/modules/commerce/admin.css'] : [])],
+                [...$assets->scripts(), ...($catalog ? ['/assets/modules/commerce/admin.js'] : [])],
                 $assets->revision
             ),
             $shell->brand

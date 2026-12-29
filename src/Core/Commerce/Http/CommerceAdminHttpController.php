@@ -12,6 +12,7 @@ use App\Core\Commerce\CommerceAttributeType;
 use App\Core\Commerce\CommerceCapabilities;
 use App\Core\Commerce\CommerceConflictException;
 use App\Core\Commerce\CommerceException;
+use App\Core\Commerce\CommerceMediaLimits;
 use App\Core\Commerce\CommerceValidationException;
 use App\Core\Commerce\Money;
 use App\Core\Commerce\ProductAvailabilityStatus;
@@ -21,6 +22,7 @@ use App\Core\Commerce\TagLocalizationDraft;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Http\WebAdminPageAssets;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminShellContextFactory;
 use App\Core\WebAdmin\Media\MediaService;
@@ -102,7 +104,7 @@ final class CommerceAdminHttpController
 
         return $this->htmlForRequest($request, $this->renderer->productForm(
             $this->basePath(),
-            [$primary],
+            $this->runtime->languages(),
             $primary,
             $context['csrf'],
             $this->shell($context, '/commerce')
@@ -112,14 +114,14 @@ final class CommerceAdminHttpController
     public function create(Request $request): Response
     {
         if (!$this->policy->acceptsCreate($request)) {
-            return $this->plain(400, 'Bad request');
+            return $this->productError(400, 'invalid');
         }
         $context = $this->authorized($request, CommerceCapabilities::PRODUCTS_EDIT);
         if ($context instanceof Response) {
-            return $context;
+            return $context->status() === 403 ? $this->productError(403, 'forbidden') : $context;
         }
         if (!$this->authorizeWrite($context, $request, CommerceCapabilities::PRODUCTS_EDIT)) {
-            return $this->plain(403, 'Forbidden');
+            return $this->productError(403, 'forbidden');
         }
         try {
             $product = $this->runtime->catalog()->createProduct(
@@ -141,11 +143,13 @@ final class CommerceAdminHttpController
                     'locale' => $product->requestedLocale(),
                 ], '', '&', PHP_QUERY_RFC3986));
         } catch (CommerceValidationException) {
-            return $this->plain(422, 'Unprocessable content');
-        } catch (CommerceConflictException) {
-            return $this->plain(409, 'Conflict');
+            return $this->productError(422, 'invalid');
+        } catch (CommerceConflictException $exception) {
+            return $exception->kind() === CommerceConflictException::DUPLICATE
+                ? $this->productError(409, 'sku')
+                : $this->productConflict($exception);
         } catch (CommerceException) {
-            return $this->plain(503, 'Service unavailable');
+            return $this->productError(503, 'unavailable');
         }
     }
 
@@ -178,6 +182,17 @@ final class CommerceAdminHttpController
                 );
             $editor = [
                 'primary_locale' => $primary,
+                'versioned_media' => $this->runtime instanceof CommerceAdminVersionedMediaRuntimeInterface,
+                'public_enabled' => $this->runtime->commerceConfig()->publicEnabled(),
+                'can_publish' => $this->runtime->authorization()->hasCapability(
+                    $context['session'], CommerceCapabilities::PRODUCTS_PUBLISH
+                ),
+                'can_archive' => $this->runtime->authorization()->hasCapability(
+                    $context['session'], CommerceCapabilities::PRODUCTS_ARCHIVE
+                ),
+                'can_manage_categories' => $canUseTaxonomies && $this->runtime->authorization()->hasCapability(
+                    $context['session'], CommerceCapabilities::TAXONOMIES_EDIT
+                ),
                 'categories' => $canUseTaxonomies
                     ? $this->runtime->reads()->categories($product->requestedLocale(), $primary)
                     : [],
@@ -233,11 +248,11 @@ final class CommerceAdminHttpController
     public function save(Request $request): Response
     {
         if (!$this->policy->acceptsSave($request)) {
-            return $this->plain(400, 'Bad request');
+            return $this->productError(400, 'invalid');
         }
         $context = $this->authorized($request, CommerceCapabilities::PRODUCTS_EDIT);
         if ($context instanceof Response) {
-            return $context;
+            return $context->status() === 403 ? $this->productError(403, 'forbidden') : $context;
         }
         $status = ProductEditorialStatus::from((string) $request->form('status'));
         $capability = match ($status) {
@@ -248,20 +263,20 @@ final class CommerceAdminHttpController
         if ($capability !== CommerceCapabilities::PRODUCTS_EDIT
             && !$this->runtime->authorization()->hasCapability($context['session'], $capability)
         ) {
-            return $this->plain(403, 'Forbidden');
+            return $this->productError(403, 'forbidden');
         }
         if (!$this->authorizeWrite($context, $request, $capability)) {
-            return $this->plain(403, 'Forbidden');
+            return $this->productError(403, 'forbidden');
         }
         try {
             $id = (string) $request->form('product');
             $locale = (string) $request->form('locale');
             $existing = $this->runtime->catalog()->product($id, $locale);
             if ($existing === null) {
-                return $this->plain(404, 'Not found');
+                return $this->productError(404, 'missing');
             }
             if (($existing->sku() ?? '') !== (string) $request->form('sku')) {
-                return $this->plain(422, 'Unprocessable content');
+                return $this->productError(422, 'sku');
             }
             if ($status === ProductEditorialStatus::ACTIVE
                 && !$this->runtime->reads()->productMediaHasAltForLocales(
@@ -270,54 +285,55 @@ final class CommerceAdminHttpController
                     $this->runtime->commerceConfig()->defaultLocale()
                 )
             ) {
-                return $this->plain(422, 'Unprocessable content');
+                return $this->productError(422, 'media');
             }
+            // Metadata is not part of this form. Never copy fallback SEO into a new translation.
+            $content = [
+                $locale,
+                (string) $request->form('title'),
+                (string) $request->form('slug'),
+                $this->nullable($request->form('summary')),
+                $this->nullable($request->form('description')),
+                $existing->isFallback() ? null : $existing->seoTitle(),
+                $existing->isFallback() ? null : $existing->seoDescription(),
+            ];
             $draft = $locale === $this->runtime->commerceConfig()->defaultLocale()
-                ? ProductLocalizationDraft::source(
-                    $locale,
-                    (string) $request->form('title'),
-                    (string) $request->form('slug'),
-                    $this->nullable($request->form('summary')),
-                    $this->nullable($request->form('description'))
-                )
-                : ProductLocalizationDraft::translated(
-                    $locale,
-                    (string) $request->form('title'),
-                    (string) $request->form('slug'),
-                    $this->nullable($request->form('summary')),
-                    $this->nullable($request->form('description'))
-                );
+                ? ProductLocalizationDraft::source(...$content)
+                : ProductLocalizationDraft::translated(...$content);
+            if ($existing->isFallback() && $draft->title() === $existing->title()
+                && $draft->slug() === $existing->slug()
+                && $this->sameFormText($draft->summary(), $existing->summary())
+                && $this->sameFormText($draft->description(), $existing->description())
+            ) {
+                $draft = ProductLocalizationDraft::fallback($locale);
+            }
             $availability = ProductAvailabilityStatus::from(
                 (string) $request->form('availability')
             );
-            $saved = $this->runtime->catalog()->saveProductDetails(
-                $id,
-                $draft,
-                (int) $request->form('lock_version'),
-                $status === ProductEditorialStatus::ACTIVE ? null : $status,
-                $availability,
-                $this->money($request),
-                $this->runtime->now()
-            );
+            $version = (int) $request->form('lock_version');
             if ($status === ProductEditorialStatus::ACTIVE) {
-                $this->runtime->catalog()->activateProduct(
+                $this->runtime->catalog()->saveAndActivateProduct(
                     $id,
-                    $saved->lockVersion(),
+                    $draft,
+                    $version,
+                    $availability,
+                    $this->money($request),
                     $this->runtime->commerceConfig()->publicPaths(),
                     $this->runtime->now()
+                );
+            } else {
+                $this->runtime->catalog()->saveProductDetails(
+                    $id, $draft, $version, $status, $availability, $this->money($request), $this->runtime->now()
                 );
             }
 
             return $this->redirect($this->basePath());
         } catch (CommerceValidationException) {
-            return $this->plain(422, 'Unprocessable content');
+            return $this->productError(422, 'invalid');
         } catch (CommerceConflictException $exception) {
-            return $this->plain(
-                $exception->kind() === CommerceConflictException::NOT_FOUND ? 404 : 409,
-                $exception->kind() === CommerceConflictException::NOT_FOUND ? 'Not found' : 'Conflict'
-            );
+            return $this->productConflict($exception);
         } catch (CommerceException) {
-            return $this->plain(503, 'Service unavailable');
+            return $this->productError(503, 'unavailable');
         }
     }
 
@@ -392,8 +408,8 @@ final class CommerceAdminHttpController
             return $this->redirect($this->basePath() . '/taxonomies');
         } catch (CommerceValidationException) {
             return $this->plain(422, 'Unprocessable content');
-        } catch (CommerceConflictException) {
-            return $this->plain(409, 'Conflict');
+        } catch (CommerceConflictException $exception) {
+            return $this->conflict($exception, 409);
         } catch (CommerceException) {
             return $this->plain(503, 'Service unavailable');
         }
@@ -423,8 +439,8 @@ final class CommerceAdminHttpController
             return $this->redirect($this->basePath() . '/taxonomies');
         } catch (CommerceValidationException) {
             return $this->plain(422, 'Unprocessable content');
-        } catch (CommerceConflictException) {
-            return $this->plain(409, 'Conflict');
+        } catch (CommerceConflictException $exception) {
+            return $this->conflict($exception, 409);
         } catch (CommerceException) {
             return $this->plain(503, 'Service unavailable');
         }
@@ -576,11 +592,11 @@ final class CommerceAdminHttpController
     public function saveProductTaxonomies(Request $request): Response
     {
         if (!$this->policy->acceptsProductTaxonomiesSave($request)) {
-            return $this->plain(400, 'Bad request');
+            return $this->productError(400, 'category');
         }
         $context = $this->authorized($request, CommerceCapabilities::PRODUCTS_EDIT);
         if ($context instanceof Response) {
-            return $context;
+            return $context->status() === 403 ? $this->productError(403, 'forbidden') : $context;
         }
         if (!$this->runtime->authorization()->hasCapability(
             $context['session'],
@@ -590,33 +606,41 @@ final class CommerceAdminHttpController
             $request,
             CommerceCapabilities::PRODUCTS_EDIT
         )) {
-            return $this->plain(403, 'Forbidden');
+            return $this->productError(403, 'forbidden');
         }
         try {
             $product = (string) $request->form('product');
+            $config = $this->runtime->commerceConfig();
+            $locale = (string) $request->form('locale', $config->defaultLocale());
+            if (!in_array($locale, $this->runtime->languages(), true)) {
+                return $this->productError(422, 'invalid');
+            }
+            $version = $request->form('lock_version');
+            $canonical = (string) $request->form('canonical');
             /** @var list<string> $categories */
-            $categories = $request->form('categories');
+            $categories = $request->form('categories', []);
+            if (!in_array($canonical, $categories, true)) {
+                $categories[] = $canonical;
+            }
             /** @var list<string> $tags */
             $tags = $request->form('tags', []);
-            $this->runtime->catalog()->assignCategories(
+            $this->runtime->catalog()->assignProductTaxonomies(
                 $product,
                 $categories,
-                (string) $request->form('canonical'),
-                $this->runtime->now()
-            );
-            $this->runtime->catalog()->assignTags(
-                $product,
+                $canonical,
                 $tags,
+                $version === null ? null : (int) $version,
+                $config->publicPaths(),
                 $this->runtime->now()
             );
 
-            return $this->redirectToProduct($product, $this->runtime->commerceConfig()->defaultLocale());
+            return $this->redirectToProduct($product, $locale);
         } catch (CommerceValidationException) {
-            return $this->plain(422, 'Unprocessable content');
+            return $this->productError(422, 'category');
         } catch (CommerceConflictException $exception) {
-            return $this->conflict($exception);
+            return $this->productConflict($exception);
         } catch (CommerceException) {
-            return $this->plain(503, 'Service unavailable');
+            return $this->productError(503, 'unavailable');
         }
     }
 
@@ -697,11 +721,11 @@ final class CommerceAdminHttpController
     public function saveAttributeValue(Request $request): Response
     {
         if (!$this->policy->acceptsAttributeValueSave($request)) {
-            return $this->plain(400, 'Bad request');
+            return $this->productError(400, 'invalid');
         }
         $context = $this->authorized($request, CommerceCapabilities::PRODUCTS_EDIT);
         if ($context instanceof Response) {
-            return $context;
+            return $context->status() === 403 ? $this->productError(403, 'forbidden') : $context;
         }
         if (!$this->runtime->authorization()->hasCapability(
             $context['session'],
@@ -711,9 +735,12 @@ final class CommerceAdminHttpController
             $request,
             CommerceCapabilities::PRODUCTS_EDIT
         )) {
-            return $this->plain(403, 'Forbidden');
+            return $this->productError(403, 'forbidden');
         }
         try {
+            if (!in_array($request->form('locale'), $this->runtime->languages(), true)) {
+                return $this->productError(422, 'invalid');
+            }
             $primary = $this->runtime->commerceConfig()->defaultLocale();
             $attributeId = (string) $request->form('attribute');
             $attributes = $this->runtime->reads()->attributes(
@@ -728,10 +755,15 @@ final class CommerceAdminHttpController
                 }
             }
             if ($definition === null) {
-                return $this->plain(404, 'Not found');
+                return $this->productError(404, 'missing');
             }
             $type = CommerceAttributeType::from((string) ($definition['type'] ?? ''));
             $value = $request->form('value');
+            if (($type === CommerceAttributeType::MULTISELECT) !== is_array($value)
+                || ($type === CommerceAttributeType::BOOLEAN && !in_array($value, ['0', '1'], true))
+            ) {
+                return $this->productError(422, 'invalid');
+            }
             $draft = match ($type) {
                 CommerceAttributeType::TEXT => AttributeValueDraft::text(
                     (string) $request->form('locale'),
@@ -755,31 +787,31 @@ final class CommerceAdminHttpController
 
             return $this->redirectToProduct($product, (string) $request->form('locale'));
         } catch (CommerceValidationException) {
-            return $this->plain(422, 'Unprocessable content');
+            return $this->productError(422, 'invalid');
         } catch (CommerceConflictException $exception) {
-            return $this->conflict($exception);
+            return $this->productConflict($exception);
         } catch (CommerceException) {
-            return $this->plain(503, 'Service unavailable');
+            return $this->productError(503, 'unavailable');
         }
     }
 
     public function saveProductMedia(Request $request): Response
     {
         if (!$this->policy->acceptsProductMediaSave($request)) {
-            return $this->plain(400, 'Bad request');
+            return $this->productError(400, 'media');
         }
         $context = $this->authorized($request, CommerceCapabilities::PRODUCTS_EDIT);
         if ($context instanceof Response) {
-            return $context;
+            return $context->status() === 403 ? $this->productError(403, 'forbidden') : $context;
         }
         if (!$this->runtime->mediaReady()) {
-            return $this->plain(503, 'Service unavailable');
+            return $this->productError(503, 'unavailable');
         }
         if (!$this->runtime->authorization()->hasCapability(
             $context['session'],
             MediaService::VIEW_CAPABILITY
         )) {
-            return $this->plain(403, 'Forbidden');
+            return $this->productError(403, 'forbidden');
         }
         try {
             $cover = null;
@@ -794,7 +826,7 @@ final class CommerceAdminHttpController
             $product = (string) $request->form('product');
             $locale = (string) $request->form('locale');
             if ($locale !== $this->runtime->commerceConfig()->defaultLocale()) {
-                return $this->plain(422, 'Unprocessable content');
+                return $this->productError(422, 'media');
             }
             /** @var array<string, string> $alts */
             $alts = $request->form('alts');
@@ -811,7 +843,7 @@ final class CommerceAdminHttpController
                 $context['session'],
                 (string) $request->form('csrf')
             )) {
-                return $this->plain(403, 'Forbidden');
+                return $this->productError(403, 'forbidden');
             }
 
             return $this->redirectToProduct(
@@ -819,22 +851,22 @@ final class CommerceAdminHttpController
                 $locale
             );
         } catch (CommerceValidationException) {
-            return $this->plain(422, 'Unprocessable content');
+            return $this->productError(422, 'media');
         } catch (CommerceConflictException $exception) {
-            return $this->conflict($exception);
+            return $this->productConflict($exception);
         } catch (CommerceException) {
-            return $this->plain(503, 'Service unavailable');
+            return $this->productError(503, 'unavailable');
         }
     }
 
     public function saveProductMediaLocalization(Request $request): Response
     {
         if (!$this->policy->acceptsProductMediaLocalizationSave($request)) {
-            return $this->plain(400, 'Bad request');
+            return $this->productError(400, 'media');
         }
         $context = $this->authorized($request, CommerceCapabilities::PRODUCTS_EDIT);
         if ($context instanceof Response) {
-            return $context;
+            return $context->status() === 403 ? $this->productError(403, 'forbidden') : $context;
         }
         if (!$this->runtime->mediaReady()
             || !$this->runtime->authorization()->hasCapability(
@@ -842,11 +874,18 @@ final class CommerceAdminHttpController
                 MediaService::VIEW_CAPABILITY
             )
         ) {
-            return $this->plain(403, 'Forbidden');
+            return $this->productError(403, 'forbidden');
         }
         try {
             $product = (string) $request->form('product');
             $locale = (string) $request->form('locale');
+            if (!in_array($locale, $this->runtime->languages(), true)) {
+                return $this->productError(422, 'media');
+            }
+            $version = $request->form('lock_version');
+            if ($version !== null && !$this->runtime instanceof CommerceAdminVersionedMediaRuntimeInterface) {
+                return $this->productError(503, 'unavailable');
+            }
             if (!$this->runtime->saveProductMediaLocalization(
                 $product,
                 (string) $request->form('media'),
@@ -854,18 +893,19 @@ final class CommerceAdminHttpController
                 (string) $request->form('alt_text'),
                 $this->nullable($request->form('caption')),
                 $context['session'],
-                (string) $request->form('csrf')
+                (string) $request->form('csrf'),
+                ...($version === null ? [] : [(int) $version])
             )) {
-                return $this->plain(403, 'Forbidden');
+                return $this->productError(403, 'forbidden');
             }
 
             return $this->redirectToProduct($product, $locale);
         } catch (CommerceValidationException) {
-            return $this->plain(422, 'Unprocessable content');
+            return $this->productError(422, 'media');
         } catch (CommerceConflictException $exception) {
-            return $this->conflict($exception);
+            return $this->productConflict($exception);
         } catch (CommerceException) {
-            return $this->plain(503, 'Service unavailable');
+            return $this->productError(503, 'unavailable');
         }
     }
 
@@ -983,7 +1023,11 @@ final class CommerceAdminHttpController
         return $this->shells->create(
             $context['session'],
             $context['csrf'],
-            $activePath
+            $activePath,
+            assets: new WebAdminPageAssets(
+                ['/assets/modules/commerce/admin.css'],
+                ['/assets/modules/commerce/admin.js']
+            )
         );
     }
 
@@ -1006,13 +1050,71 @@ final class CommerceAdminHttpController
         return is_string($value) && trim($value) !== '' ? $value : null;
     }
 
-    private function conflict(CommerceConflictException $exception): Response
+    /** A browser can submit CRLF for a textarea whose source contains LF. */
+    private function sameFormText(?string $submitted, ?string $stored): bool
     {
-        return $this->plain(
-            $exception->kind() === CommerceConflictException::NOT_FOUND ? 404 : 409,
-            $exception->kind() === CommerceConflictException::NOT_FOUND
-                ? 'Not found' : 'Conflict'
-        );
+        return $submitted === $stored || ($submitted !== null && $stored !== null
+            && str_replace(["\r\n", "\r"], "\n", $submitted) === str_replace(["\r\n", "\r"], "\n", $stored));
+    }
+
+    private function productConflict(CommerceConflictException $exception): Response
+    {
+        return match ($exception->kind()) {
+            CommerceConflictException::NOT_FOUND => $this->productError(404, 'missing'),
+            CommerceConflictException::STALE => $this->productError(409, 'stale'),
+            CommerceConflictException::DUPLICATE,
+            CommerceConflictException::DUPLICATE_SLUG => $this->productError(409, 'duplicate'),
+            CommerceConflictException::CATEGORY_REQUIRED => $this->productError(422, 'category'),
+            CommerceConflictException::INACTIVE_PRODUCT => $this->productError(409, 'availability'),
+            default => $this->productError(409, 'invalid'),
+        };
+    }
+
+    /** Keep native POST failures readable and let the enhanced editor identify the affected section. */
+    private function productError(int $status, string $reason): Response
+    {
+        $message = match ($reason) {
+            'sku' => $status === 409
+                ? 'Esa referencia ya existe. Vuelve atrás y escribe otra o busca el producto en el catálogo.'
+                : 'La referencia no se puede cambiar. Vuelve a abrir la ficha desde Productos.',
+            'category' => 'Vuelve atrás y elige una categoría principal en Clasificación. Guárdala antes de publicar.',
+            'media' => 'Vuelve atrás y revisa las imágenes. Elige como máximo una portada y '
+                . CommerceMediaLimits::GALLERY . ' fotos de galería. Cada imagen necesita un texto alternativo.',
+            'availability' => 'Vuelve atrás y revisa la disponibilidad. Para publicar, elige disponible o reservado. '
+                . 'Para marcar el producto como vendido o no disponible, retíralo del catálogo.',
+            'duplicate' => 'La dirección web ya está en uso. Vuelve atrás y elige una dirección distinta.',
+            'stale' => 'La ficha ha cambiado desde que la abriste. Vuelve atrás, copia tus cambios y abre la versión actual.',
+            'missing' => 'El producto o un elemento seleccionado ya no existe. Vuelve a abrir la ficha desde Productos.',
+            'forbidden' => 'Vuelve a iniciar sesión y comprueba que tienes permiso para guardar estos cambios.',
+            'unavailable' => 'No se pudo confirmar el guardado. Vuelve atrás y comprueba la ficha antes de reintentar.',
+            default => 'Vuelve atrás y revisa el formato y la longitud de los campos antes de guardar.',
+        };
+
+        return $this->plain($status, $message)->withAddedHeader('X-Commerce-Error', $reason);
+    }
+
+    private function conflict(CommerceConflictException $exception, int $missingStatus = 404): Response
+    {
+        [$status, $reason, $message] = match ($exception->kind()) {
+            CommerceConflictException::CATEGORY_CYCLE => [
+                409, 'cycle', 'Vuelve atrás y elige una categoría superior fuera de la rama de esta categoría.',
+            ],
+            CommerceConflictException::DUPLICATE_SLUG => [
+                409, 'duplicate', 'Esa dirección ya existe en este idioma. Vuelve atrás y elige otra.',
+            ],
+            CommerceConflictException::DUPLICATE => [
+                409, 'code', 'Ese código ya existe. Vuelve atrás e introduce otro código.',
+            ],
+            CommerceConflictException::STALE => [
+                409, 'stale', 'La categoría ha cambiado. Vuelve atrás, copia tus cambios y abre la versión actual.',
+            ],
+            CommerceConflictException::NOT_FOUND => [
+                $missingStatus, 'missing', 'El elemento ya no existe. Vuelve a abrir la lista y elige otro.',
+            ],
+            default => [409, 'invalid', 'Vuelve atrás y revisa los datos antes de guardar.'],
+        };
+
+        return $this->plain($status, $message)->withAddedHeader('X-Commerce-Error', $reason);
     }
 
     private function redirectToProduct(string $product, string $locale): Response

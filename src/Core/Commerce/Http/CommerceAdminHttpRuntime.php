@@ -19,7 +19,7 @@ use DateTimeImmutable;
 use PDO;
 use Throwable;
 
-final class CommerceAdminHttpRuntime implements CommerceAdminHttpRuntimeInterface
+final class CommerceAdminHttpRuntime implements CommerceAdminVersionedMediaRuntimeInterface
 {
     /** @param list<string> $languages */
     public function __construct(
@@ -87,7 +87,8 @@ final class CommerceAdminHttpRuntime implements CommerceAdminHttpRuntimeInterfac
         string $alternativeText,
         ?string $caption,
         #[\SensitiveParameter] string $sessionToken,
-        #[\SensitiveParameter] string $csrfToken
+        #[\SensitiveParameter] string $csrfToken,
+        ?int $expectedLockVersion = null
     ): bool {
         if (!$this->media instanceof CommerceAdminMediaRepository) {
             return false;
@@ -102,7 +103,8 @@ final class CommerceAdminHttpRuntime implements CommerceAdminHttpRuntimeInterfac
             $caption,
             $sessionToken,
             $csrfToken,
-            $this->clock->now()
+            $this->clock->now(),
+            $expectedLockVersion
         );
     }
 

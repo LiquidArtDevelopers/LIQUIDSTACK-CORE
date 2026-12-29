@@ -153,6 +153,30 @@ taxonomias, atributos, solicitudes y ajustes, filtrada por capacidades. La
 capa publica usa hooks tipados y shells project-owned para catalogo, ficha y
 consulta. Las vistas no consultan PDO ni emiten cabeceras de seguridad.
 
+El panel carga `/assets/modules/commerce/admin.css` y `admin.js` en la gestión
+de Commerce y en el resumen con acceso al catálogo. Los distribuye Composer
+con el grupo gestionado `commerce-admin`. El editor reutiliza los diálogos,
+el cambio de panel y las ayudas de WebAdmin. Al desactivar Commerce, el
+resumen sin esa entrada de navegación deja de solicitar estos recursos.
+El formulario HTML conserva sus rutas POST y los permisos del servidor.
+Los campos de versión protegen la edición de la ficha, su clasificación y
+sus imágenes frente a cambios de otra sesión. Los formularios antiguos
+de clasificación y traducción de imágenes sin versión siguen siendo válidos.
+Los repositorios personalizados que sustituyan a PDO para editar el catálogo
+deben implementar `CommerceCatalogEditingRepositoryInterface`. Así, un fallo
+al publicar o reclasificar no deja una ficha guardada a medias. Para validar
+la versión al traducir imágenes, el adaptador de administración implementa
+`CommerceAdminVersionedMediaRuntimeInterface`. El adaptador de CORE ya lo
+hace. La traducción de etiquetas no dispone de ese control de versión.
+Consulta el [inventario de recorridos del editor](commerce-webadmin-qa.md).
+
+El navegador debe revalidar el HTML del catálogo y de las fichas antes de
+reutilizarlo (`public, no-cache, must-revalidate`). Así, la siguiente petición
+refleja los cambios de publicación o disponibilidad. Commerce añade
+`Vary: Cookie` y conserva los demás criterios `Vary` del proyecto. Si hay
+cookie de cesta o el proyecto ya exige `private` o `no-store`, la respuesta es
+privada y no se almacena. La consulta comercial mantiene `no-store`.
+
 Los recursos visuales Commerce pueden inspirarse en Blog, pero conservan
 controladores, templates, SCSS, JS y semantica propios. Commerce distribuye
 `artCommerceItem01`, `sectionCommerceCatalog01`,

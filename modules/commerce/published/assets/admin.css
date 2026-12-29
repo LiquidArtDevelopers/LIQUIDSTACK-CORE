@@ -1,0 +1,177 @@
+/* Scoped to Commerce and its dashboard editor. Keep the shared shell controls. */
+.webadmin .webadminCommerce [hidden] { display: none !important; }
+.webadmin .webadminCommerce .webadminHelp {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    min-width: 0;
+}
+.webadmin .webadminCommerce .webadminHelp > summary { padding: 0; }
+.webadmin .webadminCommerce .webadminHelp > summary::after { display: none; }
+.webadmin .webadminCommerce .webadminHelp [data-webadmin-dialog-body] {
+    text-align: start;
+    color: var(--ls-webadmin-text);
+    font-weight: 400;
+    line-height: 1.5;
+}
+.webadmin .webadminCommerce .webadminHelpHeading { gap: .375rem; }
+.webadmin .webadminCommerce .webadminHelpHeading :is(h1,h2) { margin: 0; }
+.webadmin .webadminCommerce .webadminHelpHeading:has(>p) {
+    justify-content: flex-start;
+    gap: .25rem;
+}
+.webadmin .webadminCommerce .webadminHelpHeading:has(>p) p { flex: 0 1 auto; }
+.webadmin .webadminCommerce .webadminAction--compact { white-space: nowrap; overflow-wrap: normal; }
+.webadmin .webadminCommerce th:last-child { min-width: 8rem; }
+.webadmin .webadminCommerce .commerceOptional {
+    color: var(--ls-webadmin-muted);
+    font-weight: 400;
+    font-size: .8125rem;
+}
+.webadmin [data-commerce-product] > header { margin-bottom: .75rem; }
+.webadmin [data-commerce-product] .commerceProgress {
+    width: fit-content;
+    padding: .375rem .75rem;
+    color: var(--ls-webadmin-accent-hover);
+    background: var(--ls-webadmin-accent-soft);
+    border-radius: 2rem;
+    font-weight: 650;
+}
+.webadmin [data-commerce-product] .webadminCommerce-languages {
+    gap: .375rem;
+    margin: 0;
+}
+.webadmin [data-commerce-product] .webadminCommerce-languages > :is(a,strong) {
+    font-size: .9375rem;
+    line-height: 1.35;
+}
+.webadmin [data-commerce-product] .webadminSwitch { margin-block: .875rem; }
+.webadmin [data-commerce-product] .webadminCommerce-actions,
+.webadmin [data-commerce-product] .webadminCommerce-fields { align-items: start; }
+.webadmin [data-commerce-product] .webadminCommerce-fields:has([name=title]) {
+    grid-template-columns: minmax(0,1fr);
+}
+.webadmin [data-commerce-product] .webadminCommerce-fields:has([name=sku]):has([name=title]) {
+    grid-template-columns: minmax(0,1fr) minmax(12rem,15rem);
+}
+.webadmin [data-commerce-product] .webadminCommerce-copy > summary {
+    font-size: .9375rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.webadmin [data-commerce-product] .webadminCommerce-copy > summary::marker {
+    color: var(--ls-webadmin-accent);
+}
+.webadmin [data-commerce-product] [data-webadmin-panel=Venta] > .webadminHelpHeading {
+    font-size: .875rem;
+    color: var(--ls-webadmin-muted);
+}
+.webadmin [data-commerce-product] [data-webadmin-panel] > section > form:has([name=canonical]) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: .875rem;
+}
+.webadmin [data-commerce-product] select[name=canonical] { max-width: 25rem; }
+.webadmin [data-commerce-product] .commerceChoices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
+    gap: .25rem .75rem;
+    margin-top: .5rem;
+}
+.webadmin [data-commerce-product] .commerceChoices label {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+}
+.webadmin [data-commerce-product] .commerceChoices input[type=checkbox] {
+    appearance: auto;
+    margin: 0;
+    width: 1.25rem;
+    height: 1.25rem;
+    min-height: 0;
+    flex: none;
+    accent-color: var(--ls-webadmin-accent);
+}
+.webadmin .webadminCommerce .commerceNotice {
+    margin: 0 0 .875rem;
+    padding: .875rem 1rem;
+    color: var(--ls-webadmin-success);
+    background: #e9f7ef;
+    font-weight: 600;
+    border-radius: var(--ls-webadmin-radius-sm);
+    grid-column: 1/-1;
+}
+.webadmin .webadminCommerce .commerceNotice[role=alert] {
+    background: #fff0ef;
+    color: #962525;
+}
+.webadmin .webadminShell .commerceConfirm {
+    max-width: min(25rem, 100% - 1.5rem);
+    padding: 1.5rem;
+}
+.webadmin .commerceConfirm h2 { margin: 0 0 1rem; font-size: 1.125rem; }
+.webadmin [data-commerce-images] > a { margin-top: .5rem; }
+.webadmin [data-commerce-images] form > details { margin: 0; }
+.webadmin [data-commerce-images] form details details { margin-top: .625rem; }
+.webadmin [data-commerce-images] form > button[type=submit] {
+    position: sticky;
+    bottom: .625rem;
+    z-index: 1;
+}
+.webadmin [data-commerce-images] select { max-width: 15rem; }
+.webadmin [data-commerce-library] input[type=search] { max-width: 24rem; margin-block: .75rem; }
+.webadmin [data-commerce-library] small[role=status] { display: block; }
+.webadmin [data-commerce-product] .commercePhoto + .commercePhoto { margin-top: .75rem; }
+.webadmin [data-commerce-product] .commercePhoto > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    align-items: center;
+    gap: .25rem .75rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.webadmin [data-commerce-product] .commercePhoto > summary::before {
+    content: '›';
+    font-size: 1.25rem;
+    grid-area: 1/1/3;
+    text-align: center;
+}
+.webadmin [data-commerce-product] .commercePhoto[open] > summary::before { transform: rotate(90deg); }
+.webadmin [data-commerce-product] .commercePhoto > summary img { grid-area: 1/2/3; }
+.webadmin [data-commerce-product] .commercePhoto > summary:has(img) {
+    grid-template-columns: auto auto minmax(0,1fr);
+}
+.webadmin [data-commerce-product] .commercePhoto > summary .webadminCommerce-badge {
+    grid-row: 2;
+    justify-self: start;
+}
+.webadmin [data-commerce-product] .commercePhoto > summary:has(img) .webadminCommerce-badge { grid-column: 3; }
+.webadmin .webadminCommerce .commerceType .webadminHelpHeading { margin: 0 0 .25rem; justify-content: flex-start; }
+.webadmin .webadminCommerce .commerceType .webadminHelpHeading label { margin: 0; }
+.webadmin .webadminCommerce .commerceType > select { margin-top: 0; }
+.webadmin .webadminCommerce [data-commerce-restricted] { font-size: .9rem; }
+.webadmin .webadminCommerce button[type=submit]:disabled { opacity: .6; cursor: not-allowed; }
+@container commerce (max-width: 37rem) {
+    .webadmin [data-commerce-product] .webadminCommerce-fields:has([name=sku]):has([name=title]) {
+        grid-template-columns: minmax(0,1fr);
+    }
+    .webadmin .webadminShell [data-commerce-product] > .webadminSwitch {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0,1fr));
+    }
+    .webadmin [data-commerce-product] .webadminCommerce-pricing:not(:has([name=sku])) {
+        grid-template-columns: minmax(0,1fr) minmax(0,6rem);
+    }
+    .webadmin [data-commerce-product] > header { gap: .25rem; }
+    .webadmin .webadminShell [data-commerce-product] > .webadminSwitch button {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+        min-height: 2.75rem;
+    }
+    .webadmin [data-commerce-product] [data-webadmin-panel=Venta] > .webadminHelpHeading {
+        flex-wrap: nowrap;
+    }
+}

@@ -4,6 +4,21 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Commerce en WebAdmin
+
+- El alta guiada guarda un borrador en dos pasos. El editor distingue ficha,
+  venta, clasificación e imágenes. Ofrece ayuda contextual, valida precios
+  y duplicados y pide confirmación al descartar cambios o retirar productos.
+- La publicación y la clasificación en PDO son atómicas. La portada y las
+  fotos conservan las traducciones al cambiar de posición o función.
+  Los listados y las fichas públicas revalidan su estado con el servidor.
+- Para actualizar un consumidor con Commerce, ejecutar `composer update liquidstack/core`
+  y comprobar la sincronización de los assets administrados de WebAdmin y
+  Commerce. Se mantienen los selectores y la estructura de datos. No hay
+  migración de base de datos ni nuevas dependencias de frontend. Si se
+  sustituye el repositorio PDO de Commerce, revisar el [contrato de edición](docs/liquid-commerce.md#superficies).
+  Véanse los [recorridos de prueba](docs/commerce-webadmin-qa.md).
+
 ## [1.55.1] - 2026-12-29
 
 ### Comunicados

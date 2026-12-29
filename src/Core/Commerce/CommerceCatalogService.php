@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Commerce;
 
+use App\Core\Commerce\Persistence\CommerceCatalogEditingRepositoryInterface;
 use App\Core\Commerce\Persistence\CommerceCatalogRepositoryInterface;
 use DateTimeImmutable;
 
@@ -321,6 +322,76 @@ final class CommerceCatalogService
         array $basePaths,
         DateTimeImmutable $now
     ): LocalizedProduct {
+        return $this->repository->activateProduct(
+            $productPublicId,
+            $expectedLockVersion,
+            $this->primaryLocale,
+            $this->localizedBasePaths($basePaths),
+            $now
+        );
+    }
+
+    /** @param array<string, string> $basePaths */
+    public function saveAndActivateProduct(
+        string $productPublicId,
+        ProductLocalizationDraft $draft,
+        int $expectedLockVersion,
+        ProductAvailabilityStatus $availabilityStatus,
+        ?Money $price,
+        array $basePaths,
+        DateTimeImmutable $now
+    ): void {
+        $this->assertDraftLocale($draft->locale(), $draft->translationStatus());
+        $this->editor()->saveAndActivateProduct(
+            $productPublicId,
+            $draft,
+            $expectedLockVersion,
+            $availabilityStatus,
+            $price,
+            $this->primaryLocale,
+            $this->localizedBasePaths($basePaths),
+            $now
+        );
+    }
+
+    /**
+     * @param list<string> $categoryPublicIds
+     * @param list<string> $tagPublicIds
+     * @param array<string, string> $basePaths
+     */
+    public function assignProductTaxonomies(
+        string $productPublicId,
+        array $categoryPublicIds,
+        string $canonicalCategoryPublicId,
+        array $tagPublicIds,
+        ?int $expectedLockVersion,
+        array $basePaths,
+        DateTimeImmutable $now
+    ): void {
+        $this->editor()->assignProductTaxonomies(
+            $productPublicId,
+            $categoryPublicIds,
+            $canonicalCategoryPublicId,
+            $tagPublicIds,
+            $expectedLockVersion,
+            $this->primaryLocale,
+            $this->localizedBasePaths($basePaths),
+            $now
+        );
+    }
+
+    private function editor(): CommerceCatalogEditingRepositoryInterface
+    {
+        if (!$this->repository instanceof CommerceCatalogEditingRepositoryInterface) {
+            throw new CommerceException('The repository does not support atomic product edits.');
+        }
+
+        return $this->repository;
+    }
+
+    /** @param array<string, string> $basePaths @return array<string, string> */
+    private function localizedBasePaths(array $basePaths): array
+    {
         if (array_keys($basePaths) !== $this->activeLocales) {
             $normalized = [];
             foreach ($basePaths as $locale => $path) {
@@ -335,13 +406,7 @@ final class CommerceCatalogService
             $basePaths = $normalized;
         }
 
-        return $this->repository->activateProduct(
-            $productPublicId,
-            $expectedLockVersion,
-            $this->primaryLocale,
-            $basePaths,
-            $now
-        );
+        return $basePaths;
     }
 
     public function refreshPublicPath(

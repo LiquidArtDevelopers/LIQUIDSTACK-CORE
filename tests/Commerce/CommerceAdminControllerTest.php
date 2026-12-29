@@ -35,6 +35,8 @@ use App\Core\WebAdmin\Support\ClockInterface;
 use App\Core\WebAdmin\Support\RandomUuidV4Generator;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/CommerceProductEditorScenarios.php';
+
 final class CommerceAdminTestClock implements ClockInterface
 {
     public function now(): DateTimeImmutable
@@ -45,8 +47,11 @@ final class CommerceAdminTestClock implements ClockInterface
 
 final class CommerceAdminControllerTest extends TestCase
 {
+    use CommerceProductEditorScenarios;
+
     private PDO $pdo;
     private CommerceAdminHttpController $controller;
+    private CommerceAdminHttpRuntime $runtime;
     private string $session;
     private string $csrf;
 
@@ -150,6 +155,7 @@ final class CommerceAdminControllerTest extends TestCase
                 $mutationGate
             )
         );
+        $this->runtime = $runtime;
         $this->controller = new CommerceAdminHttpController($runtime);
     }
 
@@ -242,9 +248,11 @@ final class CommerceAdminControllerTest extends TestCase
             self::assertStringContainsString('/admin/commerce/taxonomies/' . $path . '/create', $body);
         }
         self::assertSame(3, substr_count($body, '<details data-webadmin-dialog>'));
-        self::assertSame(3, substr_count($body, '<div data-webadmin-dialog-body>'));
+        self::assertSame(2, substr_count($body, 'class="webadminHelp"'));
+        self::assertStringContainsString('¿Qué tipo de atributo necesito?', $body);
+        self::assertSame(5, substr_count($body, '<div data-webadmin-dialog-body>'));
         self::assertSame(3, substr_count($body, 'data-webadmin-panel='));
-        self::assertStringContainsString('Unidad, filtros y orden', $body);
+        self::assertStringContainsString('Unidad, filtros, orden y código', $body);
     }
 
     public function testTaxonomyListsRespectReadOnlyAccessAndTranslateAttributeTypes(): void
@@ -520,7 +528,7 @@ final class CommerceAdminControllerTest extends TestCase
             ['product' => $product, 'locale' => 'es']
         ));
         self::assertSame(200, $primary->status());
-        self::assertStringContainsString('<details><summary><img', $primary->body());
+        self::assertStringContainsString('<details class="commercePhoto"><summary><img', $primary->body());
         self::assertStringContainsString('name="roles[' . $media . ']"', $primary->body());
         self::assertStringContainsString('value="cover" selected', $primary->body());
         self::assertSame(200, substr_count($primary->body(), 'name="roles['));
@@ -709,7 +717,8 @@ final class CommerceAdminControllerTest extends TestCase
             $this->get('/admin/commerce/inquiries')
         );
         self::assertSame(200, $response->status());
-        self::assertStringContainsString('Consulta de solo lectura', $response->body());
+        self::assertStringContainsString('¿Cómo atiendo una solicitud?', $response->body());
+        self::assertStringContainsString('Esta lista es de consulta', $response->body());
         self::assertStringContainsString('Ada Lovelace', $response->body());
 
         $detail = $this->controller->inquiryDetail($this->get(
