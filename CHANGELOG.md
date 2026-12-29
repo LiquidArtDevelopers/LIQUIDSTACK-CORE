@@ -6,6 +6,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [1.53.0] - 2026-12-29
 
+### Corregido
+
+- WebAdmin enfoca el botón de cierre cuando el navegador deja el foco fuera
+  de un diálogo recién abierto. En pantallas táctiles se evita activar el
+  teclado virtual. Al cerrar se recupera el foco en el control de origen.
+
 ### SchoolPress
 
 - El centro puede mantener la navegación de su web en la hemeroteca, los ejemplares y el acceso del alumnado mediante la opción `navigation` de `App/config/schoolpress.php`. Para activarla, actualizar los recursos del periódico y seguir `docs/schoolpress.md`. Los centros sin menú propio conservan la cabecera anterior. Sin migraciones.

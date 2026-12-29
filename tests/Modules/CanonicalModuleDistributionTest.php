@@ -285,7 +285,10 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/webadmin/published/assets/forms-admin.css',
             'modules/webadmin/published/assets/forms-admin.js',
             'modules/webadmin/published/assets/imagotipo-l17s-white.svg',
+            'modules/webadmin/published/assets/lad-filaments.webp',
             'modules/webadmin/published/assets/lad-liquid-metal.webp',
+            'modules/webadmin/published/assets/webadmin-access.css',
+            'modules/webadmin/published/assets/webadmin-access.js',
             'modules/webadmin/published/assets/webadmin-calendar.css',
             'modules/webadmin/published/assets/webadmin-calendar.js',
             'modules/webadmin/published/assets/webadmin-dashboard.css',
@@ -303,6 +306,6 @@ final class CanonicalModuleDistributionTest extends TestCase
         )));
         self::assertContains('modules/commerce/resources/project/App/app/commerce/CommerceSelection.php', $published);
         self::assertContains('modules/commerce/resources/project/src/js/resources/_commerceBasket.js', $published);
-        self::assertCount(175, $published);
+        self::assertCount(178, $published);
     }
 }

@@ -26,6 +26,17 @@ final class WebAdminShellAssetContractTest extends TestCase
         $this->javascript = $javascript;
     }
 
+    public function testActionDialogKeepsFocusInsideWithoutOpeningTheTouchKeyboard(): void
+    {
+        self::assertStringContainsString("!matchMedia('(pointer:coarse)').matches", $this->javascript);
+        self::assertMatchesRegularExpression(
+            '/if \(!dialog\.contains\(document\.activeElement\)\) \{\s*'
+                . 'close\.focus\(\{ preventScroll: true \}\);\s*\}/',
+            $this->javascript
+        );
+        self::assertStringContainsString('opener.focus({ preventScroll: true })', $this->javascript);
+    }
+
     public function testDrawerControlsOnlyBecomeVisibleAfterJavascriptBinds(): void
     {
         self::assertMatchesRegularExpression(

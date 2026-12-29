@@ -648,12 +648,12 @@
         ],
         "modules/webadmin/published/assets/webadmin.js": [
             "sha256:16e0001577912fdc5ca78e2d2bbba77db3c308ead231f257fa2ac45231ddc67f",
-            "sha256:22dd602d1c96bec63fbd5a8040452d004f42408798b806a658feeae402b24b71",
             "sha256:24db76ed478c420c64ae0bcdf990908599cf8fad3184b6908900569f4dec4bfd",
             "sha256:46b6050ab47a8f103c2ef9f63ba7104e37bce00a24a59fdf0cf3e72fac2b91f5",
             "sha256:555bd74ab851add438fda8d1b55f30424ef819e46ccbd573c1afcde04da1bdb6",
             "sha256:6d6909287853cc15cc16d1cd03fe9e0cbbef2da0455fa3380500376c8ea372ec",
             "sha256:75362da8859459fa857b7471984e272d45bc6244a31d3637038991c71cf6d772",
+            "sha256:7777c1e6414178312802e2e62127c67020feca4e0968450a362ee1c2680055be",
             "sha256:deeb60edd7d3bf141b5b694fa8a4877e3a9ab28a0a7db279037f95af5af4aa11"
         ],
         "modules/webadmin/resources/project/App/app/_moduleCalendarPublicCollections.php": [

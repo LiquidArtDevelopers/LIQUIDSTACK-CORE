@@ -1051,6 +1051,10 @@
             if (field && field.getClientRects().length && !matchMedia('(pointer:coarse)').matches) {
                 field.focus({ preventScroll: true });
             }
+            // Opening a dialog inside a newly expanded details can leave focus on the page.
+            if (!dialog.contains(document.activeElement)) {
+                close.focus({ preventScroll: true });
+            }
         }
 
         // Use the ordinary authenticated GET and native POST. On failure follow the original link.

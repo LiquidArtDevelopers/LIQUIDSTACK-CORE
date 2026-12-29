@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\Request;
 use App\Core\Http\Response;
+use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\WebAdmin\Http\WebAdminHtmlRenderer;
 use App\Core\WebAdmin\Http\WebAdminHttpController;
 use App\Core\WebAdmin\Http\WebAdminHttpRequestPolicy;
@@ -87,9 +88,9 @@ final class WebAdminHttpControllerFacadeTest extends TestCase
 
         self::assertNotNull($constructor);
         $parameters = $constructor->getParameters();
-        self::assertCount(3, $parameters);
+        self::assertCount(4, $parameters);
         self::assertSame(
-            ['runtime', 'requestPolicy', 'renderer'],
+            ['runtime', 'requestPolicy', 'renderer', 'project'],
             array_map(
                 static fn (ReflectionParameter $parameter): string =>
                     $parameter->getName(),
@@ -114,5 +115,12 @@ final class WebAdminHttpControllerFacadeTest extends TestCase
         self::assertTrue($parameters[2]->allowsNull());
         self::assertTrue($parameters[2]->isDefaultValueAvailable());
         self::assertNull($parameters[2]->getDefaultValue());
+        self::assertSame(
+            ModuleRuntimeContext::class,
+            $parameters[3]->getType()?->getName()
+        );
+        self::assertTrue($parameters[3]->allowsNull());
+        self::assertTrue($parameters[3]->isDefaultValueAvailable());
+        self::assertNull($parameters[3]->getDefaultValue());
     }
 }
