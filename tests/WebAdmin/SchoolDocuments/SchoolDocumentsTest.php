@@ -20,12 +20,14 @@ use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntime;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
+use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use App\Core\WebAdmin\SchoolDocuments\FamilyDocumentStore;
 use App\Core\WebAdmin\SchoolDocuments\FamilySchoolDocuments;
 use App\Core\WebAdmin\SchoolDocuments\PublishedSchoolDocuments;
 use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentStore;
+use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentView;
 use App\Core\WebAdmin\Support\RandomUuidV4Generator;
 use PHPUnit\Framework\TestCase;
 
@@ -496,10 +498,273 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         self::assertStringNotContainsString('/family-save', $this->admin()->body());
     }
 
-    private function assertDocumentRedirect(Response $response, string $done): void
+    private function civilYear(): string
+    {
+        return (new DateTimeImmutable('now', new DateTimeZone('Europe/Madrid')))->format('Y');
+    }
+
+    private function assertDocumentRedirect(Response $response, string $done, string $year = '2026', bool $school = false): void
     {
         self::assertSame(303, $response->status(), $done);
-        self::assertSame('/admin/school-documents?year=2026&done=' . $done, $response->headers()['Location']);
+        self::assertSame('/admin/school-documents?year=' . $year . '&done=' . $done . ($school ? '&view=school' : ''),
+            $response->headers()['Location']);
+    }
+
+    private function dom(string $html): DOMXPath
+    {
+        $document = new DOMDocument();
+        self::assertTrue($document->loadHTML('<?xml encoding="UTF-8">' . $html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING));
+        return new DOMXPath($document);
+    }
+
+    /** The labels normally come from Accounts. This fixture has no external Accounts database. */
+    private function panel(string $view, int $year = 2026): DOMXPath
+    {
+        return $this->dom((new SchoolDocumentView())->render(
+            new WebAdminShellContext('/admin', $this->f->csrf, '/school-documents'),
+            new SchoolDocumentStore($this->root, $this->env), $this->f->csrf, $year, 2026, true, '', false,
+            FamilyDocumentStore::forProject($this->root, $this->env), $view, 1, true,
+            ['c' . str_repeat('a', 32) => 'HH', 'c' . str_repeat('b', 32) => 'LH'], [],
+            FamilyDocumentStore::forPublicProject($this->root, $this->env), 2027
+        ));
+    }
+
+    public function testOnlySchoolTabPresentsCoursesAndTimetableLevels(): void
+    {
+        $this->enableAccounts();
+        $this->configure(['enabled' => true, 'kinds' => ['calendar'], 'public_library' => true, 'private' => [
+            'levels' => ['hh', 'lh', 'hh2', 'lh6'], 'permission' => 'portal', 'role' => 'member', 'audiences' => true,
+        ]]);
+        $this->register();
+        $tabs = '//nav[@class="waDocs-tabs"]/a';
+        foreach (['private' => 'family-save', 'public' => 'library-save'] as $view => $action) {
+            $dom = $this->panel($view);
+            self::assertCount(3, $dom->query($tabs));
+            self::assertCount(1, $dom->query($tabs . '[@aria-current="page" and contains(@href,"view=' . $view . '")]'));
+            self::assertCount(0, $dom->query('//*[@id="doc-year" or @id="pdf-calendar"]|//select[@name="level" or @name="type"]'));
+            self::assertCount(0, $dom->query('//h2[contains(.,"Curso")]|//input[@value="timetable"]'));
+            $new = '//form[@action="/admin/school-documents/' . $action . '"]';
+            foreach (['year' => '2027', 'level' => 'general', 'type' => 'document'] as $key => $value) {
+                self::assertCount(1, $dom->query($new . '//input[@type="hidden" and @name="' . $key . '" and @value="' . $value . '"]'));
+            }
+            self::assertCount(2, $dom->query($new . '//input[@name="placement"]'));
+            self::assertCount($view === 'private' ? 2 : 0, $dom->query('//input[@name="scope"]'));
+            self::assertCount($view === 'private' ? 2 : 0, $dom->query('//input[@name="categories[]"]'));
+        }
+        $school = $this->panel('school');
+        self::assertCount(1, $school->query($tabs . '[@aria-current="page" and contains(@href,"view=school")]'));
+        self::assertCount(1, $school->query('//input[@id="doc-year" and @value="2026"]'));
+        self::assertCount(1, $school->query('//input[@id="pdf-calendar"]'));
+        self::assertCount(0, $school->query('//input[@name="placement"]|//form[contains(@action,"library-")]'));
+        $new = '//form[@action="/admin/school-documents/family-save"]';
+        self::assertCount(1, $school->query($new . '//input[@name="type" and @value="timetable"]'));
+        self::assertCount(1, $school->query($new . '//input[@name="year" and @value="2026"]'));
+        $levels = $school->query($new . '//select[@name="level" and @required]/option[@value!=""]');
+        self::assertSame(['hh', 'lh', 'hh2', 'lh6'], array_map(static fn($o) => $o->getAttribute('value'), iterator_to_array($levels)));
+        self::assertCount(2, $school->query($new . '//input[@name="categories[]"]'));
+
+        $this->assertDocumentRedirect($this->admin('/family-save', ['scope' => 'all'] + $this->familyForm('hh2'),
+            $this->pdf('schedule')), 'family-saved', school: true);
+        $row = FamilyDocumentStore::forProject($this->root, $this->env)->records()[0];
+        $id = '//article//input[@name="id" and @value="' . $row['id'] . '"]';
+        self::assertCount(3, $this->panel('school')->query($id));
+        self::assertCount(0, $this->panel('school', 2025)->query($id));
+        self::assertCount(0, $this->panel('private')->query($id));
+        self::assertCount(0, $this->panel('public')->query($id));
+        $ref = ['confirm' => '1', 'csrf' => $this->f->csrf, 'year' => '2026', 'level' => 'hh2', 'type' => 'timetable',
+            'id' => $row['id'], 'version' => $row['version']];
+        $this->assertDocumentRedirect($this->admin('/family-access', ['scope' => 'all'] + $ref), 'access', school: true);
+        $ref['version'] = FamilyDocumentStore::forProject($this->root, $this->env)->records()[0]['version'];
+        $this->assertDocumentRedirect($this->admin('/family-remove', $ref), 'family-removed', school: true);
+        self::assertCount(0, $this->panel('school')->query($id));
+    }
+
+    public function testTimetableOptionsLimitNewUploadsWithoutRevokingOldAccess(): void
+    {
+        $this->enableAccounts();
+        $config = ['enabled' => true, 'kinds' => ['calendar'], 'private' => [
+            'levels' => ['hh', 'lh', 'hh2', 'lh6'], 'permission' => 'portal', 'role' => 'member', 'audiences' => true,
+        ]];
+        $this->configure($config);
+        $this->register();
+        $form = $this->familyForm('hh2');
+        $this->assertDocumentRedirect($this->admin('/family-save', ['scope' => 'all'] + $form, $this->pdf('original')),
+            'family-saved', school: true);
+        $member = new AccountPrincipal('a', 'a@example.test', 'A', ['portal'], ['member']);
+        $guest = new AccountPrincipal('b', 'b@example.test', 'B', ['portal'], ['guest']);
+        $file = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        $row = FamilyDocumentStore::forProject($this->root, $this->env)->records()[0];
+
+        $config['private']['timetable_levels'] = ['hh', 'lh'];
+        $this->configure($config);
+        $this->register();
+        $store = FamilyDocumentStore::forProject($this->root, $this->env);
+        $school = $this->panel('school');
+        $options = $school->query('//select[@name="level"]/option[@value!=""]');
+        self::assertSame(['hh', 'lh'], array_map(static fn($o) => $o->getAttribute('value'), iterator_to_array($options)));
+        self::assertCount(3, $school->query('//article//input[@name="level" and @value="hh2"]'));
+        self::assertSame($this->pdf('original'), $this->familyFile($file['open'], $member)->body());
+        self::assertSame(404, $this->familyFile($file['download'], $guest)->status());
+        $this->assertTimetableRejected($store, 'lh6');
+        self::assertSame([$row], $store->records());
+
+        $replace = ['id' => $row['id'], 'version' => $row['version'], 'scope' => 'keep'] + $form;
+        $this->assertDocumentRedirect($this->admin('/family-save', $replace, $this->pdf('revised')), 'family-saved', school: true);
+        self::assertSame(404, $this->familyFile($file['open'], $member)->status());
+        $revised = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame('hh2', $revised['level']);
+        self::assertSame($this->pdf('revised'), $this->familyFile($revised['open'], $member)->body());
+        self::assertSame(404, $this->familyFile($revised['download'], $guest)->status());
+        $this->assertDocumentRedirect($this->admin('/family-save', ['scope' => 'all'] + $this->familyForm('lh'),
+            $this->pdf('new')), 'family-saved', school: true);
+        self::assertCount(2, $store->records());
+    }
+
+    private function assertTimetableRejected(FamilyDocumentStore $store, string $level): void
+    {
+        try {
+            $store->publish(['scope' => 'all'] + $this->familyForm($level), 1, UploadedFile::fromTestInput($this->upload($this->pdf())));
+            self::fail('An unavailable timetable level was accepted.');
+        } catch (InvalidArgumentException) {
+            self::assertNotContains($level, $store->timetableLevels);
+        }
+    }
+
+    public function testInvalidTimetableOptionsBlockNewTimetablesButKeepExistingOnesAvailable(): void
+    {
+        $this->enableAccounts();
+        $config = ['enabled' => true, 'kinds' => [], 'private' => [
+            'levels' => ['hh', 'lh'], 'permission' => 'portal', 'audiences' => true,
+        ]];
+        $this->configure($config);
+        $this->register();
+        $this->assertDocumentRedirect($this->admin('/family-save', ['scope' => 'all'] + $this->familyForm('lh'),
+            $this->pdf()), 'family-saved', school: true);
+        $before = FamilyDocumentStore::forProject($this->root, $this->env)->records();
+        foreach ([[], null, 'hh', ['hh', 'hh'], ['hh', 'lh6'], ['hh', 1], ['key' => 'hh']] as $invalid) {
+            $config['private']['timetable_levels'] = $invalid;
+            $this->configure($config);
+            $store = FamilyDocumentStore::forProject($this->root, $this->env);
+            self::assertNotNull($store);
+            self::assertSame([], $store->timetableLevels);
+            $this->assertTimetableRejected($store, 'hh');
+            self::assertSame($before, $store->records());
+        }
+        $school = $this->panel('school');
+        self::assertCount(1, $school->query('//section[@class="waDocs-panel"]//p[@role="alert"]'));
+        self::assertCount(0, $school->query('//input[@name="id" and @value="new"]'));
+        self::assertCount(3, $school->query('//article//input[@name="id" and @value="' . $before[0]['id'] . '"]'));
+        self::assertCount(1, $this->panel('private')->query('//input[@name="id" and @value="new"]'));
+    }
+
+    public function testGenericPrivateLibraryHasNoImplicitAcademicYearOrSchoolTab(): void
+    {
+        $this->enableGenericDocuments();
+        $dom = $this->panel('school');
+        self::assertCount(0, $dom->query('//nav[@class="waDocs-tabs"]/a[contains(@href,"view=school")]'));
+        self::assertCount(0, $dom->query('//*[@id="doc-year" or @id="pdf-calendar"]|//select[@name="level" or @name="type"]'));
+        self::assertCount(1, $dom->query('//form[contains(@action,"family-save")]//input[@name="type" and @value="document"]'));
+        self::assertCount(2, $dom->query('//input[@name="categories[]"]'));
+        self::assertSame(403, $this->admin('/family-save', ['scope' => 'all'] + $this->familyForm(), $this->pdf())->status());
+    }
+
+    public function testPublicFixedDocumentsAppendAndKeepPositionWhenReplaced(): void
+    {
+        $this->configure(['enabled' => true, 'kinds' => [], 'public_library' => true]);
+        $this->register();
+        $store = FamilyDocumentStore::forPublicProject($this->root, $this->env);
+        $fields = ['placement' => 'fixed', 'date' => ''] + $this->familyForm('general', 'document');
+        foreach (['Primero', 'Segundo', 'Tercero'] as $name) {
+            self::assertTrue($store->publish(['title_es' => $name] + $fields, 1,
+                UploadedFile::fromTestInput($this->upload($this->pdf($name)))));
+        }
+        $titles = fn(): array => array_column(array_column(PublishedSchoolDocuments::library($this->root, $this->env), 'title'), 'es');
+        self::assertSame(['Primero', 'Segundo', 'Tercero'], $titles());
+        $first = $store->records()[0];
+        $update = ['id' => $first['id'], 'version' => $first['version'], 'title_es' => 'Revisado'] + $fields;
+        self::assertTrue($store->publish($update, 1, UploadedFile::fromTestInput($this->upload($this->pdf('v2')))));
+        self::assertSame(['Revisado', 'Segundo', 'Tercero'], $titles());
+        self::assertSame($first['created'], $store->records()[0]['created']);
+    }
+
+    public function testPublicPagesSpanStoredYearsAndPreserveEachRecordReference(): void
+    {
+        $this->configure(['enabled' => true, 'kinds' => [], 'public_library' => true]);
+        $this->register();
+        $store = FamilyDocumentStore::forPublicProject($this->root, $this->env);
+        for ($i = 0; $i < 11; $i++) {
+            $fields = ['placement' => 'fixed', 'date' => '', 'title_es' => 'Guía ' . $i, 'year' => (string) (2001 + $i)]
+                + $this->familyForm('general', 'document');
+            self::assertTrue($store->publish($fields, 1, UploadedFile::fromTestInput($this->upload($this->pdf('archive-' . $i)))));
+        }
+        $before = array_column($store->records(), null, 'id');
+        $seen = [];
+        foreach ([1 => 10, 2 => 1] as $page => $size) {
+            $response = $this->admin('', ['year' => '2040', 'view' => 'public', 'page' => (string) $page]);
+            self::assertSame(200, $response->status());
+            $dom = $this->dom($response->body());
+            self::assertCount(0, $dom->query('//*[@id="doc-year" or @id="pdf-calendar"]|//a[contains(@href,"view=school")]'));
+            self::assertCount(1, $dom->query('//nav[@class="waDocs-pages"]/a[contains(@href,"view=public&page=' . (3 - $page) . '")]'));
+            $rows = $dom->query('//article[@class="waDocs-row"]');
+            self::assertCount($size, $rows);
+            foreach ($rows as $row) {
+                $id = $dom->evaluate('string(.//input[@name="id"]/@value)', $row);
+                self::assertArrayHasKey($id, $before);
+                self::assertArrayNotHasKey($id, $seen);
+                $seen[$id] = true;
+                foreach (['id', 'year', 'version'] as $key) {
+                    self::assertCount(3, $dom->query('.//form/input[@name="' . $key . '" and @value="' . $before[$id][$key] . '"]', $row));
+                }
+            }
+        }
+        self::assertSame([], array_diff_key($before, $seen));
+        self::assertSame($before, array_column($store->records(), null, 'id'));
+        self::assertSame(400, $this->admin('', ['view' => 'unknown'])->status());
+    }
+
+    public function testLegacyDocumentsKeepLevelAndPermissionsWhenAudienceManagementIsEnabled(): void
+    {
+        $this->enableAccounts();
+        $config = ['enabled' => true, 'kinds' => ['calendar'], 'public_library' => true,
+            'private' => ['permission' => 'portal', 'role' => 'member', 'levels' => ['hh2']]];
+        $this->configure($config);
+        $this->register();
+        $form = ['year' => '2024', 'title_es' => 'Acta anterior', 'placement' => 'fixed', 'date' => '']
+            + $this->familyForm('hh2', 'document');
+        $this->assertDocumentRedirect($this->admin('/family-save', $form, $this->pdf()), 'family-saved', '2024');
+        $legacy = $this->admin('', ['view' => 'private', 'year' => '2024'])->body();
+        self::assertStringContainsString('id="doc-year"', $legacy);
+        self::assertStringContainsString('select name="level"', $legacy);
+        self::assertStringNotContainsString('name="scope"', $legacy);
+        $stored = FamilyDocumentStore::forProject($this->root, $this->env)->records()[0];
+        $member = new AccountPrincipal('a', 'a@example.test', 'A', ['portal'], ['member']);
+        $guest = new AccountPrincipal('b', 'b@example.test', 'B', ['portal'], ['guest']);
+        $file = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame($this->pdf(), $this->familyFile($file['open'], $member)->body());
+        self::assertSame(404, $this->familyFile($file['download'], $guest)->status());
+
+        $config['private']['audiences'] = true;
+        $this->configure($config);
+        $this->register();
+        $private = $this->panel('private');
+        self::assertCount(0, $private->query('//select[@name="level"]'));
+        self::assertCount(4, $private->query('//article//form[input[@name="year" and @value="2024"] and input[@name="level" and @value="hh2"]]'));
+        self::assertCount(0, $this->panel('school', 2024)->query('//input[@name="id" and @value="' . $stored['id'] . '"]'));
+        self::assertSame([$stored], FamilyDocumentStore::forProject($this->root, $this->env)->records());
+        self::assertSame($file, FamilySchoolDocuments::all($this->root, $member, $this->env)[0]);
+        self::assertSame($this->pdf(), $this->familyFile($file['open'], $member)->body());
+        self::assertSame(404, $this->familyFile($file['download'], $guest)->status());
+        $edit = ['id' => $stored['id'], 'version' => $stored['version'], 'title_es' => 'Acta anterior revisada'] + $form;
+        $this->assertDocumentRedirect($this->admin('/family-edit', $edit), 'family-edited', '2024');
+        $after = FamilyDocumentStore::forProject($this->root, $this->env)->records()[0];
+        self::assertSame($stored['level'], $after['level']);
+        self::assertSame($stored['year'], $after['year']);
+        self::assertSame($stored['sha256'], $after['sha256']);
+        $edited = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame(404, $this->familyFile($file['open'], $member)->status());
+        self::assertSame($this->pdf(), $this->familyFile($edited['open'], $member)->body());
+        self::assertSame(404, $this->familyFile($edited['download'], $guest)->status());
+        self::assertSame([], PublishedSchoolDocuments::library($this->root, $this->env));
     }
 
     public function testPublicLibraryUsesDedicatedHttpActionsAndKeepsTheCalendarIntact(): void
@@ -509,13 +774,35 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         self::assertSame(404, $this->admin('/library-save', $fields, $pdf)->status());
         $this->configure(['enabled' => true, 'kinds' => ['calendar'], 'public_library' => true]);
         $this->register();
-        $this->assertDocumentRedirect($this->admin('/save', $this->form(), $this->pdf('calendar')), 'saved');
+        $this->assertDocumentRedirect($this->admin('/save', $this->form(), $this->pdf('calendar')), 'saved', school: true);
         $calendar = PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env);
         $store = FamilyDocumentStore::forPublicProject($this->root, $this->env);
         self::assertNotNull($store);
         $html = $this->admin('', ['view' => 'public', 'year' => '2026'])->body();
         self::assertStringContainsString('action="/admin/school-documents/library-save"', $html);
-        self::assertStringContainsString('id="pdf-calendar"', $html);
+        self::assertStringNotContainsString('id="pdf-calendar"', $html);
+        self::assertStringNotContainsString('id="doc-year"', $html);
+        self::assertStringNotContainsString('Documentos del curso', $html);
+        $placement = '//form[@action="/admin/school-documents/library-save"]//input[@name="placement"]';
+        $dom = $this->dom($html);
+        self::assertCount(1, $dom->query($placement . '[@value="fixed" and @checked]'));
+        self::assertCount(1, $dom->query($placement . '[@value="dated" and not(@checked) and not(@disabled)]'));
+        self::assertCount(1, $dom->query('//form[contains(@action,"library-save")]//input[@name="date" and @value=""]'));
+        $school = $this->admin('', ['view' => 'school', 'year' => '2026', 'done' => 'saved']);
+        self::assertSame(200, $school->status());
+        self::assertStringContainsString('id="pdf-calendar"', $school->body());
+        self::assertStringContainsString('id="doc-year"', $school->body());
+        self::assertStringContainsString($calendar['open'], $school->body());
+        self::assertStringNotContainsString('/library-save', $school->body());
+        $badPdf = $this->admin('/save', $this->form(), 'invalid');
+        self::assertSame(422, $badPdf->status());
+        self::assertStringContainsString('id="pdf-calendar"', $badPdf->body());
+        self::assertStringNotContainsString('/library-save', $badPdf->body());
+        $badDate = $this->admin('/library-save', ['placement' => 'dated', 'date' => '2026-02-29'] + $fields, $pdf);
+        self::assertSame(422, $badDate->status());
+        self::assertStringNotContainsString('id="pdf-calendar"', $badDate->body());
+        self::assertStringContainsString('/library-save', $badDate->body());
+        self::assertCount(1, $this->dom($badDate->body())->query($placement . '[@value="dated" and @checked]'));
         self::assertStringNotContainsString('/family-save', $html);
         self::assertStringNotContainsString('name="scope"', $html);
         self::assertSame(403, $this->admin('/library-save', ['csrf' => 'invalid'] + $fields, $pdf)->status());
@@ -523,15 +810,16 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         foreach ([
             ['scope' => 'all'], ['categories' => ['c' . str_repeat('a', 32)]],
             ['type' => 'timetable', 'level' => 'hh'], ['level' => 'lh'],
-            ['placement' => 'dated', 'date' => '2026-02-29'],
         ] as $invalid) {
             self::assertContains($this->admin('/library-save', $invalid + $fields, $pdf)->status(), [400, 403, 422]);
         }
         self::assertSame([], $store->records());
-        $this->assertDocumentRedirect($this->admin('/library-save', $fields, $pdf), 'library-saved');
+        $year = $this->civilYear();
+        $this->assertDocumentRedirect($this->admin('/library-save', ['year' => '2002'] + $fields, $pdf), 'library-saved', $year);
+        $fields['year'] = $year;
         $record = $store->records()[0];
         $first = $store->publicLinks($record);
-        $html = $this->admin('', ['done' => 'library-saved', 'year' => '2026'])->body();
+        $html = $this->admin('', ['done' => 'library-saved', 'year' => $year])->body();
         self::assertStringContainsString('action="/admin/school-documents/library-edit"', $html);
         self::assertStringContainsString('action="/admin/school-documents/library-remove"', $html);
         self::assertStringContainsString('href="' . $first['open'] . '"', $html);
@@ -544,19 +832,22 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         self::assertSame(400, $this->admin('/library-edit', array_diff_key($edit, ['placement' => true]))->status());
         self::assertSame(403, $this->admin('/library-edit', ['csrf' => 'expired'] + $edit)->status());
         self::assertSame([$record], $store->records());
-        $this->assertDocumentRedirect($this->admin('/library-edit', $edit), 'library-edited');
+        $this->assertDocumentRedirect($this->admin('/library-edit', $edit), 'library-edited', $year);
         self::assertSame(409, $this->admin('/library-edit', $edit)->status());
         self::assertSame(404, $this->deliver($first['open'])->status());
         $updated = PublishedSchoolDocuments::library($this->root, $this->env)[0];
         self::assertSame('Guía actualizada', $updated['title']['es']);
         self::assertSame('dated', $updated['placement']);
         self::assertSame('2027-01-17', $updated['date']);
+        $dom = $this->dom($this->admin('', ['done' => 'library-edited'])->body());
+        self::assertCount(1, $dom->query('//form[contains(@action,"library-edit")]//input[@name="placement" and @value="dated" and @checked]'));
+        self::assertCount(1, $dom->query('//form[contains(@action,"library-edit")]//input[@name="date" and @value="2027-01-17"]'));
         self::assertSame($pdf, $this->deliver($updated['open'])->body());
         $remove = array_intersect_key($edit, array_flip(['csrf', 'year', 'id', 'type', 'level']));
         $remove['version'] = $store->records()[0]['version'];
         self::assertSame(400, $this->admin('/library-remove', $remove)->status());
         self::assertSame(400, $this->admin('/library-remove', $remove + ['confirm' => '0'])->status());
-        $this->assertDocumentRedirect($this->admin('/library-remove', $remove + ['confirm' => '1']), 'library-removed');
+        $this->assertDocumentRedirect($this->admin('/library-remove', $remove + ['confirm' => '1']), 'library-removed', $year);
         self::assertSame(404, $this->deliver($updated['download'])->status());
         self::assertSame([], $store->records());
         self::assertSame($this->pdf('calendar'), $this->deliver($calendar['open'])->body());
@@ -570,12 +861,13 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         $this->register();
         $public = FamilyDocumentStore::forPublicProject($this->root, $this->env);
         $private = FamilyDocumentStore::forProject($this->root, $this->env);
-        $publicForm = ['title_es' => 'Información general', 'placement' => 'fixed', 'date' => '']
+        $year = $this->civilYear();
+        $publicForm = ['year' => $year, 'title_es' => 'Información general', 'placement' => 'fixed', 'date' => '']
             + $this->familyForm('general', 'document');
-        $privateForm = ['title_es' => 'Acta interna', 'placement' => 'dated', 'date' => '2026-12-14']
+        $privateForm = ['year' => $year, 'title_es' => 'Acta interna', 'placement' => 'dated', 'date' => '2026-12-14']
             + $this->familyForm('hh', 'document');
-        $this->assertDocumentRedirect($this->admin('/library-save', $publicForm, $this->pdf('web')), 'library-saved');
-        $this->assertDocumentRedirect($this->admin('/family-save', $privateForm, $this->pdf('internal')), 'family-saved');
+        $this->assertDocumentRedirect($this->admin('/library-save', $publicForm, $this->pdf('web')), 'library-saved', $year);
+        $this->assertDocumentRedirect($this->admin('/family-save', $privateForm, $this->pdf('internal')), 'family-saved', $year);
         $web = $public->records()[0];
         $internal = $private->records()[0];
         $webRef = array_intersect_key($web, ['id' => true, 'version' => true]);
@@ -586,7 +878,7 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         self::assertSame(409, $this->admin('/family-edit', $webRef + $privateForm)->status());
         self::assertSame(409, $this->admin('/library-save', $privateRef + $publicForm, $this->pdf('new'))->status());
         self::assertSame(409, $this->admin('/family-save', $webRef + $privateForm, $this->pdf('new'))->status());
-        $remove = ['confirm' => '1', 'year' => '2026', 'type' => 'document', 'csrf' => $this->f->csrf];
+        $remove = ['confirm' => '1', 'year' => $year, 'type' => 'document', 'csrf' => $this->f->csrf];
         self::assertSame(409, $this->admin('/library-remove', $privateRef + $remove + ['level' => 'general'])->status());
         self::assertSame(409, $this->admin('/family-remove', $webRef + $remove + ['level' => 'hh'])->status());
         self::assertSame([$web], $public->records());
@@ -597,7 +889,7 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         }
         self::assertSame(400, $this->admin('/family-edit', $edit, $this->pdf())->status());
         self::assertSame(400, $this->admin('/family-edit', ['type' => 'timetable'] + $edit)->status());
-        $this->assertDocumentRedirect($this->admin('/family-edit', $edit), 'family-edited');
+        $this->assertDocumentRedirect($this->admin('/family-edit', $edit), 'family-edited', $year);
         self::assertSame(409, $this->admin('/family-edit', $edit)->status());
         self::assertSame(404, $this->familyFile($first['open'], $member)->status());
         $next = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
@@ -612,10 +904,10 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
             self::assertSame(404, $this->familyFile($next['open'], $denied)->status());
             self::assertSame(404, $this->familyFile($next['download'], $denied, true)->status());
         }
-        $result = $this->admin('', ['year' => '2026', 'done' => 'family-edited'])->body();
+        $result = $this->admin('', ['year' => $year, 'done' => 'family-edited'])->body();
         self::assertStringContainsString('/family-edit', $result);
         self::assertStringNotContainsString('/library-edit', $result);
-        $website = $this->admin('', ['year' => '2026', 'view' => 'public'])->body();
+        $website = $this->admin('', ['year' => $year, 'view' => 'public'])->body();
         self::assertStringNotContainsString('Acta interna', $website);
         self::assertSame(['Información general'], array_column(array_column(PublishedSchoolDocuments::library($this->root, $this->env), 'title'), 'es'));
         $this->f->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id IN (SELECT id FROM wa_capabilities WHERE code='webadmin.calendar.publish')");
@@ -626,19 +918,20 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
     public function testEditingATargetedDocumentOverHttpCannotRefreshOrExpandItsAudience(): void
     {
         $store = $this->enableGenericDocuments();
-        $form = ['placement' => 'fixed', 'date' => '', 'title_es' => 'Circular'] + $this->familyForm('general', 'document');
-        $this->assertDocumentRedirect($this->admin('/family-save', $form + ['scope' => 'all'], $this->pdf()), 'family-saved');
+        $year = $this->civilYear();
+        $form = ['year' => $year, 'placement' => 'fixed', 'date' => '', 'title_es' => 'Circular'] + $this->familyForm('general', 'document');
+        $this->assertDocumentRedirect($this->admin('/family-save', $form + ['scope' => 'all'], $this->pdf()), 'family-saved', $year);
         // A stored grant from an earlier publication. A metadata edit must not query or recompute recipients.
         $record = $store->records()[0];
         $record['audience'] = ['categories' => ['c' . str_repeat('a', 32)],
             'grants' => [hash('sha256', 'fixture') => true], 'count' => 1];
         $dir = (new SchoolDocumentStore($this->root, $this->env))->familyRoot(false);
-        file_put_contents($dir . '/2026-' . $record['id'] . '.json', json_encode($record, JSON_THROW_ON_ERROR));
+        file_put_contents($dir . '/' . $year . '-' . $record['id'] . '.json', json_encode($record, JSON_THROW_ON_ERROR));
         $edit = ['id' => $record['id'], 'version' => $record['version'], 'title_es' => 'Circular revisada',
             'placement' => 'dated', 'date' => '2025-11-02'] + $form;
         self::assertSame(400, $this->admin('/family-edit', $edit + ['scope' => 'all'])->status());
         self::assertSame(400, $this->admin('/family-edit', $edit + ['categories' => $record['audience']['categories']])->status());
-        $this->assertDocumentRedirect($this->admin('/family-edit', $edit), 'family-edited');
+        $this->assertDocumentRedirect($this->admin('/family-edit', $edit), 'family-edited', $year);
         $edited = $store->records()[0];
         self::assertSame($record['audience'], $edited['audience']);
         self::assertSame($record['sha256'], $edited['sha256']);

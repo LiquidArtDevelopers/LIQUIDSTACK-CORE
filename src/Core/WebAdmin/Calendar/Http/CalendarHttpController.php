@@ -284,7 +284,7 @@ final class CalendarHttpController
     {
         return (new WebAdminShellContextFactory($this->base(),$this->runtime->authorization(),$this->runtime->navigation()))->create($context['session'],$context['csrf'],$this->base().'/calendar',assets:new WebAdminPageAssets(
             ['/assets/modules/webadmin/webadmin-calendar.css',WebAdminMediaPickerHtmlRenderer::STYLESHEET_PATH],
-            [WebAdminMediaPickerHtmlRenderer::SCRIPT_PATH,'/assets/modules/webadmin/webadmin-calendar.js'], revision: 3));
+            [WebAdminMediaPickerHtmlRenderer::SCRIPT_PATH,'/assets/modules/webadmin/webadmin-calendar.js'], revision: 4));
     }
     private function failure(CalendarException $error): array
     {

@@ -29,7 +29,8 @@ final class FamilyDocumentStore
         public readonly string $permission,
         public readonly ?DocumentAudience $audience,
         public readonly ?string $role,
-        private readonly bool $publicLibrary = false
+        private readonly bool $publicLibrary = false,
+        public readonly array $timetableLevels = []
     ) {
     }
 
@@ -58,12 +59,27 @@ final class FamilyDocumentStore
                 || !in_array($config['permission'], (new AccountsAccessCatalogLoader())->load($root)->codes(), true)) {
                 return null;
             }
-            return new self(new SchoolDocumentStore($root, $environment),
-                array_values(array_unique($config['levels'])), $config['permission'],
-                $directed ? new DocumentAudience($root, $environment, $config['permission'], $role) : null, $role);
+            $levels = array_values(array_unique($config['levels']));
+            return new self(new SchoolDocumentStore($root, $environment), $levels, $config['permission'],
+                $directed ? new DocumentAudience($root, $environment, $config['permission'], $role) : null, $role,
+                timetableLevels: $directed ? self::timetableLevels($config, $levels) : $levels);
         } catch (Throwable) {
             return null;
         }
+    }
+
+    /** Only new timetables are restricted. Misconfiguration must not hide existing PDFs or extend their access. */
+    private static function timetableLevels(array $config, array $levels): array
+    {
+        if (!array_key_exists('timetable_levels', $config)) return $levels;
+        $choices = $config['timetable_levels'];
+        if (!is_array($choices) || !array_is_list($choices)) return [];
+        $allowed = [];
+        foreach ($choices as $level) {
+            if (!in_array($level, $levels, true) || in_array($level, $allowed, true)) return [];
+            $allowed[] = $level;
+        }
+        return $allowed;
     }
 
     /** A public collection does not require Accounts or borrow its permissions. */
@@ -121,8 +137,11 @@ final class FamilyDocumentStore
                 $records[] = $record;
             }
         }
-        $key = fn(array $item): array => [-$item['year'], array_search($item['level'], $this->levels, true),
-            $item['type'] === 'timetable' ? 0 : 1, -$item['saved'], $item['id']];
+        // Fijos en orden de alta, también al cambiar el título o sustituir el PDF.
+        $key = fn(array $item): array => ($item['placement'] ?? null) === 'fixed'
+            ? [1, $item['created'] ?? $item['saved'], $item['id']]
+            : [0, -$item['year'], array_search($item['level'], $this->levels, true),
+                $item['type'] === 'timetable' ? 0 : 1, -$item['saved'], $item['id']];
         usort($records, static fn(array $a, array $b): int => $key($a) <=> $key($b));
         return $records;
     }
@@ -207,6 +226,7 @@ final class FamilyDocumentStore
             || !in_array($row['type'] ?? null, ['timetable', 'document'], true)
             || !is_string($row['title']['eu'] ?? null) || !is_string($row['title']['es'] ?? null)
             || !is_int($row['saved'] ?? null) || !is_int($row['bytes'] ?? null)
+            || (isset($row['created']) && !is_int($row['created']) && !is_float($row['created']))
             || $row['bytes'] < 1 || $row['bytes'] > SchoolPdf::LIMIT
             || !is_string($row['version'] ?? null) || !preg_match('/\A[a-f0-9]{32}\z/', $row['version'])
             || !is_string($row['sha256'] ?? null) || !preg_match('/\A[a-f0-9]{64}\z/', $row['sha256'])) {
@@ -267,6 +287,9 @@ final class FamilyDocumentStore
         $create = $fields['id'] === 'new';
         if ($level === 'general' && $type === 'timetable') {
             throw new InvalidArgumentException(Ui::text('Elige el nivel del horario.', 'Hautatu ordutegiaren maila.'));
+        }
+        if ($create && $type === 'timetable' && !in_array($level, $this->timetableLevels, true)) {
+            throw new InvalidArgumentException(Ui::text('Este nivel no admite horarios nuevos.', 'Maila honetan ezin da ordutegi berririk igo.'));
         }
         if (array_key_exists('audience', $fields)
             || ($this->publicLibrary && (array_key_exists('scope', $fields) || array_key_exists('categories', $fields)))
@@ -339,6 +362,7 @@ final class FamilyDocumentStore
                     'sha256' => hash('sha256', $pdf), 'bytes' => strlen($pdf),
                 ];
                 if ($type === 'document') {
+                    $record['created'] = $old['created'] ?? $old['saved'] ?? microtime(true);
                     $record += self::classification($accessOnly ? [] : $fields, $old, $record['saved']);
                 }
                 if ($this->publicLibrary) $record['public_library'] = true;

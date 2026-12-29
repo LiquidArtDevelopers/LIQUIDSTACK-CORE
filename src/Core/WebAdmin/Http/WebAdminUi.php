@@ -45,7 +45,9 @@ final class WebAdminUi
             unset($query[self::PARAM]);
             // Keep the current document tab when switching language after a write.
             if ($request->path() === $prefix . '/school-documents' && isset($query['done'])) {
-                $query['view'] = in_array($query['done'], ['saved', 'removed', 'library-saved', 'library-removed', 'library-edited'], true) ? 'public' : 'private';
+                if (($query['view'] ?? null) !== 'school') {
+                    $query['view'] = in_array($query['done'], ['saved', 'removed', 'library-saved', 'library-removed', 'library-edited'], true) ? 'public' : 'private';
+                }
                 unset($query['done']);
             }
             // Only reuse a path already matched by the private router. Never accept a return URL.

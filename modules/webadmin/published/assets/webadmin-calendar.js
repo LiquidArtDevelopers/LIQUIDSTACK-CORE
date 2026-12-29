@@ -310,261 +310,438 @@
     }
 
     // Mirrors CalendarDayPlan::project on the unsaved draft, including blank overrides.
-    // A drag and two discrete presses share the same range editor and draft.
-    function datePicker(panel, grid, assign, options) {
-        const toggle = panel.querySelector('[data-pick-dates]');
-        const status = panel.querySelector('[data-pick-status]');
-        const idle = toggle.textContent;
-        const range = (a, b) => a < b ? {start:a, end:b} : {start:b, end:a};
-        let anchor = null; // null: inspect, empty: waiting for the first day
-        let drag = null;
+    // Sweep rule boundaries. Only mixed weeks need separate runs within a span.
+    function daySegments(ranges, limit = 512) {
+        const ms = 86400000;
+        const iso = day => dayIso(new Date(day * ms));
+        const weekday = day => dayNumber(new Date(day * ms));
+        const days = [1, 2, 3, 4, 5, 6, 7];
+        const rules = ranges.map(r => ({start: dayDate(r.start) / ms, until: dayDate(r.end) / ms + 1,
+            weekdays: r.weekdays, type: r.type}));
+        const cuts = [...new Set(rules.flatMap(r => [r.start, r.until]))].sort((a, b) => a - b);
+        const rows = [];
 
-        function paint() {
-            const span = drag ? range(drag.first, drag.last) : anchor && range(anchor, anchor);
-            for (const cell of grid.querySelectorAll('button[data-day]')) {
-                const day = cell.dataset.day;
-                if (!span || day < span.start || day > span.end) cell.removeAttribute('data-in-range');
-                else cell.dataset.inRange = day === span.start || day === span.end ? 'edge' : 'middle';
+        function append(start, end, weekdays, type) {
+            while (rows.length && rows[rows.length - 1].type === type) {
+                const prev = rows[rows.length - 1];
+                // Extend across weekends only if the resulting week paints no extra dates.
+                const occurs = (day, first, last) => first + (day - weekday(first) + 7) % 7 <= last;
+                const combined = [];
+                let compatible = true;
+                for (const day of days) {
+                    const left = prev.weekdays.includes(day);
+                    const right = weekdays.includes(day);
+                    if (!left && !right) continue;
+                    if (occurs(day, prev.end + 1, start - 1)) { compatible = false; break; }
+                    const inLeft = occurs(day, prev.start, prev.end);
+                    const inRight = occurs(day, start, end);
+                    if (inLeft && inRight && left !== right) { compatible = false; break; }
+                    if ((!inLeft || left) && (!inRight || right)) combined.push(day);
+                }
+                if (!compatible) break;
+                start = prev.start;
+                weekdays = combined;
+                rows.pop();
             }
-            status.textContent = toggle.disabled ? word('Se ha alcanzado el límite de reglas.', 'Arau kopuruaren mugara iritsi zara.')
-                : drag ? daySpan(span)
-                : anchor ? daySpan(span) + word(' · Elige el último día', ' · Aukeratu azken eguna')
-                : anchor === '' ? word('Elige el primer día', 'Aukeratu lehen eguna') : '';
+            if (rows.length >= limit) throw new RangeError('calendar_range_limit');
+            rows.push({start, end, weekdays, type});
         }
-        function mode(value) {
-            drag = null;
-            anchor = value;
-            grid.toggleAttribute('data-picking', value !== null);
-            toggle.setAttribute('aria-pressed', String(value !== null));
-            toggle.textContent = value === null ? idle : word('Cancelar selección', 'Utzi hautaketa');
-            paint();
-        }
-        function complete(start, end) {
-            mode(null);
-            if (!submitting && !toggle.disabled) assign(range(start, end));
-        }
-        toggle.addEventListener('click', () => {
-            mode(anchor === null ? '' : null);
-            grid.querySelector('[aria-pressed=true]').focus({preventScroll:true});
-        }, options);
-        panel.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && (drag || anchor !== null)) {
-                event.preventDefault();
-                mode(null);
+
+        for (let i = 1; i < cuts.length; i++) {
+            const start = cuts[i - 1], until = cuts[i];
+            const week = Array(8).fill('');
+            for (const rule of rules) {
+                if (rule.start <= start && start < rule.until) {
+                    for (const day of rule.weekdays) week[day] = rule.type;
+                }
             }
-        }, options);
-        function hit(event) {
-            const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('button[data-day]');
-            return cell && grid.contains(cell) ? cell.dataset.day : null;
-        }
-        grid.addEventListener('pointerdown', event => {
-            const cell = event.target.closest('button[data-day]');
-            if (!cell || toggle.disabled || submitting || event.button !== 0 || !event.isPrimary || drag) return;
-            cell.setPointerCapture(event.pointerId);
-            drag = {id:event.pointerId, first:cell.dataset.day, last:cell.dataset.day};
-        }, options);
-        grid.addEventListener('pointermove', event => {
-            if (drag?.id !== event.pointerId) return;
-            const day = hit(event);
-            if (day && day !== drag.last) {
-                drag.last = day;
-                paint();
-            }
-        }, options);
-        grid.addEventListener('pointerup', event => {
-            if (drag?.id !== event.pointerId) return;
-            const first = drag.first;
-            const last = hit(event);
-            drag = null;
-            if (last && last !== first) complete(first, last);
-            else paint();
-        }, options);
-        function cancelDrag(event) {
-            if (drag && (event.type === 'blur' || drag.id === event.pointerId)) {
-                drag = null;
-                paint();
+            const types = new Set(week.filter(Boolean));
+            if (!types.size) continue;
+            for (let first = start; first < until; first++) {
+                const type = week[weekday(first)];
+                if (!type) continue;
+                let last = first;
+                if (types.size === 1) {
+                    last = until - 1;
+                    while (!week[weekday(last)]) last--;
+                } else {
+                    for (let day = first + 1; day < until; day++) {
+                        const other = week[weekday(day)];
+                        if (other && other !== type) break;
+                        if (other) last = day;
+                    }
+                }
+                append(first, last, days.filter(day => week[day] === type), type);
+                first = last;
             }
         }
-        grid.addEventListener('lostpointercapture', cancelDrag, options);
-        grid.addEventListener('pointercancel', cancelDrag, options);
-        window.addEventListener('blur', cancelDrag, options);
-        return {
-            reset: () => mode(null),
-            refresh(disabled) {
-                toggle.disabled = disabled;
-                grid.toggleAttribute('data-pickable', !disabled);
-                if (disabled) mode(null);
-                else paint();
-            },
-            press(day) {
-                if (anchor === null) return false;
-                if (anchor) complete(anchor, day);
-                else mode(day);
-                return true;
-            },
-        };
+        return rows.map(r => ({start: iso(r.start), end: iso(r.end), weekdays: r.weekdays, type: r.type}));
     }
 
-    function daysPreview(root, initial, assign) {
+
+    function daysPreview(root, initial, edit) {
         const panel = root.querySelector('[data-days-preview]');
         const grid = panel.querySelector('[data-preview-grid]');
         const language = panel.querySelector('[data-preview-language]');
-        const detail = panel.querySelector('[data-days-inspect]');
         const legend = panel.querySelector('[data-preview-legend]');
+        const tools = panel.querySelector('[data-day-tools]');
+        const status = panel.querySelector('[data-pick-status]');
+        const toggle = panel.querySelector('[data-pick-dates]');
+        const workweek = panel.querySelector('[data-workweek]');
+        const save = root.querySelector('[data-days-save]');
         const options = {signal: runtime.signal};
         const elem = (tag, text) => {
             const node = document.createElement(tag);
             if (text) node.textContent = text;
             return node;
         };
-        const picker = assign && datePicker(panel, grid, assign, options);
-        let plan = initial;
-        let selected = plan.ranges.length ? firstMatchingDay(plan.ranges[0]) : dayIso(new Date());
-        const focusDay = () => grid.querySelector('[aria-pressed=true]').focus();
-        const matches = iso => {
-            const day = dayNumber(dayDate(iso));
-            return plan.ranges.filter(r => r.start <= iso && r.end >= iso && r.weekdays.includes(day));
-        };
-        const typeOf = range => range && plan.types.find(t => t.id === range.type);
+        const week = [1,2,3,4,5,6,7];
+        const maxMonth = 9999 * 12;
+        const monthOf = iso => (+iso.slice(0,4) - 1) * 12 + +iso.slice(5,7) - 1;
+        const monthStart = n => String(1 + Math.floor(n / 12)).padStart(4,'0') + '-' + String(n % 12 + 1).padStart(2,'0') + '-01';
         const labelLanguage = type => type.labels[language.value] ? language.value
             : type.labels[panel.dataset.fallback] ? panel.dataset.fallback : Object.keys(type.labels)[0];
-        const name = type => type ? type.labels[labelLanguage(type)] : blankLabel();
-        function tint(node, type) {
-            if (!type) return;
+        const name = type => type ? type.labels[labelLanguage(type)] : word('Sin jornada', 'Jardunaldirik gabe');
+        const typeOf = id => plan.types.find(t => t.id === id);
+        const focusDay = () => grid.querySelector('[tabindex="0"]')?.focus({preventScroll:true});
+        let plan = initial;
+        let cursor = plan.ranges.length ? firstMatchingDay(plan.ranges[0]) : dayIso(new Date());
+        let anchor = cursor, end = cursor;
+        let months = 1, start = monthOf(cursor);
+        let pending = null, drag = null, frame = 0;
+        let cells = [];
+        const firstMonth = date => Math.min(maxMonth - months, months > 2
+            ? monthOf(date) - monthOf(date) % 12 : monthOf(date));
+        const visible = day => monthOf(day) >= start && monthOf(day) < start + months;
+        const tint = (node, type) => {
             const svg = panel.querySelector('template').content.firstElementChild.cloneNode(true);
             node.prepend(svg);
             dayMark(svg, type);
             node.dataset.calendarDayKind = type.id;
+        };
+        function selection() {
+            const a = drag?.from || anchor;
+            const b = drag?.to || end;
+            const weekdays = workweek?.checked && a !== b ? week.slice(0,5) : week;
+            return {start:a < b ? a : b, end:a < b ? b : a, weekdays};
         }
-        function inspect(rules, date) {
-            detail.replaceChildren(elem('h3', date));
-            if (!rules.length) {
-                detail.append(elem('p', word('Sin jornada asignada', 'Ez dago jardunaldirik esleituta')));
-                return;
+
+        // Count weekdays even when the selection extends beyond the visible months.
+        function count(from, to, weekdays) {
+            if (from > to) return 0;
+            const date = dayDate(from);
+            const length = (dayDate(to) - date) / 86400000 + 1;
+            return Math.floor(length / 7) * weekdays.length
+                + weekdays.filter(d => (d - dayNumber(date) + 7) % 7 < length % 7).length;
+        }
+        function summary(range, total) {
+            const ids = new Set();
+            let covered = 0;
+            for (const row of plan.ranges) {
+                if (row.start > range.end || row.end < range.start) continue;
+                const days = count(row.start < range.start ? range.start : row.start, row.end > range.end ? range.end : row.end,
+                    row.weekdays.filter(d => range.weekdays.includes(d)));
+                if (days) ids.add(row.type);
+                covered += days;
             }
-            const winner = rules[rules.length - 1];
-            const type = typeOf(winner);
-            const title = elem('strong', name(type));
-            tint(title, type);
-            detail.append(title);
-            if (type) {
-                const note = type.notes[language.value] || type.notes[labelLanguage(type)];
-                if (type.hours.length) detail.append(elem('b', dayHours(type)));
-                if (note) detail.append(elem('p', note));
+            if (covered < total) ids.add('');
+            return ids.size === 1 ? [...ids][0] : null;
+        }
+        function paint() {
+            const range = selection();
+            const total = count(range.start, range.end, range.weekdays);
+            const active = summary(range, total);
+            for (const cell of cells) {
+                const iso = cell.dataset.day;
+                const inside = iso >= range.start && iso <= range.end && range.weekdays.includes(+cell.dataset.weekday);
+                const mark = inside ? (iso === range.start || iso === range.end ? 'edge' : 'middle') : '';
+                if (mark !== (cell.dataset.inRange || '')) {
+                    if (mark) cell.dataset.inRange = mark;
+                    else cell.removeAttribute('data-in-range');
+                    cell.setAttribute('aria-pressed', String(inside));
+                }
+                cell.tabIndex = iso === cursor ? 0 : -1;
             }
-            const link = elem('a', daySpan(winner));
-            link.href = '#calendar-rule-' + plan.ranges.indexOf(winner);
-            detail.append(link);
-            if (rules.length > 1) {
-                detail.append(elem('p', word('La última regla tiene prioridad sobre las demás.',
-                    'Azken arauak lehentasuna du gainerakoen aurretik.')));
-                for (const other of rules.slice(0, -1).reverse()) {
-                    detail.append(elem('small', name(typeOf(other)) + ' · ' + daySpan(other)));
+            for (const button of legend.querySelectorAll('[data-assign-day]')) {
+                button.setAttribute('aria-pressed', String(active === button.dataset.assignDay));
+                button.disabled = !total || pending !== null && !drag;
+                if (active === button.dataset.assignDay && !drag) {
+                    const bar = legend.getBoundingClientRect(), item = button.getBoundingClientRect();
+                    if (item.left < bar.left || item.right > bar.right) legend.scrollLeft += item.left - bar.left;
+                    if (item.top < bar.top || item.bottom > bar.bottom) legend.scrollTop += item.top - bar.top;
                 }
             }
+            const type = typeOf(active);
+            const state = active === null ? word('Varias jornadas', 'Hainbat jardunaldi') : name(type);
+            const hours = type && dayHours(type);
+            const detail = total ? [daySpan(range), state, hours].filter(Boolean).join(' · ')
+                : word('El intervalo no incluye días de lunes a viernes.', 'Tartean ez dago astelehenetik ostiralera bitarteko egunik.');
+            status.textContent = pending === '' && !drag ? word('Elige el primer día', 'Aukeratu lehen eguna')
+                : pending && !drag ? daySpan({start:pending, end:pending}) + word(' · Elige el último día', ' · Aukeratu azken eguna')
+                    : detail;
+            if (toggle) {
+                toggle.setAttribute('aria-pressed', String(pending !== null));
+                toggle.textContent = pending === null ? word('Marcar intervalo', 'Hautatu tartea') : word('Cancelar selección', 'Utzi hautaketa');
+                grid.toggleAttribute('data-picking', pending !== null);
+            }
         }
+
+        function palette() {
+            const items = [];
+            for (const type of plan.types) {
+                const lang = labelLanguage(type);
+                const button = elem(edit ? 'button' : 'span', name(type));
+                button.title = [name(type), dayHours(type), type.notes[lang]].filter(Boolean).join(' · ');
+                tint(button, type);
+                if (edit) {
+                    button.type = 'button';
+                    button.dataset.assignDay = type.id;
+                }
+                items.push(button);
+            }
+            if (edit) {
+                const clear = elem('button', word('Quitar jornada', 'Kendu jardunaldia'));
+                clear.type = 'button';
+                clear.dataset.assignDay = '';
+                if (items.length) items.push(clear);
+                else items.push(elem('a', word('Añadir un tipo de jornada', 'Gehitu jardunaldi mota')));
+                if (!plan.types.length) items[0].href = '#calendar-days-types';
+            }
+            legend.replaceChildren(...items);
+        }
+
         function render(updated = plan) {
             plan = updated;
-            const languageTag = (language.value || document.documentElement.lang || 'es').replaceAll('_', '-');
+            const tag = (language.value || 'es').replaceAll('_','-');
             let locale;
-            try { locale = Intl.getCanonicalLocales(languageTag)[0]; } catch { locale = word('es', 'eu'); }
-            const date = dayDate(selected);
-            const selectedDay = date.getUTCDate();
-            const fmt = opts => new Intl.DateTimeFormat(locale, {...opts, timeZone: 'UTC', calendar: 'gregory'});
-            // Some browsers omit Basque from ICU. Prefer the public calendar's vocabulary.
+            try { locale = Intl.getCanonicalLocales(tag)[0]; } catch { locale = word('es','eu'); }
             const copy = language.selectedOptions[0].dataset;
-            const publicDays = copy.days.split('|');
-            const publicMonth = copy.months.split('|')[date.getUTCMonth()];
             const eu = locale.split('-')[0] === 'eu';
             const local = eu || locale.split('-')[0] === 'es' || !Intl.DateTimeFormat.supportedLocalesOf(locale).length;
-            const long = fmt({dateStyle: 'full'});
-            const short = fmt({weekday: 'short'});
-            const fullDate = day => eu ? publicMonth + 'k ' + day.getUTCDate() + ' · ' + day.getUTCFullYear()
-                : long.format(day);
-            panel.querySelector('[data-preview-month]').textContent = local ? publicMonth + ' · ' + date.getUTCFullYear()
-                : fmt({year: 'numeric', month: 'long'}).format(date);
-            const cells = [];
-            for (let i = 0; i < 7; i++) cells.push(elem('span', local ? publicDays[i] : short.format(Date.UTC(2024, 0, 1 + i))));
-            date.setUTCDate(1);
-            for (let i = 1; i < dayNumber(date); i++) cells.push(elem('span'));
-            const month = date.getUTCMonth();
-            const used = new Set();
-            while (date.getUTCMonth() === month) {
-                const iso = dayIso(date);
-                const rules = matches(iso);
-                const type = typeOf(rules[rules.length - 1]);
-                if (type) used.add(type.id);
-                const button = elem('button', date.getUTCDate());
-                const active = date.getUTCDate() === selectedDay;
-                button.type = 'button';
-                button.dataset.day = iso;
-                button.tabIndex = active ? 0 : -1;
-                button.setAttribute('aria-pressed', String(active));
-                button.setAttribute('aria-label', fullDate(date) + (rules.length ? ' · ' + name(type) : ''));
-                tint(button, type);
-                if (active) inspect(rules, fullDate(date));
-                cells.push(button);
-                date.setUTCDate(date.getUTCDate() + 1);
+            const fmt = opts => new Intl.DateTimeFormat(locale, {...opts, timeZone:'UTC', calendar:'gregory'});
+            const monthFmt = fmt({month:'long'}), weekdayFmt = fmt({weekday:'short'}), long = fmt({dateStyle:'full'});
+            const labels = local ? copy.months.split('|') : Array.from({length:12}, (_, i) => monthFmt.format(Date.UTC(2024,i,1)));
+            const names = local ? copy.days.split('|') : week.map(day => weekdayFmt.format(Date.UTC(2024,0,day)));
+            const title = n => labels[n % 12] + ' ' + (1 + Math.floor(n / 12));
+            const year = 1 + Math.floor(start / 12);
+            const periods = {1:title(start), 2:title(start) + ' – ' + title(start + 1), 12:String(year), 24:year + ' – ' + (year + 1)};
+            panel.querySelector('[data-preview-month]').textContent = periods[months];
+            panel.querySelectorAll('[data-view-months]').forEach(button =>
+                button.setAttribute('aria-pressed', String(months === +button.dataset.viewMonths)));
+            panel.querySelector('[data-month-step="-1"]').disabled = start === 0;
+            panel.querySelector('[data-month-step="1"]').disabled = start + months === maxMonth;
+            grid.dataset.months = months;
+            grid.toggleAttribute('data-pickable', Boolean(edit));
+            palette();
+            cells = [];
+            const content = document.createDocumentFragment();
+            let group = content;
+            for (let n = start; n < start + months; n++) {
+                if (months >= 12 && n % 12 === 0) {
+                    group = elem('div');
+                    group.className = 'calendarAdmin-year';
+                    if (months === 24) group.append(elem('h3', 1 + Math.floor(n / 12)));
+                    content.append(group);
+                }
+                const block = elem('div');
+                block.className = 'calendarAdmin-month';
+                block.setAttribute('role','group');
+                block.setAttribute('aria-label', title(n));
+                if (months > 1) block.append(elem('h4', months === 2 ? title(n) : labels[n % 12]));
+                const map = elem('div');
+                map.className = 'calendarAdmin-monthGrid';
+                for (const day of names) map.append(elem('span', day));
+                const date = dayDate(monthStart(n));
+                for (let i = 1; i < dayNumber(date); i++) map.append(elem('span'));
+                while (date.getUTCMonth() === n % 12) {
+                    const iso = dayIso(date);
+                    const weekday = dayNumber(date);
+                    const row = plan.ranges.findLast(r => r.start <= iso && r.end >= iso && r.weekdays.includes(weekday));
+                    const type = row && typeOf(row.type);
+                    const button = elem('button', date.getUTCDate());
+                    button.type = 'button';
+                    button.dataset.day = iso;
+                    button.dataset.weekday = weekday;
+                    button.setAttribute('aria-pressed','false');
+                    const label = eu ? labels[n % 12] + 'k ' + date.getUTCDate() + ' · ' + date.getUTCFullYear() : long.format(date);
+                    button.title = [label, name(type), type && dayHours(type), type && type.notes[labelLanguage(type)]].filter(Boolean).join(' · ');
+                    button.setAttribute('aria-label', button.title);
+                    if (type) tint(button, type);
+                    map.append(button);
+                    cells.push(button);
+                    date.setUTCDate(date.getUTCDate() + 1);
+                }
+                block.append(map);
+                group.append(block);
             }
-            grid.replaceChildren(...cells);
-            picker?.refresh(plan.ranges.length >= Number(root.querySelector('[data-days-add=ranges]').dataset.max));
-            legend.replaceChildren();
-            for (const type of plan.types.filter(t => used.has(t.id))) {
-                const key = elem('span', [name(type), dayHours(type)].filter(Boolean).join(' · '));
-                tint(key, type);
-                legend.append(key);
-            }
+            grid.replaceChildren(content);
+            paint();
             panel.hidden = false;
         }
-        function select(iso) {
-            if (!/^\d{4}-\d\d-\d\d$/.test(iso) || iso.startsWith('0000')) return;
-            selected = iso;
-            render();
-            focusDay();
+
+        function select(day, extend) {
+            if (pending === '') {
+                pending = anchor = day;
+            } else {
+                if (pending) anchor = pending;
+                else if (!extend) anchor = day;
+                pending = null;
+            }
+            cursor = end = day;
+            paint();
         }
+
         function jump() {
-            panel.scrollIntoView({block: 'start'});
+            panel.scrollIntoView({block:'start'});
             focusDay();
         }
-        grid.addEventListener('keydown', event => {
+        function stopDrag() {
+            cancelAnimationFrame(frame);
+            frame = 0;
+            drag = null;
+        }
+        function reset() { stopDrag(); pending = null; paint(); }
+        function track() {
+            frame = 0;
+            if (!drag) return;
+            const {x, y} = drag;
+            const bounds = grid.getBoundingClientRect();
+            const top = Math.max(0, tools.getBoundingClientRect().bottom);
+            const bottom = Math.min(innerHeight, save?.getBoundingClientRect().top || innerHeight);
+            const hitY = bottom > top + 36 ? Math.min(bottom - 12, Math.max(top + 12, y)) : y;
+            const hit = document.elementFromPoint(x, hitY)?.closest('[data-day]');
+            if (hit && grid.contains(hit) && hit.dataset.day !== drag.to) {
+                drag.to = hit.dataset.day;
+                paint();
+            }
+            if (!drag.moved || bounds.height < bottom - top) return;
+            const direction = y < top + 24 && bounds.top < top ? -1 : y > bottom - 24 && bounds.bottom > bottom ? 1 : 0;
+            if (direction) {
+                window.scrollBy(0, direction * 12);
+                frame = requestAnimationFrame(track);
+            }
+        }
+        options.signal.addEventListener('abort', stopDrag, {once:true});
+        window.addEventListener('blur', () => { if (drag) { stopDrag(); paint(); } }, options);
+        grid.addEventListener('pointerdown', event => {
+            const cell = event.target.closest('button[data-day]');
+            if (!edit || !cell || submitting || event.button !== 0 || !event.isPrimary || drag) return;
+            const iso = cell.dataset.day;
+            cell.setPointerCapture(event.pointerId);
+            drag = {id:event.pointerId, initial:iso, from:pending || (event.shiftKey ? anchor : iso),
+                to:iso, x:event.clientX, y:event.clientY, moved:false};
+        }, options);
+        grid.addEventListener('pointermove', event => {
+            if (drag?.id !== event.pointerId) return;
+            drag.x = event.clientX;
+            drag.y = event.clientY;
+            if (drag.to !== drag.initial) drag.moved = true;
+            if (!frame) track();
+        }, options);
+        grid.addEventListener('pointerup', event => {
+            if (drag?.id !== event.pointerId) return;
+            drag.x = event.clientX;
+            drag.y = event.clientY;
+            cancelAnimationFrame(frame);
+            track();
+            const {from, to, initial} = drag;
+            stopDrag();
+            if (initial === to) select(to, event.shiftKey);
+            else { anchor = from; cursor = end = to; pending = null; paint(); }
+            focusDay();
+        }, options);
+        const cancel = e => { if (drag?.id === e.pointerId) { stopDrag(); paint(); } };
+        grid.addEventListener('lostpointercapture', cancel, options);
+        grid.addEventListener('pointercancel', cancel, options);
+        grid.addEventListener('click', event => {
+            const cell = event.target.closest('[data-day]');
+            if (cell && !submitting && (!edit || event.detail === 0)) select(cell.dataset.day, event.shiftKey);
+        }, options);
+        panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape') { reset(); return; }
             const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[event.key];
-            if (!delta || !event.target.dataset.day) return;
+            if (!delta || !event.target.dataset.day || submitting) return;
             event.preventDefault();
             const date = dayDate(event.target.dataset.day);
             date.setUTCDate(date.getUTCDate() + delta);
-            select(dayIso(date));
+            if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) return;
+            cursor = dayIso(date);
+            if (pending === null) {
+                if (!event.shiftKey) anchor = cursor;
+                end = cursor;
+            }
+            if (!visible(cursor)) { start = firstMonth(cursor); render(); }
+            else paint();
+            focusDay();
+            grid.querySelector('[tabindex="0"]').scrollIntoView({block:'nearest'});
         }, options);
         panel.addEventListener('click', event => {
             const button = event.target.closest('button');
-            if (!button) return;
-            if (button.dataset.day) {
-                if (!root.querySelector('dialog[open]') && !picker?.press(button.dataset.day)) select(button.dataset.day);
-                return;
+            if (!button || submitting || button.disabled) return;
+            if (button.hasAttribute('data-pick-dates')) {
+                pending = pending === null ? '' : null;
+                paint();
+                focusDay();
+            } else if (button.dataset.viewMonths) {
+                months = +button.dataset.viewMonths;
+                start = firstMonth(cursor);
+                render();
+            } else if (button.dataset.monthStep) {
+                start += (months >= 12 ? 12 : 1) * Number(button.dataset.monthStep);
+                if (!visible(cursor)) cursor = monthStart(start);
+                if (pending === null) anchor = end = cursor;
+                render();
+            } else if (edit && button.hasAttribute('data-assign-day')) {
+                if (button.getAttribute('aria-pressed') === 'true') return;
+                const type = button.dataset.assignDay;
+                edit({...selection(), type});
+                const next = Array.from(legend.children).find(b => b.dataset.assignDay === type);
+                next?.focus({preventScroll:true});
             }
-            if (!button.dataset.monthStep) return;
-            const date = dayDate(selected);
-            date.setUTCMonth(date.getUTCMonth() + Number(button.dataset.monthStep), 1);
-            if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) return;
-            selected = dayIso(date);
-            render();
         }, options);
+        workweek?.addEventListener('change', paint, options);
         language.addEventListener('change', () => render(), options);
         root.querySelector('[data-days-jump]')?.addEventListener('click', event => {
             event.preventDefault();
             jump();
         }, options);
-        return {render, jump, focusDay, reset: () => picker?.reset(), show: range => { selected = firstMatchingDay(range); }};
+        return {render, jump, reset, show(range) {
+            pending = null;
+            anchor = end = cursor = firstMatchingDay(range);
+            if (!visible(cursor)) start = firstMonth(cursor);
+        }};
     }
 
     function initializeDays(root) {
         const save = root.querySelector('[data-days-save]');
+        const source = JSON.parse(save ? save.elements.plan.value : root.querySelector('[data-days-preview]').dataset.readPlan);
+        const limit = Number(root.querySelector('[data-days-add=ranges]')?.dataset.max || 512);
+        const tooMany = word('El resultado supera el límite de ' + limit + ' tramos. Reduce el intervalo. El borrador se mantiene.',
+            'Emaitzak ' + limit + ' tarteko muga gainditzen du. Laburtu tartea. Zirriborroa ez da aldatu.');
+        try {
+            source.ranges = daySegments(source.ranges, limit);
+        } catch (error) {
+            if (!(error instanceof RangeError)) throw error;
+            const warning = root.querySelector('[data-days-fallback]');
+            if (warning) warning.textContent = tooMany;
+            daysPreview(root, source).render();
+            return;
+        }
         if (!save) {
-            const plan = JSON.parse(root.querySelector('[data-days-preview]').dataset.readPlan);
-            daysPreview(root, plan).render();
-            root.querySelectorAll('[data-days-list=ranges] li').forEach((li, index) => {
-                li.id = 'calendar-rule-' + index;
-                li.tabIndex = -1;
-            });
+            const calendar = daysPreview(root, source);
+            calendar.render();
+            const list = root.querySelector('[data-days-list=ranges]');
+            list.replaceChildren(...source.ranges.map(range => {
+                const li = document.createElement('li');
+                const type = source.types.find(t => t.id === range.type);
+                const title = document.createElement('strong');
+                const icon = root.querySelector('[data-preview-mark]').content.firstElementChild.cloneNode(true);
+                title.textContent = daySpan(range) + ' · ' + Object.values(type.labels).join(' · ');
+                li.append(icon, title, weekdaysText(range));
+                dayMark(icon, type);
+                return li;
+            }));
+            root.querySelector('[data-days-empty=ranges]').hidden = Boolean(source.ranges.length);
             return;
         }
         if (!window.fetch || !window.HTMLDialogElement) return;
@@ -588,13 +765,56 @@
         const labels = Array.from(types.querySelectorAll('[data-days-label]'));
         const dates = ranges.querySelector('form').elements;
         const days = Array.from(ranges.querySelectorAll('[name=weekday]'));
-        let plan = JSON.parse(save.elements.plan.value);
+        let plan = source;
         let baseline = JSON.stringify(plan);
         let current = null;
-
-        const calendar = daysPreview(root, plan, span => {
-            if (!current && !add('ranges').disabled) open('ranges', plan.ranges.length, span);
+        const past = [], future = [];
+        const undo = root.querySelector('[data-days-undo]');
+        const redo = root.querySelector('[data-days-redo]');
+        const calendar = daysPreview(root, plan, entry => {
+            if (current || submitting) return;
+            if (changeRange(entry)) refresh();
         });
+
+        function remember() {
+            if (past.length === 50) past.shift();
+            past.push(JSON.stringify(plan));
+            future.length = 0;
+        }
+        function changeRange(entry, previous = -1) {
+            const rows = plan.ranges.filter((_, i) => i !== previous);
+            let ranges;
+            try {
+                ranges = daySegments([...rows, entry], limit);
+            } catch (error) {
+                if (!(error instanceof RangeError)) throw error;
+                if (current) invalid(tooMany);
+                else announce(root.querySelector('[data-pick-status]'), tooMany);
+                return false;
+            }
+            if (JSON.stringify(ranges) !== JSON.stringify(plan.ranges)) {
+                remember();
+                plan.ranges = ranges;
+            }
+            return true;
+        }
+        function restore(back) {
+            const from = back ? past : future, to = back ? future : past;
+            if (current || submitting || !from.length) return;
+            to.push(JSON.stringify(plan));
+            plan = JSON.parse(from.pop());
+            calendar.reset();
+            refresh();
+            if (document.activeElement === document.body) (back ? redo : undo).focus({preventScroll:true});
+        }
+        root.addEventListener('keydown', event => {
+            if (current || submitting || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+            const key = event.key.toLowerCase();
+            if (key !== 'z' && key !== 'y') return;
+            event.preventDefault();
+            restore(key === 'z' && !event.shiftKey);
+        }, options);
+
         function name(type) {
             return type ? type.labels[basque ? 'eu' : 'es'] || Object.values(type.labels)[0] : blankLabel();
         }
@@ -605,10 +825,6 @@
             button.className = 'webadminAction webadminAction--compact';
             button.textContent = label;
             button.dataset.daysAction = command;
-            if (command === 'up' || command === 'down') {
-                button.title = command === 'up' ? word('Mover una posición hacia arriba', 'Eraman leku bat gora')
-                    : word('Mover una posición hacia abajo', 'Eraman leku bat behera');
-            }
             button.setAttribute('aria-label', label + ' ' + context);
             if (command === 'edit') button.setAttribute('aria-haspopup', 'dialog');
             return button;
@@ -641,11 +857,6 @@
                 weekdays.textContent = weekdaysText(item);
                 text.append(icon, title);
                 li.append(date, text, weekdays);
-                const rule = word('regla ' + (index + 1), (index + 1) + '. araua') + ' · ' + date.textContent;
-                const lower = word('Menos prioridad', 'Lehentasun txikiagoa');
-                const higher = word('Más prioridad', 'Lehentasun handiagoa');
-                if (index) buttons.append(action(lower, 'up', rule));
-                if (index < plan.ranges.length - 1) buttons.append(action(higher, 'down', rule));
             }
             dayMark(icon, type);
             buttons.append(action(word('Editar', 'Editatu'), 'edit', (isType ? '' : daySpan(item) + ' · ') + name(type)));
@@ -664,6 +875,8 @@
                 list(kind).replaceChildren(...plan[kind].map((item, index) => row(kind, item, index)));
             }
             calendar.render(plan);
+            undo.disabled = !past.length;
+            redo.disabled = !future.length;
             dirty = JSON.stringify(plan) !== baseline;
             submit.disabled = !canSave();
             status.toggleAttribute('data-error', !compare.hidden);
@@ -688,7 +901,7 @@
             return JSON.stringify(Array.from(new FormData(current.form)));
         }
 
-        function open(kind, index, span) {
+        function open(kind, index) {
             calendar.reset();
             const dialog = editor(kind);
             const item = plan[kind][index];
@@ -696,7 +909,7 @@
             form.reset();
             clearInvalid(dialog);
             form.querySelector('[data-days-remove]').hidden = !item;
-            current = {kind, index, item, dialog, form, span};
+            current = {kind, index, item, dialog, form};
             if (kind === 'types') {
                 hours.replaceChildren();
                 addHour.disabled = false;
@@ -712,12 +925,8 @@
                 }
                 preview();
             } else {
-                dates.type.replaceChildren(...plan.types.map(t => new Option(name(t), t.id)), new Option(word('Sin color (excepción)', 'Kolorerik gabe (salbuespena)'), ''));
+                dates.type.replaceChildren(...plan.types.map(t => new Option(name(t), t.id)), new Option(word('Quitar jornada', 'Kendu jardunaldia'), ''));
                 form.querySelector('[data-range-hint]').hidden = Boolean(item);
-                if (span) {
-                    dates.start.value = span.start;
-                    dates.end.value = span.end === span.start ? '' : span.end;
-                }
                 if (item) {
                     dates.type.value = item.type;
                     dates.start.value = item.start;
@@ -730,12 +939,11 @@
         }
 
         function close(discard) {
-            const {kind, index, dialog, span} = current;
+            const {kind, index, dialog} = current;
             if (discard && snapshot() !== current.before && !window.confirm(word('¿Descartar los cambios de esta ficha?', 'Fitxa honetako aldaketak baztertu nahi dituzu?'))) return;
             closeDialog(dialog);
             current = null;
             refresh();
-            if (span) return calendar.focusDay();
             const entry = list(kind).children[index];
             (entry ? entry.querySelector('[data-days-action=edit]') : add(kind)).focus();
         }
@@ -807,6 +1015,7 @@
         root.addEventListener('click', event => {
             const button = event.target.closest('button');
             if (!button || submitting) return;
+            if (button === undo || button === redo) return restore(button === undo);
             if (button.dataset.daysAdd) {
                 const kind = button.dataset.daysAdd;
                 open(kind, plan[kind].length);
@@ -819,14 +1028,7 @@
                 const parent = button.closest('[data-days-list]');
                 const kind = parent.dataset.daysList;
                 const index = Array.from(parent.children).indexOf(button.closest('li'));
-                const command = button.dataset.daysAction;
-                if (command === 'edit') return open(kind, index);
-                const to = index + (command === 'up' ? -1 : 1);
-                const items = plan[kind];
-                [items[index], items[to]] = [items[to], items[index]];
-                refresh();
-                const moved = list(kind).children[to];
-                (moved.querySelector('[data-days-action="' + command + '"]') || moved.querySelector('[data-days-action=edit]')).focus();
+                open(kind, index);
             } else if (button === addHour) {
                 appendHour();
             } else if (button.hasAttribute('data-days-hour-remove')) {
@@ -841,6 +1043,7 @@
                     return invalid(word('Hay fechas con este tipo. Cambia o elimina primero esas reglas.', 'Mota hau duten datak daude. Aldatu edo ezabatu arau horiek lehenik.'));
                 }
                 if (!window.confirm(current.kind === 'types' ? word('¿Eliminar este tipo de jornada?', 'Jardunaldi mota hau ezabatu nahi duzu?') : word('¿Eliminar esta regla de fechas?', 'Daten arau hau ezabatu nahi duzu?'))) return;
+                remember();
                 plan[current.kind].splice(current.index, 1);
                 close(false);
             }
@@ -858,8 +1061,14 @@
                 if (current.item && snapshot() === current.before) return close(false);
                 const entry = dialog === types ? readType() : readRange();
                 if (!entry) return;
-                plan[current.kind][current.index] = entry;
-                if (dialog === ranges) calendar.show(entry);
+                if (dialog === ranges) {
+                    if (!changeRange(entry, current.index)) return;
+                    calendar.show(entry);
+                    current.index = Math.max(0, plan.ranges.findIndex(r => r.end >= entry.start));
+                } else {
+                    remember();
+                    plan.types[current.index] = entry;
+                }
                 close(false);
             }, options);
         }
@@ -874,7 +1083,7 @@
             submit.disabled = true;
             const timeout = window.setTimeout(() => controller.abort(), 30000);
             save.setAttribute('aria-busy', 'true');
-            const controls = Array.from(root.querySelectorAll('button:enabled, select:enabled')).filter(n => !n.closest('dialog'));
+            const controls = Array.from(root.querySelectorAll('button:enabled, select:enabled, [data-workweek]:enabled')).filter(n => !n.closest('dialog'));
             controls.forEach(n => { n.disabled = true; });
             status.removeAttribute('data-error');
             announce(status, word('Guardando jornadas…', 'Jardunaldiak gordetzen…'));
@@ -906,6 +1115,7 @@
                     throw new Error('invalid_plan');
                 }
                 plan = saved;
+                past.length = future.length = 0;
                 baseline = save.elements.plan.value = JSON.stringify(saved);
                 if (template) template.hidden = true;
                 refresh(payload.message || word('Jornadas guardadas.', 'Jardunaldiak gorde dira.'));
@@ -917,7 +1127,9 @@
                 window.clearTimeout(timeout);
                 requests.delete(controller);
                 submitting = false;
-                controls.forEach(n => { n.disabled = false; });
+                controls.forEach(n => { if (n.isConnected) n.disabled = false; });
+                undo.disabled = !past.length;
+                redo.disabled = !future.length;
                 submit.disabled = !canSave();
                 status.toggleAttribute('data-error', Boolean(dirty || pendingTemplate()));
                 save.removeAttribute('aria-busy');

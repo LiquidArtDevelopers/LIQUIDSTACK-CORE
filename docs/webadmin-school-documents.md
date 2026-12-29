@@ -11,14 +11,14 @@ Elige primero quién podrá leer el PDF y después dónde aparecerá. Ambas bibl
 | **Web pública → Biblioteca pública** | Cualquier persona, incluso sin sesión | En las vistas que cargan la biblioteca pública |
 | **Área privada** | Las cuentas autorizadas, con la opción de limitar el acceso por categorías | En las vistas privadas que cargan la biblioteca de esa cuenta |
 
-1. Entra en la sección adecuada, selecciona el año o curso de gestión y pulsa **Subir documento**. Si hay un selector de tipo, elige **Documento**.
+1. Entra en **Área privada** o **Web pública** y pulsa **Subir documento**. Cada biblioteca reúne los PDF de todos los años en una lista de diez por página.
 2. Escribe el título en euskera, castellano o ambos. Si solo completas un idioma, las dos vistas mostrarán el título disponible.
-3. En **Ubicación**, elige **Fijo** para la columna de consulta o **Por fecha** para el archivo. La fecha es opcional en los fijos. En el archivo determina el año, el mes y el orden del PDF, independientemente del curso elegido en el panel. La publicación es inmediata, incluso con una fecha futura.
+3. En **Ubicación**, elige **Fijo** para los documentos de consulta o **Por fecha** para el archivo. En **Web pública** aparece marcado **Fijo** al crear un documento. La fecha es opcional en los fijos. En el archivo determina el año, el mes y el orden del PDF. La publicación es inmediata, incluso con una fecha futura.
 4. Selecciona el PDF. En el área privada, revisa **¿Quién puede verlo?** y pulsa **Compartir en el área privada**. En la biblioteca pública, revisa los permisos de difusión y pulsa **Publicar PDF**.
 
 **Editar** permite cambiar el título, la ubicación y la fecha conservando el PDF y sus destinatarios. **Sustituir PDF** también conserva los destinatarios. Para modificarlos usa **Acceso**. Cada cambio genera nuevos enlaces e invalida los anteriores. **Retirar** desactiva los enlaces de la biblioteca. Las copias ya descargadas quedan en poder de quienes las guardaron.
 
-Los documentos anteriores sin ubicación aparecen en el archivo con la fecha de guardado de su ficha en horario de Madrid. Puedes corregirla en **Editar**. Cambiar entre **Fijo** y **Por fecha** mantiene el documento en su biblioteca. Una publicación pública requiere una subida expresa en **Web pública**.
+Los documentos anteriores sin ubicación aparecen en el archivo con la fecha de guardado de su ficha en horario de Madrid. Puedes corregirla en **Editar**. Cambiar entre **Fijo** y **Por fecha** mantiene el documento en su biblioteca. Para publicar un PDF en abierto hay que subirlo expresamente en **Web pública**.
 
 ## Activar las bibliotecas en un proyecto
 
@@ -38,6 +38,10 @@ return [
 - **Proyecto con calendario escolar**. Usa un único fichero de configuración. `documents.php` tiene prioridad sobre `school-documents.php` y deja `kinds` vacío por defecto. Un proyecto que ya usa `school-documents.php` puede añadir `public_library` en ese mismo fichero.
 
 Configurar una biblioteca habilita el panel y sus rutas. Cada vista del sitio debe incorporar el recurso para presentar sus PDF. El módulo conserva los identificadores existentes y las rutas de descarga de Accounts.
+
+En las altas de biblioteca, el servidor asigna el año civil de gestión en la zona Europe/Madrid y guarda `type=document` y `level=general`. La fecha del archivo es independiente de este identificador. Los documentos antiguos de niveles habilitados siguen en la lista. Editarlos conserva su año interno, su nivel y los permisos vigentes.
+
+Si el sitio ofrece también documentos por curso, el panel los reúne en **Calendario y horarios** (`view=school`). Esta pestaña se activa con tipos escolares públicos en `kinds` o niveles privados en `private.levels` con `private.audiences`. Los proyectos que solo usan las funciones anteriores conservan la gestión por curso en sus secciones originales. Activar la biblioteca pública por sí sola mantiene el formulario privado anterior si este ya gestionaba documentos por nivel sin `audiences`.
 
 ### Cuentas y categorías
 
@@ -88,6 +92,18 @@ $files = FamilySchoolDocuments::all($root, $principal);
 echo DocumentLibrary::render($files, $lang, 'documentos-privados');
 ```
 
+### Elegir una presentación por ubicación
+
+La vista puede mostrar las dos columnas con una sola llamada a `render()` o elegir una presentación diferente para cada conjunto. `DocumentLibrary::split()` recibe los PDF que el proveedor ya ha autorizado para esa vista. Conserva los enlaces y omite los horarios. Las dos listas se pueden entregar a recursos distintos, colocar en zonas diferentes de la página o utilizar por separado.
+
+```php
+$parts = DocumentLibrary::split($files);
+echo DocumentLibrary::render($parts['fixed'], $lang, 'consulta');
+echo DocumentLibrary::render($parts['dated'], $lang, 'archivo');
+```
+
+Cuando solo hay fijos, la página muestra la lista de consulta sin pestañas. Cada nuevo fijo se añade al final y conserva su posición tras cambiar el título o reemplazar el PDF. Las fichas anteriores sin fecha de alta conservan como referencia su última fecha de guardado disponible. La lista por fecha va de más reciente a más antigua. Para mostrar solo fijos en una sección usa la primera llamada y deja la segunda donde corresponda el archivo. Ni la ubicación ni el recurso de presentación conceden acceso.
+
 Cada entrada incluye `year`, `level`, `type`, `title`, `bytes`, `open` y `download`. Los documentos generales tienen también `placement` (`fixed` o `dated`) y `date` en formato `AAAA-MM-DD` o vacío en fijos sin fecha. El recurso presenta solo el tipo `document`. Los horarios privados de tipo `timetable` se muestran aparte por curso y nivel.
 
 La colección pública utiliza `/_liquidstack/school-documents/library/{year}/{id}/{version}/open.pdf` o `download.pdf`. La privada usa la ruta de Accounts configurada, habitualmente `/_liquidstack/accounts/file?id=…`. Accounts valida cada petición de apertura y descarga. Conserva los enlaces que devuelve cada proveedor.
@@ -130,7 +146,7 @@ Se admite un PDF de impresión de hasta 5 MiB con `fileinfo` y las subidas PHP h
 
 ## Calendario escolar opcional
 
-En un colegio, **Web pública** permite publicar el calendario escolar en PDF. En instalaciones sin área privada, el centro puede habilitar también los horarios de Infantil (HH) y Primaria (LH) si ha confirmado que son públicos. El año identifica el comienzo del curso. Por ejemplo, 2026 corresponde a 2026/2027. Se puede preparar otro curso antes de septiembre sin alterar el anterior. El curso predeterminado cambia el 1 de septiembre en la zona Europe/Madrid.
+En un colegio, **Calendario y horarios** permite publicar el calendario escolar en PDF. En el panel anterior esta función sigue en **Web pública**. En instalaciones sin área privada, el centro puede habilitar también los horarios de Infantil (HH) y Primaria (LH) si ha confirmado que son públicos. El año identifica el comienzo del curso. Por ejemplo, 2026 corresponde a 2026/2027. Se puede preparar otro curso antes de septiembre sin alterar el anterior. El curso predeterminado cambia el 1 de septiembre en la zona Europe/Madrid.
 
 ### Activación del calendario público
 
@@ -147,8 +163,8 @@ Al retirar una clave se ocultan sus formularios, se rechazan los envíos anterio
 
 ### Publicación y retirada del calendario
 
-1. Abre `/admin/school-documents` y elige el año de inicio. El campo sugiere el curso actual, el siguiente y los cursos con publicaciones.
-2. En **Web pública**, localiza el calendario del curso, elige el PDF definitivo y pulsa **Publicar PDF** o **Sustituir PDF**. Revisa antes el contenido, la fecha, los datos personales y los permisos de difusión. La publicación es inmediata.
+1. Abre **Documentos → Calendario y horarios** y elige el año de inicio. El campo sugiere el curso actual, el siguiente y los cursos con publicaciones.
+2. En **Documentos públicos**, localiza el calendario del curso, elige el PDF definitivo y pulsa **Publicar PDF** o **Sustituir PDF**. Revisa antes el contenido, la fecha, los datos personales y los permisos de difusión. La publicación es inmediata.
 3. Comprueba los enlaces para abrir y descargar. Para volver a la edición original que incluya el consumidor, despliega **Retirar**, marca la confirmación y pulsa **Confirmar retirada**. Si no había original, la web debe ocultar el enlace.
 4. Si necesitas modificar días de clase, vacaciones, horas o eventos en la agenda, actualiza esos datos por separado. El proveedor conserva el documento original sin extraer texto ni deducir fechas de los colores del PDF.
 
@@ -176,7 +192,7 @@ Los ficheros válidos se sirven solo por GET y HEAD desde `/_liquidstack/school-
 
 ### Horarios privados por nivel
 
-El calendario puede seguir en la web pública y en la zona privada al mismo tiempo. Para los horarios y otros PDF por nivel utiliza la opción `private`. El centro debe tener activos WebAdmin y Accounts. Si se configura la sección `private`, los horarios de Infantil y Primaria quedan excluidos del proveedor público, incluso si se conservaron por error en `kinds` o si Accounts deja de funcionar. Los documentos privados se guardan por separado y nunca aparecen en `PublishedSchoolDocuments::find()` ni en su listado de cursos.
+El calendario puede seguir en la web pública y en la zona privada al mismo tiempo. Para los horarios por nivel utiliza la opción `private`. El centro debe tener activos WebAdmin y Accounts. Si se configura la sección `private`, los horarios de Infantil y Primaria quedan excluidos del proveedor público, incluso si se conservaron por error en `kinds` o si Accounts deja de funcionar. Los documentos privados se guardan por separado y nunca aparecen en `PublishedSchoolDocuments::find()` ni en su listado de cursos.
 
 Declara las opciones en `App/config/modules/school-documents.php`.
 
@@ -188,15 +204,18 @@ return [
     'public_library' => true,
     'private' => [
         'levels' => ['hh', 'lh', 'hh2', 'hh3', 'hh4', 'hh5', 'lh1', 'lh2', 'lh3', 'lh4', 'lh5', 'lh6'],
+        'timetable_levels' => ['hh', 'lh'],
         'permission' => 'portal',
         'audiences' => true,
     ],
 ];
 ```
 
-Incluye el permiso elegido en el catálogo `App/config/accounts-access.php` y concédelo desde la gestión de cuentas solo a las familias admitidas. La configuración no asigna permisos. El permiso es común a toda la colección. Los niveles sirven para ordenar contenidos, sin datos ni fichas de menores. Al retirar un nivel se deshabilitan sus enlaces y formularios sin borrar los archivos.
+Incluye el permiso elegido en el catálogo `App/config/accounts-access.php` y concédelo desde la gestión de cuentas solo a las familias admitidas. La configuración no asigna permisos. El permiso es común a toda la colección. Los niveles identifican los horarios, sin datos ni fichas de menores. Al retirar un nivel de `levels` se deshabilitan sus enlaces y formularios sin borrar los archivos.
 
-Al subir un **Horario**, elige el nivel y el PDF. El panel genera el título y admite un horario por curso y nivel. En **¿Quién puede verlo?**, elige todas las cuentas autorizadas o las categorías correspondientes. El nivel organiza el contenido y las categorías delimitan el acceso. En instalaciones antiguas sin `audiences`, los horarios se comparten con todas las cuentas autorizadas del portal.
+Para ofrecer solo HH y LH al crear horarios y conservar el histórico por aula, mantén todos los niveles existentes en `levels` y limita las altas mediante `timetable_levels`. Esta opción corresponde al formulario independiente de **Horarios privados** con `audiences` activo. Si se omite, se ofrecen todos los niveles habilitados. Indica una lista de valores de `levels` sin repeticiones. Si está vacía o es incorrecta, el panel bloquea las altas de horarios hasta que se corrija. Los horarios de otros niveles siguen disponibles para las cuentas autorizadas. Se pueden sustituir, retirar y cambiar sus destinatarios.
+
+En **Documentos → Calendario y horarios**, selecciona el curso y busca **Horarios privados**. Pulsa **Subir horario**, elige el nivel y selecciona el PDF. El panel genera el título y admite un horario por curso y nivel. Para actualizarlo usa **Sustituir PDF** en su fila. El calendario público se conserva. En **¿Quién puede verlo?**, elige todas las cuentas autorizadas o las categorías correspondientes. El nivel organiza el contenido y las categorías delimitan el acceso. En instalaciones antiguas sin `audiences`, los horarios se comparten con todas las cuentas autorizadas del portal.
 
 En un colegio, una misma vista pública puede incluir el calendario del curso y, debajo, la biblioteca pública. En el área privada se puede enlazar ese mismo calendario público, colocar los horarios en una sección propia y mostrar la biblioteca privada en la sección de documentos. Cada bloque consulta su origen por separado.
 

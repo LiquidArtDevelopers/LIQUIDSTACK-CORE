@@ -131,7 +131,7 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             return !$request->formParams() && !$request->isMultipartFormData() && !$request->uploadedFiles()
                 && !array_diff(array_keys($query), ['year', 'done', 'page', 'view'])
                 && (!isset($query['page']) || (is_string($query['page']) && preg_match('/\A[1-9]\d{0,4}\z/', $query['page'])))
-                && (!isset($query['view']) || in_array($query['view'], ['private', 'public'], true))
+                && (!isset($query['view']) || in_array($query['view'], ['private', 'public', 'school'], true))
                 && (!isset($query['year']) || (is_string($query['year']) && preg_match('/\A20\d\d\z/', $query['year'])))
                 && (!isset($query['done']) || in_array($query['done'], ['saved', 'removed', 'family-saved', 'family-removed', 'family-edited', 'access',
                     'library-saved', 'library-removed', 'library-edited'], true));

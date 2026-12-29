@@ -60,7 +60,7 @@ final class CalendarDaysHtmlRenderer
                 . '<div class="calendarAdmin-sectionHeading"><div><h2 id="calendar-days-'.$kind.'">'.$heading.'</h2>'
                 . '<p class="calendarAdmin-help">'.($isType
                     ? WebAdminUi::text('El color identifica el símbolo. El fondo se muestra más claro en el calendario.', 'Koloreak ikurra bereizten du. Egutegian, atzeko kolorea argiagoa da.')
-                    : WebAdminUi::text('Coloca primero las fechas generales y debajo las excepciones. Si coinciden, se aplica la última regla. Pulsa una fecha para verlo en el calendario.', 'Jarri lehenik data orokorrak eta azpian salbuespenak. Egun berean hainbat arauk bat egiten badute, azkena aplikatuko da. Sakatu data egutegian ikusteko.')).'</p></div>';
+                    : WebAdminUi::text('Cada tramo muestra los días asignados. Pulsa una fecha para verla en el calendario.', 'Tarte bakoitzean esleitutako egunak ageri dira. Sakatu data egutegian ikusteko.')).'</p></div>';
             if ($edit) {
                 $limit = $isType ? CalendarDayPlan::MAX_TYPES : CalendarDayPlan::MAX_RANGES;
                 $html .= '<button type="button" class="webadminAction webadminAction--primary" aria-haspopup="dialog" data-days-add="'.$kind.'" data-max="'.$limit.'" hidden>'
@@ -93,7 +93,7 @@ final class CalendarDaysHtmlRenderer
                 . '<div><strong role="status" tabindex="-1">' . WebAdminUi::text('Sin cambios pendientes', 'Ez dago gorde gabeko aldaketarik') . '</strong>'
                 . '<p>' . WebAdminUi::text('Se publicarán los cambios en ', 'Aldaketak agenda honetan argitaratuko dira · ').$this->e($scopes[$plan['scope']]).'.</p>'
                 . '<a target="_blank" rel="noopener" data-days-compare hidden href="'.$url.'?scope='.rawurlencode($plan['scope']).'">' . WebAdminUi::text('Ver la versión actual en otra pestaña', 'Uneko bertsioa beste fitxa batean ikusi') . '</a></div>'
-                . '<a class="webadminAction" href="#calendar-days-preview" data-days-jump>' . WebAdminUi::text('Vista previa', 'Aurrebista') . '</a>'
+                . '<a class="webadminAction" href="#calendar-days-preview" data-days-jump>' . WebAdminUi::text('Calendario', 'Egutegia') . '</a>'
                 . '<button type="submit" class="webadminAction webadminAction--primary" disabled>' . WebAdminUi::text('Guardar jornadas', 'Jardunaldiak gorde') . '</button></form>'
                 . $this->dialogs($languages);
         }
@@ -104,33 +104,49 @@ final class CalendarDaysHtmlRenderer
     {
         $html = '<section class="calendarAdmin-panel" id="calendar-days-preview" data-days-preview data-fallback="'.$this->e($fallback).'" hidden aria-labelledby="calendar-preview-heading"'
             . ($plan === null ? '' : ' data-read-plan="'.$this->e(json_encode($plan, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)).'"').'>'
-            . '<div class="calendarAdmin-sectionHeading"><div><h2 id="calendar-preview-heading">'.WebAdminUi::text('Vista previa', 'Aurrebista').'</h2>'
-            . '<p class="calendarAdmin-help">'.($plan === null
-                ? WebAdminUi::text('Pulsa un día para consultarlo o arrastra de un día a otro para asignar una jornada.',
-                    'Sakatu egun bat xehetasunak ikusteko edo arrastatu egun batetik bestera jardunaldia esleitzeko.')
-                : WebAdminUi::text('Selecciona un día para consultar la jornada y las reglas que coinciden.',
-                    'Hautatu egun bat jardunaldia eta egun horretako arauak ikusteko.')).'</p></div>'
-            . '<select data-preview-language aria-label="'.WebAdminUi::text('Idioma de la vista previa', 'Aurrebistaren hizkuntza').'"'.(count($languages) < 2 ? ' hidden' : '').'>';
+            . '<div class="calendarAdmin-period"><div class="calendarAdmin-monthNav">';
+        foreach ([-1 => WebAdminUi::text('Periodo anterior', 'Aurreko aldia'), 1 => WebAdminUi::text('Periodo siguiente', 'Hurrengo aldia')] as $step => $label) {
+            if ($step === 1) $html .= '<h2 id="calendar-preview-heading" data-preview-month aria-live="polite"></h2>';
+            $html .= '<button type="button" class="webadminAction" data-month-step="'.$step.'" aria-label="'.$label.'">'
+                . '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">'
+                . '<path d="'.($step === 1 ? 'M7 4l6 6-6 6' : 'M13 4l-6 6 6 6').'"/></svg></button>';
+        }
+        $html .= '</div><div class="calendarAdmin-periodOptions"><div class="calendarAdmin-views" role="group" aria-label="'.WebAdminUi::text('Vista del calendario', 'Egutegiaren ikuspegia').'">';
+        foreach ([1 => WebAdminUi::text('Mes', 'Hilabetea'), 2 => WebAdminUi::text('2 meses', '2 hilabete'),
+            12 => WebAdminUi::text('Año', 'Urtea'), 24 => WebAdminUi::text('2 años', '2 urte')] as $months => $label) {
+            $html .= '<button type="button" data-view-months="'.$months.'">'.$label.'</button>';
+        }
+        $html .= '</div><select data-preview-language aria-label="'.WebAdminUi::text('Idioma del calendario', 'Egutegiaren hizkuntza').'"'.(count($languages) < 2 ? ' hidden' : '').'>';
         foreach ($languages as $locale) {
             $copy = \App\Core\WebAdmin\Calendar\Public\CalendarPublicText::labels($locale);
             $html .= '<option data-days="'.$this->e(implode('|', $copy['days'])).'" data-months="'.$this->e(implode('|', $copy['months'])).'"'
                 . ' value="'.$this->e($locale).'"'.($locale === WebAdminUi::language() ? ' selected' : '').'>'.$this->e(strtoupper($locale)).'</option>';
         }
-        $html .= '</select></div><div class="calendarAdmin-previewBody"><div>'
-            . '<div class="calendarAdmin-monthNav">';
-        foreach ([-1 => WebAdminUi::text('Mes anterior', 'Aurreko hilabetea'), 1 => WebAdminUi::text('Mes siguiente', 'Hurrengo hilabetea')] as $step => $label) {
-            if ($step === 1) $html .= '<h3 data-preview-month aria-live="polite"></h3>';
-            $html .= '<button type="button" class="webadminAction" data-month-step="'.$step.'" aria-label="'.$label.'">'
-                . '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">'
-                . '<path d="'.($step === 1 ? 'M7 4l6 6-6 6' : 'M13 4l-6 6 6 6').'"/></svg></button>';
+        $html .= '</select></div></div>';
+        if ($plan === null) {
+            $html .= '<p class="calendarAdmin-help">'.WebAdminUi::text(
+                'Selecciona un día o arrastra sobre varias fechas. Después pulsa el tipo de jornada que quieres asignar.',
+                'Hautatu egun bat edo arrastatu hainbat egun markatzeko. Ondoren, sakatu esleitu nahi duzun jardunaldi mota.'
+            ).'</p>';
         }
-        $picker = $plan === null ? '<div class="calendarAdmin-datePicker">'
-            . '<button type="button" class="webadminAction" data-pick-dates aria-pressed="false">'
-            . WebAdminUi::text('Seleccionar fechas', 'Hautatu datak').'</button>'
-            . '<span data-pick-status role="status"></span></div>' : '';
-        return $html.'</div><div class="calendarAdmin-monthGrid" data-preview-grid></div>'.$picker.'</div>'
-            . '<div data-days-inspect aria-live="polite" aria-atomic="true"></div></div>'
-            . '<div class="calendarAdmin-dayKey" data-preview-legend></div>'
+        $html .= '<div class="calendarAdmin-tools" data-day-tools>'
+            . '<div class="calendarAdmin-dayKey" role="group" aria-label="'.WebAdminUi::text('Tipos de jornada', 'Jardunaldi motak').'" data-preview-legend></div>'
+            . '<div class="calendarAdmin-selection">';
+        if ($plan === null) {
+            $html .= '<button type="button" class="webadminAction" data-pick-dates aria-pressed="false">'.WebAdminUi::text('Marcar intervalo', 'Hautatu tartea').'</button>'
+                . '<label><input type="checkbox" data-workweek>'.WebAdminUi::text('Solo lunes a viernes', 'Astelehenetik ostiralera soilik').'</label>';
+        }
+        $html .= '<span data-pick-status role="status" aria-atomic="true"></span>';
+        if ($plan === null) {
+            $html .= '<div class="calendarAdmin-history">';
+            foreach (['undo' => WebAdminUi::text('Deshacer', 'Desegin'), 'redo' => WebAdminUi::text('Rehacer', 'Berregin')] as $action => $label) {
+                $html .= '<button type="button" class="webadminAction" disabled data-days-'.$action.' title="'.$label.'" aria-label="'.$label.'">'
+                    . '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                    . '<path d="M7 3 2 8l5 5M3 8h9a5 5 0 0 1 0 10H9"/></svg><span>'.$label.'</span></button>';
+            }
+            $html .= '</div>';
+        }
+        return $html.'</div></div><div class="calendarAdmin-dateMap" data-preview-grid></div>'
             . '<template data-preview-mark>'.$this->marker(null).'</template></section>';
     }
 
@@ -166,8 +182,8 @@ final class CalendarDaysHtmlRenderer
             . $this->dialogActions()
             . '<dialog data-days-editor="ranges" aria-labelledby="days-range-title"><form method="dialog">'
             . '<h2 id="days-range-title">' . WebAdminUi::text('Fechas de la jornada', 'Jardunaldiaren datak') . '</h2>'
-            . '<p class="calendarAdmin-help" data-range-hint hidden>'.WebAdminUi::text('Esta regla tendrá prioridad en los días que marques. Podrás revisar el resultado antes de guardar.',
-                'Arau honek lehentasuna izango du markatutako egunetan. Emaitza gorde aurretik berrikusi ahal izango duzu.').'</p>'
+            . '<p class="calendarAdmin-help" data-range-hint hidden>'.WebAdminUi::text('Cambiará la jornada de los días marcados. Podrás revisar el resultado antes de guardar.',
+                'Markatutako egunen jardunaldia aldatuko da. Emaitza gorde aurretik berrikusi ahal izango duzu.').'</p>'
             . '<label>' . WebAdminUi::text('Tipo de jornada', 'Jardunaldi mota') . '<select name="type"></select></label>'
             . '<div class="calendarAdmin-editorGrid"><label>' . WebAdminUi::text('Desde', 'Noiztik') . '<input type="date" name="start" max="9999-12-31" required></label>'
             . '<label>' . WebAdminUi::text('Hasta, incluido', 'Noiz arte, egun hori barne') . '<input type="date" name="end" max="9999-12-31"></label></div>'

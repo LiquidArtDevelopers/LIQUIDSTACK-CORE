@@ -69,14 +69,20 @@ final class SchoolDocumentController
         }
 
         $today = new DateTimeImmutable('now', new DateTimeZone('Europe/Madrid'));
-        $academic = $this->store->kinds || $this->families?->levels;
-        $current = (int) $today->format('Y') - ($academic && (int) $today->format('n') < 9 ? 1 : 0);
+        $civilYear = (int) $today->format('Y');
+        $current = $civilYear - ((int) $today->format('n') < 9 ? 1 : 0);
         $year = $action === 'index' ? (int) ($request->query('year') ?? $current) : (int) $request->form('year');
         $status = 200;
-        $view = $action !== 'index' ? ($family ? 'private' : 'public') : $request->query('view');
         $done = $request->query('done');
-        if ($action === 'index' && is_string($done)) {
-            $view = str_starts_with($done, 'family-') || $done === 'access' ? 'private' : 'public';
+        $view = $request->query('view');
+        $split = $this->library || $this->families?->audience;
+        if ($action !== 'index') {
+            // Derive the panel from the operation. Neither the query nor the PDF selects the collection.
+            $school = $family ? $this->families->audience && $request->form('type') === 'timetable' : !$library && $split;
+            $view = $school ? 'school' : ($family ? 'private' : 'public');
+        } elseif (is_string($done) && $view !== 'school') {
+            $view = $split && in_array($done, ['saved', 'removed'], true) ? 'school'
+                : (str_starts_with($done, 'family-') || $done === 'access' ? 'private' : 'public');
         }
         $page = (int) ($request->query('page') ?? 1);
         $message = match ($done) {
@@ -99,13 +105,20 @@ final class SchoolDocumentController
                 // Routes determine visibility. The form cannot switch a private record to a public store.
                 $collection = $family ? $this->families : ($library ? $this->library : null);
                 $edit = str_ends_with($action, '-edit');
+                $fields = $request->formParams();
+                if ($collection && ($library || $collection->audience) && $fields['id'] === 'new' && $fields['type'] === 'document') {
+                    // New library records use the management year. Old references retain their exact year and level.
+                    $year = $civilYear;
+                    $fields['year'] = (string) $year;
+                    $fields['level'] = 'general';
+                }
                 $saved = $collection
-                    ? $collection->publish($request->formParams(), $user->userId(), $upload, $action === 'family-access', $edit)
+                    ? $collection->publish($fields, $user->userId(), $upload, $action === 'family-access', $edit)
                     : $this->store->publish($year, (string) $request->form('kind'), (string) $request->form('version'), $user->userId(), $upload);
                 if ($saved) {
                     $prefix = $family ? 'family-' : ($library ? 'library-' : '');
                     $result = $action === 'family-access' ? 'access' : $prefix . ($edit ? 'edited' : ($upload ? 'saved' : 'removed'));
-                    return $this->responses->redirect($path . '?year=' . $year . '&done=' . $result);
+                    return $this->responses->redirect($path . '?year=' . $year . '&done=' . $result . ($view === 'school' ? '&view=school' : ''));
                 }
                 $status = 409;
                 $message = Ui::text('El documento ha cambiado. Revisa la versión actual antes de continuar.', 'Dokumentua aldatu da. Jarraitu aurretik, berrikusi uneko bertsioa.');
@@ -121,7 +134,7 @@ final class SchoolDocumentController
         );
         $html = (new SchoolDocumentView())->render(
             $shell, $this->store, $csrf, $year, $current, $canPublish, $message, $status >= 400, $this->families,
-            $view, $page, $canTarget, $labels, $status === 422 ? ['_action' => $action] + $request->formParams() : [], $this->library
+            $view, $page, $canTarget, $labels, $status === 422 ? ['_action' => $action] + $request->formParams() : [], $this->library, $civilYear
         );
         return $this->responses->html($status, $html, ['Referrer-Policy' => 'same-origin']);
     }

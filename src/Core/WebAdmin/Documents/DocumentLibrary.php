@@ -39,6 +39,35 @@ final class DocumentLibrary
     ];
 
     /**
+     * Separa una colección ya autorizada para poder elegir un recurso por ubicación.
+     * Mantiene los enlaces del proveedor y el orden de los fijos.
+     * @param list<array<string,mixed>> $files
+     * @return array{fixed:list<array<string,mixed>>,dated:list<array<string,mixed>>}
+     */
+    public static function split(array $files): array
+    {
+        $groups = ['fixed' => [], 'dated' => []];
+        foreach ($files as $file) {
+            $placement = self::placement($file);
+            if ($placement !== null) $groups[$placement][] = $file;
+        }
+        usort($groups['dated'], static fn(array $a, array $b) => $b['date'] <=> $a['date']);
+        return $groups;
+    }
+
+    private static function placement(mixed $file): ?string
+    {
+        if (!is_array($file) || ($file['type'] ?? null) !== 'document') return null;
+        $placement = $file['placement'] ?? null;
+        if ($placement === 'fixed') return 'fixed';
+        $date = $file['date'] ?? null;
+        if ($placement !== 'dated' || !is_string($date)
+            || !preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts)
+            || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) return null;
+        return 'dated';
+    }
+
+    /**
      * Recibe FamilySchoolDocuments::all() o PublishedSchoolDocuments::library().
      * No mezcla los dos orígenes, amplía permisos ni interpreta el curso como fecha.
      * @param list<array<string,mixed>> $files
@@ -50,7 +79,8 @@ final class DocumentLibrary
         if (!preg_match('/\A[A-Za-z][A-Za-z0-9_-]*\z/', $id)) $id = 'documents';
         $fixed = $dated = [];
         foreach ($files as $file) {
-            if (!is_array($file) || ($file['type'] ?? null) !== 'document') continue;
+            $placement = self::placement($file);
+            if ($placement === null) continue;
             $title = $file['title'][$locale] ?? null;
             $bytes = $file['bytes'] ?? null;
             if (!is_string($title) || trim($title) === '' || !is_int($bytes) || $bytes <= 0
@@ -60,14 +90,10 @@ final class DocumentLibrary
                 'href' => $file['open'], 'open_label' => $text['open'], 'pdf_viewer' => $viewer,
                 'download_href' => $file['download'], 'download_label' => $text['download'],
             ];
-            $placement = $file['placement'] ?? null;
-            $date = $file['date'] ?? null;
             if ($placement === 'fixed') {
                 $fixed[] = $item;
-            } elseif ($placement === 'dated' && is_string($date)
-                && preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $date, $parts)
-                && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
-                $dated[$date][] = $item;
+            } else {
+                $dated[$file['date']][] = $item;
             }
         }
         if (!$fixed && !$dated) return '';

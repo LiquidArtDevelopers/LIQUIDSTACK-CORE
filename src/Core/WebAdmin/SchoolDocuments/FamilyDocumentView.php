@@ -14,14 +14,16 @@ final class FamilyDocumentView
 {
     private const PAGE_SIZE = 10;
 
-    public function __construct(private readonly bool $public = false)
+    /** A null type retains the legacy document and timetable form. */
+    public function __construct(private readonly bool $public = false, private readonly ?string $type = null)
     {
     }
 
     public function render(string $path, string $common, FamilyDocumentStore $store, array $records,
         int $year, int $page, bool $write, array $labels, array $input): string
     {
-        $items = array_values(array_filter($records, static fn(array $r): bool => $r['year'] === $year));
+        $items = $this->type === 'document' ? $records
+            : array_values(array_filter($records, static fn(array $r): bool => $r['year'] === $year));
         usort($items, static fn(array $a, array $b) => [$b['saved'], $b['id']] <=> [$a['saved'], $a['id']]);
         $pages = max(1, (int) ceil(count($items) / self::PAGE_SIZE));
         $page = max(1, min($pages, $page));
@@ -30,13 +32,23 @@ final class FamilyDocumentView
         $index = array_search($input['id'] ?? '', array_column($items, 'id'), true);
         if ($index !== false) $page = 1 + intdiv($index, self::PAGE_SIZE);
         $html = '';
-        if ($write) {
+        if ($write && $this->type === 'timetable' && !$store->timetableLevels) {
+            $html = '<p role="alert">' . Ui::text('Revisa los niveles configurados para subir horarios nuevos.',
+                'Berrikusi ordutegi berriak igotzeko konfiguratutako mailak.') . '</p>';
+        } elseif ($write) {
             $new = ($input['id'] ?? '') === 'new' && $action === $prefix . 'save' ? $input : [];
-            $button = Ui::text('Subir documento', 'Igo dokumentua');
-            $html = View::dialog($button, $button, $this->form($path . '/' . $prefix . 'save', $common,
-                $store, $labels, null, $new), 'primary', (bool) $new);
+            $button = $this->type === 'timetable' ? Ui::text('Subir horario', 'Igo ordutegia')
+                : Ui::text('Subir documento', 'Igo dokumentua');
+            $html = View::dialog($button, $button, $this->form($path . '/' . $prefix . 'save',
+                $common . View::hidden('year', (string) $year), $store, $labels, null, $new), 'primary', (bool) $new);
         }
         $html .= '</div>';
+        if (!$items && $this->type === 'timetable') {
+            return $html . '<div class="waDocs-empty">' . View::icon() . '<h3>'
+                . Ui::text('Sin horarios para este curso', 'Ez dago ikasturte honetako ordutegirik') . '</h3><p>'
+                . Ui::text('Aquí aparecerán los horarios de cada nivel y sus destinatarios.',
+                    'Hemen agertuko dira maila bakoitzeko ordutegiak eta hartzaileak.') . '</p></div>';
+        }
         if (!$items) $html .= '<div class="waDocs-empty">' . View::icon() . '<h3>'
             . ($this->public ? Ui::text('Sin documentos públicos', 'Ez dago dokumentu publikorik')
                 : Ui::text('Sin documentos privados', 'Ez dago dokumentu pribaturik')) . '</h3><p>'
@@ -64,7 +76,7 @@ final class FamilyDocumentView
                     . View::escape($store->publicLinks($row)['open']) . '">' . Ui::text('Abrir PDF', 'Ireki PDFa') . '</a>';
             }
             if ($write) {
-                $fields = $common;
+                $fields = $common . View::hidden('year', (string) $row['year']);
                 foreach (['id', 'version', 'type', 'level'] as $field) $fields .= View::hidden($field, $row[$field]);
                 $retry = ($input['id'] ?? '') === $row['id'] ? $action : '';
                 if ($row['type'] === 'document') {
@@ -93,7 +105,8 @@ final class FamilyDocumentView
             $html .= '</article>';
         }
         if ($pages > 1) {
-            $url = $path . '?year=' . $year . '&amp;view=' . ($this->public ? 'public' : 'private') . '&amp;page=';
+            $tab = $this->type === 'timetable' ? 'school' : ($this->public ? 'public' : 'private');
+            $url = $path . ($this->type === 'document' ? '?view=' : '?year=' . $year . '&amp;view=') . $tab . '&amp;page=';
             $html .= '<nav class="waDocs-pages" aria-label="' . Ui::text('Páginas de documentos', 'Dokumentuen orriak') . '">';
             if ($page > 1) $html .= '<a class="webadminAction" href="' . $url . ($page - 1) . '">' . Ui::text('Anterior', 'Aurrekoa') . '</a>';
             $html .= '<span>' . $page . ' / ' . $pages . '</span>';
@@ -119,8 +132,9 @@ final class FamilyDocumentView
 
     private function placement(?array $row, array $input): string
     {
-        $fixed = ($input['placement'] ?? $row['placement'] ?? '') === 'fixed';
-        $date = $input['date'] ?? $row['date'] ?? (new DateTimeImmutable('today', new DateTimeZone('Europe/Madrid')))->format('Y-m-d');
+        $default = $this->public && $this->type === 'document' ? 'fixed' : 'dated';
+        $fixed = ($input['placement'] ?? $row['placement'] ?? $default) === 'fixed';
+        $date = $input['date'] ?? $row['date'] ?? ($fixed ? '' : (new DateTimeImmutable('today', new DateTimeZone('Europe/Madrid')))->format('Y-m-d'));
         return '<fieldset class="waDocs-location"><legend>' . Ui::text('Ubicación', 'Kokapena') . '</legend>'
             . '<div class="waDocs-pair"><label class="waDocs-choice"><input type="radio" name="placement" value="dated"'
             . ($fixed ? '' : ' checked') . '><span>' . Ui::text('Por fecha', 'Dataren arabera') . '<small>'
@@ -147,7 +161,16 @@ final class FamilyDocumentView
         }
         if (!$row) {
             $html .= View::hidden('id', 'new') . View::hidden('version', 'initial');
-            if (!$this->public && $store->levels) {
+            if ($this->type === 'timetable') {
+                $html .= View::hidden('type', 'timetable')
+                    . '<label>' . Ui::text('Nivel', 'Maila') . '<select name="level" required>'
+                    . '<option value="">' . Ui::text('Elige el nivel', 'Aukeratu maila') . '</option>';
+                foreach ($store->timetableLevels as $level) {
+                    $html .= '<option value="' . $level . '"' . (($input['level'] ?? '') === $level ? ' selected' : '')
+                        . '>' . strtoupper($level) . '</option>';
+                }
+                $html .= '</select></label>';
+            } elseif ($this->type === null && !$this->public && $store->levels) {
                 $html .= '<div class="waDocs-pair"><label>' . Ui::text('Tipo', 'Mota') . '<select name="type">'
                     . '<option value="document">' . Ui::text('Documento', 'Dokumentua') . '</option>'
                     . '<option value="timetable"' . (($input['type'] ?? '') === 'timetable' ? ' selected' : '') . '>'
@@ -164,7 +187,7 @@ final class FamilyDocumentView
                 $html .= View::hidden('type', 'document') . View::hidden('level', 'general');
             }
         }
-        if (($row['type'] ?? '') === 'timetable') {
+        if (($row['type'] ?? $this->type) === 'timetable') {
             $html .= View::hidden('title_eu', '') . View::hidden('title_es', '');
         } else {
             $html .= '<fieldset class="waDocs-titles"><legend>' . Ui::text('Título en al menos un idioma', 'Izenburua hizkuntza batean gutxienez')

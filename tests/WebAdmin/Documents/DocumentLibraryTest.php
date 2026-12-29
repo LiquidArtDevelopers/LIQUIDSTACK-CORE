@@ -70,6 +70,25 @@ final class DocumentLibraryTest extends TestCase
         self::assertSame('Hilabetea', json_decode($x->evaluate('string(//@data-pager)'), true, 16, JSON_THROW_ON_ERROR)['month']);
     }
 
+    public function testPlacementCanDriveIndependentResourcesWithoutEmptyTabsOrColumns(): void
+    {
+        $a = $this->file('A');
+        $b = $this->file('B');
+        $old = $this->file('Old', '2025-11-30');
+        $new = $this->file('New', '2026-01-03');
+        $groups = DocumentLibrary::split([$a, $old, ['type' => 'timetable'] + $a, $b, $new,
+            ['placement' => 'other'] + $b, $this->file('Bad', '2026-02-29')]);
+        self::assertSame(['fixed' => [$a, $b], 'dated' => [$new, $old]], $groups);
+        $fixed = DocumentLibrary::render($groups['fixed'], 'es', 'reference');
+        $archive = DocumentLibrary::render($groups['dated'], 'es', 'history');
+        self::assertStringNotContainsString('documentLibrary-archive', $fixed);
+        self::assertStringNotContainsString('documentLibrary-fixed', $archive);
+        $x = $this->xpath($fixed . $archive);
+        self::assertSame(2, $x->query('//*[@id="reference-fixed"]//li')->length);
+        self::assertSame(2, $x->query('//*[@id="history-archive"]//li')->length);
+        self::assertSame('', DocumentLibrary::render(DocumentLibrary::split([$a])['dated'], 'eu'));
+    }
+
     public function testArchiveOnlyDefaultsToNewestAvailableYearWithNoViewer(): void
     {
         $x = $this->xpath(DocumentLibrary::render([
