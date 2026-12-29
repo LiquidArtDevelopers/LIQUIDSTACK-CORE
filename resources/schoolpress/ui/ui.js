@@ -5,6 +5,8 @@ import {edition} from './edition.js';
 
 const byId = id => document.getElementById(id);
 const main = byId('stage'), bar = byId('bar'), popup = byId('popup'), notice = byId('notice');
+// Preserve the original elements and their listeners across guest renders.
+const siteMenu = Array.from(bar.children);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let state, view = 'home', detail = null, timer, navigating = false, life;
 // Al cambiar de perfil en un equipo compartido, retira de las demás pestañas la vista anterior.
@@ -147,6 +149,7 @@ function header() {
     <div class="controls">${lang}
       ${logged()? `<button class="link" data-do="logout">${icon('exit')}${L('Irten','Salir')}</button>` : ''}
     </div></div>`;
+  if (!logged()) bar.querySelector('.top').append(...siteMenu);
   if (logged()) bar.innerHTML += `<nav aria-label="${L('Erredakzioa','Redacción')}">
     <strong>${teacher()?icon('pen'):face(state.actor)} ${teacher()?L('Irakaslea','Docente'):animal(state.actor)}</strong>
     <button data-do="home" ${home?'aria-current="page"':''}>${icon('pen')}${teacher()?L('Berrikusi','Revisar'):L('Nire lanak','Mis textos')}</button>

@@ -93,7 +93,7 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
             $press = new SchoolPress($context);
             if ($action === 'reader') return $press->reader($request);
             if (!$this->transport->accepts($request, $context->environment())) return SchoolPress::response(400);
-            if ($action === 'pupil') return $press->studio();
+            if ($action === 'pupil') return $press->studio(pupilEntry: true);
             if ($action === 'pupil-api') return $press->api($request);
             $token = $request->cookie($config->cookieName());
             $csrf = null;

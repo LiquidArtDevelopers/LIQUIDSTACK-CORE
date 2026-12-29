@@ -4,6 +4,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.53.0] - 2026-12-29
+
+### SchoolPress
+
+- El centro puede mantener la navegación de su web en la hemeroteca, los ejemplares y el acceso del alumnado mediante la opción `navigation` de `App/config/schoolpress.php`. Para activarla, actualizar los recursos del periódico y seguir `docs/schoolpress.md`. Los centros sin menú propio conservan la cabecera anterior. Sin migraciones.
+
 ## [1.52.0] - 2026-12-28
 
 ### SchoolPress y Accounts

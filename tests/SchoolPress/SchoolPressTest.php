@@ -92,6 +92,38 @@ final class SchoolPressTest extends TestCase
         self::assertCount(3, $this->staff->request($this->teacher)['failedAccess']);
     }
 
+    private function addSiteMenu(): SchoolPress
+    {
+        $config = $this->ctx->projectRoot() . '/App/config/schoolpress.php';
+        $original = require $config;
+        file_put_contents($config, '<?php return ' . var_export($original, true) . <<<'PHP'
+ + ['navigation' => static fn() => [
+    'head' => '<link rel="stylesheet" href="/menu.css">',
+    'menu' => '<nav id="school"><a href="/">Home</a></nav>',
+]];
+PHP);
+        return new SchoolPress($this->ctx);
+    }
+
+    public function testOptionalSiteNavigationIsLimitedToTheReaderAndPupilEntry(): void
+    {
+        $request = Request::fromInput(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>'/egunkaria/']);
+        $plain = (new SchoolPress($this->ctx))->reader($request)->body();
+        self::assertStringNotContainsString('site:head', $plain);
+        self::assertStringContainsString('Eskolara itzuli', $plain);
+        $press = $this->addSiteMenu();
+        $archive = $press->reader($request);
+        self::assertSame([], $archive->headerValues('Set-Cookie'));
+        foreach ([$archive, $press->studio(pupilEntry: true)] as $view) {
+            [$head, $body] = explode('</head>', $view->body(), 2);
+            self::assertSame(1, substr_count($head, '/menu.css'));
+            self::assertSame(1, substr_count($body, 'id="school"'));
+            self::assertStringContainsString('id="school"', explode('</header>', $body)[0]);
+        }
+        self::assertStringNotContainsString('id="school"', $press->studio()->body());
+        self::assertStringNotContainsString('/menu.css', $press->studio()->body());
+    }
+
     public function testOnlyRatifiedIssuesAreIndexableAndWithdrawalIsImmediate(): void
     {
         $this->enter();
@@ -115,6 +147,9 @@ final class SchoolPressTest extends TestCase
         self::assertStringContainsString('Test &amp; proof', $response->body());
         self::assertStringNotContainsString('Private feedback', $response->body());
         self::assertStringNotContainsString('noindex', $response->body());
+        $withMenu = $this->addSiteMenu()->reader($request)->body();
+        self::assertSame(1, substr_count($withMenu, 'id="school"'));
+        self::assertStringContainsString('Hemeroteka', $withMenu);
         $this->teach(['action'=>'withdrawIssue','issueId'=>1,'layoutVersion'=>4]);
         self::assertCount(1, SchoolPress::sitemap($this->ctx));
         $this->expectException(RequestError::class);

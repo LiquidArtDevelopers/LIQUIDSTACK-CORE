@@ -92,9 +92,21 @@ final class SchoolPress
         return self::response($status, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 'application/json; charset=utf-8');
     }
 
-    public function studio(): Response
+    /** @return array{head?:string,menu?:string} Trusted project markup, never editorial data. */
+    private function navigation(): array
     {
-        return self::response(200, (string) file_get_contents(self::UI), 'text/html; charset=utf-8');
+        $render = $this->config['navigation'] ?? null;
+        return $render instanceof \Closure ? $render() : [];
+    }
+
+    public function studio(bool $pupilEntry = false): Response
+    {
+        $navigation = $pupilEntry ? $this->navigation() : [];
+        $html = strtr((string) file_get_contents(self::UI), [
+            '<!-- site:head -->' => $navigation['head'] ?? '',
+            '<!-- site:menu -->' => $navigation['menu'] ?? '',
+        ]);
+        return self::response(200, $html, 'text/html; charset=utf-8');
     }
 
     public function reader(Request $request): Response
@@ -122,7 +134,7 @@ final class SchoolPress
         $number = isset($match[1]) ? (int) $match[1] : null;
         $data = $this->read($number);
         $data['identity'] = $this->display($data['identity']);
-        $html = Publication::render($data, (string) file_get_contents(self::UI), $this->origin . $path);
+        $html = Publication::render($data, (string) file_get_contents(self::UI), $this->origin . $path, $this->navigation());
         return self::response(200, $html, 'text/html; charset=utf-8', true);
     }
 

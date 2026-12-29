@@ -7,7 +7,7 @@ namespace App\Core\SchoolPress;
 final class Publication
 {
     /** Render the public text before enhancement, without editor scripts or a reader session. */
-    public static function render(array $data, string $template, string $canonical): string
+    public static function render(array $data, string $template, string $canonical, array $navigation = []): string
     {
         $identity = $data['identity'];
         $number = $data['issue']['number'] ?? null;
@@ -15,14 +15,14 @@ final class Publication
         if ($description === '') $description = $identity['tagline'] ?: $identity['school'];
         ob_start();
         try {
-            self::body($data, $template, $canonical, $identity, $number, $description);
+            self::body($data, $template, $canonical, $identity, $number, $description, $navigation);
             return (string) ob_get_contents();
         } finally {
             ob_end_clean();
         }
     }
 
-    private static function body(array $data, string $template, string $canonical, array $identity, ?int $number, string $description): void
+    private static function body(array $data, string $template, string $canonical, array $identity, ?int $number, string $description, array $navigation): void
     {
         $h = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $issue = $data['issue'] ?? null;
@@ -34,7 +34,10 @@ final class Publication
         $head = str_replace(['<html lang="eu">', 'href="/assets/egunkaria/art/notebook.svg"'], [
             '<html lang="eu" data-theme="' . $h($identity['theme']) . '">', 'href="' . $h($badge ?: '/assets/egunkaria/art/notebook.svg') . '"',
         ], $head);
-        $head = str_replace('noindex,nofollow', 'index,follow', $head);
+        $head = strtr($head, [
+            'noindex,nofollow' => 'index,follow',
+            '<!-- site:head -->' => $navigation['head'] ?? '',
+        ]);
         echo $head, '<link rel="canonical" href="', $h($canonical), '">',
             '<meta name="description" content="', $h(mb_substr($description, 0, 170)), '">',
             '<meta property="og:url" content="', $h($canonical), '">',
@@ -52,6 +55,7 @@ final class Publication
               <span class="paper-id"><strong><?= $h($identity['name']) ?></strong>
                 <span><?= $h($identity['tagline'] ?: $identity['school']) ?></span></span></a>
             <?php if ($number !== null): ?><a href="/egunkaria/" class="issue-archive">Hemeroteka</a><?php else: ?><a href="/" class="issue-archive">Eskolara itzuli</a><?php endif ?>
+            <?= $navigation['menu'] ?? '' ?>
           </div></header>
           <?php if ($issue): ?>
             <main id="stage" class="edition" tabindex="-1">
