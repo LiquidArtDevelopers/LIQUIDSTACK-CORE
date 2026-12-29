@@ -22,6 +22,23 @@ de prueba para contrastar la ficha y las rutas públicas.
    una sola ficha sin publicar. Una confirmación de guardado no debe activar
    un aviso de salida.
 
+## Direcciones compartidas con Blog y Calendario
+
+1. Abrir el alta de un producto. Escribir «Furgón  Ñ / 2026» y comprobar
+   `furgon-n-2026`. Teclear «Mi ruta» en la dirección y modificar el título.
+   Verificar que se conserva `mi-ruta` al cambiar de paso, guardar y reabrir.
+   Borrar la dirección y salir del campo para recuperar la sugerencia.
+2. Repetir con categorías y etiquetas de Commerce, incluida la cancelación
+   del diálogo. Los códigos internos de atributos mantienen su formato propio.
+3. En Blog, abrir el editor de un nuevo borrador con título. Ir directamente
+   a Vista previa y comprobar que la dirección propuesta queda guardada.
+   Revisar también el alta y la edición de categorías en el editor.
+4. En Calendario, comprobar las categorías y un evento en dos idiomas.
+   Personalizar una dirección y cambiar ambos títulos. Solo la otra sugerencia
+   debe actualizarse. Verificar que las direcciones bloqueadas siguen intactas.
+
+Ejecutar `node --test tests/WebAdmin/Http/WebAdminSlugFields.test.cjs`.
+
 ## Venta y clasificación
 
 1. Intentar activar sin categoría. Guardar la categoría principal una sola

@@ -4,6 +4,15 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Direcciones de WebAdmin
+
+- En productos, artículos, eventos y sus taxonomías con dirección editable,
+  WebAdmin propone el slug a partir del título o nombre. La edición manual
+  normaliza el texto y desvincula la dirección del título. Para volver a
+  vincularlos, vaciar el campo y salir de él. Se conservan las URL guardadas.
+- Sincronizar los recursos gestionados de WebAdmin y de los módulos activos
+  al actualizar CORE. Las rutas públicas y los datos existentes se conservan.
+
 ### Commerce en WebAdmin
 
 - El alta guiada guarda un borrador en dos pasos. El editor distingue ficha,

@@ -1170,7 +1170,110 @@
         });
     }
 
+    function bindSlugFields() {
+        // Only a value we generated may follow further title edits. Existing URLs,
+        // including those assigned by a dialog through .value, start out protected.
+        const suggestions = new WeakMap();
+        const updates = new WeakSet();
+        const slugName = /^(?:slug|localizations\[[^\]]+\]\[slug\])$/;
+        const sourceName = /^(?:title|h1|name|localizations\[[^\]]+\]\[title\])$/;
+
+        function editable(field) {
+            return field instanceof HTMLInputElement && field.type === 'text'
+                && !field.readOnly && !field.matches(':disabled') && field.form !== null;
+        }
+
+        function normalize(text, limit, typing = false) {
+            const value = text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
+                .replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/ß/g, 'ss')
+                .replace(/ø/g, 'o').replace(/ł/g, 'l')
+                .replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, limit);
+            // Keep the separator between keystrokes, never at the end of a saved URL.
+            return typing && value.length < limit ? value : value.replace(/-$/, '');
+        }
+
+        function limitOf(slug) {
+            return slug.maxLength > 0 ? slug.maxLength : 190;
+        }
+
+        function notify(slug) {
+            const event = new Event('input', { bubbles: true });
+            updates.add(event);
+            slug.dispatchEvent(event);
+        }
+
+        function suggest(slug) {
+            if (!editable(slug) || (slug.value && suggestions.get(slug) !== slug.value)) return;
+            const fields = slug.form.elements;
+            const title = slug.name === 'slug'
+                ? fields.namedItem('title') || fields.namedItem('h1') || fields.namedItem('name')
+                : fields.namedItem(slug.name.replace(/\[slug\]$/, '[title]'));
+            if (!editable(title)) return;
+            const value = normalize(title.value, limitOf(slug));
+            suggestions.set(slug, value);
+            if (slug.value === value) return;
+            slug.value = value;
+            notify(slug);
+        }
+
+        function edit(slug, event) {
+            if (event.type === 'input' || event.type === 'compositionend') suggestions.delete(slug);
+            const raw = slug.value;
+            const typing = event.type === 'input' && event.inputType === 'insertText';
+            const value = normalize(raw, limitOf(slug), typing);
+            if (value !== raw) {
+                const cursor = normalize(raw.slice(0, slug.selectionStart), limitOf(slug), true).length;
+                slug.value = value;
+                if (document.activeElement === slug) slug.setSelectionRange(cursor, cursor);
+                if (event.type !== 'input' && value) notify(slug);
+            }
+            if (!value && event.type !== 'input' && event.type !== 'compositionend') suggest(slug);
+        }
+
+        // Capture before the editors validate, project a URL or build their AJAX payload.
+        function handle(event) {
+            const field = event.target;
+            if (event.isComposing || updates.has(event) || !editable(field)) return;
+            if (slugName.test(field.name)) {
+                edit(field, event);
+            } else if (sourceName.test(field.name)) {
+                const name = field.name.startsWith('localizations[')
+                    ? field.name.replace(/\[title\]$/, '[slug]') : 'slug';
+                suggest(field.form.elements.namedItem(name));
+            }
+        }
+
+        // Let editors record their saved values first. A suggestion on a draft
+        // without a URL must count as unsaved, including for Blog preview.
+        function initialSuggestions() {
+            document.querySelectorAll('input[name="slug"],input[name$="[slug]"]').forEach(slug => suggest(slug));
+        }
+        if (document.readyState === 'complete') initialSuggestions();
+        else window.addEventListener('DOMContentLoaded', initialSuggestions, { once: true });
+
+        // Quick editors can be inserted after page load with a title already set.
+        document.addEventListener('focusin', function (event) {
+            const form = event.target.form;
+            if (form && event.target.name !== 'slug') suggest(form.elements.namedItem('slug'));
+        }, true);
+        for (const type of ['input', 'change', 'compositionend', 'focusout']) {
+            document.addEventListener(type, handle, true);
+        }
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') handle(event);
+        }, true);
+        document.addEventListener('submit', function (event) {
+            for (const field of event.target.elements) {
+                if (slugName.test(field.name) && editable(field)) edit(field, event);
+            }
+        }, true);
+        document.addEventListener('reset', function (event) {
+            for (const field of event.target.elements) suggestions.delete(field);
+        }, true);
+    }
+
     function init() {
+        bindSlugFields();
         document.querySelectorAll('[data-webadmin-switch]').forEach(bindPanels);
         document.querySelectorAll('.webadminPermissions').forEach(bindPermissionCount);
         bindActionDialogs();

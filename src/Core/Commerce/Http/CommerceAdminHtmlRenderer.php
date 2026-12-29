@@ -265,7 +265,8 @@ final class CommerceAdminHtmlRenderer
             . '</div><details class="webadminCommerce-copy" data-commerce-address open><summary>Dirección web</summary>'
             . '<p><label>Dirección web (slug) <input name="slug" value="' . $this->escape($product?->slug() ?? '')
             . '" required maxlength="180" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" aria-describedby="commerce-slug-help"></label>'
-            . '<small id="commerce-slug-help">Usa minúsculas, números y guiones. Cambiarla puede afectar a los enlaces guardados.</small></p></details>'
+            . '<small id="commerce-slug-help">Puedes personalizar la dirección o borrarla para usar el nombre del producto.'
+            . ($editing ? ' Cambiarla puede afectar a los enlaces guardados.' : '') . '</small></p></details>'
             . '<details class="webadminCommerce-copy"><summary>Resumen y descripción</summary><p><label>Resumen <textarea name="summary" maxlength="2000">'
             . $this->escape($product?->summary() ?? '') . '</textarea></label></p>'
             . '<p><label>Descripción <textarea name="description" maxlength="200000" rows="6">'
@@ -1139,6 +1140,7 @@ final class CommerceAdminHtmlRenderer
     {
         return '<p><label>' . $label . ' <input name="' . $name . '" value="'
             . $this->escape($value) . '"' . ($required ? ' required' : '')
+            . ($name === 'slug' ? ' maxlength="180"' : '')
             . ($pattern === null ? '' : ' pattern="' . $this->escape($pattern) . '"')
             . '></label></p>';
     }

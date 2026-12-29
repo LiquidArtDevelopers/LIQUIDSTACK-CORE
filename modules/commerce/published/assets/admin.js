@@ -124,17 +124,16 @@
 
     function formatted(field) {
         if (!field.form || !field.closest('.webadminCommerce')) return;
-        const code = field.form.elements.namedItem('code');
-        const slug = code || field.form.elements.namedItem('slug');
         if (field.name === 'currency') field.value = field.value.toUpperCase();
-        if (!(slug instanceof HTMLInputElement) || slug.defaultValue !== '') return;
-        if (field === slug) slug.dataset.manual = slug.value ? 'true' : '';
+        const code = field.form.elements.namedItem('code');
+        if (!(code instanceof HTMLInputElement) || code.defaultValue !== '') return;
+        if (field === code) code.dataset.manual = code.value ? 'true' : '';
         const base = field.form.querySelector('input[name=name],input[name=title],input[name^="labels["]');
-        if (field !== base || slug.dataset.manual) return;
+        if (field !== base || code.dataset.manual) return;
         const value = field.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
             .toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 180).replace(/^-|-$/g, '');
-        slug.value = code ? value.replace(/-/g, '_').replace(/^(\d)/, 'op_$1').slice(0, 64) : value;
-        slug.setCustomValidity('');
+        code.value = value.replace(/-/g, '_').replace(/^(\d)/, 'op_$1').slice(0, 64);
+        code.setCustomValidity('');
     }
     root.addEventListener('input', event => formatted(event.target));
 
