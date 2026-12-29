@@ -79,6 +79,27 @@ Ejecutar `node --test tests/WebAdmin/Http/WebAdminSlugFields.test.cjs`.
    un consumidor sin Commerce. No debe cargar recursos del editor en el
    resumen. Probar la navegación con teclado y en móvil, tableta y escritorio.
 
+## Productos y solicitudes
+
+1. Abrir Catálogo, Categorías, Etiquetas y Atributos desde Productos. Recargar
+   cada destino y comprobar la pestaña activa. Revisar también el acceso
+   directo de un perfil con permiso exclusivo de taxonomías.
+2. En un borrador, crear una categoría sin abandonar el alta. Probar un slug
+   duplicado, corregirlo y guardar. Reabrir el producto y cambiar la principal
+   desde Clasificación conservando la anterior como secundaria. Revisar los
+   dos idiomas y la ausencia de desplazamiento lateral en móvil.
+3. En una instalación aislada con `phone_region` en `ES`, preparar solicitudes
+   ficticias sin teléfono, con fijo y con móvil. Comprobar los destinos de
+   llamada y WhatsApp sin contactar con terceros. Confirmar que no se ofrece
+   el editor de respuesta sin permisos de gestión, transporte o migración.
+4. Con correo simulado, abrir **Responder por correo**, comprobar el destinatario
+   fijo y el asunto localizado, rechazar un mensaje en blanco y pulsar Escape
+   con un borrador. Seguir editando, enviar dos veces seguidas y comprobar
+   una única fila. Verificar que la confirmación indica encolado. Reabrir
+   antes y después de procesar la cola para contrastar el estado. Comprobar
+   con el transporte simulado el destinatario, el cuerpo de texto y HTML
+   y la dirección de respuesta del equipo.
+
 Las regresiones del servidor están en `tests/Commerce`. Ejecutar también
 `tests/WebAdmin/Http`, `tests/Modules` y `composer test:module-e2e` para
 verificar la integración con el panel y la distribución opcional.

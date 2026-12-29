@@ -415,10 +415,10 @@
             "sha256:8ad671c20ce95534bda20339f4baa88608368e3a4097a5aff077762ce2914e44"
         ],
         "modules/commerce/published/assets/admin.css": [
-            "sha256:0aa55568ae03585d06ad36a7f6379aed372c658537c9338feb5e766c4e13528a"
+            "sha256:b64590e5920dcd7d075566a41f6b46d8ffcc72cfe0386ae0bcd42281624c88e3"
         ],
         "modules/commerce/published/assets/admin.js": [
-            "sha256:9066926bf46d65f373eacdb89a114e34a7b2c390b19a4e1c6b055b3130fb44fe"
+            "sha256:bbe7fe7776e96fc756a54c71618d5e593ae85dce9ec90ed8dbae9a7dea7508ba"
         ],
         "modules/commerce/resources/project/App/app/_moduleCommercePublic.php": [
             "sha256:23748569c65a5675a404f5fa955e8193a9dfa7c172d0dd0b239879d7ba874972",
@@ -673,7 +673,7 @@
         "modules/webadmin/published/assets/webadmin.js": [
             "sha256:16e0001577912fdc5ca78e2d2bbba77db3c308ead231f257fa2ac45231ddc67f",
             "sha256:24db76ed478c420c64ae0bcdf990908599cf8fad3184b6908900569f4dec4bfd",
-            "sha256:3134fa9e18a1ee1ec2a008177670af00a65053ed5a9800ae3a123434d8eda84a",
+            "sha256:2f390234872b2af55196abfded99313f6484fc4c33d0d33b137500bbeeefc842",
             "sha256:46b6050ab47a8f103c2ef9f63ba7104e37bce00a24a59fdf0cf3e72fac2b91f5",
             "sha256:555bd74ab851add438fda8d1b55f30424ef819e46ccbd573c1afcde04da1bdb6",
             "sha256:6d6909287853cc15cc16d1cd03fe9e0cbbef2da0455fa3380500376c8ea372ec",

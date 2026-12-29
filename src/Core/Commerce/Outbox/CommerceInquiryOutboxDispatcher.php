@@ -16,7 +16,8 @@ final class CommerceInquiryOutboxDispatcher
         private readonly CommerceInquiryOutboxRepository $repository,
         private readonly CommerceInquiryMailMessageFactoryInterface $messages,
         private readonly WebAdminMailTransportInterface $transport,
-        private readonly ClockInterface $clock
+        private readonly ClockInterface $clock,
+        private readonly ?CommerceInquiryOutboxRepository $replies = null
     ) {
     }
 
@@ -27,11 +28,15 @@ final class CommerceInquiryOutboxDispatcher
         }
         ExceptionTraceGuard::assertEnabled();
         $examined = $claimed = $sent = $retry = $permanent = $fenced = 0;
-        while ($examined < $limit) {
-            $candidate = $this->repository->claimNext($this->clock->now());
+        $queues = $this->batchQueues($limit);
+        while ($examined < $limit && $queues !== []) {
+            $repository = array_shift($queues);
+            $candidate = $repository->claimNext($this->clock->now());
             if ($candidate->isNone()) {
-                break;
+                continue;
             }
+            // Rotate even on failure. An empty queue gives all remaining slots to the other.
+            $queues[] = $repository;
             $examined++;
             if ($candidate->isTerminalFailure()) {
                 $permanent++;
@@ -44,7 +49,7 @@ final class CommerceInquiryOutboxDispatcher
                 $this->transport->send($message);
             } catch (Throwable) {
                 $this->countFailure(
-                    $this->repository->recordFailure($lease, $this->clock->now()),
+                    $repository->recordFailure($lease, $this->clock->now()),
                     $retry,
                     $permanent,
                     $fenced
@@ -52,7 +57,7 @@ final class CommerceInquiryOutboxDispatcher
                 unset($message);
                 continue;
             }
-            if ($this->repository->acknowledge($lease, $this->clock->now())) {
+            if ($repository->acknowledge($lease, $this->clock->now())) {
                 $sent++;
             } else {
                 $fenced++;
@@ -68,6 +73,24 @@ final class CommerceInquiryOutboxDispatcher
             $permanent,
             $fenced
         );
+    }
+
+    /** @return non-empty-list<CommerceInquiryOutboxRepository> */
+    private function batchQueues(int $limit): array
+    {
+        if ($this->replies === null) {
+            return [$this->repository];
+        }
+        if ($limit === 1) {
+            // A one-slot cron run cannot rotate in memory. Prefer the oldest ready job.
+            $now = $this->clock->now();
+            $notification = $this->repository->oldestReadyAt($now);
+            $reply = $this->replies->oldestReadyAt($now);
+            if ($reply !== null && ($notification === null || $reply < $notification)) {
+                return [$this->replies, $this->repository];
+            }
+        }
+        return [$this->repository, $this->replies];
     }
 
     private function countFailure(string $result, int &$retry, int &$permanent, int &$fenced): void

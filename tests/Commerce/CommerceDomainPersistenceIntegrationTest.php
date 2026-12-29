@@ -12,6 +12,7 @@ use App\Core\Commerce\CommerceBasketService;
 use App\Core\Commerce\CommerceCatalogService;
 use App\Core\Commerce\CommerceConflictException;
 use App\Core\Commerce\CommerceInquiryService;
+use App\Core\Commerce\CommerceValidationException;
 use App\Core\Commerce\Configuration\CommerceConfig;
 use App\Core\Commerce\Http\CommerceBasketCookie;
 use App\Core\Commerce\Http\CommerceInquiryEnvironment;
@@ -21,10 +22,13 @@ use App\Core\Commerce\InquiryContact;
 use App\Core\Commerce\Money;
 use App\Core\Commerce\Outbox\CommerceInquiryMailMessageFactory;
 use App\Core\Commerce\Outbox\CommerceInquiryOutboxRepository;
+use App\Core\Commerce\Persistence\CommerceCatalogRepositoryInterface;
+use App\Core\Commerce\Persistence\CommercePersistenceException;
 use App\Core\Commerce\Persistence\CommerceTableNames;
 use App\Core\Commerce\Persistence\PdoCommerceBasketRepository;
 use App\Core\Commerce\Persistence\PdoCommerceCatalogRepository;
 use App\Core\Commerce\Persistence\PdoCommerceInquiryRepository;
+use App\Core\Commerce\ProductEditorialStatus;
 use App\Core\Commerce\ProductLocalizationDraft;
 use App\Core\Commerce\TagLocalizationDraft;
 use App\Core\Http\Request;
@@ -77,6 +81,81 @@ final class CommerceDomainPersistenceIntegrationTest extends TestCase
                 'ventas@example.test'
             ),
             'es'
+        );
+    }
+
+    public function testNewDraftCanStartInItsCanonicalCategoryWithoutAnExtraEdit(): void
+    {
+        $now = $this->utc('2032-04-05 10:00:00.000000');
+        self::assertTrue($this->catalog->supportsProductCreationWithCategory());
+        $category = $this->catalog->createCategory(
+            CategoryLocalizationDraft::source('es', 'Vehículos', 'vehiculos'), null, $now
+        );
+        $product = $this->catalog->createProduct(
+            ProductLocalizationDraft::source('es', 'Modelo nuevo', 'modelo-nuevo'),
+            'SKU-01', null, $now, canonicalCategoryPublicId: $category
+        );
+        self::assertSame(ProductEditorialStatus::DRAFT, $product->editorialStatus());
+        self::assertSame(1, $product->lockVersion());
+        self::assertNull($product->publicPath());
+        self::assertTrue($this->catalog->product($product->publicId(), 'eu')?->isFallback());
+        self::assertSame([$category], $this->pdo->query(
+            'SELECT c.public_id FROM ls_commerce_products p '
+            . 'JOIN ls_commerce_product_categories pc ON pc.product_id = p.id AND pc.category_id = p.canonical_category_id '
+            . 'JOIN ls_commerce_categories c ON c.id = pc.category_id'
+        )->fetchAll(PDO::FETCH_COLUMN));
+        $published = $this->catalog->activateProduct(
+            $product->publicId(), 1, ['es' => '/catalogo', 'eu' => '/katalogoa'], $now
+        );
+        self::assertSame('/catalogo/vehiculos/modelo-nuevo', $published->publicPath());
+    }
+
+    public function testFailedInitialClassificationLeavesNeitherProductNorTranslations(): void
+    {
+        $now = $this->utc('2032-04-05 10:00:00.000000');
+        $source = ProductLocalizationDraft::source('es', 'Modelo', 'modelo');
+        try {
+            $this->catalog->createProduct(
+                $source, null, null, $now, canonicalCategoryPublicId: '00000000-0000-4000-8000-000000000001'
+            );
+            self::fail('A missing category must not create an unclassified draft.');
+        } catch (CommerceConflictException $exception) {
+            self::assertSame(CommerceConflictException::NOT_FOUND, $exception->kind());
+        }
+        $category = $this->catalog->createCategory(
+            CategoryLocalizationDraft::source('es', 'Vehículos', 'vehiculos'), null, $now
+        );
+        // Force a failure after the product and both locales have already been inserted.
+        $this->pdo->exec(
+            "CREATE TRIGGER reject_membership BEFORE INSERT ON ls_commerce_product_categories "
+            . "BEGIN SELECT RAISE(FAIL, 'membership failed'); END"
+        );
+        try {
+            $this->catalog->createProduct($source, null, null, $now, canonicalCategoryPublicId: $category);
+            self::fail('The failed membership must roll back the draft.');
+        } catch (CommercePersistenceException) {
+            self::assertFalse($this->pdo->inTransaction());
+        }
+        foreach (['products', 'product_localizations', 'product_categories'] as $table) {
+            self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ls_commerce_' . $table)->fetchColumn());
+        }
+    }
+
+    public function testOriginalRepositoryContractStillCreatesDraftsAndRejectsUnsupportedClassification(): void
+    {
+        $now = $this->utc('2032-04-05 10:00:00.000000');
+        $source = ProductLocalizationDraft::source('es', 'Modelo', 'modelo');
+        $draft = $this->catalog->createProduct($source, null, null, $now);
+        $repository = $this->createMock(CommerceCatalogRepositoryInterface::class);
+        $repository->expects(self::once())->method('createProduct');
+        $repository->expects(self::once())->method('localizedProduct')->willReturn($draft);
+        $repository->expects(self::never())->method('assignCategories');
+        $catalog = new CommerceCatalogService($repository, 'es', ['es', 'eu']);
+        self::assertFalse($catalog->supportsProductCreationWithCategory());
+        self::assertSame($draft, $catalog->createProduct($source, null, null, $now));
+        $this->expectException(CommerceValidationException::class);
+        $catalog->createProduct(
+            $source, null, null, $now, canonicalCategoryPublicId: '00000000-0000-4000-8000-000000000001'
         );
     }
 

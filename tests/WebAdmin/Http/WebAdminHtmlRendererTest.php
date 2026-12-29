@@ -425,6 +425,10 @@ final class WebAdminHtmlRendererTest extends TestCase
                         $navigation[] = $item;
                     }
                 }
+                // Products contains its own taxonomy tab. A taxonomy-only viewer needs a direct entry.
+                if ($expected['/commerce']) {
+                    $expected['/commerce/taxonomies'] = false;
+                }
                 $html = $this->renderer->dashboard(
                     $base, 'csrf', $expected['/users'], $navigation, showProfileLink: $expected['/profile']
                 );

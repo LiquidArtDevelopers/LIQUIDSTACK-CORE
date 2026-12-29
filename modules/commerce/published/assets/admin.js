@@ -138,7 +138,7 @@
     root.addEventListener('input', event => formatted(event.target));
 
     function validText(form, panel = form) {
-        const limits = { title: 240, sku: 100, slug: 180, summary: 2000, description: 200000,
+        const limits = { title: 240, name: 180, sku: 100, slug: 180, summary: 2000, description: 200000,
             alts: 500, alt_text: 500, caption: 2000, captions: 2000 };
         for (const field of panel.querySelectorAll('input:not([type=hidden]), textarea, select')) {
             if (!field.willValidate) continue;
@@ -331,17 +331,65 @@
         update();
     }
 
-    function prepareCategory(form) {
+    function prepareCategory(form, editor) {
         const primary = form.elements.canonical;
-        const extras = form.querySelectorAll('input[name="categories[]"]');
+        const extras = form.querySelector('[data-commerce-extras]');
         function update() {
-            extras.forEach(input => {
+            if (!extras) return;
+            extras.hidden = primary.options.length <= 2;
+            extras.querySelectorAll('input').forEach(input => {
                 input.disabled = input.value === primary.value;
                 input.closest('label').hidden = input.disabled;
             });
         }
         primary.addEventListener('change', update);
         update();
+
+        const add = form.querySelector('[data-commerce-add-category]');
+        const dialog = editor.querySelector('dialog.commerceQuickCategory');
+        if (!add || !dialog?.showModal) return;
+        const quick = dialog.querySelector('form');
+        quick.querySelector('details').open = false;
+        add.hidden = false;
+        add.onclick = () => {
+            dialog.showModal();
+            if (!matchMedia('(pointer:coarse)').matches) quick.elements.namedItem('name').focus();
+        };
+        function close() {
+            quick.reset();
+            for (const field of quick.elements) field.setCustomValidity('');
+            quick.querySelector('details').open = false;
+            quick.querySelector('.commerceNotice')?.remove();
+            dialog.close();
+        }
+        quick.querySelector('[data-commerce-cancel-category]').onclick = close;
+        dialog.addEventListener('cancel', event => {
+            event.preventDefault();
+            if (!dialog.inert) close();
+        });
+        quick.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (dialog.inert || !validText(quick)) return;
+            const name = quick.elements.namedItem('name').value.trim();
+            const id = await persist(quick, editor, true);
+            if (!id) return;
+            primary.add(new Option(name, id));
+            if (extras) {
+                const label = document.createElement('label');
+                const input = document.createElement('input');
+                input.type = 'checkbox';
+                input.name = 'categories[]';
+                input.value = id;
+                label.append(input, name);
+                extras.querySelector('.commerceChoices').append(label);
+            }
+            primary.value = id;
+            primary.dispatchEvent(new Event('change', {bubbles: true}));
+            close();
+            primary.focus();
+            notice(form, 'Categoría creada. ' + (extras
+                ? 'Guarda la clasificación para asignarla al producto.' : 'Se asignará al guardar el borrador.'));
+        });
     }
 
     function bindProduct(editor) {
@@ -356,7 +404,7 @@
         editor.querySelector('[data-commerce-address]').open = false;
         if (creating) prepareCreation(editor, form);
         else prepareSale(editor, form);
-        if (category) prepareCategory(category);
+        if (category) prepareCategory(category, editor);
 
         // Compare the entire form with its initial state, including auto-filled
         // controls, checkboxes and selects whose first option was implicit.
@@ -480,7 +528,7 @@
         return {active:'active', archived:'archived', inactive:'inactive'}[form.elements.status?.value] || 'save';
     }
 
-    async function persist(form, owner) {
+    async function persist(form, owner, quickCategory = false) {
         const data = new URLSearchParams(new FormData(form));
         const url = new URL(form.action);
         const code = receipt(form);
@@ -495,12 +543,18 @@
         let error = 'unavailable';
         try {
             const res = await fetch(url, {method: 'POST', mode: 'same-origin', cache: 'no-store',
+                headers: quickCategory ? {Accept: 'application/json'} : {},
                 body: data, signal: abort.signal});
+            if (quickCategory && res.status === 201 && !res.redirected) {
+                const item = await res.json();
+                if (typeof item.id !== 'string' || !/^[a-f0-9-]{36}$/i.test(item.id)) throw new Error();
+                return item.id;
+            }
             const dest = new URL(res.url);
             const base = url.pathname.substring(0, url.pathname.lastIndexOf('/commerce/') + 9);
             const expected = code === 'taxonomy' ? base + '/taxonomies'
                 : ['create','category','attribute','photos'].includes(code) ? base + '/products/edit' : base;
-            if (res.ok && res.redirected && dest.origin === location.origin && dest.pathname === expected) {
+            if (!quickCategory && res.ok && res.redirected && dest.origin === location.origin && dest.pathname === expected) {
                 // Editing in the list dialog should keep the search and page.
                 if (expected === base && location.pathname === base) dest.search = location.search;
                 try {
@@ -529,7 +583,101 @@
         return false;
     }
 
+    function bindInquiry(detail) {
+        const form = detail.querySelector('form[data-commerce-reply]');
+        if (!form || form.dataset.ready) return;
+        form.dataset.ready = 'true';
+        const dialog = detail.closest('dialog');
+        const panel = form.closest('details');
+        const subject = form.elements.subject;
+        const message = form.elements.message;
+        const submit = form.querySelector('button[type=submit]');
+        const cancel = form.querySelector('[data-commerce-reply-cancel]');
+        const receipt = detail.querySelector('#reply-queued');
+        let busy = false;
+        let done = false;
+        const dirty = () => !done && (subject.value !== subject.defaultValue || message.value !== '');
+        function beforeUnload(event) {
+            if (busy || dirty()) {
+                event.preventDefault();
+                event.returnValue = '';
+            }
+        }
+        window.addEventListener('beforeunload', beforeUnload);
+        dialog?.addEventListener('close', () => window.removeEventListener('beforeunload', beforeUnload), {once:true});
+        detail.addEventListener('webadmin:dialog-before-close', event => {
+            if (event.target !== detail || (!busy && !dirty())) return;
+            event.preventDefault();
+            if (!busy) confirmAction(detail, '¿Descartar la respuesta sin enviar?', 'Descartar respuesta', () => dialog.close());
+        });
+        cancel.hidden = false;
+        cancel.onclick = () => {
+            const discard = () => {
+                form.reset();
+                subject.setCustomValidity('');
+                message.setCustomValidity('');
+                form.querySelector('.commerceNotice')?.remove();
+                panel.open = false;
+                panel.querySelector('summary').focus();
+            };
+            if (dirty()) confirmAction(detail, '¿Descartar la respuesta sin enviar?', 'Descartar respuesta', discard);
+            else discard();
+        };
+        panel.addEventListener('toggle', () => {
+            if (panel.open && !busy && !matchMedia('(pointer:coarse)').matches) message.focus();
+        });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (busy || done) return;
+            if (!subject.value.trim()) return reveal(subject, 'Escribe un asunto.');
+            if (new TextEncoder().encode(subject.value.trim()).length > 255) {
+                return reveal(subject, 'Acorta el asunto para poder enviarlo.');
+            }
+            if (!message.value.trim()) return reveal(message, 'Escribe la respuesta.');
+            const body = new URLSearchParams(new FormData(form));
+            const abort = new AbortController();
+            const timeout = setTimeout(() => abort.abort(), 20000);
+            busy = true;
+            form.inert = true;
+            form.setAttribute('aria-busy', 'true');
+            submit.textContent = 'Encolando…';
+            let error = 'No se pudo confirmar el envío. Reintenta desde este formulario para evitar duplicados.';
+            try {
+                const res = await fetch(form.action, {method: 'POST', mode: 'same-origin', cache: 'no-store',
+                    headers: {Accept: 'application/json'}, body, signal: abort.signal});
+                if (!res.redirected && res.status === 202 && (await res.json()).queued === true) {
+                    done = true;
+                } else if (res.redirected || [401,403].includes(res.status)) {
+                    error = errors.forbidden;
+                } else if (res.status === 409) {
+                    error = res.headers.get('X-Commerce-Error') === 'reply_failed'
+                        ? 'El envío de la respuesta falló. Vuelve a abrir la solicitud para redactar otra respuesta.'
+                        : 'Ya se tramitó otra respuesta desde este formulario. Vuelve a abrir la solicitud.';
+                } else if (res.status === 404) {
+                    error = errors.missing;
+                } else if ([400,422].includes(res.status)) {
+                    error = 'Revisa el asunto y el mensaje. Mantén el asunto en una sola línea.';
+                }
+            } catch { /* Retry with the same operation ID, including after a timeout. */ }
+            finally {
+                clearTimeout(timeout);
+                busy = false;
+                form.inert = false;
+                form.removeAttribute('aria-busy');
+                submit.textContent = 'Enviar respuesta';
+            }
+            if (!done) return notice(form, error, true);
+            form.reset();
+            panel.hidden = true;
+            receipt.textContent = receipt.dataset.confirmation;
+            receipt.tabIndex = -1;
+            receipt.focus();
+        });
+    }
+
+    root.querySelectorAll('.commerceInquiry').forEach(bindInquiry);
     root.addEventListener('webadmin:dialog-open', event => {
+        if (event.target.matches('.commerceInquiry')) bindInquiry(event.target);
         if (event.target.matches(product)) bindProduct(event.target);
     });
     // Chrome can issue a non-cancelable dialog cancel after repeated Escape
@@ -538,8 +686,8 @@
         if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
         const dialog = event.target.closest('dialog[open]');
         if (!dialog || dialog.classList.contains('commerceConfirm') ||
-            !dialog.querySelector(':scope > [data-commerce-product], :scope > [data-webadmin-dialog-body] form')) return;
-        if (!dialog.closest('.webadminCommerce--taxonomy') && !dialog.querySelector(product)) return;
+            !dialog.querySelector(':scope > [data-commerce-product], :scope > .commerceInquiry, :scope > [data-webadmin-dialog-body] form')) return;
+        if (!dialog.closest('.webadminCommerce--taxonomy') && !dialog.querySelector(product + ',.commerceInquiry')) return;
         event.preventDefault();
         if (!event.repeat) dialog.querySelector(':scope > .webadminDialog-close')?.click();
     });

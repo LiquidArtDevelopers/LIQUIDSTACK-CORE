@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Core\Commerce\Http;
 
 use App\Core\Commerce\Admin\CommerceAdminReadRepository;
+use App\Core\Commerce\Admin\CommerceAdminInquiryReplyService;
+use App\Core\Commerce\CommerceException;
 use App\Core\Commerce\Admin\CommerceAdminMediaRepository;
 use App\Core\Commerce\Admin\CommerceAdminTaxonomyRepository;
 use App\Core\Commerce\CommerceCatalogService;
@@ -19,7 +21,7 @@ use DateTimeImmutable;
 use PDO;
 use Throwable;
 
-final class CommerceAdminHttpRuntime implements CommerceAdminVersionedMediaRuntimeInterface
+final class CommerceAdminHttpRuntime implements CommerceAdminVersionedMediaRuntimeInterface, CommerceAdminInquiryReplyRuntimeInterface
 {
     /** @param list<string> $languages */
     public function __construct(
@@ -35,7 +37,8 @@ final class CommerceAdminHttpRuntime implements CommerceAdminVersionedMediaRunti
         private readonly WebAdminMutationActorGate $actorGate,
         private readonly ClockInterface $clock,
         private readonly ?CommerceAdminMediaRepository $media = null,
-        private readonly ?CommerceAdminTaxonomyRepository $taxonomy = null
+        private readonly ?CommerceAdminTaxonomyRepository $taxonomy = null,
+        private readonly ?CommerceAdminInquiryReplyService $replies = null
     ) {
     }
 
@@ -49,6 +52,27 @@ final class CommerceAdminHttpRuntime implements CommerceAdminVersionedMediaRunti
     public function navigation(): WebAdminNavigationCatalog { return $this->navigation; }
     public function now(): DateTimeImmutable { return $this->clock->now(); }
     public function mediaReady(): bool { return $this->media instanceof CommerceAdminMediaRepository; }
+
+    public function inquiryRepliesReady(): bool
+    {
+        return $this->replies !== null;
+    }
+
+    public function queueInquiryReply(
+        string $inquiryPublicId,
+        #[\SensitiveParameter] string $subject,
+        #[\SensitiveParameter] string $message,
+        string $operationId,
+        #[\SensitiveParameter] string $sessionToken,
+        #[\SensitiveParameter] string $csrfToken
+    ): bool {
+        if ($this->replies === null) {
+            throw new CommerceException('Inquiry replies unavailable.');
+        }
+        return $this->replies->enqueue(
+            $inquiryPublicId, $subject, $message, $operationId, $sessionToken, $csrfToken, $this->clock->now()
+        );
+    }
 
     public function replaceProductMedia(
         string $productPublicId,

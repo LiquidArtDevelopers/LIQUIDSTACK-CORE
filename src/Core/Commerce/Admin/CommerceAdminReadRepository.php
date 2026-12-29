@@ -123,7 +123,7 @@ final class CommerceAdminReadRepository
     }
 
     /** @return array<string, mixed>|null */
-    public function inquiry(string $publicId): ?array
+    public function inquiry(string $publicId, bool $withReplyStatus = false): ?array
     {
         $inquiries = $this->all(
             'SELECT public_id, locale, contact_name, email, phone, message, '
@@ -136,6 +136,16 @@ final class CommerceAdminReadRepository
             return null;
         }
         $inquiry = $inquiries[0];
+        if ($withReplyStatus) {
+            // Only project the latest delivery state, never the text or the sender's details.
+            $latest = $this->all(
+                'SELECT r.status FROM ' . $this->tables->table('inquiry_reply_outbox') . ' r '
+                . 'INNER JOIN ' . $this->tables->table('inquiries') . ' i ON i.id = r.inquiry_id '
+                . 'WHERE i.public_id = :public_id ORDER BY r.id DESC LIMIT 1',
+                ['public_id' => $publicId]
+            );
+            $inquiry['reply_status'] = $latest[0]['status'] ?? null;
+        }
         $lines = $this->all(
             'SELECT l.product_public_id, l.sku, l.requested_locale, '
             . 'l.resolved_locale, l.title, l.public_path, '

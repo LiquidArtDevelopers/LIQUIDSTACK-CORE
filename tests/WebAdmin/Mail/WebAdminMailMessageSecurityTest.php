@@ -17,7 +17,8 @@ final class WebAdminMailMessageSecurityTest extends TestCase
             'Nombre Privado',
             'Asunto privado ' . $token,
             'Texto con ' . $token,
-            '<a href="https://example.test/?token=' . $token . '">Acceso</a>'
+            '<a href="https://example.test/?token=' . $token . '">Acceso</a>',
+            replyTo: 'private-reply@example.test'
         );
 
         $representations = [
@@ -28,6 +29,7 @@ final class WebAdminMailMessageSecurityTest extends TestCase
         foreach ($representations as $representation) {
             self::assertStringNotContainsString($token, $representation);
             self::assertStringNotContainsString($recipient, $representation);
+            self::assertStringNotContainsString('private-reply@example.test', $representation);
             self::assertStringNotContainsString('Nombre Privado', $representation);
         }
 
@@ -42,6 +44,15 @@ final class WebAdminMailMessageSecurityTest extends TestCase
         );
         self::assertSame($recipient, $message->recipientEmail());
         self::assertStringContainsString($token, $message->textBody());
+    }
+
+    public function testRejectsInjectedReplyHeaders(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new WebAdminMailMessage(
+            'buyer@example.test', null, 'Asunto', 'Texto', '<p>Texto</p>',
+            replyTo: "shop@example.test\r\nBcc: other@example.test"
+        );
     }
 
     public function testSerializationIsDeniedWithoutLeakingMessageData(): void

@@ -59,6 +59,21 @@ final class CommerceHttpSchemaGate
         );
     }
 
+    public function supportsInquiryReplies(
+        PDO $pdo,
+        ModuleRegistry $registry,
+        MigrationScopeCollection $scopes
+    ): bool {
+        try {
+            $scope = $scopes->get('commerce');
+            return $scope !== null
+                && $this->migrationGate->isReady($pdo, $registry, $scopes, CommerceMigrationRequirements::inquiryReplies())
+                && (new CommerceInquiryReplyMigration())->verify($pdo, $scope);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     public function isAdministrationReady(
         PDO $pdo,
         ModuleRegistry $registry,

@@ -975,22 +975,7 @@
         });
         var first = panels[0];
         root.insertBefore(bar, first.parentElement === root ? first : first.parentElement);
-        var selected = panels[0];
-        // Restore only the submitted taxonomy section for the next render of this list.
-        if (root.classList.contains('webadminCommerce--taxonomy')) {
-            var key = 'webadmin:taxonomy:' + location.pathname;
-            try {
-                selected = panels[Number(sessionStorage.getItem(key))] || selected;
-                sessionStorage.removeItem(key);
-            } catch (error) { /* Storage is optional. */ }
-            root.addEventListener('submit', function (event) {
-                var index = panels.indexOf(event.target.closest('[data-webadmin-panel]'));
-                if (index >= 0) {
-                    try { sessionStorage.setItem(key, String(index)); } catch (error) { /* No persistence. */ }
-                }
-            });
-        }
-        show(selected);
+        show(first);
     }
 
     function bindPermissionCount(group) {

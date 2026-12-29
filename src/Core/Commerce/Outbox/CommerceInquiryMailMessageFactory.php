@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Commerce\Outbox;
 
+use App\Core\Commerce\CommerceInquiryReply;
+use App\Core\Commerce\Http\CommerceInquiryEnvironment;
 use App\Core\Commerce\Http\CommercePublicMediaRoute;
 use App\Core\Mail\TransactionalEmail;
 use App\Core\WebAdmin\Mail\WebAdminMailConfiguration;
@@ -18,7 +20,8 @@ final class CommerceInquiryMailMessageFactory implements
     private const MAX_ITEMS = 50;
 
     public function __construct(
-        private readonly WebAdminMailConfiguration $configuration
+        private readonly WebAdminMailConfiguration $configuration,
+        private readonly ?CommerceInquiryEnvironment $inquiry = null
     ) {
     }
 
@@ -39,6 +42,9 @@ final class CommerceInquiryMailMessageFactory implements
         }
         if (!is_array($payload) || array_is_list($payload)) {
             throw new InvalidArgumentException('Invalid Commerce mail payload.');
+        }
+        if ($lease->audience() === 'reply') {
+            return $this->reply($lease, $payload);
         }
         $allowed = $lease->audience() === 'admin'
             ? ['inquiry_public_id', 'locale', 'contact', 'items']
@@ -126,6 +132,29 @@ final class CommerceInquiryMailMessageFactory implements
             $subject,
             $text,
             $html
+        );
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function reply(CommerceOutboxLease $lease, #[\SensitiveParameter] array $payload): WebAdminMailMessage
+    {
+        $this->assertExactKeys($payload, ['locale', 'subject', 'message']);
+        if (!is_string($payload['subject']) || !is_string($payload['message']) || !is_string($payload['locale'])) {
+            throw new InvalidArgumentException('Invalid Commerce reply payload.');
+        }
+        $reply = new CommerceInquiryReply($payload['subject'], $payload['message']);
+        return new WebAdminMailMessage(
+            $lease->recipientEmail(),
+            null,
+            $reply->subject,
+            $reply->message,
+            TransactionalEmail::fromText(
+                CommerceInquiryReply::locale($payload['locale']),
+                $this->configuration->fromName(),
+                $reply->subject,
+                $reply->message
+            ),
+            replyTo: $this->inquiry?->recipientEmail()
         );
     }
 

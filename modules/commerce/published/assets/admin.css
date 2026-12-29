@@ -1,4 +1,195 @@
 /* Scoped to Commerce and its dashboard editor. Keep the shared shell controls. */
+.webadmin .commerceWorkspace .webadminCommerce-badge { white-space: nowrap; }
+@container commerce (min-width: 50.01rem) {
+    .webadmin [data-commerce-list] tbody td { white-space: nowrap; }
+    .webadmin [data-commerce-inquiries] tbody td:nth-child(n+3) { white-space: nowrap; }
+    .webadmin [data-commerce-inquiries] tbody th { width: 25%; }
+    .webadmin [data-commerce-inquiries] tbody td:nth-child(2) { width: 30%; }
+    .webadmin .webadminCommerce--taxonomy tbody td:nth-child(2) { overflow-wrap: normal; }
+    .webadmin .webadminCommerce--taxonomy tbody td:nth-child(2):has(code) { overflow-wrap: anywhere; }
+}
+@container commerce (min-width: 50.01rem) and (max-width: 60rem) {
+    .webadmin .commerceWorkspace table :is(th,td) { padding-inline: .5rem; }
+    .webadmin .webadminCommerce.commerceWorkspace > .commercePanel { padding-inline: 1rem; }
+}
+.webadmin .commerceInquiry :is(.commerceContact,.commerceMessage,.commercePrivacy) {
+    margin-block: 1rem;
+    padding-block-start: 1rem;
+    border-top: 1px solid var(--ls-webadmin-border);
+}
+.webadmin .commerceInquiry h2 { font-size: 1.125rem; margin: 0 0 .45rem; line-height: 1.35; }
+.webadmin .commerceInquiry .commerceContact > p { line-height: 1.65; color: var(--ls-webadmin-muted); }
+.webadmin .commerceInquiry .commerceMessage > p { line-height: 1.6; max-width: 72ch; }
+.webadmin .commerceInquiry .commercePrivacy { margin-block-end: 0; color: var(--ls-webadmin-muted); font-size: .9rem; }
+.webadmin .commerceInquiry .commercePrivacy summary { cursor: pointer; }
+.webadmin .commerceInquiry .commerceContactActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .6rem;
+    margin-top: 1rem;
+}
+.webadmin .commerceInquiry .commerceReply { padding: 0; border: 0; margin: 0; max-width: 100%; }
+.webadmin .commerceInquiry .commerceReply > summary { display: inline-flex; list-style: none; }
+.webadmin .commerceInquiry .commerceReply > summary::-webkit-details-marker { display:none; }
+.webadmin .commerceInquiry .commerceReply[open] { flex-basis: 100%; }
+.webadmin .commerceInquiry .commerceReply[open] > summary { margin-bottom: .75rem; }
+.webadmin .commerceInquiry .commerceReply[open]:not([hidden]) ~ a { display: none; }
+.webadmin .commerceInquiry [data-commerce-reply] {
+    display: grid;
+    margin: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .875rem;
+    padding: clamp(.85rem, 3cqi, 1.35rem);
+    background: var(--ls-webadmin-surface-subtle);
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius-sm);
+}
+.webadmin .commerceInquiry [data-commerce-reply] label { display: grid; gap: .4rem; margin: 0; }
+.webadmin .commerceInquiry [data-commerce-reply] :is(input,textarea) { width: 100%; min-width: 0; margin: 0; }
+.webadmin .commerceInquiry [data-commerce-reply] textarea { resize: vertical; line-height: 1.6; }
+.webadmin .commerceInquiry [data-commerce-reply] .webadminCommerce-actions { justify-content: flex-end; }
+.webadmin .commerceInquiry .commerceQueued:empty { display: none; }
+.webadmin .commerceInquiry .commerceReply[open]:not([hidden]) ~ .commerceQueued { display: none; }
+.webadmin .commerceInquiry .commerceQueued { flex-basis: 100%; }
+.webadmin .commerceInquiry th img { display: block; max-width: 100%; height: auto; margin-bottom: .5rem; border-radius: .4rem; }
+@container commerce (max-width: 32rem) {
+    .webadmin .commerceInquiry .commerceContactActions > :is(a,details) { flex: 1 1 7rem; }
+    .webadmin .commerceInquiry .commerceContactActions > .commerceReply { flex-basis: 100%; }
+    .webadmin .commerceInquiry .commerceReply :is(button,summary) { width: 100%; }
+    .webadmin .commerceInquiry [data-commerce-reply] textarea { height: 7rem; min-height: 7rem; }
+}
+/* Match the Blog and Calendar workspace without loading either optional module. */
+.webadmin .webadminCommerce.commerceWorkspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.25rem, 2.2vw, 2rem);
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.webadmin .commerceWorkspace > .commerceHeading {
+    min-width: 0;
+    gap: .75rem 1.25rem;
+    padding-block-start: .25rem;
+}
+.webadmin .commerceHeading .commerceEyebrow {
+    flex-basis: 100%;
+    color: var(--ls-webadmin-accent);
+    font-size: .72rem;
+    font-weight: 750;
+    line-height: 1.55;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+}
+.webadmin .commerceHeading .webadminHelpHeading { margin: 0; min-width: 0; }
+.webadmin .commerceHeading h1 {
+    font-size: clamp(1.85rem, 3vw, 2.5rem);
+    font-weight: 750;
+    line-height: 1.16;
+    letter-spacing: -.035em;
+}
+.webadmin .commerceWorkspace .commerceTabs {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    gap: .35rem;
+    padding: .35rem;
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius-sm, .65rem);
+    background: var(--ls-webadmin-surface-strong);
+}
+.webadmin .commerceWorkspace .commerceTabs a {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    padding: .65rem .9rem;
+    border-radius: .4rem;
+    color: var(--ls-webadmin-muted);
+    font-size: .88rem;
+    font-weight: 600;
+    line-height: 1.55;
+    text-decoration: none;
+    text-align: center;
+}
+.webadmin .commerceWorkspace .commerceTabs a:hover {
+    color: var(--ls-webadmin-text);
+    background: var(--ls-webadmin-surface-subtle);
+}
+.webadmin .commerceWorkspace .commerceTabs a[aria-current] {
+    color: var(--ls-webadmin-accent);
+    background: var(--ls-webadmin-accent-soft);
+}
+.webadmin .webadminCommerce.commerceWorkspace > .commercePanel {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin: 0;
+    padding: clamp(1.25rem, 2.6vw, 2rem);
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius);
+    background: var(--ls-webadmin-surface-strong);
+    box-shadow: var(--ls-webadmin-card-shadow);
+}
+.webadmin .commerceWorkspace .commercePanel :is(.webadminCommerce-search,table) {
+    margin: 0;
+    border-block-start: 0;
+    padding-block-start: 0;
+}
+.webadmin .commerceWorkspace .commercePanel .webadminCommerce-search {
+    border-block-end: 0;
+    padding-block-end: 0;
+}
+.webadmin .commerceWorkspace .commercePanel .webadminCommerce-search input { max-width: 24rem; }
+.webadmin [data-commerce-product] .commerceCategoryPicker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: .625rem;
+}
+.webadmin [data-commerce-product] [data-webadmin-panel] .commerceCategoryPicker > label {
+    margin: 0;
+    min-width: 0;
+    flex: 1 1 14rem;
+    max-width: 25rem;
+}
+.webadmin [data-commerce-product] [data-webadmin-panel] .commerceCategoryPicker button {
+    margin: 0;
+    flex: 0 1 auto;
+}
+.webadmin [data-commerce-product] [data-webadmin-panel=Venta] .commerceCategoryPicker { margin-bottom: 1rem; }
+.webadmin .webadminDialog.commerceQuickCategory {
+    width: min(29rem, calc(100% - 1.5rem));
+    padding: 1.5rem;
+}
+.webadmin [data-commerce-product] .commerceQuickCategory form {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0,1fr);
+}
+.webadmin [data-commerce-product] .commerceQuickCategory :is(h2,details,label) { margin: 0; }
+@container commerce (max-width: 36rem) {
+    .webadmin .commerceHeading h1 { font-size: clamp(1.45rem, 8.3cqi, 1.85rem); }
+    .webadmin .commerceWorkspace .commerceTabs {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .webadmin .commerceWorkspace .commerceTabs a { padding-inline: .25rem; }
+    .webadmin .commerceWorkspace .commerceTabs a:last-child:nth-child(odd) { grid-column: 1/-1; }
+    .webadmin .webadminCommerce.commerceWorkspace > .commercePanel { padding: .75rem; }
+    .webadmin .commerceWorkspace .commercePanel .webadminCommerce-search input { flex-basis: 8rem; }
+    .webadmin .commerceHeading .webadminCommerce-actions { gap: .5rem; }
+    .webadmin .commerceHeading .webadminCommerce-actions > .webadminAction { padding-inline: .625rem; }
+    .webadmin .commerceWorkspace .commerceHeading .webadminCommerce-actions > details[data-webadmin-dialog] { width: 100%; }
+}
 .webadmin .webadminCommerce [hidden] { display: none !important; }
 .webadmin .webadminCommerce .webadminHelp {
     padding: 0;

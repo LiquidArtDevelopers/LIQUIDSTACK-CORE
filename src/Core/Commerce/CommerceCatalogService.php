@@ -6,6 +6,7 @@ namespace App\Core\Commerce;
 
 use App\Core\Commerce\Persistence\CommerceCatalogEditingRepositoryInterface;
 use App\Core\Commerce\Persistence\CommerceCatalogRepositoryInterface;
+use App\Core\Commerce\Persistence\CommerceCategorizedProductRepositoryInterface;
 use DateTimeImmutable;
 
 final class CommerceCatalogService
@@ -27,17 +28,28 @@ final class CommerceCatalogService
         }
     }
 
+    public function supportsProductCreationWithCategory(): bool
+    {
+        return $this->repository instanceof CommerceCategorizedProductRepositoryInterface;
+    }
+
     public function createProduct(
         ProductLocalizationDraft $source,
         ?string $sku,
         ?Money $price,
         DateTimeImmutable $now,
-        ProductAvailabilityStatus $availability = ProductAvailabilityStatus::AVAILABLE
+        ProductAvailabilityStatus $availability = ProductAvailabilityStatus::AVAILABLE,
+        ?string $canonicalCategoryPublicId = null
     ): LocalizedProduct {
         $this->assertDraftLocale($source->locale(), $source->translationStatus());
         if ($source->translationStatus() !== CommerceTranslationStatus::SOURCE) {
             throw new CommerceValidationException('A product must start from its source locale.');
         }
+        if ($canonicalCategoryPublicId !== null && !$this->supportsProductCreationWithCategory()) {
+            throw new CommerceValidationException('The repository cannot assign a category at product creation.');
+        }
+        // Keep the original argument list for repositories without atomic category support.
+        $category = $canonicalCategoryPublicId === null ? [] : [CommerceInput::uuid($canonicalCategoryPublicId)];
         $publicId = CommerceInput::newUuid();
         $this->repository->createProduct(
             $publicId,
@@ -47,7 +59,8 @@ final class CommerceCatalogService
             $this->primaryLocale,
             $this->activeLocales,
             $source,
-            $now
+            $now,
+            ...$category
         );
         $product = $this->repository->localizedProduct(
             $publicId,

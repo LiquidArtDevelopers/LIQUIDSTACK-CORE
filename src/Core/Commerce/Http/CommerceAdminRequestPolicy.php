@@ -25,6 +25,15 @@ final class CommerceAdminRequestPolicy
         return $this->webAdmin->acceptsSafeNavigation($request);
     }
 
+    public function acceptsTaxonomyTab(Request $request): bool
+    {
+        return $this->acceptsIndex($request) || ($request->isValid()
+            && in_array($request->method(), ['GET', 'HEAD'], true)
+            && $request->formParams() === [] && $request->bodySize() === 0
+            && array_keys($request->queryParams()) === ['tab']
+            && in_array($request->query('tab'), ['categories', 'tags', 'attributes'], true));
+    }
+
     public function acceptsListing(Request $request, bool $searchable = false): bool
     {
         if (!$request->isValid()
@@ -88,10 +97,15 @@ final class CommerceAdminRequestPolicy
 
     public function acceptsCreate(Request $request): bool
     {
-        return $this->webAdmin->acceptsFormPost($request, [
-            'csrf', 'sku', 'price', 'currency', 'locale', 'title', 'slug',
-            'summary', 'description',
-        ]) && $this->validProductFields($request);
+        $fields = ['csrf', 'sku', 'price', 'currency', 'locale', 'title', 'slug', 'summary', 'description'];
+        if (array_key_exists('canonical', $request->formParams())) {
+            $fields[] = 'canonical';
+            $category = $request->form('canonical');
+            if ($category !== '' && (!is_string($category) || preg_match(self::UUID, $category) !== 1)) {
+                return false;
+            }
+        }
+        return $this->webAdmin->acceptsFormPost($request, $fields) && $this->validProductFields($request);
     }
 
     public function acceptsSave(Request $request): bool

@@ -15,6 +15,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ### Commerce en WebAdmin
 
+- El menú de Comercio agrupa Catálogo, Categorías, Etiquetas y Atributos en
+  Productos. El personal puede crear y seleccionar una categoría durante el
+  alta o la edición. Se mantienen los accesos según los permisos de cada perfil.
+- Solicitudes permite llamar, abrir WhatsApp para móviles españoles y redactar
+  respuestas individuales sin crear cuentas de clientes. El despachador de
+  Commerce procesa los mensajes con el transporte de WebAdmin.
 - El alta guiada guarda un borrador en dos pasos. El editor distingue ficha,
   venta, clasificación e imágenes. Ofrece ayuda contextual, valida precios
   y duplicados y pide confirmación al descartar cambios o retirar productos.
@@ -23,9 +29,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
   Los listados y las fichas públicas revalidan su estado con el servidor.
 - Para actualizar un consumidor con Commerce, ejecutar `composer update liquidstack/core`
   y comprobar la sincronización de los assets administrados de WebAdmin y
-  Commerce. Se mantienen los selectores y la estructura de datos. No hay
-  migración de base de datos ni nuevas dependencias de frontend. Si se
-  sustituye el repositorio PDO de Commerce, revisar el [contrato de edición](docs/liquid-commerce.md#superficies).
+  Commerce. Se mantienen los selectores. Para responder desde el panel,
+  aplicar la migración aditiva `0004_commerce_inquiry_replies` y comprobar el
+  correo y la tarea periódica de Commerce. Para interpretar teléfonos nacionales
+  españoles, añadir `'phone_region' => 'ES'` a la configuración del módulo.
+  Consultar la [guía de actualización](docs/liquid-commerce.md#responder-a-una-solicitud-desde-webadmin).
+  Si se sustituye el repositorio PDO de Commerce, revisar el
+  [contrato de edición](docs/liquid-commerce.md#superficies).
   Véanse los [recorridos de prueba](docs/commerce-webadmin-qa.md).
 
 ## [1.55.1] - 2026-12-29

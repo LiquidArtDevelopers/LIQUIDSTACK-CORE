@@ -15,6 +15,30 @@ use PHPUnit\Framework\TestCase;
 
 final class PhpMailerWebAdminTransportTest extends TestCase
 {
+    public function testBothTransportsSetAndClearOnlyTheOptionalReplyAddress(): void
+    {
+        $mailer = new MailTransportRecordingPhpMailer();
+        $factory = static fn (): PHPMailer => $mailer;
+        $message = new WebAdminMailMessage(
+            'buyer@example.test', null, 'Asunto', 'Texto', '<p>Texto</p>', replyTo: 'shop@example.test'
+        );
+        foreach ([
+            new PhpMailerWebAdminTransport(
+                $this->configuration(WebAdminMailConfiguration::ENCRYPTION_SMTPS, 465),
+                $factory
+            ),
+            new LocalCaptureSmtpWebAdminTransport($this->localCaptureConfiguration(), $factory),
+        ] as $transport) {
+            $mailer->deliveries = [];
+            $transport->send($message);
+            self::assertSame([['shop@example.test', '']], $mailer->deliveries[0]['reply_to']);
+            self::assertSame([['buyer@example.test', '']], $mailer->deliveries[0]['recipients']);
+            self::assertSame([], $mailer->getReplyToAddresses());
+            $transport->send($this->message());
+            self::assertSame([], $mailer->deliveries[1]['reply_to']);
+        }
+    }
+
     public function testBothTransportsAttachTheLogoOnlyForTheCorporateMessage(): void
     {
         $mailer = new MailTransportRecordingPhpMailer();
@@ -316,6 +340,7 @@ final class MailTransportRecordingPhpMailer extends PHPMailer
             'from' => $this->From,
             'from_name' => $this->FromName,
             'recipients' => $this->getToAddresses(),
+            'reply_to' => array_values($this->getReplyToAddresses()),
             'subject' => $this->Subject,
             'body' => $this->Body,
             'alt_body' => $this->AltBody,

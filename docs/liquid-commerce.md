@@ -124,9 +124,93 @@ En producción debe programarse un worker periódico y acotado, por ejemplo:
 composer liquidstack:commerce-mail-dispatch --limit=20
 ```
 
-Cada mensaje incluye la instantánea localizada de los productos, su referencia
-y precio cuando existan y una URL pública de la portada. El correo nunca
-expone la ruta privada del storage de Media.
+Las dos notificaciones iniciales incluyen la instantánea localizada de los
+productos, su referencia y precio cuando existan y una URL pública de la
+portada. El correo nunca expone la ruta privada del almacenamiento de Media.
+
+### Responder a una solicitud desde WebAdmin
+
+En **Solicitudes → Ver solicitud**, el equipo puede escribir una respuesta
+individual al correo que figura en la consulta. Para habilitar el formulario,
+aplica la migración aditiva `0004_commerce_inquiry_replies` y configura el
+transporte de correo de WebAdmin. Revisa antes el plan con
+`composer liquidstack:migrate --plan` y prueba el cambio con
+`composer liquidstack:migrate --dry-run` en una base desechable.
+Si falta la migración o la configuración del transporte, la bandeja sigue
+disponible para consulta y la opción de responder permanece desactivada.
+Despliega primero la versión compatible de CORE e incluye el despachador
+en la actualización. Antes de aplicar el cambio en producción, prepara
+una copia recuperable. La nueva tabla conserva los mensajes y se elimina
+cada respuesta al borrar su solicitud. Una versión que desconozca la
+migración registrada puede bloquear el módulo. Para volver a esa versión,
+coordina la restauración de la base con la del código y del despachador.
+Los adaptadores personalizados pueden habilitar la función mediante
+`CommerceAdminInquiryReplyRuntimeInterface`.
+
+El envío exige sesión válida, token CSRF y permisos `webadmin.access`,
+`commerce.inquiries.view` y `commerce.inquiries.manage`. Los roles
+`system_superadmin` y `site_admin` ya los incluyen. La transacción comprueba
+de nuevo la autorización antes de escribir en `inquiry_reply_outbox`.
+
+La ruta `POST /commerce/inquiries/reply` es relativa al prefijo de WebAdmin.
+Acepta únicamente formularios `application/x-www-form-urlencoded` con
+`csrf`, `inquiry` (UUID de la solicitud), `operation` (UUID v4 del formulario),
+`subject` (una línea de hasta 180 caracteres y 255 bytes) y `message`
+(texto de hasta 10.000 caracteres). El servidor obtiene el destinatario
+de la solicitud y rechaza campos adicionales, incluidas las copias.
+
+El remitente es el configurado en WebAdmin. En las respuestas individuales,
+`Reply-To` apunta al buzón que recibe las consultas, definido en
+`LIQUIDSTACK_COMMERCE_INQUIRY_RECIPIENT` o, en su ausencia, en `MAIL_ADMIN`.
+Si no hay un buzón válido, se omite esa cabecera.
+
+Al volver a abrir la solicitud, los gestores con acceso al editor ven el
+estado de la última respuesta. El panel distingue un mensaje en cola, en
+curso, enviado o fallido. El estado enviado indica que el transporte aceptó
+el mensaje. El detalle no recupera los textos de los correos anteriores.
+
+Con `Accept: application/json`, la respuesta `202 {"queued":true}` confirma
+que el mensaje ha quedado en cola. Sin JavaScript se vuelve al detalle con
+`303` y el fragmento `#reply-queued`. El despachador periódico de Commerce
+alterna las notificaciones iniciales y las respuestas con un único límite
+por lote. Si solo se admite un mensaje, toma el más antiguo disponible.
+Para verificar la entrega, comprueba
+el resultado del despachador y la recepción en el buzón de destino.
+
+Conserva el mismo `operation` al reintentar un envío. Si coinciden la
+solicitud, el autor, el destinatario y el contenido normalizado, el servidor
+confirma la operación anterior sin duplicarla. Reutilizar la clave con datos
+diferentes devuelve `409`. Si el envío anterior falló definitivamente,
+el reintento devuelve `409` con `reply_failed`. Para redactar otra respuesta,
+vuelve a abrir la solicitud. El envío se limita al contacto de esa solicitud.
+La persona no necesita una cuenta ni queda suscrita a campañas o avisos.
+
+### Llamar o abrir WhatsApp
+
+Para interpretar números españoles de nueve cifras sin prefijo internacional,
+añade `'phone_region' => 'ES',` en la raíz de
+`App/config/modules/commerce.php`. El idioma de la web o de la consulta
+no determina el país. Si se omite la clave, solo generan enlace los
+números válidos con prefijo internacional explícito (`+` o `00`).
+La opción de WhatsApp se reserva para números españoles de nueve cifras
+que empiezan por 6 o por 71, 72, 73 o 74. Los fijos válidos conservan la
+opción de llamada. El texto de contacto original permanece intacto.
+El panel no consulta a WhatsApp al cargar una solicitud. Al pulsar el botón,
+el enlace abre el destino en el navegador o en la aplicación disponible.
+La disponibilidad de la cuenta se comprueba allí. La acción de llamada
+usa `tel:` y depende del dispositivo.
+
+### Comprobar el flujo en desarrollo
+
+En el repositorio de CORE, ejecuta las pruebas con datos ficticios y
+transporte de correo simulado.
+
+```sh
+php vendor/bin/phpunit tests/Commerce --filter 'InquiryReply|CommerceAdminHttpTest|CommerceInquiryPhone|CommerceConfigTest'
+```
+
+La cobertura incluye permisos parciales, CSRF, reintentos, fallos del
+transporte y números con formatos ambiguos o caracteres no permitidos.
 
 ## Interes publico y privacidad
 
@@ -147,6 +231,16 @@ reidentificacion. Datos personales, destinatarios y credenciales nunca se
 escriben en logs, manifiestos, argumentos CLI ni diagnosticos.
 
 ## Superficies
+
+El menú muestra Productos y Solicitudes según los permisos. Dentro de
+Productos, las pestañas dan acceso a Catálogo, Categorías, Etiquetas y
+Atributos. Quien solo puede consultar taxonomías conserva un acceso directo.
+Al dar de alta o editar un producto, **Nueva categoría** guarda la categoría
+en el idioma de origen y la selecciona en la ficha. La categoría pertenece
+al catálogo aunque se cancele la ficha. La asignación se confirma al guardar
+el borrador o la clasificación. El repositorio PDO admite el alta conjunta
+del borrador y la asignación mediante `CommerceCategorizedProductRepositoryInterface`.
+Un adaptador sin esta capacidad mantiene el alta anterior.
 
 Commerce aporta al shell compartido de WebAdmin la gestion de productos,
 taxonomias, atributos, solicitudes y ajustes, filtrada por capacidades. La

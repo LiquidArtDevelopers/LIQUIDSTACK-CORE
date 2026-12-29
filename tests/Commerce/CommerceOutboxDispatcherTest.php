@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Commerce;
 
+use App\Core\Commerce\Http\CommerceInquiryEnvironment;
 use App\Core\Commerce\Outbox\CommerceInquiryMailMessageFactory;
 use App\Core\Commerce\Outbox\CommerceInquiryOutboxDispatcher;
 use App\Core\Commerce\Outbox\CommerceInquiryOutboxRepository;
@@ -74,6 +75,7 @@ SQL);
         self::assertSame(1, $report->sent());
         self::assertSame(1, $report->claimed());
         self::assertCount(1, $transport->messages);
+        self::assertNull($transport->messages[0]->replyTo());
         self::assertStringContainsString('src="cid:', $transport->messages[0]->htmlBody());
         self::assertStringContainsString(
             'Referencia: 33333333-3333-4333-8333-333333333333',
@@ -232,7 +234,10 @@ SQL);
     {
         return new CommerceInquiryOutboxDispatcher(
             new CommerceInquiryOutboxRepository($this->pdo, $this->tables),
-            new CommerceInquiryMailMessageFactory($this->mailConfiguration()),
+            new CommerceInquiryMailMessageFactory(
+                $this->mailConfiguration(),
+                CommerceInquiryEnvironment::fromEnvironment(['MAIL_ADMIN' => 'shop@example.test'])
+            ),
             $transport,
             new FixedCommerceClock($this->now)
         );

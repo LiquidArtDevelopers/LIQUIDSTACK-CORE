@@ -36,6 +36,7 @@ final class CommerceTableNames
         'inquiry_lines',
         'inquiry_rate_limits',
         'inquiry_outbox',
+        'inquiry_reply_outbox',
         'product_inquiry_stats',
     ];
 

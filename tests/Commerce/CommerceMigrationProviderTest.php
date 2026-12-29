@@ -30,6 +30,7 @@ final class CommerceMigrationProviderTest extends TestCase
             '0001_commerce_catalog',
             '0002_commerce_inquiries',
             '0003_commerce_capabilities',
+            '0004_commerce_inquiry_replies',
         ], array_map(
             static fn (MigrationDefinition $migration): string =>
                 $migration->id(),
@@ -128,9 +129,12 @@ final class CommerceMigrationProviderTest extends TestCase
         $this->apply($pdo, $migrations[0], $commerceScope);
         $this->apply($pdo, $migrations[1], $commerceScope);
         $this->apply($pdo, $migrations[2], $webAdminScope);
+        $this->apply($pdo, $migrations[3], $commerceScope);
         $this->apply($pdo, $migrations[0], $commerceScope);
         $this->apply($pdo, $migrations[1], $commerceScope);
         $this->apply($pdo, $migrations[2], $webAdminScope);
+        $this->apply($pdo, $migrations[3], $commerceScope);
+        self::assertTrue($migrations[3]->postconditionVerifier()?->verify($pdo, $commerceScope));
 
         self::assertTrue($migrations[1]->postconditionVerifier()?->verify(
             $pdo,

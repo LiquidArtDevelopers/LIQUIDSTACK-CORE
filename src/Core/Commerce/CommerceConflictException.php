@@ -15,6 +15,7 @@ final class CommerceConflictException extends CommerceException
     public const INACTIVE_PRODUCT = 'inactive_product';
     public const BASKET_UNAVAILABLE = 'basket_unavailable';
     public const IDEMPOTENCY_MISMATCH = 'idempotency_mismatch';
+    public const REPLY_FAILED = 'reply_failed';
 
     public function __construct(private readonly string $kind)
     {

@@ -32,7 +32,9 @@ use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use DateTimeImmutable;
 use Throwable;
 
-final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository implements CommerceCatalogEditingRepositoryInterface
+final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository implements
+    CommerceCatalogEditingRepositoryInterface,
+    CommerceCategorizedProductRepositoryInterface
 {
     private const MAX_CATEGORY_DEPTH = 32;
     private const MAX_PUBLIC_CATEGORY_FILTER_IDS = 500;
@@ -102,7 +104,8 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
         string $primaryLocale,
         array $activeLocales,
         ProductLocalizationDraft $source,
-        DateTimeImmutable $now
+        DateTimeImmutable $now,
+        ?string $canonicalCategoryPublicId = null
     ): void {
         $publicId = CommerceInput::uuid($publicId);
         $sku = CommerceInput::nullableText($sku, 100);
@@ -125,6 +128,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             $primaryLocale,
             $activeLocales,
             $source,
+            $canonicalCategoryPublicId,
             $timestamp
         ): void {
             if ($this->one(
@@ -142,13 +146,15 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 throw new CommerceConflictException(CommerceConflictException::DUPLICATE);
             }
             $this->checkLocalizedSlug($source);
+            $categoryId = $canonicalCategoryPublicId === null
+                ? null : $this->lockedCategoryId(CommerceInput::uuid($canonicalCategoryPublicId));
             $this->write(
                 'INSERT INTO ' . $this->products . ' ('
                     . 'public_id, sku, editorial_status, availability_status, '
                     . 'price_minor, currency, canonical_category_id, lock_version, '
                     . 'created_at, updated_at) VALUES ('
                     . ':public_id, :sku, :editorial_status, :availability_status, '
-                    . ':price_minor, :currency, NULL, 1, :created_at, :updated_at)',
+                    . ':price_minor, :currency, :category_id, 1, :created_at, :updated_at)',
                 [
                     'public_id' => $publicId,
                     'sku' => $sku,
@@ -156,6 +162,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                     'availability_status' => $availability->value,
                     'price_minor' => $price?->minorUnits(),
                     'currency' => $price?->currency(),
+                    'category_id' => $categoryId,
                     'created_at' => $timestamp,
                     'updated_at' => $timestamp,
                 ]
@@ -166,6 +173,9 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                     ? $source
                     : ProductLocalizationDraft::fallback($locale);
                 $this->insertProductLocalization($productId, $draft, $timestamp);
+            }
+            if ($categoryId !== null) {
+                $this->insertProductCategory($productId, $categoryId);
             }
         });
     }
@@ -668,11 +678,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
             }
             $internalIds = [];
             foreach ($ids as $publicId) {
-                $category = $this->categoryRow($publicId, true);
-                if ($category === null) {
-                    throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
-                }
-                $internalIds[$publicId] = $this->positiveInt($category['id'] ?? null);
+                $internalIds[$publicId] = $this->lockedCategoryId($publicId);
             }
             $productId = $this->positiveInt($product['id'] ?? null);
             $this->write(
@@ -680,11 +686,7 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 ['product_id' => $productId]
             );
             foreach ($internalIds as $categoryId) {
-                $this->write(
-                    'INSERT INTO ' . $this->productCategories
-                        . ' (product_id, category_id) VALUES (:product_id, :category_id)',
-                    ['product_id' => $productId, 'category_id' => $categoryId]
-                );
+                $this->insertProductCategory($productId, $categoryId);
             }
             $this->write(
                 'UPDATE ' . $this->products . ' SET canonical_category_id = :category_id, '
@@ -706,6 +708,27 @@ final class PdoCommerceCatalogRepository extends AbstractPdoCommerceRepository i
                 $this->refreshPathsLocked($productId, $productPublicId, $primaryLocale, $basePaths, $timestamp);
             }
         });
+    }
+
+    private function lockedCategoryId(string $publicId): int
+    {
+        $category = $this->categoryRow($publicId, true);
+        if ($category === null) {
+            throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
+        }
+
+        return $this->positiveInt($category['id'] ?? null);
+    }
+
+    private function insertProductCategory(int $productId, int $categoryId): void
+    {
+        if ($this->write(
+            'INSERT INTO ' . $this->productCategories
+                . ' (product_id, category_id) VALUES (:product_id, :category_id)',
+            ['product_id' => $productId, 'category_id' => $categoryId]
+        ) !== 1) {
+            throw new CommercePersistenceException();
+        }
     }
 
     public function createTag(

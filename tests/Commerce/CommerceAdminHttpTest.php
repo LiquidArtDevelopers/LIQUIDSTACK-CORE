@@ -124,6 +124,12 @@ final class CommerceAdminHttpTest extends TestCase
             ['/admin/commerce', ['page' => '1000000'], 400],
             ['/admin/commerce', ['q' => 'x', 'extra' => '1'], 400],
             ['/admin/commerce/products/new', ['q' => 'x'], 400],
+            ['/admin/commerce/taxonomies', ['tab' => 'categories'], 303],
+            ['/admin/commerce/taxonomies', ['tab' => 'tags'], 303],
+            ['/admin/commerce/taxonomies', ['tab' => 'attributes'], 303],
+            ['/admin/commerce/taxonomies', ['tab' => 'unknown'], 400],
+            ['/admin/commerce/taxonomies', ['tab' => 'tags', 'extra' => '1'], 400],
+            ['/admin/commerce/products/new', ['tab' => 'tags'], 400],
             ['/admin/commerce/taxonomies', ['page' => '1'], 400],
             ['/admin/commerce/settings', ['q' => 'x'], 400],
             ['/admin/commerce/inquiries', ['q' => 'x'], 400],
@@ -131,6 +137,39 @@ final class CommerceAdminHttpTest extends TestCase
             self::assertSame($status, $this->routes->dispatch($this->get($path, $query))?->status(), $path);
         }
         self::assertSame(0, $this->factory->calls);
+    }
+
+    public function testInquiryReplyIsPostOnlyAndRejectsDestinationFieldsBeforeOpeningStorage(): void
+    {
+        $path = '/admin/commerce/inquiries/reply';
+        $cookie = str_repeat('A', 43);
+        $form = [
+            'csrf' => str_repeat('B', 43),
+            'inquiry' => '30000000-0000-4000-8000-000000000003',
+            'operation' => '40000000-0000-4000-8000-000000000004',
+            'subject' => 'Respuesta',
+            'message' => 'Información de su solicitud.',
+        ];
+        $wrong = $this->routes->dispatch($this->get($path));
+        self::assertSame(405, $wrong?->status());
+        self::assertSame('POST', $wrong?->headers()['Allow'] ?? null);
+        foreach ([
+            ['to' => 'other@example.test'], ['bcc' => 'other@example.test'],
+            ['inquiry' => 'not-a-uuid'], ['operation' => '40000000-0000-1000-8000-000000000004'],
+            ['csrf' => 'bad'],
+        ] as $invalid) {
+            $bad = $this->routes->dispatch($this->post($path, $invalid + $form, $cookie));
+            self::assertSame(400, $bad?->status());
+        }
+        $anonymous = $this->routes->dispatch(Request::fromInput([
+            'REQUEST_METHOD' => 'POST', 'REQUEST_URI' => $path, 'HTTPS' => 'on',
+            'CONTENT_TYPE' => 'application/x-www-form-urlencoded',
+        ], form: $form));
+        self::assertSame(303, $anonymous?->status());
+        self::assertSame('/admin/login', $anonymous?->headers()['Location'] ?? null);
+        self::assertSame(0, $this->factory->calls);
+        self::assertSame(503, $this->routes->dispatch($this->post($path, $form, $cookie))?->status());
+        self::assertSame(1, $this->factory->calls);
     }
 
     public function testValidCookieBuildsRuntimeButMalformedInputDoesNot(): void

@@ -29,9 +29,10 @@ final class CommerceInquiryOutboxRepository
 
     public function __construct(
         private readonly PDO $pdo,
-        private readonly CommerceTableNames $tables
+        private readonly CommerceTableNames $tables,
+        private readonly bool $replies = false
     ) {
-        $this->table = $tables->table('inquiry_outbox');
+        $this->table = $tables->table($replies ? 'inquiry_reply_outbox' : 'inquiry_outbox');
         try {
             if (
                 $pdo->getAttribute(PDO::ATTR_ERRMODE) !== PDO::ERRMODE_EXCEPTION
@@ -56,22 +57,43 @@ final class CommerceInquiryOutboxRepository
         }
     }
 
+    /** A scheduling hint only. The actual claim always rechecks eligibility under lock. */
+    public function oldestReadyAt(DateTimeImmutable $now): ?DateTimeImmutable
+    {
+        try {
+            $timestamp = $this->firstReady($now, 'available_at', false)->fetchColumn();
+            return $timestamp === false ? null : $this->parseTimestamp($timestamp);
+        } catch (Throwable) {
+            throw new CommerceOutboxStorageException();
+        }
+    }
+
+    private function firstReady(DateTimeImmutable $now, string $fields, bool $lock): PDOStatement
+    {
+        $statement = $this->prepare(
+            "SELECT $fields FROM " . $this->table . ' AS job WHERE '
+            . "(status = 'pending' AND available_at <= :available_now) OR "
+            . "(status = 'processing' AND locked_at <= :stale_before) "
+            . 'ORDER BY available_at, id LIMIT 1' . ($lock ? $this->forUpdate() : '')
+        );
+        $this->execute($statement, [
+            'available_now' => self::format($now),
+            'stale_before' => self::format($now->modify('-' . self::LEASE_SECONDS . ' seconds')),
+        ]);
+        return $statement;
+    }
+
     public function claimNext(DateTimeImmutable $now): CommerceOutboxClaimResult
     {
         return $this->transaction(function () use ($now): CommerceOutboxClaimResult {
-            $statement = $this->prepare(
-                'SELECT id, audience, recipient_email, template_key, payload_json, '
-                . 'status, attempts FROM ' . $this->table . ' WHERE '
-                . "(status = 'pending' AND available_at <= :available_now) OR "
-                . "(status = 'processing' AND locked_at <= :stale_before) "
-                . 'ORDER BY available_at, id LIMIT 1' . $this->forUpdate()
-            );
-            $this->execute($statement, [
-                'available_now' => self::format($now),
-                'stale_before' => self::format(
-                    $now->modify('-' . self::LEASE_SECONDS . ' seconds')
-                ),
-            ]);
+            $fields = 'audience, recipient_email, template_key';
+            if ($this->replies) {
+                // Never send to a stale or redirected address after a change to the inquiry.
+                $fields = "'reply' AS audience, recipient_email, 'commerce.inquiry.reply' AS template_key, "
+                    . '(SELECT email FROM ' . $this->tables->table('inquiries')
+                    . ' WHERE id = job.inquiry_id) AS current_email';
+            }
+            $statement = $this->firstReady($now, "id, $fields, payload_json, status, attempts", true);
             $row = $statement->fetch(PDO::FETCH_ASSOC);
             if ($row === false) {
                 return CommerceOutboxClaimResult::none();
@@ -92,13 +114,15 @@ final class CommerceInquiryOutboxRepository
                 || !is_string($template)
                 || !is_string($recipient)
                 || !is_string($payload)
-                || !in_array($audience, ['requester', 'admin'], true)
+                || !in_array($audience, $this->replies ? ['reply'] : ['requester', 'admin'], true)
                 || $template !== 'commerce.inquiry.' . $audience
             ) {
                 throw new CommerceOutboxStorageException();
             }
             try {
-                if (EmailAddress::fromString($recipient)->value() !== $recipient) {
+                if (EmailAddress::fromString($recipient)->value() !== $recipient
+                    || ($this->replies && EmailAddress::fromString($row['current_email'])->value() !== $recipient)
+                ) {
                     throw new CommerceOutboxStorageException();
                 }
             } catch (Throwable) {

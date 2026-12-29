@@ -54,23 +54,24 @@ final class CommerceAdminGuidanceTest extends TestCase
             ['public_id' => 'b', 'name' => 'Karga', 'locale' => 'eu', 'translation_status' => 'source'],
             ['public_id' => 'a', 'name' => 'Compacta', 'locale' => 'es', 'translation_status' => 'translated'],
         ];
-        foreach ([false, true] as $canEdit) {
-            $html = (new CommerceAdminHtmlRenderer())->taxonomies(
-                '/manage/commerce', $rows, $rows, 'csrf', $canEdit, new WebAdminShellContext('/manage', null),
-                languages: ['eu', 'es'], primaryLocale: 'eu'
-            );
-            $dom = new DOMDocument();
-            self::assertTrue($dom->loadHTML($html, LIBXML_NOERROR | LIBXML_NONET));
-            $xpath = new DOMXPath($dom);
-            $expected = ['Karga', 'Karga Por traducir', 'Txikia', 'Compacta'];
-            $names = [];
-            foreach ($xpath->query('//table/tbody/tr/th') as $header) {
-                $names[] = trim($header->textContent);
+        foreach (['categories', 'tags'] as $tab) {
+            foreach ([false, true] as $canEdit) {
+                $html = (new CommerceAdminHtmlRenderer())->taxonomies(
+                    '/manage/commerce', $rows, $rows, 'csrf', $canEdit, new WebAdminShellContext('/manage', null),
+                    languages: ['eu', 'es'], primaryLocale: 'eu', tab: $tab
+                );
+                $dom = new DOMDocument();
+                self::assertTrue($dom->loadHTML($html, LIBXML_NOERROR | LIBXML_NONET));
+                $xpath = new DOMXPath($dom);
+                $names = [];
+                foreach ($xpath->query('//table/tbody/tr/th') as $header) {
+                    $names[] = trim($header->textContent);
+                }
+                self::assertSame(['Karga', 'Karga Por traducir', 'Txikia', 'Compacta'], $names);
+                self::assertSame($canEdit ? 1 : 0, substr_count($html, '<h2>Traducir Karga · Español</h2>'));
+                self::assertSame($canEdit ? 1 : 0, substr_count($html, '<h2>Editar Compacta · Español</h2>'));
+                self::assertCount($canEdit ? 1 : 0, $xpath->query('//summary[starts-with(normalize-space(.), "Traducir Karga")]'));
             }
-            self::assertSame([...$expected, ...$expected], $names);
-            self::assertSame($canEdit ? 2 : 0, substr_count($html, '<h2>Traducir Karga · Español</h2>'));
-            self::assertSame($canEdit ? 2 : 0, substr_count($html, '<h2>Editar Compacta · Español</h2>'));
-            self::assertCount($canEdit ? 2 : 0, $xpath->query('//summary[starts-with(normalize-space(.), "Traducir Karga")]'));
         }
     }
 
@@ -152,7 +153,7 @@ final class CommerceAdminGuidanceTest extends TestCase
             self::assertSame(2, substr_count($html, 'aún no tiene opciones'));
             self::assertSame(1, substr_count($html, 'action="/manage/commerce/products/attributes/save"'));
             self::assertStringContainsString('name="attribute" value="fabric"', $html);
-            self::assertSame($canManage, str_contains($html, 'href="/manage/commerce/taxonomies"'));
+            self::assertSame($canManage, str_contains($html, 'href="/manage/commerce/taxonomies?tab=attributes"'));
         }
     }
 }

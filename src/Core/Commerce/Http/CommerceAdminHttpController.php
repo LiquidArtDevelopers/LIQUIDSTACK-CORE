@@ -102,12 +102,23 @@ final class CommerceAdminHttpController
         }
         $primary = $this->runtime->commerceConfig()->defaultLocale();
 
+        $canChoose = $this->runtime->authorization()->hasCapability(
+            $context['session'], CommerceCapabilities::TAXONOMIES_VIEW
+        ) && $this->runtime->catalog()->supportsProductCreationWithCategory();
+
         return $this->htmlForRequest($request, $this->renderer->productForm(
             $this->basePath(),
             $this->runtime->languages(),
             $primary,
             $context['csrf'],
-            $this->shell($context, '/commerce')
+            $this->shell($context, '/commerce'),
+            editor: [
+                'categories' => $canChoose ? $this->runtime->reads()->categories($primary, $primary) : [],
+                'can_manage_categories' => $canChoose && $this->runtime->authorization()->hasCapability(
+                    $context['session'], CommerceCapabilities::TAXONOMIES_EDIT
+                ),
+            ],
+            canUseTaxonomies: $canChoose
         ));
     }
 
@@ -123,6 +134,12 @@ final class CommerceAdminHttpController
         if (!$this->authorizeWrite($context, $request, CommerceCapabilities::PRODUCTS_EDIT)) {
             return $this->productError(403, 'forbidden');
         }
+        $canonical = $this->nullable($request->form('canonical'));
+        if ($canonical !== null && !$this->runtime->authorization()->hasCapability(
+            $context['session'], CommerceCapabilities::TAXONOMIES_VIEW
+        )) {
+            return $this->productError(403, 'forbidden');
+        }
         try {
             $product = $this->runtime->catalog()->createProduct(
                 ProductLocalizationDraft::source(
@@ -134,7 +151,8 @@ final class CommerceAdminHttpController
                 ),
                 $this->nullable($request->form('sku')),
                 $this->money($request),
-                $this->runtime->now()
+                $this->runtime->now(),
+                canonicalCategoryPublicId: $canonical
             );
 
             return $this->redirect($this->basePath() . '/products/edit?'
@@ -339,7 +357,7 @@ final class CommerceAdminHttpController
 
     public function taxonomies(Request $request): Response
     {
-        if (!$this->policy->acceptsIndex($request)) {
+        if (!$this->policy->acceptsTaxonomyTab($request)) {
             return $this->plain(400, 'Bad request');
         }
         $context = $this->authorized($request, CommerceCapabilities::TAXONOMIES_VIEW);
@@ -353,17 +371,16 @@ final class CommerceAdminHttpController
                 CommerceCapabilities::TAXONOMIES_EDIT
             );
 
+            $tab = (string) $request->query('tab', 'categories');
             $categories = [];
             $tags = [];
             foreach ($this->runtime->languages() as $language) {
-                array_push(
-                    $categories,
-                    ...$this->runtime->reads()->categories($language, $locale)
-                );
-                array_push(
-                    $tags,
-                    ...$this->runtime->reads()->tags($language, $locale)
-                );
+                if ($tab === 'tags') {
+                    array_push($tags, ...$this->runtime->reads()->tags($language, $locale));
+                } elseif ($tab === 'categories' || ($canEdit && $language === $locale)) {
+                    // The attribute editor also needs primary-language category options.
+                    array_push($categories, ...$this->runtime->reads()->categories($language, $locale));
+                }
             }
 
             return $this->htmlForRequest($request, $this->renderer->taxonomies(
@@ -376,7 +393,8 @@ final class CommerceAdminHttpController
                 false,
                 $this->runtime->languages(),
                 $locale,
-                $this->runtime->reads()->attributes($locale, $locale)
+                $tab === 'attributes' ? $this->runtime->reads()->attributes($locale, $locale) : [],
+                $tab
             ));
         } catch (CommerceException) {
             return $this->plain(503, 'Service unavailable');
@@ -396,7 +414,7 @@ final class CommerceAdminHttpController
             return $this->plain(403, 'Forbidden');
         }
         try {
-            $this->runtime->catalog()->createCategory(
+            $category = $this->runtime->catalog()->createCategory(
                 CategoryLocalizationDraft::source(
                     $this->runtime->commerceConfig()->defaultLocale(),
                     (string) $request->form('name'),
@@ -405,6 +423,12 @@ final class CommerceAdminHttpController
                 $this->nullable($request->form('parent')),
                 $this->runtime->now()
             );
+            if ($request->header('accept') === 'application/json') {
+                return new Response(201, json_encode(['id' => $category], JSON_THROW_ON_ERROR),
+                    $this->headers("default-src 'none'; frame-ancestors 'none'") + [
+                        'Content-Type' => 'application/json; charset=utf-8', 'Vary' => 'Accept',
+                    ]);
+            }
             return $this->redirect($this->basePath() . '/taxonomies');
         } catch (CommerceValidationException) {
             return $this->plain(422, 'Unprocessable content');
@@ -436,7 +460,7 @@ final class CommerceAdminHttpController
                 ),
                 $this->runtime->now()
             );
-            return $this->redirect($this->basePath() . '/taxonomies');
+            return $this->redirect($this->basePath() . '/taxonomies?tab=tags');
         } catch (CommerceValidationException) {
             return $this->plain(422, 'Unprocessable content');
         } catch (CommerceConflictException $exception) {
@@ -579,7 +603,7 @@ final class CommerceAdminHttpController
                 $this->runtime->now()
             );
 
-            return $this->redirect($this->basePath() . '/taxonomies');
+            return $this->redirect($this->basePath() . '/taxonomies?tab=tags');
         } catch (CommerceValidationException) {
             return $this->plain(422, 'Unprocessable content');
         } catch (CommerceConflictException $exception) {
@@ -671,7 +695,7 @@ final class CommerceAdminHttpController
                 $this->runtime->now()
             );
 
-            return $this->redirect($this->basePath() . '/taxonomies');
+            return $this->redirect($this->basePath() . '/taxonomies?tab=attributes');
         } catch (CommerceValidationException) {
             return $this->plain(422, 'Unprocessable content');
         } catch (CommerceConflictException $exception) {
@@ -708,7 +732,7 @@ final class CommerceAdminHttpController
                 $this->runtime->now()
             );
 
-            return $this->redirect($this->basePath() . '/taxonomies');
+            return $this->redirect($this->basePath() . '/taxonomies?tab=attributes');
         } catch (CommerceValidationException) {
             return $this->plain(422, 'Unprocessable content');
         } catch (CommerceConflictException $exception) {
@@ -943,8 +967,13 @@ final class CommerceAdminHttpController
             return $context;
         }
         try {
+            $canReply = $this->runtime instanceof CommerceAdminInquiryReplyRuntimeInterface
+                && $this->runtime->inquiryRepliesReady()
+                && $this->runtime->authorization()->hasCapability(
+                    $context['session'], CommerceCapabilities::INQUIRIES_MANAGE
+                );
             $inquiry = $this->runtime->reads()->inquiry(
-                (string) $request->query('inquiry')
+                (string) $request->query('inquiry'), $canReply
             );
             if ($inquiry === null) {
                 return $this->plain(404, 'Not found');
@@ -959,11 +988,29 @@ final class CommerceAdminHttpController
                 $this->basePath(),
                 $inquiry,
                 $canViewMedia,
-                $this->shell($context, '/commerce/inquiries')
+                $this->shell($context, '/commerce/inquiries'),
+                $canReply ? $context['csrf'] : null,
+                $this->runtime->commerceConfig()->phoneRegion()
             ));
         } catch (CommerceException) {
             return $this->plain(503, 'Service unavailable');
         }
+    }
+
+    public function replyToInquiry(Request $request): Response
+    {
+        $action = new CommerceAdminInquiryReplyAction($request, $this->headers(
+            "default-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"
+        ));
+        if (!CommerceAdminInquiryReplyAction::accepts($request)) {
+            return $action->error(400);
+        }
+        $context = $this->authorized($request, CommerceCapabilities::INQUIRIES_VIEW);
+        if ($context instanceof Response) {
+            return $context->status() === 403 ? $action->error(403) : $context;
+        }
+
+        return $action->queue($this->runtime, $this->basePath(), $context);
     }
 
     public function settings(Request $request): Response

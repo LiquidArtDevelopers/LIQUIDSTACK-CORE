@@ -100,6 +100,7 @@ final class LocalCaptureSmtpWebAdminTransport implements
         PHPMailer $mailer,
         WebAdminMailMessage $message
     ): void {
+        $replyTo = $message->replyTo();
         if (
             $mailer->setFrom(
                 $this->configuration->fromAddress(),
@@ -110,6 +111,7 @@ final class LocalCaptureSmtpWebAdminTransport implements
                 $message->recipientEmail(),
                 $message->recipientName() ?? ''
             ) !== true
+            || ($replyTo !== null && $mailer->addReplyTo($replyTo) !== true)
         ) {
             throw new WebAdminMailTransportException();
         }
