@@ -20,7 +20,17 @@ use RuntimeException;
 
 final class CalendarPublicBootstrap
 {
-    public function __construct(private readonly CalendarPublicConfig $config,private readonly CalendarPublicPageBuilder $builder,private readonly CalendarPublicMediaDelivery $media,private readonly ModuleRuntimeContext $context,private readonly ?CalendarPublicCollectionRegistry $collections=null) {}
+    private readonly CalendarPublicPageBuilder $builder;
+
+    public function __construct(
+        private readonly CalendarPublicConfig $config,
+        CalendarPublicPageBuilder $builder,
+        private readonly CalendarPublicMediaDelivery $media,
+        private readonly ModuleRuntimeContext $context,
+        private readonly ?CalendarPublicCollectionRegistry $collections = null,
+    ) {
+        $this->builder = $builder->withDisplayContext($context);
+    }
     public static function current(ModuleRuntimeContext $context,?CalendarPublicConfig $config=null):self
     {
         $config??=(new CalendarPublicConfigLoader())->load($context->projectRoot(),$context->languages(),$context->environment());
@@ -90,6 +100,7 @@ final class CalendarPublicBootstrap
             $canonical=$page->canonicalPath;if(rtrim($request->path(),'/')===rtrim($canonical,'/')&&$request->path()!==$canonical)return new Response(301,'',['Location'=>$canonical.($query?'?'.http_build_query($query,'','&',PHP_QUERY_RFC3986):''),'Cache-Control'=>'no-store']);
             $security=new CalendarPublicSecurity($this->context->environment(),$this->config);$headers=$security->headers+['Content-Language'=>$page->locale];
             if($match['kind']==='collection')$headers['X-Robots-Tag']='noindex, nofollow';
+            if (($page->data['visible'] ?? true) === false) $headers['X-Calendar-Visible'] = '0';
             // HEAD must never run consumer wrappers (which may prepare a contact session).
             if($request->method()==='HEAD')return new Response(200,'',$headers);
             return new Response(200,$this->render($page,$security),$headers);

@@ -210,7 +210,8 @@ final class WebAdminShellRenderer
     /** @return array{string,string} */
     private function navigationGroup(string $suffix, string $module): array
     {
-        if ($suffix === '/school-documents') return ['documents', 'Documentos'];
+        if ($suffix === '/display/calendar') return ['calendar', 'Calendario'];
+        if (in_array($suffix, ['/school-documents', '/display/categories', '/display/documents'], true)) return ['documents', 'Documentos'];
         if ($suffix === '/calendar' || str_starts_with($suffix, '/calendar/')) return ['calendar', 'Calendario'];
         if ($module === 'blog' || str_starts_with($suffix, '/blog')) return ['publishing', 'Blog'];
         if ($module === 'commerce') return ['commerce', 'Comercio'];
@@ -251,9 +252,9 @@ final class WebAdminShellRenderer
             str_contains($suffix, '/categories'), str_contains($suffix, '/tags'), $suffix === '/rates' => 'tag',
             str_contains($suffix, '/venues') => 'pin',
             str_contains($suffix, '/organizers') => 'people',
-            str_starts_with($suffix, '/calendar') => 'calendar',
+            $suffix === '/display/calendar', str_starts_with($suffix, '/calendar') => 'calendar',
             $suffix === '/blog/settings/presentation' => 'type',
-            $suffix === '/school-documents' => 'folder',
+            in_array($suffix, ['/school-documents', '/display/categories', '/display/documents'], true) => 'folder',
             $suffix === '/schoolpress', str_starts_with($suffix, '/blog') => 'article',
             str_starts_with($suffix, '/media') => 'image',
             str_starts_with($suffix, '/forms') => 'form',
@@ -309,6 +310,8 @@ final class WebAdminShellRenderer
             'Calendario' => 'Egutegia', 'Usuarios web y accesos' => 'Webguneko erabiltzaileak eta sarbideak',
             'Herramientas' => 'Tresnak', 'Formularios' => 'Inprimakiak', 'Comunicados' => 'Jakinarazpenak',
             'Redes sociales' => 'Sare sozialak', 'Documentos' => 'Dokumentuak',
+            'Calendarios en la web' => 'Egutegiak webgunean', 'Categorías de documentos' => 'Dokumentuen kategoriak',
+            'Documentos en la web' => 'Dokumentuak webgunean',
             'Periódico escolar' => 'Eskolako egunkaria', 'Biblioteca de medios' => 'Multimedia-liburutegia',
             'Mi perfil' => 'Nire profila', 'Comercio' => 'Denda', 'Tarifas' => 'Tarifak',
             default => $label,

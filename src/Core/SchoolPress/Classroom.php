@@ -30,7 +30,7 @@ final class Classroom
     private PhotoAlbum $photos;
 
     public function __construct(
-        string $dir,
+        private readonly string $dir,
         array $identity,
         private readonly ?array $teacher = null,
         ?\Closure $media = null
@@ -86,6 +86,11 @@ final class Classroom
         // Opening an externally converted WAL database may create -shm and -wal even in read-only mode.
         if (@file_get_contents($file, false, null, 18, 2) !== "\x01\x01") return null;
 
+        return self::openReader($file);
+    }
+
+    private static function openReader(string $file): PDO
+    {
         $flags = PHP_VERSION_ID >= 80400
             ? [\Pdo\Sqlite::ATTR_OPEN_FLAGS => \Pdo\Sqlite::OPEN_READONLY]
             : [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY];
@@ -98,8 +103,15 @@ final class Classroom
     {
         $version = (int) $this->db->query('PRAGMA user_version')->fetchColumn();
         if ($version === self::SCHEMA_VERSION) return;
-        if ($version === 0) $this->install();
-        elseif ($version !== 1) throw new RuntimeException('Unexpected SchoolPress schema');
+        if ($version === 0) {
+            $this->install();
+        } elseif ($version === 1) {
+            // BEGIN IMMEDIATE already excludes competing writers. Keep that lock
+            // from the first read through the verified copy and the schema change.
+            ClassroomMigrationBackup::beforePhotoAlbum($this->dir, self::openReader($this->dir . '/schoolpress.sqlite'));
+        } else {
+            throw new RuntimeException('Unexpected SchoolPress schema');
+        }
         $this->photos->install();
         $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);
     }

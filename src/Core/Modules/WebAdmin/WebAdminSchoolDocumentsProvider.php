@@ -22,6 +22,7 @@ use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
+use App\Core\WebAdmin\SchoolDocuments\DocumentMetadata;
 use App\Core\WebAdmin\SchoolDocuments\FamilyDocumentStore;
 use App\Core\WebAdmin\SchoolDocuments\PublishedSchoolDocuments;
 use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentController;
@@ -149,6 +150,14 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             // Existing private forms without a classification retain the original date.
             if ($library || $edit || isset($fields['placement'])) $keys[] = 'placement';
             if (isset($fields['date'], $fields['placement'])) $keys[] = 'date';
+            if (array_key_exists('document_categories_present', $fields)) {
+                if ($fields['document_categories_present'] !== '1') return false;
+                $keys[] = 'document_categories_present';
+            }
+            if (array_key_exists('document_categories', $fields)) {
+                if (!DocumentMetadata::validSlugs($fields['document_categories'])) return false;
+                unset($fields['document_categories']);
+            }
         }
         if ($family && ($save || $action === 'family-access')) {
             if (isset($fields['scope'])) $keys[] = 'scope';
@@ -169,7 +178,8 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             || ($library && ($fields['type'] !== 'document' || $fields['level'] !== 'general'))
             || ($edit && ($fields['id'] === 'new' || $fields['type'] !== 'document'))
             || strlen($fields['date'] ?? '') > 10 || strlen($fields['placement'] ?? '') > 12
-            || ($collection && (!preg_match('/\A(?:new|[a-f0-9]{24})\z/', $fields['id'])
+            || ($collection && ((!preg_match('/\A(?:new|[a-f0-9]{24})\z/', $fields['id'])
+                    && !($library && preg_match('/\A(?:calendar|hh|lh)-20\d\d\z/', $fields['id'])))
                 || !in_array($fields['type'], ['timetable', 'document'], true)
                 || strlen($fields['level']) > 7 || strlen($fields['title_eu'] ?? '') > 480 || strlen($fields['title_es'] ?? '') > 480))
             || !preg_match('/\A(?:initial|[a-f0-9]{32})\z/', $fields['version'])) {

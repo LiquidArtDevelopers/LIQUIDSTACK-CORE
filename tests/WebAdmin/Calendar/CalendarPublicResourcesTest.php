@@ -65,6 +65,16 @@ final class CalendarPublicResourcesTest extends TestCase
         $one=controller('sectionCalendarSlider01',0,['items_data'=>[$page->upcoming[0]],'labels'=>$page->data['labels']]);$xp=$this->xpath($one);self::assertSame(1,$xp->query('//section//h2')->length);self::assertSame(1,$xp->query('//article//h3/a')->length);self::assertSame(0,$xp->query('//section[@hidden]')->length);
         $many=controller('sectionCalendarSlider01',0,['items_data'=>array_fill(0,30,$page->upcoming[0]),'labels'=>$page->data['labels']]);self::assertSame(26,$this->xpath($many)->query('//article')->length);self::assertStringNotContainsString('Blog',$many);self::assertStringNotContainsString('Pause',$many);
     }
+    public function testHiddenLocationOmitsAllCalendarMarkupEvenIfAPreviousPageSuppliesItems(): void
+    {
+        $page = $this->page();
+        $hidden = ['visible' => false] + $page->data;
+        self::assertSame('', controller('moduleCalendarGrid01', 0, ['calendar' => $hidden]));
+        self::assertSame('', controller('sectionCalendar01', 0, ['calendar' => $hidden, '{grid}' => 'old content']));
+        self::assertSame('', controller('sectionCalendarSlider01', 0, [
+            'items_data' => $page->upcoming, 'collection' => ['visible' => false], 'labels' => $page->data['labels'],
+        ]));
+    }
     public function testGridKeepsMultipleEventsNamedCategoriesAccessibleOverflowAndProgressiveGetControls():void
     {
         $page=$this->page();$grid=controller('moduleCalendarGrid01',0,['calendar'=>$page->data]);

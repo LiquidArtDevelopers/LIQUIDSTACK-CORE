@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\SchoolDocuments;
 
 use App\Core\Http\UploadedFile;
+use App\Core\WebAdmin\Display\ResourceSettings;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -17,10 +18,16 @@ final class SchoolDocumentStore
     private readonly string $directory;
     /** @var array<string,string> */
     public readonly array $kinds;
+    public readonly bool $generic;
+    /** @var array<string,string> Document slugs and labels, never account grants. */
+    public readonly array $documentCategories;
+    private const HEADER_BYTES = 16384;
 
     public function __construct(string $root, array $environment)
     {
         $this->kinds = PublishedSchoolDocuments::kinds($root);
+        $this->generic = (PublishedSchoolDocuments::options($root)['generic'] ?? false) === true;
+        $this->documentCategories = $this->generic ? ResourceSettings::documentCategories($root, $environment) : [];
         $base = trim((string) ($environment['LIQUIDSTACK_WEBADMIN_SCHOOL_DOCUMENTS_ROOT'] ?? ''));
         $media = rtrim(str_replace('\\', '/', (string) ($environment['LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT'] ?? '')), '/');
         if ($base === '' && $media !== '') {
@@ -109,7 +116,7 @@ final class SchoolDocumentStore
                 continue;
             }
             try {
-                $header = json_decode((string) fgets($stream, 1024), true, 4);
+                $header = json_decode((string) fgets($stream, self::HEADER_BYTES), true, 4);
                 if (is_array($header) && ($header['year'] ?? null) === $year
                     && ($header['kind'] ?? null) === $m[2] && isset($header['sha256'])
                     && ($header['bytes'] ?? null) === fstat($stream)['size'] - ftell($stream)) {
@@ -148,12 +155,13 @@ final class SchoolDocumentStore
             throw new RuntimeException('school_documents.read');
         }
         try {
-            $line = fgets($stream, 1024);
+            $line = fgets($stream, self::HEADER_BYTES);
             $state = json_decode((string) $line, true, 4, JSON_THROW_ON_ERROR);
             $pdf = stream_get_contents($stream, SchoolPdf::LIMIT + 1);
             if (!is_string($pdf) || !is_array($state) || strlen($pdf) > SchoolPdf::LIMIT
                 || ($state['year'] ?? null) !== $year || ($state['kind'] ?? null) !== $kind
                 || ($state['bytes'] ?? null) !== strlen($pdf)
+                || (array_key_exists('content_categories', $state) && !DocumentMetadata::validSlugs($state['content_categories']))
                 || !is_int($state['saved'] ?? null) || !is_int($state['actor'] ?? null)
                 || !preg_match('/\A[a-f0-9]{32}\z/', (string) ($state['version'] ?? ''))
                 || ($state['sha256'] ?? null) !== ($pdf !== '' ? hash('sha256', $pdf) : null)) {
@@ -168,8 +176,39 @@ final class SchoolDocumentStore
         }
     }
 
+    /** Present existing school slots as ordinary public documents without copying the original PDF. */
+    public function libraryRecords(?int $onlyYear = null): array
+    {
+        if (!$this->generic || !$this->kinds) return [];
+        $records = [];
+        foreach ($this->years() as $year) {
+            if ($onlyYear !== null && $onlyYear !== $year) continue;
+            foreach ($this->kinds as $kind => $_) {
+                $row = $this->read($year, $kind);
+                if (isset($row['sha256'])) $records[] = $this->libraryRecord($row);
+            }
+        }
+        return $records;
+    }
+
+    private function libraryRecord(array $row): array
+    {
+        $year = $row['year'];
+        $kind = $row['kind'];
+        $period = $year . '–' . ($year + 1);
+        $title = $kind === 'calendar'
+            ? ['es' => 'Calendario escolar ' . $period, 'eu' => $period . ' ikasturteko egutegia']
+            : ['es' => 'Horario ' . strtoupper($kind) . ' ' . $period, 'eu' => strtoupper($kind) . ' · ' . $period . ' · Ordutegia'];
+        $defaults = $kind === 'calendar' ? ['calendario'] : ['horarios', $kind];
+        return [
+            'id' => "$kind-$year", 'type' => 'document', 'level' => 'general', 'public_library' => true,
+            'source' => 'public', 'categories' => $row['content_categories'] ?? $defaults,
+        ] + $row + ['title' => $title, 'placement' => 'fixed', 'date' => '', 'created' => $row['saved']];
+    }
+
     /** Returns false if the submitted editor revision is stale. */
-    public function publish(int $year, string $kind, string $version, int $actor, ?UploadedFile $upload): bool
+    public function publish(int $year, string $kind, string $version, int $actor, ?UploadedFile $upload,
+        ?array $metadata = null, bool $metadataOnly = false): bool
     {
         $file = $this->path($year, $kind);
         $pdf = $upload ? SchoolPdf::fromUpload($upload) : '';
@@ -182,16 +221,29 @@ final class SchoolDocumentStore
             if (!flock($lock, LOCK_EX)) {
                 throw new RuntimeException('school_documents.lock');
             }
-            $old = $this->read($year, $kind);
-            if (!hash_equals($old['version'], $version) || (!$upload && !isset($old['sha256']))) {
+            $old = $this->read($year, $kind, $metadataOnly);
+            if (!hash_equals($old['version'], $version) || ((!$upload || $metadata !== null) && !isset($old['sha256']))) {
                 return false;
+            }
+            if ($metadataOnly) {
+                if ($metadata === null || $upload !== null) throw new InvalidArgumentException('school_documents.invalid_edit');
+                $pdf = $old['pdf'];
             }
             $state = [
                 'year' => $year, 'kind' => $kind, 'actor' => $actor, 'saved' => time(),
                 'version' => bin2hex(random_bytes(16)), 'bytes' => strlen($pdf),
                 'sha256' => $pdf === '' ? null : hash('sha256', $pdf),
             ];
-            $data = json_encode($state, JSON_THROW_ON_ERROR) . "\n" . $pdf;
+            if ($pdf !== '' && $metadata !== null) {
+                $source = $this->libraryRecord($old);
+                $state['created'] = $source['created'];
+                $state['title'] = DocumentMetadata::titles($year, 'general', 'document', $metadata);
+                $state['content_categories'] = DocumentMetadata::categories($metadata, $this->documentCategories, $source['categories']);
+                $state += DocumentMetadata::classification($metadata, $source, $state['saved']);
+            }
+            $header = json_encode($state, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            if (strlen($header) + 1 >= self::HEADER_BYTES) throw new RuntimeException('school_documents.header_size');
+            $data = $header . "\n" . $pdf;
             $tmp = $this->directory . '/.' . bin2hex(random_bytes(16));
             if (!($stream = @fopen($tmp, 'xb'))) {
                 throw new RuntimeException('school_documents.temp');

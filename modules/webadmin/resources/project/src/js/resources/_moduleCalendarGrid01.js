@@ -27,6 +27,12 @@ export default function initModuleCalendarGrid01(scope = document) {
         endpoint.search = url.search;
         const response = await fetch(endpoint, {headers: {Accept: 'text/html'}, credentials: 'same-origin', cache: 'no-store', signal: request.signal});
         if (!response.ok || new URL(response.url).origin !== location.origin || new URL(response.url).pathname !== endpoint.pathname) throw Error('calendar_http');
+        // A disabled calendar has no replacement markup. Reload its host page,
+        // never the fragment endpoint, to drop the old grid and slider together.
+        if (response.headers?.get?.('X-Calendar-Visible') === '0') {
+          if (token === sequence && !disposed) location.replace(url.href);
+          return;
+        }
         const source = new DOMParser().parseFromString(await response.text(), 'text/html');
         const next = source.getElementById(root.id);
         if (!next?.matches('[data-calendar-region]') || next.dataset.calendarCollection !== root.dataset.calendarCollection || source.documentElement.lang !== document.documentElement.lang) throw Error('calendar_shape');

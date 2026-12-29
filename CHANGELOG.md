@@ -4,13 +4,21 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.56.0] - 2026-12-29
+
+### Publicación y gestión de contenidos
+
+- WebAdmin reúne el nuevo listado de Blog, edición rápida, asignación de categorías y controles de portada y vídeo. Las traducciones disponibles pueden cubrir noticias sin versión en la lengua solicitada. El laboratorio de redacción visual conserva su instalación y sus borradores separados.
+- Media conserva la descripción y el texto alternativo. SchoolPress incorpora un álbum que el profesorado puede autorizar y revocar. La primera actualización del aula desde SQLite v1 verifica una copia privada antes de aplicar v2. Revisar [la guía de SchoolPress](docs/schoolpress.md) y regenerar los recursos del periódico.
+- El manifiesto de [ubicaciones](docs/webadmin-display.md) identifica cada bloque por ruta e instancia. El panel gestiona visibilidad, categorías y documentos por separado. La biblioteca y las condiciones de acceso siguen bajo control del servidor.
+
 ### Calendario y Documentos de WebAdmin
 
 - Calendario y Documentos tienen entradas independientes en el menú, con las rutas actuales. El listado de eventos muestra la imagen o el logotipo configurado. El detalle público ofrece una cabecera con semicírculo si falta la foto. La edición conserva la foto cuando se omite el selector y verifica el permiso de medios para cambiarla.
 - Se conserva el filtro de categoría incluso cuando su identificador es `0`. La [guía del calendario](docs/webadmin-calendar.md) explica cómo presentar una o varias categorías por sección y cómo iniciar las jornadas desde una plantilla.
 - [Documentos](docs/webadmin-school-documents.md) permite activar una biblioteca privada con Accounts sin niveles ni calendario público. Admite limitar los PDF a un rol y compartirlos con todas las cuentas autorizadas o con miembros actuales de las categorías seleccionadas. Al sustituir un PDF se conservan los destinatarios.
 - Jornadas admite vistas de uno o dos meses y uno o dos años. Separa la selección de la asignación, permite deshacer y rehacer y calcula tramos cronológicos sin solapamientos. Se conserva la entrada manual y el guardado explícito.
-- Documentos reúne todas las anualidades en cada biblioteca general. Los proyectos con gestión escolar disponen de **Calendario y horarios** y pueden limitar las altas con `private.timetable_levels` conservando el histórico. `DocumentLibrary::split()` permite elegir el recurso de presentación para cada ubicación después de comprobar el acceso.
+- Documentos reúne todas las anualidades en cada biblioteca general. En el modo general los antiguos PDF se integran en su biblioteca de origen y conservan sus enlaces y destinatarios. `DocumentLibrary::split()` permite elegir el recurso de presentación para cada ubicación después de comprobar el acceso.
 - La biblioteca de Documentos incorpora ubicación fija o por fecha, con pestañas por año, filtro de mes y paginación. Cada vista obtiene sus propios PDF autorizados. La biblioteca abierta se activa expresamente con `public_library`. El calendario y los horarios conservan sus rutas.
 - Actualizar el paquete y sincronizar los recursos del módulo con Composer. Integrar `sectionDocumentLibrary01` solo en las vistas previstas y compilar JavaScript y estilos. Revisar las plantillas de calendario personalizadas. La distribución por categorías requiere activar `private.audiences` y comprobar los permisos de gestión. El cambio no requiere dependencias de interfaz ni migraciones nuevas.
 

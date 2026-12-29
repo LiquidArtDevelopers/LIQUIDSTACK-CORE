@@ -153,3 +153,40 @@
     .webadmin .waDocs .waDocs-row:not(:has(.waDocs-tags)) .waDocs-actions { grid-column: 3; }
     .webadmin .waDocs .waDocs-row:has(details[open] > [data-webadmin-dialog-body]) { display: block; }
 }
+
+/* Independent selectors for content metadata and the read-only origin of a slot. */
+.webadmin .waDocs .waDocs-content { display: grid; min-width: 0; gap: .6rem; }
+.webadmin .waDocs .waDocs-content .waDocs-categories { display: flex; flex-wrap: wrap; gap: .55rem; }
+.webadmin .waDisplay { max-width: 74rem; margin-inline: auto; }
+.webadmin .waDisplay .waDocs-panel { padding: 0; overflow: clip; }
+.webadmin .waDisplay details + details { border-top: 1px solid var(--ls-webadmin-border); }
+.webadmin .waDisplay summary {
+    cursor: pointer; display: grid; align-items: center; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) auto 1rem;
+    gap: 1rem; padding: 1.15rem 1.35rem; list-style: none; overflow-wrap: anywhere;
+}
+.webadmin .waDisplay summary::-webkit-details-marker { display: none; }
+.webadmin .waDisplay summary:is(:focus-visible,:hover),.webadmin .waDisplay details[open] summary { background: var(--ls-webadmin-accent-soft); }
+.webadmin .waDisplay summary::after {
+    content: ""; width: .55rem; height: .55rem; border: solid var(--ls-webadmin-accent);
+    border-width: 0 2px 2px 0; transform: rotate(45deg); justify-self: center;
+}
+.webadmin .waDisplay details[open] summary::after { transform: rotate(225deg); }
+.webadmin .waDisplay summary :is(small,strong) { display: block; }
+.webadmin .waDisplay summary small { margin-top: .2rem; font-size: .88rem; font-weight: 400; }
+.webadmin .waDisplay summary b {
+    color: #15573d; background: #dff4e9; padding: .3rem .6rem; border-radius: 2rem; font-size: .825rem;
+}
+.webadmin .waDisplay summary b[data-hidden] { background: #e8ebf0; color: #394457; }
+.webadmin .waDisplay .waDocs-form { padding: 1.25rem 1.35rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); align-items: end; }
+.webadmin .waDisplay form :is(fieldset, .waDocs-bar, .waDisplay-file, .waDisplay-sample) { grid-column: 1/-1; }
+.webadmin .waDisplay .waDocs-form select { min-width: 0; max-width: 100%; }
+.webadmin .waDisplay .waDocs-form:has([name=mode] option:checked:is([value=all],[value=file])) .waDocs-content,
+.webadmin .waDisplay .waDocs-form:has([name=mode] option:checked:not([value=file])) .waDisplay-file { display: none; }
+.webadmin .waDisplay .waDisplay-sample { overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
+.webadmin .waDisplay .waDocs-categories label { display: inline-flex; gap: .5rem; padding: .45rem .7rem; border-radius: .6rem; border: 1px solid var(--ls-webadmin-border); cursor: pointer; align-items: center; }
+.webadmin .waDisplay .waDocs-categories label:has(:checked) { background: var(--ls-webadmin-accent-soft); border-color: var(--ls-webadmin-accent); }
+.webadmin .waDisplay .waDocs-categories input { margin: 0; width: 1.1rem; min-height: 1.1rem; height: 1.1rem; }
+@media (max-width: 45rem) {
+    .webadmin .waDisplay summary { grid-template-columns: 1fr auto 1rem; gap: .5rem; padding: 1rem; }
+    .webadmin .waDisplay summary > span:nth-child(2) { grid-row: 2; grid-column: 1/-1; }
+}

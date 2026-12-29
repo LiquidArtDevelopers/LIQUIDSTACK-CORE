@@ -94,6 +94,12 @@ final class FamilyDocumentStore
         }
     }
 
+    /** @return array<string,string> */
+    public function documentCategories(): array
+    {
+        return $this->storage->documentCategories;
+    }
+
     private function root(bool $create): ?string
     {
         return $this->publicLibrary ? $this->storage->libraryRoot($create) : $this->storage->familyRoot($create);
@@ -122,11 +128,8 @@ final class FamilyDocumentStore
     public function records(?int $year = null): array
     {
         $root = $this->root(false);
-        if ($root === null) {
-            return [];
-        }
-        $records = [];
-        foreach (new \DirectoryIterator($root) as $entry) {
+        $records = $this->publicLibrary ? $this->storage->libraryRecords($year) : [];
+        foreach ($root === null ? [] : new \DirectoryIterator($root) as $entry) {
             if (!$entry->isFile() || $entry->isLink()
                 || !preg_match('/\A(20\d\d)-([a-f0-9]{24})\.json\z/', $entry->getFilename(), $m)
                 || ($year !== null && (int) $m[1] !== $year)) {
@@ -134,6 +137,11 @@ final class FamilyDocumentStore
             }
             $record = $this->read($root, (int) $m[1], $m[2]);
             if ($record !== null && $this->accepts($record['level'], $record['type'])) {
+                if ($this->storage->generic) {
+                    $record['source'] = $this->publicLibrary ? 'public' : 'private';
+                    $record['categories'] = $record['content_categories'] ?? [];
+                    $record['type'] = 'document';
+                }
                 $records[] = $record;
             }
         }
@@ -146,7 +154,7 @@ final class FamilyDocumentStore
         return $records;
     }
 
-    /** @internal Do not expose storage paths, actor IDs, category identifiers or grant data. */
+    /** @internal Only content categories are public. Never expose account grants, recipients or disk paths. */
     public static function presentation(array $row): array
     {
         $result = [
@@ -155,6 +163,9 @@ final class FamilyDocumentStore
         ];
         if ($row['type'] === 'document') {
             $result += ['placement' => $row['placement'], 'date' => $row['date']];
+        }
+        if (isset($row['source'], $row['categories'])) {
+            $result += ['id' => $row['id'], 'source' => $row['source'], 'categories' => $row['categories']];
         }
         return $result;
     }
@@ -165,6 +176,11 @@ final class FamilyDocumentStore
         if (!$this->publicLibrary || ($record['public_library'] ?? false) !== true
             || array_key_exists('audience', $record) || !$this->accepts($record['level'], $record['type'])) {
             throw new InvalidArgumentException('school_documents.not_public');
+        }
+        if ($this->storage->generic && isset($record['kind']) && $record['id'] === $record['kind'] . '-' . $record['year']) {
+            $links = $this->storage->links($record['year'], $record['kind'], $record);
+            if (!$links) throw new InvalidArgumentException('school_documents.not_public');
+            return ['open' => $links['open'], 'download' => $links['download']];
         }
         $url = PublishedSchoolDocuments::PREFIX . '/library/' . $record['year'] . '/' . $record['id'] . '/' . $record['version'];
         return ['open' => $url . '/open.pdf', 'download' => $url . '/download.pdf'];
@@ -223,6 +239,7 @@ final class FamilyDocumentStore
                 || !$row['audience']['categories'] || !is_array($row['audience']['grants'] ?? null)
                 || !is_int($row['audience']['count'] ?? null)
                 || count(array_filter($row['audience']['categories'], AccountsCategories::validKey(...))) !== count($row['audience']['categories'])))
+            || (array_key_exists('content_categories', $row) && !DocumentMetadata::validSlugs($row['content_categories']))
             || !in_array($row['type'] ?? null, ['timetable', 'document'], true)
             || !is_string($row['title']['eu'] ?? null) || !is_string($row['title']['es'] ?? null)
             || !is_int($row['saved'] ?? null) || !is_int($row['bytes'] ?? null)
@@ -232,47 +249,15 @@ final class FamilyDocumentStore
             || !is_string($row['sha256'] ?? null) || !preg_match('/\A[a-f0-9]{64}\z/', $row['sha256'])) {
             throw new RuntimeException('school_documents.invalid_family_record');
         }
+        unset($row['categories'], $row['source']);
         if ($row['type'] === 'document') {
-            $row = self::classification($row, null, $row['saved']) + $row;
+            $row = DocumentMetadata::classification($row, null, $row['saved']) + $row;
+        } elseif ($this->storage->generic) {
+            // Old timetable IDs, permissions and files stay in place. Only the displayed classification changes.
+            $row += ['placement' => 'fixed', 'date' => '', 'content_categories' => ['horarios', substr($row['level'], 0, 2)]];
+            $row = DocumentMetadata::classification($row, null, $row['saved']) + $row;
         }
         return $row;
-    }
-
-    /** Use the original local save date only for older records/forms without classification. */
-    private static function classification(array $fields, ?array $old, int $saved): array
-    {
-        if (!array_key_exists('placement', $fields) && !array_key_exists('date', $fields)) {
-            if ($old) return ['placement' => $old['placement'], 'date' => $old['date']];
-            $day = (new \DateTimeImmutable('@' . $saved))->setTimezone(new \DateTimeZone('Europe/Madrid'));
-            return ['placement' => 'dated', 'date' => $day->format('Y-m-d')];
-        }
-        $placement = $fields['placement'] ?? null;
-        $date = $fields['date'] ?? '';
-        if (!in_array($placement, ['dated', 'fixed'], true) || !is_string($date)
-            || (($placement === 'dated' || $date !== '') && (!preg_match('/\A(\d{4})-(\d\d)-(\d\d)\z/', $date, $parts)
-                || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])))) {
-            throw new InvalidArgumentException(Ui::text('Revisa la ubicación y la fecha del documento.', 'Berrikusi dokumentuaren kokapena eta data.'));
-        }
-        return ['placement' => $placement, 'date' => $date];
-    }
-
-    private static function titles(int $year, string $level, string $type, array $input): array
-    {
-        if ($type === 'timetable') {
-            $name = strtoupper($level) . ' · ' . $year . '/' . ($year + 1);
-            return ['eu' => $name, 'es' => $name];
-        }
-        $eu = trim((string) ($input['title_eu'] ?? ''));
-        $es = trim((string) ($input['title_es'] ?? ''));
-        foreach ([$eu, $es] as $title) {
-            if (!preg_match('/\A[^\p{C}<>]{0,120}\z/u', $title)) {
-                throw new InvalidArgumentException(Ui::text('El título debe tener como máximo 120 caracteres de texto.', 'Izenburuak 120 karaktere izan ditzake gehienez.'));
-            }
-        }
-        if ($eu === '' && $es === '') {
-            throw new InvalidArgumentException(Ui::text('Indica el título del documento en al menos un idioma.', 'Idatzi dokumentuaren izenburua hizkuntza batean gutxienez.'));
-        }
-        return ['eu' => $eu === '' ? $es : $eu, 'es' => $es === '' ? $eu : $es];
     }
 
     /**
@@ -285,6 +270,10 @@ final class FamilyDocumentStore
         $level = $fields['level'];
         $type = $fields['type'];
         $create = $fields['id'] === 'new';
+        $hasTags = array_key_exists('document_categories', $fields) || array_key_exists('document_categories_present', $fields);
+        if ($hasTags && (!$this->storage->generic || $accessOnly || (!$upload && !$metadataOnly))) {
+            throw new InvalidArgumentException('school_documents.invalid_categories');
+        }
         if ($level === 'general' && $type === 'timetable') {
             throw new InvalidArgumentException(Ui::text('Elige el nivel del horario.', 'Hautatu ordutegiaren maila.'));
         }
@@ -295,6 +284,13 @@ final class FamilyDocumentStore
             || ($this->publicLibrary && (array_key_exists('scope', $fields) || array_key_exists('categories', $fields)))
             || ($metadataOnly && (array_key_exists('categories', $fields) || ($fields['scope'] ?? 'keep') !== 'keep'))) {
             throw new InvalidArgumentException(Ui::text('Selección no disponible.', 'Ezin da hautaketa hori egin.'));
+        }
+        if ($this->storage->generic && $this->publicLibrary && !$create && $this->accepts($level, $type)
+            && preg_match('/\A(calendar|hh|lh)-(20\d\d)\z/', $fields['id'], $legacy)) {
+            if ((int) $legacy[2] !== $year || !isset($this->storage->kinds[$legacy[1]]) || $accessOnly || ($metadataOnly && $upload)) {
+                throw new InvalidArgumentException('school_documents.invalid_reference');
+            }
+            return $this->storage->publish($year, $legacy[1], $fields['version'], $actor, $upload, $fields, $metadataOnly);
         }
         if ($year < 2000 || $year > 2099 || !$this->accepts($level, $type)
             || !in_array($type, ['timetable', 'document'], true)
@@ -307,7 +303,7 @@ final class FamilyDocumentStore
         $id = $create ? bin2hex(random_bytes(12)) : $fields['id'];
         $keepTitle = !$create && $type === 'document'
             && !array_key_exists('title_eu', $fields) && !array_key_exists('title_es', $fields);
-        $title = ($upload || $metadataOnly) && !$keepTitle ? self::titles($year, $level, $type, $fields) : [];
+        $title = ($upload || $metadataOnly) && !$keepTitle ? DocumentMetadata::titles($year, $level, $type, $fields) : [];
         $pdf = $upload ? SchoolPdf::fromUpload($upload) : null;
         $scope = $fields['scope'] ?? null;
         $audience = null;
@@ -335,14 +331,18 @@ final class FamilyDocumentStore
             }
             $path = $root . "/$year-$id.json";
             $old = $this->read($root, $year, $id);
+            $storedType = !$create && $this->storage->generic && $type === 'document' && ($old['type'] ?? null) === 'timetable'
+                ? 'timetable' : $type;
             if (is_link($path) || ($create && $old) || (!$create && (!$old
-                || $old['type'] !== $type || $old['level'] !== $level
+                || $old['type'] !== $storedType || $old['level'] !== $level
                 || !hash_equals($old['version'], $fields['version'])))) {
                 return false;
             }
             if ($create && $type === 'timetable') {
                 foreach ($this->records($year) as $existing) {
-                    if ($existing['type'] === $type && $existing['level'] === $level) {
+                    $existingType = $this->storage->generic
+                        ? $this->read($root, $year, $existing['id'])['type'] : $existing['type'];
+                    if ($existingType === $type && $existing['level'] === $level) {
                         throw new InvalidArgumentException(Ui::text('Ya hay un horario para este nivel y curso. Usa «Sustituir PDF» en el horario existente.', 'Maila horrek badu ordutegia ikasturte honetan. Hautatu «Ordeztu PDFa» lehendik dagoen ordutegian.'));
                     }
                 }
@@ -357,13 +357,18 @@ final class FamilyDocumentStore
                 if ($accessOnly || $keepTitle) $title = $old['title'];
                 $version = bin2hex(random_bytes(16));
                 $record = [
-                    'id' => $id, 'year' => $year, 'level' => $level, 'type' => $type, 'title' => $title,
+                    'id' => $id, 'year' => $year, 'level' => $level, 'type' => $storedType, 'title' => $title,
                     'actor' => $actor, 'saved' => time(), 'version' => $version,
                     'sha256' => hash('sha256', $pdf), 'bytes' => strlen($pdf),
                 ];
                 if ($type === 'document') {
                     $record['created'] = $old['created'] ?? $old['saved'] ?? microtime(true);
-                    $record += self::classification($accessOnly ? [] : $fields, $old, $record['saved']);
+                    $record += DocumentMetadata::classification($accessOnly ? [] : $fields, $old, $record['saved']);
+                }
+                if ($this->storage->generic || isset($old['content_categories'])) {
+                    $default = $storedType === 'timetable' ? ['horarios', substr($level, 0, 2)] : [];
+                    $record['content_categories'] = DocumentMetadata::categories($fields, $this->documentCategories(),
+                        $old['content_categories'] ?? $default);
                 }
                 if ($this->publicLibrary) $record['public_library'] = true;
                 if ($metadataOnly || $scope === 'keep') $audience = $old['audience'] ?? null;

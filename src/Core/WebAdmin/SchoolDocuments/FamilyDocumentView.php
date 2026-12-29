@@ -62,7 +62,13 @@ final class FamilyDocumentView
             $label = $row['type'] === 'timetable' ? Ui::text('Horario', 'Ordutegia') . ' · ' . $name : $name;
             $target = $row['audience'] ?? null;
             $html .= '<article class="waDocs-row">' . View::icon() . '<div><h3>' . View::escape($label) . '</h3>'
-                . $this->metadata($row) . '</div>';
+                . $this->metadata($row);
+            if (!empty($row['categories'])) {
+                $content = $store->documentCategories();
+                $slugs = array_map(static fn(string $slug) => $content[$slug] ?? $slug, $row['categories']);
+                $html .= '<p class="waDocs-meta">' . View::escape(implode(' · ', $slugs)) . '</p>';
+            }
+            $html .= '</div>';
             if (!$this->public) {
                 $tags = $target ? array_map(static fn(string $key) => $labels[$key] ?? Ui::text('Categoría', 'Kategoria'), $target['categories'])
                     : [Ui::text('Todas las cuentas', 'Kontu guztiak')];
@@ -197,7 +203,8 @@ final class FamilyDocumentView
                 $html .= '<label>' . $text . '<input name="title_' . $lang . '" lang="' . $lang . '" maxlength="120" type="text" value="'
                     . View::escape(is_string($value) ? $value : '') . '"></label>';
             }
-            $html .= '</div></fieldset>' . $this->placement($row, $input);
+            $html .= '</div></fieldset>' . $this->placement($row, $input)
+                . $this->contentCategories($store->documentCategories(), $row, $input);
         }
         if ($edit) {
             return $html . '<p>' . ($this->public ? Ui::text('Se conserva el PDF actual.', 'Oraingo PDFa mantenduko da.')
@@ -216,6 +223,22 @@ final class FamilyDocumentView
         }) . '</form>';
     }
 
+    private function contentCategories(array $options, ?array $row, array $input): string
+    {
+        if (!$options) return '';
+        $selected = $input['document_categories'] ?? (isset($input['document_categories_present']) ? [] : ($row['categories'] ?? []));
+        $html = '<fieldset class="waDocs-content"><legend>' . Ui::text('Categorías del documento', 'Dokumentuaren kategoriak')
+            . '</legend><div class="waDocs-categories">' . View::hidden('document_categories_present', '1')
+            . '<p>' . Ui::text('Elige las secciones donde se mostrará el documento. Los permisos se mantienen.',
+                'Aukeratu dokumentua zer ataletan erakutsi. Baimenak mantenduko dira.') . '</p>';
+        foreach ($options as $slug => $label) {
+            $html .= '<label class="waDocs-choice"><input type="checkbox" name="document_categories[]" value="'
+                . View::escape($slug) . '"' . (in_array($slug, $selected, true) ? ' checked' : '') . '>'
+                . View::escape($label) . '</label>';
+        }
+        return $html . '</div></fieldset>';
+    }
+
     private function choices(array $labels, array $values): string
     {
         $scope = $values['scope'] ?? '';
@@ -224,7 +247,7 @@ final class FamilyDocumentView
             . ($scope === 'all' ? ' checked' : '') . '>' . Ui::text('Todas las cuentas con acceso', 'Sarbidea duten kontu guztiek') . '</label>';
         if ($labels) {
             $html .= '<label class="waDocs-choice"><input type="radio" name="scope" value="categories" required'
-                . ($scope === 'categories' ? ' checked' : '') . '>' . Ui::text('Por categorías', 'Kategoriaren arabera') . '</label>'
+                . ($scope === 'categories' ? ' checked' : '') . '>' . Ui::text('Por categorías de cuentas', 'Kontuen kategorien arabera') . '</label>'
                 . '<div class="waDocs-categories"><p>' . Ui::text('Incluye las cuentas actuales de cualquiera de las categorías elegidas.',
                     'Hautatutako kategorietako batean dauden kontuak hartzen ditu barne.') . '</p>';
             $categories = is_array($values['categories'] ?? null) ? $values['categories'] : [];

@@ -2,7 +2,9 @@
 declare(strict_types=1);
 namespace App\Core\WebAdmin\Calendar\Public;
 
+use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\WebAdmin\Calendar\CalendarDayPlan;
+use App\Core\WebAdmin\Display\ResourceSettings;
 use App\Core\WebAdmin\Calendar\CalendarRecurrenceExpander;
 use App\Core\WebAdmin\Support\ClockInterface;
 use App\Core\WebAdmin\Support\SystemClock;
@@ -16,6 +18,7 @@ use Throwable;
 /** Read-only native projections. Templates never query storage or infer dates. */
 final class CalendarPublicPageBuilder
 {
+    private ?ModuleRuntimeContext $displayContext = null;
     private readonly ?Closure $imageResolver;
     /** @var null|Closure(string): ?array */
     private readonly ?Closure $dayPlanResolver;
@@ -31,6 +34,35 @@ final class CalendarPublicPageBuilder
         $this->dayPlanResolver = $dayPlanResolver === null ? null : Closure::fromCallable($dayPlanResolver);
     }
 
+    public function withDisplayContext(ModuleRuntimeContext $context): self
+    {
+        $builder = clone $this;
+        $builder->displayContext = $context;
+        return $builder;
+    }
+
+    /** null means unrestricted. An empty intersection must never reach an unrestricted query. */
+    private function displayScope(string $path, string $locale, string $id = 'agenda', ?array $fixed = null): ?CalendarPublicCategoryScope
+    {
+        $context = $this->displayContext;
+        $chosen = [];
+        if ($context !== null) {
+            $settings = ResourceSettings::calendar($context->projectRoot(), $path, $id, $context->environment());
+            if (!$settings['visible']) return CalendarPublicCategoryScope::closed();
+            $chosen = $settings['categories'];
+        }
+        if ($fixed === null && $chosen === []) return null;
+
+        $directories = $this->repository->directories('categories');
+        if ($chosen === []) return CalendarPublicCategoryScope::resolve($fixed, $directories, $locale);
+        // Keep the host's fixed boundary, even if an administrator chooses more categories.
+        // Deleted directory entries cannot turn a previous choice into “all”.
+        $allowed = $fixed ?? array_column($directories, 'slug');
+        $slugs = array_values(array_intersect($allowed, $chosen, array_column($directories, 'slug')));
+        if ($slugs === []) return CalendarPublicCategoryScope::closed();
+        return CalendarPublicCategoryScope::resolve($slugs, $directories, $locale, localizedSlugs: $fixed === null);
+    }
+
     public function collection(CalendarPublicCollectionDefinition $definition,string $locale,array $query=[],array $copy=[]):CalendarPublicPage
     {
         $context=$this->collectionContext($definition,$locale,$copy);
@@ -42,7 +74,7 @@ final class CalendarPublicPageBuilder
         $endpoint=$this->config->collectionPath($locale,$definition->key);
         if($endpoint===null||$definition->path($locale)===null)throw new RuntimeException('calendar.public.not_found');
         if($definition->contentFallbackLocale!==null&&!in_array($definition->contentFallbackLocale,$this->config->locales(),true))throw new InvalidArgumentException('calendar.public.collection_invalid');
-        $scope=CalendarPublicCategoryScope::resolve($definition->categorySlugs,$this->repository->directories('categories'),$locale);
+        $scope = $this->displayScope($definition->path($locale), $locale, fixed: $definition->categorySlugs);
         return new CalendarPublicCollectionContext($definition,$scope,$locale,$endpoint,$copy);
     }
     public function index(string $locale,array $query=[],?string $categoryRoute=null,?CalendarPublicCollectionContext $context=null):CalendarPublicPage
@@ -50,11 +82,26 @@ final class CalendarPublicPageBuilder
         $index=$context?->definition->path($locale)??$this->config->indexPath($locale);if($index===null)throw new RuntimeException('calendar.public.not_found');
         $labels=CalendarPublicText::labels($locale);$now=$this->clock->now();$window=CalendarPublicWindow::fromQuery($query,$this->config->timezone(),$now);
         $category = $categoryRoute ?? self::queryCategory($query);
-        $categories = $context?->scope->categories ?? $this->categories($locale);
+        $scope = $context?->scope ?? $this->displayScope($index, $locale);
+        if ($scope?->isClosed()) {
+            $data = [
+                'visible' => false, 'labels' => $labels, 'categories' => [], 'periods' => [], 'day_plan' => [],
+                'index_url' => $index, 'metadata' => $this->config->metadata($locale, $index),
+            ];
+            if ($context !== null) $data['collection'] = ['visible' => false] + $context->publicData();
+            $alternates = [];
+            foreach ($this->config->locales() as $language) {
+                $path = $context === null ? $this->config->indexPath($language) : $context->definition->path($language);
+                if ($path !== null) $alternates[$language] = $path;
+            }
+            return new CalendarPublicPage('index', $locale, $index, $labels['title'], $labels['title'], $data, $alternates);
+        }
+        $categories = $scope?->categories ?? $this->categories($locale);
         $selected=null;foreach($categories as $item)if($item['slug']===$category)$selected=$item;
         if($category!==null&&$selected===null){if($context!==null)throw new InvalidArgumentException('calendar.public.category_outside_scope');throw new RuntimeException('calendar.public.not_found');}
-        $activeScope=$context?->scope->selected($category);
-        $events=$this->readOccurrences($window->fromUtc(),$window->toUtc(),$locale,$category,$activeScope,$context?->definition->contentFallbackLocale);
+        $activeScope = $scope?->selected($category);
+        $fallbackLocale = $context === null ? $this->config->contentFallbackLocale() : $context->definition->contentFallbackLocale;
+        $events = $this->readOccurrences($window->fromUtc(), $window->toUtc(), $locale, $category, $activeScope, $fallbackLocale);
         if(count($events)>2000)throw new RuntimeException('calendar.public.result_limit');
         $days=[];foreach($events as $event){$projected=$this->project($event,$locale,$labels);if($projected===null)continue;if($context!==null)$projected=$context->event($projected,$window->view,$window->anchor()->format('Y-m-d'),$category);[$start,$end]=$this->dateBounds($event,$window->timezone);
             $from=$start>$window->from()?$start:$window->from();$to=$end<$window->to()?$end:$window->to();
@@ -76,7 +123,7 @@ final class CalendarPublicPageBuilder
         if ($dayPlan !== null) $data['day_plan'] = $dayPlan;
         $alternates=[];foreach($this->config->locales() as $language){$path=$context!==null?$context->definition->path($language):($categoryRoute===null?$this->config->indexPath($language):$this->categoryEquivalent($selected,$language));if($path!==null)$alternates[$language]=$path;}
         $canonical=$categoryRoute===null?$index:($this->config->categoryPath($locale,$categoryRoute)??$index);$alternates[$locale]=$canonical;
-        $upcoming=$this->upcoming($locale,$context?->definition->upcomingLimit??6,$category,$activeScope,$context?->definition->contentFallbackLocale);
+        $upcoming = $this->upcomingItems($locale, $context?->definition->upcomingLimit ?? 6, $category, $activeScope, $fallbackLocale);
         if($context!==null)$upcoming=array_map(fn(array $event):array=>$context->event($event,$window->view,$anchor,$category),$upcoming);
         $data['metadata']=$this->config->metadata($locale,$canonical);
         return new CalendarPublicPage('index',$locale,$canonical,$heading,$heading,$data,$alternates,$upcoming);
@@ -108,7 +155,10 @@ final class CalendarPublicPageBuilder
     public function event(string $locale,string $slug,?string $occurrence=null,?CalendarPublicCollectionContext $context=null,array $returnQuery=[]):CalendarPublicPage
     {
         $event=$this->repository->findPublished($locale,$slug);if($event===null)throw new RuntimeException('calendar.public.not_found');
-        if($context!==null&&!$context->scope->containsEvent($event))throw new RuntimeException('calendar.public.not_found');
+        if ($context !== null) {
+            if (!$context->scope->containsEvent($event)) throw new RuntimeException('calendar.public.not_found');
+            $event['categories'] = $context->scope->visibleCategories($event);
+        }
         $labels=CalendarPublicText::labels($locale);$selected=$event;
         if($occurrence!==null){if(!preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\z/',$occurrence))throw new RuntimeException('calendar.public.not_found');try{$selected=(new CalendarRecurrenceExpander())->occurrence($event,$occurrence);}catch(\Throwable){throw new RuntimeException('calendar.public.not_found');}if($selected===null)throw new RuntimeException('calendar.public.not_found');}
         elseif(($event['recurrence']['frequency']??'none')!=='none'){
@@ -137,6 +187,28 @@ final class CalendarPublicPageBuilder
     }
 
     public function upcoming(string $locale,int $limit=6,?string $category=null,?CalendarPublicCategoryScope $scope=null,?string $fallbackLocale=null):array
+    {
+        $path = $this->config->indexPath($locale);
+        if ($path === null) return [];
+        $limitScope = $this->displayScope($path, $locale);
+        if ($limitScope !== null) {
+            if ($limitScope->isClosed()) return [];
+            if ($scope === null) $fallbackLocale ??= $this->config->contentFallbackLocale();
+            $scope = ($scope?->intersect($limitScope) ?? $limitScope)->selected($category);
+        }
+        return $this->upcomingItems($locale, $limit, $category, $scope, $fallbackLocale);
+    }
+
+    /** Standalone slider. Supply the trusted host path and instance ID, never visitor parameters.
+     * null hides the entire block. An empty array indicates a visible block without upcoming events. */
+    public function upcomingFor(string $path, string $id, string $locale, int $limit = 6): ?array
+    {
+        $scope = $this->displayScope($path, $locale, $id);
+        if ($scope?->isClosed()) return null;
+        return $this->upcomingItems($locale, $limit, null, $scope, $this->config->contentFallbackLocale());
+    }
+
+    private function upcomingItems(string $locale,int $limit,?string $category,?CalendarPublicCategoryScope $scope,?string $fallbackLocale): array
     {
         if($limit<0||$limit>26)throw new InvalidArgumentException('calendar.public.limit_invalid');if($limit===0||$this->config->indexPath($locale)===null)return [];
         $now=$this->clock->now();$labels=CalendarPublicText::labels($locale);$rows=$this->readOccurrences($now,$now->modify('+377 days'),$locale,$category,$scope,$fallbackLocale);$items=[];
@@ -195,9 +267,13 @@ final class CalendarPublicPageBuilder
     private function readOccurrences(DateTimeImmutable $from,DateTimeImmutable $to,string $locale,?string $category,?CalendarPublicCategoryScope $scope,?string $fallbackLocale=null):array
     {
         if($scope===null)return $this->repository->occurrences($from,$to,$locale,$category,2000);
+        if ($scope->isClosed()) return [];
         if(!$this->repository instanceof CalendarPublicScopedReadRepositoryInterface)throw new RuntimeException('calendar.public.scoped_reader_required');
         $rows=$this->repository->occurrencesInCategories($from,$to,$locale,$scope->ids,2000,$fallbackLocale);
-        foreach($rows as $row)if(!is_array($row)||!$scope->containsEvent($row))throw new RuntimeException('calendar.public.scope_violation');
+        foreach ($rows as $i => $row) {
+            if (!is_array($row) || !$scope->containsEvent($row)) throw new RuntimeException('calendar.public.scope_violation');
+            $rows[$i]['categories'] = $scope->visibleCategories($row);
+        }
         return $rows;
     }
 }

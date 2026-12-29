@@ -4,7 +4,7 @@ require_once __DIR__.'/_calendarResources.php';
 /** Section/H2: calendar title 2–10 words; intro 10–35; labels 1–8. SSR owns 0/N days, no querying. */
 function controller_sectionCalendar01(int $i=0,array $params=[]):string
 {
-    $data=$params['calendar']??null;if(!is_array($data)||!is_array($data['labels']??null))return '';
+    $data=$params['calendar']??null;if(!is_array($data)||($data['visible']??true)!==true||!is_array($data['labels']??null))return '';
     $labels=$data['labels'];$e='liquidstack_calendar_escape';$index=liquidstack_calendar_url($data['index_url']??null);if($index==='')return '';
     $levels=resolve_header_levels($params,'{header-primary}',2);$level=max(2,$levels['base']);$id='sectionCalendar01-'.sprintf('%02d',max(0,$i));
     $collection=is_array($data['collection']??null)?$data['collection']:[];$collectionKey=$collection['key']??'';$copy=is_array($collection['copy']??null)?$collection['copy']:[];

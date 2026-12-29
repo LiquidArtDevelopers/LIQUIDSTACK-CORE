@@ -68,6 +68,18 @@ final class SchoolDocumentController
             return $this->responses->plain(403, Ui::text('Este tipo de documento no está habilitado.', 'Dokumentu mota hau ez dago gaituta.'));
         }
 
+        if ($action !== 'index') {
+            $fields = $request->formParams();
+            // The generic panel edits existing public slots through library routes. It cannot create new school slots.
+            if ($this->store->generic) {
+                if ((!$library && !$family) || ($family && $fields['type'] !== 'document')) {
+                    return $this->responses->plain(403, Ui::text('Usa la biblioteca de documentos.', 'Erabili dokumentuen liburutegia.'));
+                }
+            } elseif (isset($fields['document_categories_present']) || isset($fields['document_categories'])
+                || ($library && str_contains($fields['id'], '-'))) {
+                return $this->responses->plain(400, Ui::text('Selección no disponible.', 'Ezin da hautaketa hori egin.'));
+            }
+        }
         $today = new DateTimeImmutable('now', new DateTimeZone('Europe/Madrid'));
         $civilYear = (int) $today->format('Y');
         $current = $civilYear - ((int) $today->format('n') < 9 ? 1 : 0);
@@ -75,7 +87,7 @@ final class SchoolDocumentController
         $status = 200;
         $done = $request->query('done');
         $view = $request->query('view');
-        $split = $this->library || $this->families?->audience;
+        $split = !$this->store->generic && ($this->library || $this->families?->audience);
         if ($action !== 'index') {
             // Derive the panel from the operation. Neither the query nor the PDF selects the collection.
             $school = $family ? $this->families->audience && $request->form('type') === 'timetable' : !$library && $split;
@@ -105,7 +117,6 @@ final class SchoolDocumentController
                 // Routes determine visibility. The form cannot switch a private record to a public store.
                 $collection = $family ? $this->families : ($library ? $this->library : null);
                 $edit = str_ends_with($action, '-edit');
-                $fields = $request->formParams();
                 if ($collection && ($library || $collection->audience) && $fields['id'] === 'new' && $fields['type'] === 'document') {
                     // New library records use the management year. Old references retain their exact year and level.
                     $year = $civilYear;
@@ -128,9 +139,9 @@ final class SchoolDocumentController
             }
         }
 
-        $labels = $canTarget ? $this->families->audience->labels() : [];
+        $labels = $canTarget && $view !== 'public' ? $this->families->audience->labels() : [];
         $shell = (new WebAdminShellContextFactory($base, $auth, $this->runtime->navigation()))->create(
-            $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'], ['/assets/modules/webadmin/webadmin-school-documents.js'], revision: 3)
+            $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'], ['/assets/modules/webadmin/webadmin-school-documents.js'], revision: 5)
         );
         $html = (new SchoolDocumentView())->render(
             $shell, $this->store, $csrf, $year, $current, $canPublish, $message, $status >= 400, $this->families,

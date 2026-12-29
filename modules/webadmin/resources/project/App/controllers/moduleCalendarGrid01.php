@@ -9,7 +9,7 @@ require_once __DIR__ . '/_calendarResources.php';
 function controller_moduleCalendarGrid01(int $i = 0, array $params = []): string
 {
     $data = $params['calendar'] ?? null;
-    if (!is_array($data) || !is_array($data['periods'] ?? null) || !is_array($data['labels'] ?? null)) return '';
+    if (!is_array($data) || ($data['visible'] ?? true) !== true || !is_array($data['periods'] ?? null) || !is_array($data['labels'] ?? null)) return '';
 
     $e = 'liquidstack_calendar_escape';
     $view = in_array($data['view'] ?? '', ['year', 'month', 'week'], true) ? $data['view'] : 'month';

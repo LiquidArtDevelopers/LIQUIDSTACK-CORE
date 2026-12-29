@@ -26,7 +26,7 @@ final class SchoolDocumentView
         $tabs = [];
         if ($families) $tabs['private'] = Ui::text('Área privada', 'Gune pribatua');
         if ($library || (!$split && $store->kinds)) $tabs['public'] = Ui::text('Web pública', 'Webgune publikoa');
-        if ($split && ($store->kinds || $timetables)) $tabs['school'] = Ui::text('Calendario y horarios', 'Egutegia eta ordutegiak');
+        if (!$store->generic && $split && ($store->kinds || $timetables)) $tabs['school'] = Ui::text('Calendario y horarios', 'Egutegia eta ordutegiak');
         $view = isset($tabs[$view]) ? $view : array_key_first($tabs);
         $school = $view === 'school';
         $public = $view === 'public';
@@ -38,8 +38,10 @@ final class SchoolDocumentView
         $help = [];
         if ($collection && !$public) $help[] = Ui::text('Los PDF privados requieren una cuenta activa con permiso de acceso.',
             'PDF pribatuak ikusteko, sarbide-baimena duen kontu aktiboa behar da.');
+        if ($store->generic) $help[] = Ui::text('Las categorías del documento indican en qué secciones se muestra. Los permisos se eligen por separado.',
+            'Dokumentuaren kategoriek zehazten dute zer ataletan agertzen den. Baimenak bereizita aukeratzen dira.');
         if ($collection?->audience) {
-            $help[] = Ui::text('Al elegir categorías, el PDF se comparte con las cuentas que pertenecen en ese momento a alguna de ellas.',
+            $help[] = Ui::text('Al elegir categorías de cuentas, el PDF se comparte con las cuentas que pertenecen en ese momento a alguna de ellas.',
                 'Kategoriak aukeratuz gero, une horretan kategoria horietako batean dauden kontuekin partekatuko da PDFa.');
             $help[] = Ui::text('Al salir de la categoría se pierde el acceso. Para incluir nuevas altas, vuelve a guardar la selección en Acceso.',
                 'Kategoriatik irtetean, sarbidea galtzen da. Kontu berriak sartzeko, gorde berriro hautaketa Sarbidea atalean.');

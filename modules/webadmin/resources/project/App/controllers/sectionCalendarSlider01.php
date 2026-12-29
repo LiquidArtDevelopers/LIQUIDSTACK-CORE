@@ -4,6 +4,7 @@ require_once __DIR__.'/_calendarResources.php';
 /** Section/H2 + event article/H3. Heading 2–8 words; items 0–26, real runtime data only. */
 function controller_sectionCalendarSlider01(int $i=0,array $params=[]):string
 {
+    if (($params['collection']['visible'] ?? true) !== true) return '';
     $data=is_array($params['items_data']??null)?$params['items_data']:[];$labels=is_array($params['labels']??null)?$params['labels']:[];$levels=resolve_header_levels($params,'{header-primary}',2);$heading=max(2,$levels['base']);$cards='';$count=0;
     foreach(array_slice($data,0,26) as $event){if(!is_array($event))continue;$card=liquidstack_calendar_card($event,min(6,$heading+1));if($card!==''){$cards.=$card;++$count;}}
     $id='sectionCalendarSlider01-'.sprintf('%02d',max(0,$i));$e='liquidstack_calendar_escape';

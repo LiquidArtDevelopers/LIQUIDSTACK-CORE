@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\Http;
 
 use App\Core\Support\Paths;
+use App\Core\WebAdmin\Display\ResourceSettings;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
 
@@ -36,12 +38,20 @@ final class WebAdminShellContextFactory
         ?WebAdminPageAssets $assets = null
     ): WebAdminShellContext {
         $visible = [];
+        $slots = ResourceSettings::manifest(Paths::projectRoot());
         foreach ($this->navigation->items() as $item) {
             if ($this->authorization->hasCapability(
                 $sessionToken,
                 $item->requiredCapability()
             )) {
                 $visible[] = $this->navigation->forAuthorizedViewer($item);
+                if ($item->suffix() === '/calendar' && !empty($slots['calendar'])) {
+                    $visible[] = new WebAdminNavigationItem('webadmin', 'Calendarios en la web', '/display/calendar', 'webadmin.calendar.view');
+                }
+                if ($item->suffix() === '/school-documents' && !empty($slots['documents'])) {
+                    $visible[] = new WebAdminNavigationItem('webadmin', 'Categorías de documentos', '/display/categories', 'webadmin.calendar.view');
+                    $visible[] = new WebAdminNavigationItem('webadmin', 'Documentos en la web', '/display/documents', 'webadmin.calendar.view');
+                }
             }
         }
 

@@ -21,7 +21,46 @@ Registrar SchoolPress::sitemap como proveedor en App/config/sitemaps.php para /s
 
 La selección cuenta como uso en Media. El servidor comprueba cada referencia. La ruta privada de miniaturas del alumnado utiliza la sesión del aula y la ruta pública de imágenes requiere que la foto siga autorizada y aparezca en un número publicado. El catálogo completo se consulta con la sesión de WebAdmin. La biblioteca y el periódico siguen funcionando por separado si la selección está vacía.
 
-Antes de actualizar, hacer una copia coherente de la base SQLite del periódico. La primera petición a la API del aula migra su esquema de v1 a v2 dentro de una transacción. La lectura pública y el contador de pendientes admiten v1 sin modificarla. Para volver al código anterior es necesaria la copia previa.
+## Copia privada al actualizar el aula de v1 a v2
+
+La primera petición a la API del aula que encuentre una base v1 prepara una
+copia antes de cambiar el esquema. Una instalación nueva empieza en v2 sin
+crear una copia. La hemeroteca, la consulta de imágenes y el contador del
+panel pueden leer v1 sin iniciar la actualización.
+
+1. Comprueba en el servidor que PDO SQLite admite `VACUUM INTO`, que PHP permite
+   `fsync` y que hay espacio para una copia y el diario de la transacción.
+   El directorio privado `schoolpress` está junto a Media y debe ser escribible.
+2. `Classroom` reserva la escritura con `BEGIN IMMEDIATE`. Con una segunda
+   conexión de solo lectura, `ClassroomMigrationBackup` obtiene una instantánea
+   SQLite coherente y verifica la versión, las tablas, la integridad y las
+   referencias antes de instalar el álbum de fotos.
+3. La copia se conserva en `schoolpress/backups/v1-<huella>/schoolpress.sqlite`.
+   Las carpetas se crean con permisos 0700 y los ficheros con 0600 en sistemas
+   POSIX. En Windows se heredan los permisos de la carpeta privada. La base
+   incluye el logotipo. También se conserva `weather.json` cuando existe.
+   Quedan fuera las sesiones, los temporales y los demás archivos del servidor.
+   Los reintentos solo reutilizan una copia idéntica y verificada.
+4. Si la copia falla, la API responde 503 y conserva v1. Revisa permisos,
+   espacio, disponibilidad de SQLite y posibles errores de integridad antes de
+   reintentar. Las carpetas `.pending-*` no sirven para restaurar el aula.
+
+Para volver a v1, detén las escrituras y conserva primero una copia coherente
+del estado actual. Revisa qué cambios se perderían desde la actualización.
+Comprueba en el servidor que la copia elegida devuelve `PRAGMA user_version`
+igual a 1, `PRAGMA integrity_check` igual a `ok` y ninguna fila para
+`PRAGMA foreign_key_check`. Con las conexiones cerradas, restaura esa copia
+en la ruta privada de la base, sin reutilizar diarios anteriores ni sesiones.
+Activa la versión compatible y comprueba la hemeroteca y el acceso docente
+antes de reabrir el aula. La caché meteorológica es opcional.
+
+Esta copia contiene datos privados. Conserva los permisos y aplica la política
+de retención del centro. Mantén además las copias periódicas de la base del
+periódico, Media y sus metadatos. Los recursos de Media referenciados por el
+álbum de v2 permanecen en su almacén propio.
+
+Para probar el cambio con datos ficticios ejecuta
+`php vendor/bin/phpunit --do-not-cache-result tests/SchoolPress/SchoolPressMigrationBackupTest.php`.
 
 ## Uso
 

@@ -1,5 +1,7 @@
 # Calendar de WebAdmin
 
+Consulta [Calendarios y documentos por página](webadmin-display.md) para ajustar la visibilidad y los filtros desde WebAdmin. En el modo general de Documentos, los archivos anteriores conservan sus permisos en **Área privada** y **Web pública**. Las instrucciones sobre cursos solo afectan a instalaciones anteriores con esa modalidad activa.
+
 Calendar se instala siempre con WebAdmin. No existe un selector
 `liquidstack/calendar` y no requiere Blog o Commerce. Las rutas privadas,
 capacidades, navegación, Media y migraciones pertenecen a `webadmin`.
@@ -26,14 +28,14 @@ original, incluidos enlaces y listas.
 
 ## Una agenda y varias vistas
 
-Gestiona eventos, categorías, lugares y organizadores una sola vez. La agenda general consulta todas las categorías. Para una sección, registra su clave en `App/config/calendar-collections.php` con las rutas, los catálogos y las claves de texto de la página. El campo `category_slugs` admite entre 1 y 32 identificadores únicos. Por ejemplo, `['natacion']` o `['natacion', 'waterpolo']`. Basta con que el evento pertenezca a una de las categorías. Si falta una de ellas, revisa la configuración antes de publicar la sección.
+Gestiona eventos, categorías, lugares y organizadores una sola vez. La agenda general consulta todas las categorías por defecto. Para una sección, registra su clave en `App/config/calendar-collections.php` con las rutas, los catálogos y las claves de texto de la página. El campo `category_slugs` admite entre 1 y 32 identificadores únicos. Por ejemplo, `['natacion']` o `['natacion', 'waterpolo']`. Basta con que el evento pertenezca a una de las categorías. Si falta una de ellas, revisa la configuración antes de publicar la sección.
 
 Con el arranque de colecciones cargado y la petición disponible, la vista selecciona la colección por su clave. El filtro se aplica en el servidor antes de renderizar la cuadrícula, la navegación y los próximos eventos. La variable `$request` es la petición de la ruta.
 
 ```php
 require_once __DIR__ . '/../app/_moduleCalendarPublicCollections.php';
 $page = $calendarPublicCollectionRuntime?->collection('natacion', $lang, $request->queryParams());
-if ($page) {
+if ($page && ($page->data['visible'] ?? true)) {
     $data = $page->data;
     $i = (int) $data['collection']['instance'];
     $grid = controller('moduleCalendarGrid01', $i, ['calendar' => $data]);
@@ -42,6 +44,41 @@ if ($page) {
 ```
 
 Mantén el CSS, el JS y las etiquetas de color de la plantilla de calendario del consumidor. Cada cambio de mes conserva el filtro de la sección. El parámetro de la URL solo puede reducir la selección. Los periodos de jornadas se gestionan por separado.
+
+### Visibilidad y categorías por ubicación
+
+En `App/config/webadmin-resources.php` registra cada ubicación en la lista
+`calendar`. Usa su ruta pública en el idioma correspondiente y el identificador
+`agenda` tanto para la agenda general como para cada colección. Para una
+colección usa la ruta de la página anfitriona de `calendar-collections.php`.
+El servidor aplica el mismo ajuste al carrusel, las categorías y los cambios
+de mes, aunque la petición llegue a otro endpoint.
+
+```php
+return ['calendar' => [
+    ['path' => '/agenda/', 'id' => 'agenda', 'label' => 'Agenda', 'visible' => true, 'categories' => []],
+    ['path' => '/natacion/', 'id' => 'agenda', 'label' => 'Natación', 'visible' => true, 'categories' => ['natacion']],
+    ['path' => '/', 'id' => 'home', 'label' => 'Portada', 'visible' => true, 'categories' => ['natacion', 'waterpolo']],
+]];
+```
+
+Con `categories => []` se conservan todas las categorías admitidas en esa
+vista. Puedes elegir hasta 32 slugs canónicos. Solo se incluyen los que
+pertenecen al ámbito original. Si ninguno coincide se oculta el bloque.
+Con `visible => false` también desaparece el carrusel asociado. Las fichas
+públicas de los eventos y su sitemap mantienen su estado de publicación.
+Para retirar un evento de la web modifica su estado en el calendario.
+
+Para un carrusel independiente pasa explícitamente la ruta y el identificador
+registrados en el proyecto. El servidor distingue las ubicaciones aunque
+compartan idioma. Evita leer estos dos valores de la petición del visitante.
+
+```php
+$items = $calendarPublicCollections?->upcomingFor('/', 'home', $lang, 4);
+if ($items !== null) {
+    echo controller('sectionCalendarSlider01', 7, ['items_data' => $items, 'labels' => $labels]);
+}
+```
 
 ## Trabajo editorial
 

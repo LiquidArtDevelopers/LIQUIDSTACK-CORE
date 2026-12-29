@@ -1,5 +1,7 @@
 # Documentos en WebAdmin
 
+Consulta [Calendarios y documentos por página](webadmin-display.md) para ajustar la visibilidad y los filtros desde WebAdmin. En el modo general de Documentos, los archivos anteriores conservan sus permisos en **Área privada** y **Web pública**. Las instrucciones sobre cursos solo afectan a instalaciones anteriores con esa modalidad activa.
+
 **Documentos** y **Calendario** tienen entradas independientes en el menú. El panel de documentos conserva la ruta `/admin/school-documents` y respeta el prefijo de WebAdmin configurado en el sitio.
 
 ## Publicar un documento

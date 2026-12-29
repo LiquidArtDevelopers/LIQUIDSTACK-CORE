@@ -529,6 +529,136 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         ));
     }
 
+    private function enableClassifiedLibraries(bool $legacy = false): void
+    {
+        file_put_contents($this->root . '/App/config/webadmin-resources.php', "<?php return [
+            'categories' => ['calendario'=>'Calendario','horarios'=>'Horarios','hh'=>'HH','lh'=>'LH'],
+        ];");
+        $this->configure(['enabled' => true, 'generic' => !$legacy, 'kinds' => ['calendar'], 'public_library' => true,
+            'private' => ['audiences' => true, 'permission' => 'portal', 'role' => 'member', 'levels' => ['hh', 'lh', 'hh2', 'lh6']]]);
+        $this->register();
+    }
+
+    public function testContentCategoriesAreSeparateFromAccountGrantsInBothLibraries(): void
+    {
+        $this->enableAccounts();
+        $this->enableClassifiedLibraries();
+        foreach (['private' => 'family-save', 'public' => 'library-save'] as $view => $action) {
+            $dom = $this->panel($view);
+            self::assertCount(2, $dom->query('//nav[@class="waDocs-tabs"]/a'));
+            self::assertCount(0, $dom->query('//input[@id="doc-year" or @id="pdf-calendar"]|//select[@name="level" or @name="type"]|//a[contains(@href,"view=school")]'));
+            $new = '//form[@action="/admin/school-documents/' . $action . '"]';
+            self::assertCount(4, $dom->query($new . '//fieldset[@class="waDocs-content"]//input[@name="document_categories[]"]'));
+            self::assertCount($view === 'public' ? 0 : 2, $dom->query($new . '//input[@name="categories[]"]'));
+        }
+        $form = ['placement' => 'fixed', 'date' => '', 'title_es' => 'Circular',
+            'document_categories_present' => '1', 'document_categories' => ['horarios', 'hh']] + $this->familyForm('general', 'document');
+        foreach ([['hh', 'hh'], ['hh!'], ['hi' => 'hh'], [['lh']], [str_repeat('h', 65)], 'hh', array_fill(0,65,'hh')] as $invalid) {
+            self::assertSame(400, $this->admin('/library-save', ['document_categories' => $invalid] + $form, $this->pdf())->status());
+        }
+        self::assertSame(422, $this->admin('/library-save', ['document_categories' => ['missing']] + $form, $this->pdf())->status());
+        self::assertSame(400, $this->admin('/library-save', ['categories' => ['hh']] + $form, $this->pdf())->status());
+        self::assertSame(400, $this->admin('/family-save', ['categories'=>['hh']] + $form, $this->pdf())->status());
+        self::assertSame([], PublishedSchoolDocuments::library($this->root, $this->env));
+        $this->assertDocumentRedirect($this->admin('/library-save', $form, $this->pdf('public')), 'library-saved', $this->civilYear());
+        $this->assertDocumentRedirect($this->admin('/family-save', ['scope' => 'all'] + $form, $this->pdf('private')), 'family-saved', $this->civilYear());
+        $member = new AccountPrincipal('a', 'm@example.test', 'M', ['portal'], ['member']);
+        $guest = new AccountPrincipal('b', 'g@example.test', 'G', ['portal'], ['guest']);
+        $public = PublishedSchoolDocuments::library($this->root, $this->env)[0];
+        $private = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame('public', $public['source']);
+        self::assertSame('private', $private['source']);
+        self::assertNotSame($public['id'], $private['id']);
+        self::assertSame(['horarios', 'hh'], $public['categories']);
+        self::assertSame(['horarios', 'hh'], $private['categories']);
+        self::assertSame([], FamilySchoolDocuments::all($this->root, $guest, $this->env));
+        self::assertSame(404, $this->familyFile($private['open'], $guest)->status());
+        self::assertSame($this->pdf('private'), $this->familyFile($private['open'], $member)->body());
+
+        $row = FamilyDocumentStore::forProject($this->root, $this->env)->records()[0];
+        $edit = ['id' => $row['id'], 'version' => $row['version'], 'year' => $this->civilYear()] + $form;
+        unset($edit['document_categories']);
+        $this->assertDocumentRedirect($this->admin('/family-edit', $edit), 'family-edited', $this->civilYear());
+        $updated = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame($private['id'], $updated['id']);
+        self::assertSame([], $updated['categories']);
+        self::assertSame([$public], PublishedSchoolDocuments::library($this->root, $this->env));
+    }
+
+    public function testClassifiedLibraryPreservesOldSlotsLinksAndPermissionsUntilExplicitChanges(): void
+    {
+        $this->enableAccounts();
+        $this->enableClassifiedLibraries(true);
+        $this->assertDocumentRedirect($this->admin('/save', $this->form(), $this->pdf('old calendar')), 'saved', school: true);
+        $this->assertDocumentRedirect($this->admin('/family-save', ['scope'=>'all'] + $this->familyForm('lh6'), $this->pdf('old hours')),
+            'family-saved', school: true);
+        $member = new AccountPrincipal('a', 'm@example.test', 'M', ['portal'], ['member']);
+        $guest = new AccountPrincipal('b', 'g@example.test', 'G', ['portal'], ['guest']);
+        $oldCalendar = PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env);
+        $oldHours = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+
+        $this->enableClassifiedLibraries();
+        $files = PublishedSchoolDocuments::library($this->root, $this->env);
+        self::assertCount(1, $files);
+        $calendar = $files[0];
+        $hours = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame('calendar-2026', $calendar['id']);
+        self::assertSame(['calendario'], $calendar['categories']);
+        self::assertSame('fixed', $calendar['placement']);
+        self::assertSame('fixed', $hours['placement']);
+        self::assertSame('document', $hours['type']);
+        self::assertSame(['horarios','lh'], $hours['categories']);
+        self::assertSame($oldCalendar['open'], $calendar['open']);
+        self::assertSame($oldHours['download'], $hours['download']);
+        self::assertSame($this->pdf('old calendar'), $this->deliver($calendar['open'])->body());
+        self::assertSame($this->pdf('old hours'), $this->familyFile($hours['open'], $member)->body());
+        self::assertSame(404, $this->familyFile($hours['open'], $guest)->status());
+        self::assertCount(1, $this->panel('public')->query('//article//form[contains(@action,"library-edit")]//input[@name="document_categories[]" and @checked]'));
+        self::assertCount(2, $this->panel('private')->query('//article//form[contains(@action,"family-edit")]//input[@name="document_categories[]" and @checked]'));
+        self::assertSame(403, $this->admin('/save', $this->form('2027'), $this->pdf())->status());
+        self::assertSame(403, $this->admin('/family-save', ['scope'=>'all'] + $this->familyForm('hh'), $this->pdf())->status());
+
+        $storage = FamilyDocumentStore::forPublicProject($this->root, $this->env);
+        $row = $storage->records()[0];
+        $edit = ['id'=>$row['id'], 'version'=>$row['version'], 'title_es'=>'Calendario revisado', 'placement'=>'fixed', 'date'=>'',
+            'document_categories'=>['calendario', 'hh']] + $this->familyForm('general','document');
+        self::assertSame(400, $this->admin('/family-edit', $edit)->status());
+        self::assertSame(422, $this->admin('/library-edit', ['year'=>'2028'] + $edit)->status());
+        $this->assertDocumentRedirect($this->admin('/library-edit', $edit), 'library-edited');
+        self::assertSame(409, $this->admin('/library-edit', $edit)->status());
+        $row = $storage->records()[0];
+        self::assertSame('Calendario revisado', $row['title']['es']);
+        self::assertSame(['calendario', 'hh'], $row['categories']);
+        self::assertSame($this->pdf('old calendar'), $this->deliver($calendar['open'])->body());
+        $this->assertDocumentRedirect($this->admin('/library-save', ['version'=>$row['version']] + $edit, $this->pdf('new calendar')), 'library-saved');
+        self::assertSame(404, $this->deliver($calendar['open'])->status());
+        $row = $storage->records()[0];
+        $next = PublishedSchoolDocuments::library($this->root, $this->env)[0];
+        self::assertSame($calendar['id'], $next['id']);
+        self::assertSame($this->pdf('new calendar'), $this->deliver($next['open'])->body());
+        $remove = array_intersect_key($edit, array_flip(['csrf', 'id', 'type', 'level', 'year']));
+        $remove += ['version'=>$row['version'], 'confirm'=>'1'];
+        self::assertFalse(PublishedSchoolDocuments::withdrawn($this->root, 2026, 'calendar', $this->env));
+        $this->assertDocumentRedirect($this->admin('/library-remove', $remove), 'library-removed');
+        self::assertTrue(PublishedSchoolDocuments::withdrawn($this->root, 2026, 'calendar', $this->env));
+        self::assertFalse(PublishedSchoolDocuments::withdrawn($this->root, 2027, 'calendar', $this->env));
+        self::assertSame([], PublishedSchoolDocuments::library($this->root, $this->env));
+        self::assertSame(404, $this->deliver($next['open'])->status());
+
+        $store = FamilyDocumentStore::forProject($this->root, $this->env);
+        $row = $store->records()[0];
+        $adapt = ['id'=>$row['id'], 'version'=>$row['version'], 'title_es'=>'Horario revisado', 'placement'=>'fixed', 'date'=>'',
+            'document_categories'=>['horarios','lh','hh']] + $this->familyForm('lh6','document');
+        $this->assertDocumentRedirect($this->admin('/family-edit', $adapt), 'family-edited');
+        $current = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame('Horario revisado', $current['title']['es']);
+        self::assertSame($hours['id'], $current['id']);
+        self::assertSame(['horarios','lh','hh'], $current['categories']);
+        self::assertSame($this->pdf('old hours'), $this->familyFile($current['open'], $member)->body());
+        self::assertSame(404, $this->familyFile($current['open'], $guest)->status());
+        self::assertSame([], PublishedSchoolDocuments::library($this->root, $this->env));
+    }
+
     public function testOnlySchoolTabPresentsCoursesAndTimetableLevels(): void
     {
         $this->enableAccounts();

@@ -85,6 +85,14 @@ final class PublishedSchoolDocuments
         }
     }
 
+    /** Distinguish an explicitly withdrawn slot from one that has never been published. */
+    public static function withdrawn(string $projectRoot, int $year, string $kind, ?array $environment = null): bool
+    {
+        if (!isset(self::kinds($projectRoot)[$kind]) || !ModuleRegistry::forProject($projectRoot)->isEnabled('webadmin')) return false;
+        $row = (new SchoolDocumentStore($projectRoot, $environment ?? $_ENV))->read($year, $kind);
+        return $row['version'] !== 'initial' && $row['sha256'] === null;
+    }
+
     /**
      * Only the opt-in public collection. Never use a private collection as fallback.
      * @return list<array{year:int,level:string,type:string,title:array{eu:string,es:string},bytes:int,open:string,download:string,placement:string,date:string}>

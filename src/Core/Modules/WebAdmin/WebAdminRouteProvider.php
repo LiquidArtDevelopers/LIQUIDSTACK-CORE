@@ -13,6 +13,7 @@ use App\Core\Routing\ModuleRouteCollection;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Configuration\WebAdminConfigException;
 use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
+use App\Core\WebAdmin\Display\DisplayController;
 use App\Core\WebAdmin\Http\WebAdminHttpController;
 use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Http\WebAdminHttpRequestPolicy;
@@ -304,6 +305,10 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
             [$this, 'passwordResetCompleted']
         );
 
+        if ($this->startupIssueCode === null && $this->configuration && $context->environmentIsUsable()) {
+            (new DisplayController($context, $this->configuration, $this->runtimeFactory, $this->transportPolicy))
+                ->register($routes);
+        }
         $this->runtimeContext = $context;
     }
 
