@@ -48,6 +48,7 @@ final class CommerceConfigTest extends TestCase
             'en' => '/en/commerce/inquiry',
         ], $config->inquiryPaths());
         self::assertSame('es', $config->defaultLocale());
+        self::assertNull($config->phoneRegion());
         self::assertSame('inquiry', $config->transactionMode());
         self::assertSame('shared', $config->databaseConnection());
         self::assertSame('ls_commerce_', $config->tablePrefix());
@@ -79,6 +80,7 @@ return [
         'en' => '/en/vehicles/inquiry',
     ],
     'sitemap_path' => '/vehicles-sitemap.xml',
+    'phone_region' => 'ES',
     'transaction_mode' => 'inquiry',
     'database' => [
         'connection' => 'liquidstack',
@@ -99,6 +101,7 @@ PHP);
         self::assertSame('/en/vehicles', $config->publicPath('en'));
         self::assertSame('/vehiculos/solicitud', $config->inquiryPath('es'));
         self::assertSame('/vehicles-sitemap.xml', $config->sitemapPath());
+        self::assertSame('ES', $config->phoneRegion());
         self::assertSame('liquidstack', $config->databaseConnection());
         self::assertSame('client_commerce_', $config->tablePrefix());
         self::assertSame(12, $config->basketMaxItems());
@@ -132,6 +135,11 @@ PHP);
 
     public static function invalidConfigProvider(): iterable
     {
+        yield 'phone region must be a country code' => [
+            ['phone_region' => '+34'],
+            'config.phone_region_invalid',
+            'phone_region',
+        ];
         yield 'unknown key' => [
             ['secret' => 'no'],
             'config.unknown_key',

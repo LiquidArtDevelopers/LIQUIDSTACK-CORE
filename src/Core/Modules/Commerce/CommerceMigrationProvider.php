@@ -59,6 +59,8 @@ final class CommerceMigrationProvider implements MigrationProviderInterface
             postconditionVerifier: new CommerceCapabilitySeedPostcondition(),
             targetScopeModuleId: 'webadmin'
         );
+
+        yield CommerceInquiryReplyMigration::definition();
     }
 
     /** @return list<string> */

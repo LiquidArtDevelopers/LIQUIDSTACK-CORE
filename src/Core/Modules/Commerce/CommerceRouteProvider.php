@@ -7,6 +7,7 @@ namespace App\Core\Modules\Commerce;
 use App\Core\Commerce\Http\CommerceAdminHttpController;
 use App\Core\Commerce\Http\CommerceAdminHttpRuntimeFactory;
 use App\Core\Commerce\Http\CommerceAdminHttpRuntimeFactoryInterface;
+use App\Core\Commerce\Http\CommerceAdminInquiryReplyAction;
 use App\Core\Commerce\Http\CommerceAdminRequestPolicy;
 use App\Core\Http\PrivateRouteTransportPolicy;
 use App\Core\Http\Request;
@@ -107,6 +108,7 @@ final class CommerceRouteProvider implements ModuleRouteProviderInterface
             ['POST', $prefix . '/taxonomies/attributes/options/create', 'createAttributeOption'],
             ['GET', $prefix . '/inquiries', 'inquiries'],
             ['GET', $prefix . '/inquiries/detail', 'inquiryDetail'],
+            ['POST', $prefix . '/inquiries/reply', 'replyToInquiry'],
             ['GET', $prefix . '/settings', 'settings'],
         ] as [$method, $path, $handler]) {
             $routes->add(self::moduleId(), $method, $path, [$this, $handler]);
@@ -135,6 +137,7 @@ final class CommerceRouteProvider implements ModuleRouteProviderInterface
     public function createAttributeOption(Request $request): Response { return $this->handle('createAttributeOption', $request); }
     public function inquiries(Request $request): Response { return $this->handle('inquiries', $request); }
     public function inquiryDetail(Request $request): Response { return $this->handle('inquiryDetail', $request); }
+    public function replyToInquiry(Request $request): Response { return $this->handle('replyToInquiry', $request); }
     public function settings(Request $request): Response { return $this->handle('settings', $request); }
 
     private function handle(string $operation, Request $request): Response
@@ -169,10 +172,12 @@ final class CommerceRouteProvider implements ModuleRouteProviderInterface
         return match ($operation) {
             'index' => $this->requestPolicy->acceptsListing($request, true),
             'inquiries' => $this->requestPolicy->acceptsListing($request),
-            'newProduct', 'taxonomies', 'settings' =>
+            'taxonomies' => $this->requestPolicy->acceptsTaxonomyTab($request),
+            'newProduct', 'settings' =>
                 $this->requestPolicy->acceptsIndex($request),
             'edit' => $this->requestPolicy->acceptsEdit($request),
             'inquiryDetail' => $this->requestPolicy->acceptsInquiryDetail($request),
+            'replyToInquiry' => CommerceAdminInquiryReplyAction::accepts($request),
             'create' => $this->requestPolicy->acceptsCreate($request),
             'save' => $this->requestPolicy->acceptsSave($request),
             'saveProductTaxonomies' => $this->requestPolicy->acceptsProductTaxonomiesSave($request),

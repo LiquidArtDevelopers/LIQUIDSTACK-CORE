@@ -95,10 +95,29 @@ PHP
             $head = $routes->dispatch(\App\Core\Http\Request::fromServer(['REQUEST_METHOD' => 'HEAD', 'REQUEST_URI' => $path]));
             self::assertSame(200, $head->status());
             self::assertSame('', $head->body());
+            foreach ([$get, $head] as $response) {
+                if ($path === '/comercio/inquiry/') {
+                    self::assertSame('no-store, no-cache, must-revalidate, max-age=0', $response->headers()['Cache-Control']);
+                    self::assertSame('noindex, follow', $response->headers()['X-Robots-Tag']);
+                } else {
+                    self::assertSame('public, no-cache, must-revalidate', $response->headers()['Cache-Control']);
+                    self::assertSame('Cookie', $response->headers()['Vary']);
+                    self::assertSame('index, follow', $response->headers()['X-Robots-Tag']);
+                }
+            }
             $post = $routes->dispatch(\App\Core\Http\Request::fromServer(['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => $path]));
             self::assertSame(405, $post->status());
             self::assertArrayNotHasKey('Location', $post->headers());
         }
+
+        $catalog = $routes->dispatch(Request::fromInput(
+            ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/comercio/'],
+            cookies: ['ls_commerce_basket' => str_repeat('A', 43)]
+        ));
+        self::assertSame(200, $catalog->status());
+        self::assertStringContainsString('no-store', $catalog->headers()['Cache-Control']);
+        self::assertSame('Cookie', $catalog->headers()['Vary']);
+        self::assertSame('noindex, follow', $catalog->headers()['X-Robots-Tag']);
     }
 
     public function testPublicMediaRouteIsFixedAndStrict(): void

@@ -137,6 +137,10 @@ final class WebAdminShellRenderer
     private function navigation(WebAdminShellContext $context): string
     {
         $activeSuffix = $this->activeNavigationSuffix($context);
+        $groupTaxonomies = $this->groupsCommerceTaxonomies($context);
+        if ($groupTaxonomies && $activeSuffix === '/commerce/taxonomies') {
+            $activeSuffix = '/commerce';
+        }
         $groups = ['workspace' => [
             'label' => 'Espacio de trabajo',
             'items' => [$this->navigationLink($context, '', 'Resumen', $activeSuffix)],
@@ -167,6 +171,9 @@ final class WebAdminShellRenderer
             // Built-in authentication and user-management routes are never
             // surfaced through a module-owned capability.
             if ($this->isReservedSuffix($item->suffix())) {
+                continue;
+            }
+            if ($groupTaxonomies && $item->module() === 'commerce' && $item->suffix() === '/commerce/taxonomies') {
                 continue;
             }
             [$key, $label] = $this->navigationGroup($item->suffix(), $item->module());
@@ -354,6 +361,19 @@ final class WebAdminShellRenderer
         }
 
         return $best;
+    }
+
+    // Keep the full authorized context for the product tabs. A taxonomy-only viewer needs the direct link.
+    private function groupsCommerceTaxonomies(WebAdminShellContext $context): bool
+    {
+        $visible = [];
+        foreach ($context->moduleNavigation() as $item) {
+            if ($item->module() === 'commerce') {
+                $visible[$item->suffix()] = true;
+            }
+        }
+
+        return isset($visible['/commerce'], $visible['/commerce/taxonomies']);
     }
 
     private function isReservedSuffix(string $suffix): bool

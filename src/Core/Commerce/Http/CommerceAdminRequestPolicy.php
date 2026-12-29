@@ -25,6 +25,15 @@ final class CommerceAdminRequestPolicy
         return $this->webAdmin->acceptsSafeNavigation($request);
     }
 
+    public function acceptsTaxonomyTab(Request $request): bool
+    {
+        return $this->acceptsIndex($request) || ($request->isValid()
+            && in_array($request->method(), ['GET', 'HEAD'], true)
+            && $request->formParams() === [] && $request->bodySize() === 0
+            && array_keys($request->queryParams()) === ['tab']
+            && in_array($request->query('tab'), ['categories', 'tags', 'attributes'], true));
+    }
+
     public function acceptsListing(Request $request, bool $searchable = false): bool
     {
         if (!$request->isValid()
@@ -88,10 +97,15 @@ final class CommerceAdminRequestPolicy
 
     public function acceptsCreate(Request $request): bool
     {
-        return $this->webAdmin->acceptsFormPost($request, [
-            'csrf', 'sku', 'price', 'currency', 'locale', 'title', 'slug',
-            'summary', 'description',
-        ]) && $this->validProductFields($request);
+        $fields = ['csrf', 'sku', 'price', 'currency', 'locale', 'title', 'slug', 'summary', 'description'];
+        if (array_key_exists('canonical', $request->formParams())) {
+            $fields[] = 'canonical';
+            $category = $request->form('canonical');
+            if ($category !== '' && (!is_string($category) || preg_match(self::UUID, $category) !== 1)) {
+                return false;
+            }
+        }
+        return $this->webAdmin->acceptsFormPost($request, $fields) && $this->validProductFields($request);
     }
 
     public function acceptsSave(Request $request): bool
@@ -182,9 +196,14 @@ final class CommerceAdminRequestPolicy
 
     public function acceptsProductTaxonomiesSave(Request $request): bool
     {
-        if (!$this->acceptsComplexForm($request, ['csrf', 'product', 'canonical'], [
-            'categories', 'tags',
-        ])) {
+        // Earlier forms supplied a complete list including the canonical category.
+        $versioned = array_key_exists('lock_version', $request->formParams());
+        $required = ['csrf', 'product', 'canonical'];
+        if ($versioned) {
+            $required[] = 'locale';
+            $required[] = 'lock_version';
+        }
+        if (!$this->acceptsComplexForm($request, $required, ['categories', 'tags'])) {
             return false;
         }
         $categories = $request->form('categories', []);
@@ -194,8 +213,12 @@ final class CommerceAdminRequestPolicy
         return preg_match(self::UUID, (string) $request->form('product')) === 1
             && is_string($canonical)
             && preg_match(self::UUID, $canonical) === 1
-            && $this->publicIdList($categories, 100, false)
-            && in_array($canonical, $categories, true)
+            && (!$versioned || (
+                $this->positiveInteger((string) $request->form('lock_version'))
+                && preg_match(self::LOCALE, (string) $request->form('locale')) === 1
+            ))
+            && $this->publicIdList($categories, 100, $versioned)
+            && (in_array($canonical, $categories, true) || ($versioned && count($categories) < 100))
             && $this->publicIdList($tags, 50, true);
     }
 
@@ -308,9 +331,14 @@ final class CommerceAdminRequestPolicy
 
     public function acceptsProductMediaLocalizationSave(Request $request): bool
     {
-        return $this->webAdmin->acceptsFormPost($request, [
-            'csrf', 'product', 'media', 'locale', 'alt_text', 'caption',
-        ])
+        $keys = ['csrf', 'product', 'media', 'locale', 'alt_text', 'caption'];
+        $versioned = array_key_exists('lock_version', $request->formParams());
+        if ($versioned) {
+            $keys[] = 'lock_version';
+        }
+
+        return $this->webAdmin->acceptsFormPost($request, $keys)
+            && (!$versioned || $this->positiveInteger((string) $request->form('lock_version')))
             && preg_match(self::UUID, (string) $request->form('product')) === 1
             && preg_match(self::UUID, (string) $request->form('media')) === 1
             && preg_match(self::LOCALE, (string) $request->form('locale')) === 1

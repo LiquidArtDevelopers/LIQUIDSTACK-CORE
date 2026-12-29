@@ -71,7 +71,17 @@ final class CommerceResourceDistributionTest extends TestCase
             'sectionCommerceStock01',
         ], $manifest['resources']);
         self::assertNotEmpty($manifest['project_files']);
-        self::assertCount(48, $manifest['project_files']);
+        self::assertCount(49, $manifest['project_files']);
+        self::assertContains([
+            'source' => 'published/assets',
+            'target' => 'public/assets/modules/commerce',
+            'type' => 'dir',
+            'policy' => 'managed_hash',
+            'group' => 'commerce-admin',
+        ], $manifest['project_files']);
+        foreach (['admin.css', 'admin.js'] as $asset) {
+            self::assertFileExists($this->root . '/modules/commerce/published/assets/' . $asset);
+        }
         self::assertContains('src/js/resources/_commerceBasket.js', array_column($manifest['project_files'], 'target'));
 
         $targets = [];

@@ -314,6 +314,8 @@ final class CanonicalModuleDistributionTest extends TestCase
         )));
         self::assertContains('modules/commerce/resources/project/App/app/commerce/CommerceSelection.php', $published);
         self::assertContains('modules/commerce/resources/project/src/js/resources/_commerceBasket.js', $published);
-        self::assertCount(182, $published);
+        self::assertContains('modules/commerce/published/assets/admin.css', $published);
+        self::assertContains('modules/commerce/published/assets/admin.js', $published);
+        self::assertCount(184, $published);
     }
 }

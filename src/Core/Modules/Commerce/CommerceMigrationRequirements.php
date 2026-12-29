@@ -26,6 +26,15 @@ final class CommerceMigrationRequirements
         );
     }
 
+    public static function inquiryReplies(): MigrationFeatureRequirement
+    {
+        return new MigrationFeatureRequirement(
+            'commerce',
+            'commerce.inquiry_replies',
+            ['0002_commerce_inquiries', CommerceInquiryReplyMigration::ID]
+        );
+    }
+
     public static function administration(): MigrationFeatureRequirement
     {
         return new MigrationFeatureRequirement(

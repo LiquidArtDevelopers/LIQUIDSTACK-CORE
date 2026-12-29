@@ -14,6 +14,7 @@ final class CommerceConfigLoader
         'public',
         'public_paths',
         'inquiry_paths',
+        'phone_region',
         'sitemap_path',
         'transaction_mode',
         'database',
@@ -104,6 +105,10 @@ final class CommerceConfigLoader
             $languages,
             $publicPaths
         );
+        $phoneRegion = $raw['phone_region'] ?? null;
+        if ($phoneRegion !== null && (!is_string($phoneRegion) || preg_match('/\A[A-Z]{2}\z/', $phoneRegion) !== 1)) {
+            throw new CommerceConfigException('config.phone_region_invalid', 'phone_region');
+        }
         $sitemapPath = $raw['sitemap_path'] ?? $defaults->sitemapPath();
         $this->validatePath($sitemapPath, 'sitemap_path');
         if (in_array($sitemapPath, $publicPaths, true)) {
@@ -191,7 +196,8 @@ final class CommerceConfigLoader
             $minimumCount,
             'project',
             $languages[0],
-            new PublicUrlPolicy($environment)
+            new PublicUrlPolicy($environment),
+            $phoneRegion
         );
     }
 

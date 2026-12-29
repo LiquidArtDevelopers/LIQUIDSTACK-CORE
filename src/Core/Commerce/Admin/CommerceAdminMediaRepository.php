@@ -111,69 +111,50 @@ final class CommerceAdminMediaRepository
 
                 return false;
             }
-            $product = $this->one(
-                'SELECT id, lock_version FROM '
-                . $this->commerceTables->table('products')
-                . ' WHERE public_id = :public_id' . $this->forUpdate(),
-                ['public_id' => $productPublicId]
-            );
-            if ($product === null) {
-                throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
-            }
-            $productId = $this->positiveInt($product['id'] ?? null);
-            if ($this->positiveInt($product['lock_version'] ?? null) !== $expectedLockVersion) {
-                throw new CommerceConflictException(CommerceConflictException::STALE);
-            }
+            [$productId, $version] = $this->lockProduct($productPublicId, $expectedLockVersion);
             foreach ($requested as $mediaPublicId) {
                 if (!$this->mediaExists($mediaPublicId)) {
                     throw new CommerceValidationException('Selected media is unavailable.');
                 }
             }
 
-            $this->execute(
-                'DELETE FROM ' . $this->commerceTables->table('product_media')
-                . ' WHERE product_id = :product_id',
-                ['product_id' => $productId]
-            );
-            $timestamp = CommerceInput::formatUtc($now);
-            if ($coverPublicId !== null) {
-                $mediaId = $this->insertMedia($productId, $coverPublicId, 'cover', 0, $timestamp);
-                $this->insertLocalizations(
-                    $mediaId,
-                    $sourceLocale,
-                    $activeLocales,
-                    $content[$coverPublicId],
-                    $timestamp
+            // Deleting an assignment also deletes every translation of its caption and alt text.
+            $existing = $this->lockedAssignments($productId);
+            foreach (array_diff_key($existing, $content) as $removed) {
+                $this->execute(
+                    'DELETE FROM ' . $this->commerceTables->table('product_media')
+                    . ' WHERE id = :id AND product_id = :product_id',
+                    ['id' => $removed['id'], 'product_id' => $productId]
                 );
             }
-            foreach (array_keys($gallery) as $sortOrder => $mediaPublicId) {
-                $mediaId = $this->insertMedia(
-                    $productId,
-                    $mediaPublicId,
-                    'gallery',
-                    $sortOrder,
-                    $timestamp
-                );
-                $this->insertLocalizations(
+            $timestamp = CommerceInput::formatUtc($now);
+            $position = 0;
+            foreach ($requested as $mediaPublicId) {
+                $role = $mediaPublicId === $coverPublicId ? 'cover' : 'gallery';
+                $sortOrder = $role === 'cover' ? 0 : $position++;
+                $current = $existing[$mediaPublicId] ?? null;
+                if ($current === null) {
+                    $mediaId = $this->insertMedia($productId, $mediaPublicId, $role, $sortOrder, $timestamp);
+                } else {
+                    $mediaId = $current['id'];
+                    $this->execute(
+                        'UPDATE ' . $this->commerceTables->table('product_media')
+                        . ' SET role = :role, sort_order = :sort_order, updated_at = :updated_at WHERE id = :id',
+                        ['role' => $role, 'sort_order' => $sortOrder, 'updated_at' => $timestamp, 'id' => $mediaId]
+                    );
+                }
+                $this->saveLocalizations(
                     $mediaId,
                     $sourceLocale,
                     $activeLocales,
+                    $current['locales'] ?? [],
                     $content[$mediaPublicId],
                     $timestamp
                 );
             }
-            $statement = $this->execute(
-                'UPDATE ' . $this->commerceTables->table('products')
-                . ' SET lock_version = lock_version + 1, updated_at = :updated_at '
-                . 'WHERE id = :id AND lock_version = :expected',
-                [
-                    'updated_at' => $timestamp,
-                    'id' => $productId,
-                    'expected' => $expectedLockVersion,
-                ]
-            );
-            if ($statement->rowCount() !== 1 || !$this->pdo->commit()) {
-                throw new CommerceConflictException(CommerceConflictException::STALE);
+            $this->touchProduct($productId, $version, $timestamp);
+            if (!$this->pdo->commit()) {
+                throw new CommercePersistenceException();
             }
 
             return true;
@@ -199,7 +180,8 @@ final class CommerceAdminMediaRepository
         ?string $caption,
         #[\SensitiveParameter] string $sessionToken,
         #[\SensitiveParameter] string $csrfToken,
-        DateTimeImmutable $now
+        DateTimeImmutable $now,
+        ?int $expectedLockVersion = null
     ): bool {
         $productPublicId = CommerceInput::uuid($productPublicId);
         $mediaPublicId = CommerceInput::uuid($mediaPublicId);
@@ -220,39 +202,33 @@ final class CommerceAdminMediaRepository
 
                 return false;
             }
+            [$productId, $version] = $this->lockProduct($productPublicId, $expectedLockVersion);
             $row = $this->one(
                 'SELECT pm.id FROM ' . $this->commerceTables->table('product_media')
-                . ' pm INNER JOIN ' . $this->commerceTables->table('products')
-                . ' p ON p.id = pm.product_id INNER JOIN '
+                . ' pm INNER JOIN '
                 . $this->commerceTables->table('product_media_localizations')
                 . ' l ON l.media_id = pm.id AND l.locale = :locale '
-                . 'WHERE p.public_id = :product '
+                . 'WHERE pm.product_id = :product '
                 . 'AND pm.media_asset_public_id = :media' . $this->forUpdate(),
                 [
                     'locale' => $locale,
-                    'product' => $productPublicId,
+                    'product' => $productId,
                     'media' => $mediaPublicId,
                 ]
             );
             if ($row === null) {
                 throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
             }
-            $statement = $this->execute(
-                'UPDATE ' . $this->commerceTables->table('product_media_localizations')
-                . ' SET alt_text = :alt, caption = :caption, '
-                . 'translation_status = :status, updated_at = :updated_at '
-                . 'WHERE media_id = :media_id AND locale = :locale',
-                [
-                    'alt' => $alternativeText,
-                    'caption' => $caption,
-                    'status' => $locale === $sourceLocale
-                        ? CommerceTranslationStatus::SOURCE->value
-                        : CommerceTranslationStatus::TRANSLATED->value,
-                    'updated_at' => CommerceInput::formatUtc($now),
-                    'media_id' => $this->positiveInt($row['id'] ?? null),
-                    'locale' => $locale,
-                ]
+            $timestamp = CommerceInput::formatUtc($now);
+            $this->updateLocalization(
+                $this->positiveInt($row['id'] ?? null),
+                $locale,
+                $locale === $sourceLocale ? CommerceTranslationStatus::SOURCE : CommerceTranslationStatus::TRANSLATED,
+                $alternativeText,
+                $caption,
+                $timestamp
             );
+            $this->touchProduct($productId, $version, $timestamp);
             if (!$this->pdo->commit()) {
                 throw new CommercePersistenceException();
             }
@@ -292,6 +268,60 @@ final class CommerceAdminMediaRepository
         return $row !== null;
     }
 
+    /** @return array{int, int} Product id and version, locked before reading any assignments. */
+    private function lockProduct(string $publicId, ?int $expectedVersion): array
+    {
+        $product = $this->one(
+            'SELECT id, lock_version FROM ' . $this->commerceTables->table('products')
+            . ' WHERE public_id = :public_id' . $this->forUpdate(),
+            ['public_id' => $publicId]
+        );
+        if ($product === null) {
+            throw new CommerceConflictException(CommerceConflictException::NOT_FOUND);
+        }
+        $version = $this->positiveInt($product['lock_version'] ?? null);
+        if ($expectedVersion !== null && $version !== $expectedVersion) {
+            throw new CommerceConflictException(CommerceConflictException::STALE);
+        }
+
+        return [$this->positiveInt($product['id'] ?? null), $version];
+    }
+
+    private function touchProduct(int $productId, int $version, string $timestamp): void
+    {
+        $statement = $this->execute(
+            'UPDATE ' . $this->commerceTables->table('products')
+            . ' SET lock_version = lock_version + 1, updated_at = :updated_at '
+            . 'WHERE id = :id AND lock_version = :expected',
+            ['updated_at' => $timestamp, 'id' => $productId, 'expected' => $version]
+        );
+        if ($statement->rowCount() !== 1) {
+            throw new CommerceConflictException(CommerceConflictException::STALE);
+        }
+    }
+
+    /** @return array<string, array{id:int, locales:array<string, true>}> */
+    private function lockedAssignments(int $productId): array
+    {
+        $rows = $this->execute(
+            'SELECT pm.id, pm.media_asset_public_id, l.locale FROM '
+            . $this->commerceTables->table('product_media') . ' pm LEFT JOIN '
+            . $this->commerceTables->table('product_media_localizations') . ' l ON l.media_id = pm.id '
+            . 'WHERE pm.product_id = :product_id' . $this->forUpdate(),
+            ['product_id' => $productId]
+        )->fetchAll(PDO::FETCH_ASSOC);
+        $assignments = [];
+        foreach ($rows as $row) {
+            $publicId = (string) $row['media_asset_public_id'];
+            $assignments[$publicId] ??= ['id' => $this->positiveInt($row['id']), 'locales' => []];
+            if (is_string($row['locale'])) {
+                $assignments[$publicId]['locales'][$row['locale']] = true;
+            }
+        }
+
+        return $assignments;
+    }
+
     private function insertMedia(
         int $productId,
         string $publicId,
@@ -321,19 +351,53 @@ final class CommerceAdminMediaRepository
         return (int) $id;
     }
 
+    private function updateLocalization(
+        int $mediaId,
+        string $locale,
+        CommerceTranslationStatus $status,
+        string $alt,
+        ?string $caption,
+        string $timestamp
+    ): void {
+        $this->execute(
+            'UPDATE ' . $this->commerceTables->table('product_media_localizations')
+            . ' SET alt_text = :alt, caption = :caption, translation_status = :status, updated_at = :updated_at '
+            . 'WHERE media_id = :media_id AND locale = :locale',
+            [
+                'alt' => $alt,
+                'caption' => $caption,
+                'status' => $status->value,
+                'updated_at' => $timestamp,
+                'media_id' => $mediaId,
+                'locale' => $locale,
+            ]
+        );
+    }
+
     /**
      * @param list<string> $activeLocales
+     * @param array<string, true> $existing
      * @param array{alt:string,caption:?string} $content
      */
-    private function insertLocalizations(
+    private function saveLocalizations(
         int $mediaId,
         string $sourceLocale,
         array $activeLocales,
+        array $existing,
         array $content,
         string $timestamp
     ): void {
         foreach ($activeLocales as $locale) {
             $source = $locale === $sourceLocale;
+            if (isset($existing[$locale])) {
+                if ($source) {
+                    $this->updateLocalization(
+                        $mediaId, $locale, CommerceTranslationStatus::SOURCE,
+                        $content['alt'], $content['caption'], $timestamp
+                    );
+                }
+                continue;
+            }
             $this->execute(
                 'INSERT INTO '
                 . $this->commerceTables->table('product_media_localizations')

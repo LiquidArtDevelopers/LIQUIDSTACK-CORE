@@ -6,6 +6,7 @@ namespace App\Core\Commerce\Http;
 
 use App\Core\Commerce\CommerceMediaLimits;
 use App\Core\Commerce\LocalizedProduct;
+use App\Core\WebAdmin\Http\WebAdminContextHelp;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminShellRenderer;
 
@@ -60,7 +61,7 @@ final class CommerceAdminHtmlRenderer
             $cover = $this->thumbnail($adminBase, $this->scalar($product['cover_id'] ?? null), $product);
             $rows .= '<tr><th scope="row"><div class="webadminCommerce-product">'
                 . ($cover !== '' ? $cover : '<span class="webadminCommerce-placeholder">' . $this->icon('image') . '</span>')
-                . '<div>' . $title . '<small>SKU ' . $sku . '</small></div></div></th>'
+                . '<div>' . $title . ($sku === '—' ? '' : '<small>SKU ' . $sku . '</small>') . '</div></div></th>'
                 . $this->cell('Idioma', $this->language($locale))
                 . $this->cell('Estado', $this->badge($this->scalar($product['editorial_status'] ?? null)))
                 . $this->cell('Disponibilidad', $this->badge($this->scalar($product['availability_status'] ?? null)))
@@ -76,12 +77,22 @@ final class CommerceAdminHtmlRenderer
                 . '">' . $this->icon('add') . 'Añadir producto</a>';
         }
         $path = $this->path($basePath, '');
-        $main = '<article class="webadminCommerce"><header><h1>Productos</h1>'
-            . ($actions !== '' ? '<div class="webadminCommerce-actions">' . $actions . '</div>' : '')
-            . '</header><form class="webadminCommerce-search" role="search" method="get" action="' . $path . '">'
+        $help = WebAdminContextHelp::steps('¿Cómo funciona el catálogo?', $canEdit ? [
+                'Busca por nombre o referencia. El estado indica si la ficha está activa.',
+                'Para consultar los detalles de venta o retirar un producto, abre Editar y entra en Venta.',
+                'Archivar oculta el producto sin borrar su ficha. Puedes recuperarlo desde esta misma lista.',
+            ] : [
+                'Busca un producto por nombre o referencia. Para ver todos los productos, limpia la búsqueda.',
+                'Consulta su estado, disponibilidad y precio. «A consultar» indica que no se ha fijado un precio.',
+                'Tu acceso es de solo lectura. Si necesitas hacer cambios, pide permiso a quien administra el catálogo.',
+            ]);
+        $main = '<article class="webadminCommerce commerceWorkspace" data-commerce-list>'
+            . CommerceAdminWorkspace::header('Productos', $help, $actions)
+            . CommerceAdminWorkspace::tabs($context, $basePath, 'catalog')
+            . '<div class="commercePanel"><form class="webadminCommerce-search" role="search" method="get" action="' . $path . '">'
             . '<label class="webadminShell-visuallyHidden" for="commerce-search">Buscar por título o SKU</label>'
             . '<input type="search" id="commerce-search" name="q" maxlength="240" '
-            . 'placeholder="Título o SKU" value="' . $this->escape($search) . '">'
+            . 'placeholder="Nombre o referencia" value="' . $this->escape($search) . '">'
             . '<button class="webadminAction" type="submit">' . $this->icon('search') . 'Buscar</button>'
             . ($search === '' ? '' : '<a class="webadminAction" href="' . $path . '">Limpiar búsqueda</a>') . '</form>';
         $main .= $rows !== ''
@@ -90,7 +101,7 @@ final class CommerceAdminHtmlRenderer
                 . '<th scope="col">Acciones</th></tr></thead><tbody>' . $rows . '</tbody></table>'
             : '<p class="webadminCommerce-empty">' . ($page > 1 ? 'No hay productos en esta página.'
                 : ($search === '' ? 'Aún no hay productos.' : 'No hay productos que coincidan con tu búsqueda.')) . '</p>';
-        $main .= $this->pagination($path, $page, $hasNext, $search) . '</article>';
+        $main .= $this->pagination($path, $page, $hasNext, $search) . '</div></article>';
 
         return $this->shell->render('Productos', $main, $context);
     }
@@ -175,68 +186,109 @@ final class CommerceAdminHtmlRenderer
             $localeLinks = '';
             foreach ($languages as $language) {
                 $href = $this->path($basePath, '/products/edit') . '?product='
-                    . rawurlencode($product->publicId()) . '&amp;locale='
-                    . rawurlencode($language);
+                    . rawurlencode($product->publicId()) . '&amp;locale=' . rawurlencode($language);
                 $localeLinks .= $language === $locale
                     ? '<strong aria-current="page">' . $this->language($language) . '</strong>'
                     : '<a class="webadminAction" href="' . $href . '">' . $this->language($language) . '</a>';
             }
-            $localeControl .= '<nav class="webadminCommerce-languages" aria-label="Idioma del producto">'
-                . $localeLinks . '</nav>'
-                . (count($languages) > 1 ? '<p>Guarda los cambios antes de cambiar de idioma.</p>' : '');
+            $localeControl .= count($languages) > 1
+                ? '<nav class="webadminCommerce-languages" aria-label="Idioma del producto">' . $localeLinks
+                    . WebAdminContextHelp::steps('¿Qué cambia al elegir otro idioma?', [
+                        'Guarda el texto actual antes de cambiar de idioma.',
+                        'El nombre, la dirección y los textos de las imágenes se traducen por separado.',
+                        'Precio, disponibilidad y publicación afectan a todos los idiomas.',
+                    ]) . '</nav>'
+                : '';
+            if ($product->isFallback()) {
+                $localeControl .= '<p>Estás viendo el texto original. Modifícalo para añadir la traducción.</p>';
+            }
         } else {
-            $localeControl .= '<p id="commerce-primary-locale">El producto se guardará como borrador en <strong>'
-                . $this->language($primaryLocale) . '</strong>. Solo se mostrará cuando lo actives.'
-                . (count($languages) > 1 ? ' Hasta que añadas las traducciones, los demás idiomas mostrarán el texto original.' : '')
-                . '</p>';
+            $localeControl .= '<p id="commerce-primary-locale">Se guardará un borrador en <strong>'
+                . $this->language($primaryLocale) . '</strong>.</p>';
         }
         $price = $product?->price();
-        $priceValue = $price === null
-            ? ''
-            : number_format($price->minorUnits() / 100, 2, '.', '');
-        $hidden = '<input type="hidden" name="csrf" value="' . $this->escape($csrf) . '">';
+        $priceValue = $price === null ? '' : number_format($price->minorUnits() / 100, 2, '.', '');
+        $hidden = $this->token($csrf);
+        $statusFields = '';
         if ($editing) {
             $hidden .= '<input type="hidden" name="product" value="'
                 . $this->escape($product->publicId()) . '"><input type="hidden" '
                 . 'name="lock_version" value="' . $product->lockVersion() . '">';
+            $status = $product->editorialStatus()->value;
+            $allowed = self::EDITORIAL;
+            if (!($editor['can_publish'] ?? false) && $status !== 'active') {
+                unset($allowed['active']);
+            }
+            if (!($editor['can_archive'] ?? false) && $status !== 'archived') {
+                unset($allowed['archived']);
+            }
+            $restricted = ($status === 'active' && !($editor['can_publish'] ?? false))
+                || ($status === 'archived' && !($editor['can_archive'] ?? false));
+            $visible = ($editor['public_enabled'] ?? false) === true;
+            $statusFields = '<div class="webadminCommerce-fields">'
+                . $this->select('status', 'Publicación', $allowed, $status)
+                . $this->select('availability', 'Disponibilidad', self::AVAILABILITY, $product->availabilityStatus()->value)
+                . '</div><div class="webadminHelpHeading"><p data-commerce-visibility'
+                . ($visible ? '' : ' data-store-closed')
+                . ($restricted ? ' data-restricted="' . $status . '"' : '') . ' aria-live="polite">'
+                . ($status !== 'active' ? 'Fuera del catálogo.'
+                    : ($visible ? 'Visible en el catálogo.' : 'Producto activo. El catálogo público está desactivado.'))
+                . '</p>' . WebAdminContextHelp::steps('¿Cómo publico o retiro un producto?', [
+                    'Guarda la categoría principal antes de publicar. Selecciona Activo y guarda el producto.',
+                    'Disponible y Reservado admiten consultas. Si ya se vendió, selecciona Vendido y retíralo del catálogo.',
+                    'Inactivo lo oculta temporalmente. Archivado lo retira y conserva los datos para recuperarlo.',
+                    'Para recuperarlo, elige Disponible o Reservado y vuelve a activar el producto.',
+                ]) . '</div>';
         }
-        $status = $editing ? $product->editorialStatus()->value : 'draft';
-        $availability = $editing ? $product->availabilityStatus()->value : 'available';
-        $stateFields = $editing
-            ? '<div class="webadminCommerce-fields">'
-                . $this->select('status', 'Estado editorial', self::EDITORIAL, $status)
-                . $this->select('availability', 'Disponibilidad', self::AVAILABILITY, $availability)
-                . '</div><p>Al archivar un producto, deja de aparecer en el catálogo y conserva sus datos.</p>'
-            : '';
         $error = $failed
-            ? '<p role="alert">No se pudo guardar. Revisa los datos, la versión y las categorías requeridas para activar.</p>'
+            ? '<p role="alert">No se pudo guardar. Revisa los datos y la categoría principal.</p>'
             : '';
-        $main = '<article class="webadminCommerce webadminCommerce--editor" data-webadmin-dialog-content data-webadmin-switch="Secciones del producto"><header><h1>'
-            . ($editing ? 'Editar producto' : 'Nuevo producto') . '</h1>'
+        $heading = $editing ? $this->escape($product->title()) : 'Nuevo producto';
+        $help = WebAdminContextHelp::steps($editing ? '¿Cómo edito este producto?' : '¿Cómo añado un producto?', [
+            'Escribe el nombre. La dirección web se genera a partir de él y puedes ajustarla. La referencia interna es opcional.',
+            'En Venta puedes dejar el precio vacío para que se muestre «A consultar».',
+            'Guarda el borrador. Después podrás asignar una categoría y añadir imágenes según tus permisos.',
+            'Cada sección se guarda por separado. Publica el producto desde Venta cuando esté listo.',
+        ]);
+        $main = '<article class="webadminCommerce webadminCommerce--editor" data-commerce-product="'
+            . ($editing ? 'edit' : 'new') . '" data-webadmin-dialog-content data-webadmin-switch="Secciones del producto">'
+            . '<header><div class="webadminHelpHeading"><h1>' . $heading . '</h1>' . $help
+            . ($editing ? $this->badge($status) : '') . '</div>'
             . '<a class="webadminAction" data-webadmin-return href="' . $this->path($basePath, '') . '">Volver a productos</a></header>'
             . $error . '<form data-webadmin-panel-group method="post" action="' . $action . '">' . $hidden
+            . ($editing && $restricted
+                ? '<p data-commerce-restricted>Necesitas permiso para guardar la ficha con su estado actual. '
+                    . 'Consulta con un administrador antes de cambiar la publicación en Venta.</p>' : '')
             . '<div data-webadmin-panel="Ficha">' . $localeControl
             . '<fieldset><legend class="webadminShell-visuallyHidden">Ficha del producto</legend><div class="webadminCommerce-fields">'
-            . $this->input('title', 'Título', $product?->title() ?? '', true)
+            . $this->input('title', 'Nombre del producto', $product?->title() ?? '', true)
+            . (!$editing ? $this->input('sku', 'Referencia (SKU) <span class="commerceOptional">Opcional</span>', '') : '')
+            . '</div><details class="webadminCommerce-copy" data-commerce-address open><summary>Dirección web</summary>'
             . '<p><label>Dirección web (slug) <input name="slug" value="' . $this->escape($product?->slug() ?? '')
-            . '" required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" aria-describedby="commerce-slug-help"></label>'
-            . '<small id="commerce-slug-help">Usa minúsculas, números y guiones.</small></p></div>'
-            . (!$editing ? $this->input('sku', 'Referencia (SKU)', '') : '')
+            . '" required maxlength="180" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" aria-describedby="commerce-slug-help"></label>'
+            . '<small id="commerce-slug-help">Puedes personalizar la dirección o borrarla para usar el nombre del producto.'
+            . ($editing ? ' Cambiarla puede afectar a los enlaces guardados.' : '') . '</small></p></details>'
             . '<details class="webadminCommerce-copy"><summary>Resumen y descripción</summary><p><label>Resumen <textarea name="summary" maxlength="2000">'
             . $this->escape($product?->summary() ?? '') . '</textarea></label></p>'
             . '<p><label>Descripción <textarea name="description" maxlength="200000" rows="6">'
             . $this->escape($product?->description() ?? '') . '</textarea></label></p></details></fieldset></div>'
-            . '<fieldset data-webadmin-panel="Venta"><legend>Datos comerciales</legend><div class="webadminCommerce-fields webadminCommerce-pricing">'
-            . ($editing
-                ? '<p><label>Referencia (SKU) <input name="sku" value="'
-                    . $this->escape($product?->sku() ?? '') . '" readonly></label></p>'
-                : '')
+            . '<fieldset data-webadmin-panel="Venta"><legend class="webadminShell-visuallyHidden">Datos comerciales</legend>'
+            . $statusFields
+            . (!$editing && $canUseTaxonomies ? $this->categoryPicker($editor, false) : '')
+            . '<div class="webadminCommerce-fields webadminCommerce-pricing">'
+            . ($editing ? '<p><label>Referencia (SKU) <input name="sku" value="'
+                . $this->escape($product?->sku() ?? '') . '" readonly></label></p>' : '')
             . '<p><label>Precio <input name="price" value="' . $priceValue
-            . '" pattern="(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,2})?" placeholder="1250.00" inputmode="decimal"'
+            . '" pattern="(?:0|[1-9][0-9]{0,10})(?:\.[0-9]{1,2})?" placeholder="A consultar" inputmode="decimal"'
             . ' aria-describedby="commerce-price-help"></label>'
-            . '<small id="commerce-price-help">Vacío si es a consultar. Usa punto decimal.</small></p>'
-            . $this->input('currency', 'Moneda (ISO)', $price?->currency() ?? 'EUR', true, '[A-Z]{3}')
-            . '</div>' . $stateFields . '</fieldset><div class="webadminCommerce-actions">'
+            . '<small id="commerce-price-help">Vacío si es a consultar.</small></p>'
+            . $this->input('currency', 'Moneda', $price?->currency() ?? 'EUR', true, '[A-Z]{3}')
+            . '</div><div class="webadminHelpHeading">Precio y moneda'
+            . WebAdminContextHelp::steps('¿Cómo se indica el precio?', [
+                'Escribe el importe sin el símbolo de moneda. Puedes usar coma o punto para los decimales, por ejemplo 12500,50.',
+                'Usa el código de tres letras de la moneda, por ejemplo EUR para euros.',
+                'Un precio de cero se muestra como cero. Deja el campo en blanco si prefieres recibir consultas.',
+            ]) . '</div></fieldset><div class="webadminCommerce-actions">'
             . '<button class="webadminAction webadminAction--primary" type="submit">'
             . ($editing ? 'Guardar producto' : 'Guardar borrador') . '</button>'
             . '<a class="webadminAction" data-webadmin-dialog-close href="' . $this->path($basePath, '') . '">Cancelar</a></div></form>';
@@ -263,6 +315,9 @@ final class CommerceAdminHtmlRenderer
             ) . '</div>';
         }
 
+        if ($canUseTaxonomies && ($editor['can_manage_categories'] ?? false)) {
+            $main .= $this->quickCategoryDialog($basePath, $csrf, $primaryLocale);
+        }
         return $this->shell->render(
             $editing ? 'Editar producto' : 'Nuevo producto',
             $main . '</article>',
@@ -286,11 +341,13 @@ final class CommerceAdminHtmlRenderer
         bool $failed = false,
         array $languages = [],
         string $primaryLocale = 'es',
-        array $attributes = []
+        array $attributes = [],
+        string $tab = 'categories'
     ): string {
         $categoryRows = '';
         $categoryOptions = '';
         $parentNames = [];
+        $children = [];
         foreach ($categories as $category) {
             if (($category['locale'] ?? null) !== $primaryLocale) {
                 continue;
@@ -298,14 +355,16 @@ final class CommerceAdminHtmlRenderer
             $name = $this->scalar($category['name'] ?? null, 'Sin nombre');
             $id = $this->scalar($category['public_id'] ?? null);
             $parentNames[$id] = $name;
+            $children[$this->scalar($category['parent_public_id'] ?? null)][] = $id;
             $categoryOptions .= '<option value="' . $this->escape($id) . '">'
                 . $this->escape($name) . '</option>';
         }
         $parentOptions = '<option value="">Sin categor&iacute;a superior</option>' . $categoryOptions;
-        foreach ($categories as $category) {
+        foreach ($this->groupedTaxonomies($tab === 'categories' ? $categories : [], $primaryLocale) as $category) {
             $name = $this->scalar($category['name'] ?? null, 'Sin nombre');
             $id = $this->scalar($category['public_id'] ?? null);
             $locale = $this->scalar($category['locale'] ?? null);
+            $fallback = ($category['translation_status'] ?? null) === 'fallback';
             $parentId = $this->scalar($category['parent_public_id'] ?? null);
             $edit = '';
             if ($canEdit) {
@@ -320,11 +379,7 @@ final class CommerceAdminHtmlRenderer
                     . $this->input('slug', 'Dirección web (slug)', $this->scalar($category['slug'] ?? null), true, '[a-z0-9]+(?:-[a-z0-9]+)*')
                     . '<button type="submit">Guardar traducci&oacute;n</button></form>';
                 if ($locale === $primaryLocale) {
-                    $options = str_replace(
-                        'value="' . $this->escape($parentId) . '"',
-                        'value="' . $this->escape($parentId) . '" selected',
-                        $parentOptions
-                    );
+                    $options = $this->parentCategoryOptions($parentNames, $children, $id, $parentId);
                     $edit .= '<details class="webadminCommerce-secondary"><summary>Jerarquía y orden</summary>'
                         . '<form method="post" action="'
                         . $this->path($basePath, '/taxonomies/categories/parent/save')
@@ -345,16 +400,17 @@ final class CommerceAdminHtmlRenderer
                         . '" required></label></p><button type="submit">Guardar orden</button></form></details>';
                 }
             }
-            $categoryRows .= '<tr><th scope="row">' . $this->escape($name) . '</th>'
+            $categoryRows .= '<tr>' . $this->taxonomyName($name, $fallback)
                 . $this->cell('Idioma', $this->language($locale))
                 . $this->cell('Dirección web', $this->escape($this->scalar($category['slug'] ?? null)))
                 . $this->cell('Superior', $parentId === '' ? '—' : $this->escape($parentNames[$parentId] ?? 'Anidada'))
-                . $this->taxonomyEditor($name, $locale, $edit) . '</tr>';
+                . $this->taxonomyEditor($name, $locale, $edit, $fallback) . '</tr>';
         }
         $tagRows = '';
-        foreach ($tags as $tag) {
+        foreach ($this->groupedTaxonomies($tab === 'tags' ? $tags : [], $primaryLocale) as $tag) {
             $id = $this->scalar($tag['public_id'] ?? null);
             $locale = $this->scalar($tag['locale'] ?? null);
+            $fallback = ($tag['translation_status'] ?? null) === 'fallback';
             $name = $this->scalar($tag['name'] ?? null, 'Sin nombre');
             $edit = $canEdit
                 ? '<form method="post" action="'
@@ -366,48 +422,128 @@ final class CommerceAdminHtmlRenderer
                     . $this->input('slug', 'Dirección web (slug)', $this->scalar($tag['slug'] ?? null), true, '[a-z0-9]+(?:-[a-z0-9]+)*')
                     . '<button type="submit">Guardar traducci&oacute;n</button></form>'
                 : '';
-            $tagRows .= '<tr><th scope="row">' . $this->escape($name) . '</th>'
+            $tagRows .= '<tr>' . $this->taxonomyName($name, $fallback)
                 . $this->cell('Idioma', $this->language($locale))
                 . $this->cell('Dirección web', $this->escape($this->scalar($tag['slug'] ?? null)))
-                . $this->taxonomyEditor($name, $locale, $edit) . '</tr>';
+                . $this->taxonomyEditor($name, $locale, $edit, $fallback) . '</tr>';
         }
-        $categoryForm = $tagForm = $attributeForm = '';
-        if ($canEdit) {
-            $fields = $this->token($csrf)
-                . $this->input('name', 'Nombre', '', true)
-                . $this->input('slug', 'Dirección web (slug)', '', true, '[a-z0-9]+(?:-[a-z0-9]+)*');
-            $categoryForm = $this->taxonomyDialog('Nueva categoría', '<form method="post" action="'
-                . $this->path($basePath, '/taxonomies/categories/create') . '">' . $fields
-                . '<p><label>Categoría superior <select name="parent">' . $parentOptions
-                . '</select></label></p><button type="submit">Crear categoría</button></form>');
-            $tagForm = $this->taxonomyDialog('Nueva etiqueta', '<form method="post" action="'
-                . $this->path($basePath, '/taxonomies/tags/create') . '">' . $fields
-                . '<button type="submit">Crear etiqueta</button></form>');
-            $attributeForm = $this->attributeCreateForm($basePath, $csrf, $categoryOptions);
-        }
-        $title = 'Categorías y atributos';
+        $fields = $this->taxonomyNameFields($csrf);
         $actions = $canEdit ? ['Edición'] : [];
-        $main = '<article class="webadminCommerce webadminCommerce--editor webadminCommerce--taxonomy" data-webadmin-switch="Organizar el catálogo">'
-            . '<header><h1>' . $title . '</h1></header>'
+        [$title, $empty, $form, $rows, $columns] = match ($tab) {
+            'tags' => [
+                'Etiquetas', 'Aún no hay etiquetas.',
+                $canEdit ? $this->taxonomyDialog('Nueva etiqueta', '<form method="post" action="'
+                    . $this->path($basePath, '/taxonomies/tags/create') . '">' . $fields
+                    . '<button type="submit">Crear etiqueta</button></form>') : '',
+                $tagRows, ['Nombre', 'Idioma', 'Dirección web', ...$actions],
+            ],
+            'attributes' => [
+                'Atributos', 'Aún no hay atributos.',
+                $canEdit ? $this->attributeCreateForm($basePath, $csrf, $categoryOptions) : '',
+                $this->attributeRows($attributes, $basePath, $csrf, $languages, $canEdit),
+                ['Nombre', 'Código', 'Tipo', 'Opciones', ...$actions],
+            ],
+            default => [
+                'Categorías', 'Aún no hay categorías.',
+                $canEdit ? $this->taxonomyDialog('Nueva categoría', '<form method="post" action="'
+                    . $this->path($basePath, '/taxonomies/categories/create') . '">' . $fields
+                    . '<p><label>Categoría superior <select name="parent">' . $parentOptions
+                    . '</select></label></p><button type="submit">Crear categoría</button></form>') : '',
+                $categoryRows, ['Nombre', 'Idioma', 'Dirección web', 'Superior', ...$actions],
+            ],
+        };
+        $help = WebAdminContextHelp::steps('¿Cómo organizo el catálogo?', [
+            'Las categorías definen dónde aparecen los productos. Puedes colocar una dentro de otra.',
+            'Usa etiquetas para agrupar productos de distintas categorías sin cambiar su dirección.',
+            'Los atributos describen características como una medida o un material. Después puedes rellenarlos en la ficha.',
+        ]);
+        $main = '<article class="webadminCommerce commerceWorkspace webadminCommerce--editor webadminCommerce--taxonomy">'
+            . CommerceAdminWorkspace::header($title, $help, $form)
+            . CommerceAdminWorkspace::tabs($context, $basePath, $tab)
             . ($failed ? '<p role="alert">No se pudo completar la operación.</p>' : '')
-            . $this->taxonomySection('Categorías', 'Aún no hay categorías.', $categoryForm, $categoryRows,
-                ['Nombre', 'Idioma', 'Dirección web', 'Superior', ...$actions])
-            . $this->taxonomySection('Etiquetas', 'Aún no hay etiquetas.', $tagForm, $tagRows,
-                ['Nombre', 'Idioma', 'Dirección web', ...$actions])
-            . $this->taxonomySection('Atributos', 'Aún no hay atributos.', $attributeForm, $this->attributeRows($attributes, $basePath, $csrf, $languages, $canEdit),
-                ['Nombre', 'Código', 'Tipo', 'Opciones', ...$actions])
+            . $this->taxonomySection($title, $empty, $rows, $columns)
             . '</article>';
 
         return $this->shell->render($title, $main, $context);
     }
 
-    private function taxonomyEditor(string $name, string $locale, string $forms): string
+    private function taxonomyNameFields(string $csrf): string
+    {
+        return $this->token($csrf)
+            . $this->input('name', 'Nombre', '', true)
+            . '<details class="webadminCommerce-secondary" data-commerce-auto open><summary>Dirección web</summary>'
+            . $this->input('slug', 'Dirección web (slug)', '', true, '[a-z0-9]+(?:-[a-z0-9]+)*')
+            . '</details>';
+    }
+
+    /**
+     * @param array<string, string> $names
+     * @param array<string, list<string>> $children
+     */
+    private function parentCategoryOptions(array $names, array $children, string $id, string $parent): string
+    {
+        // Moving a branch under any of its own nodes would introduce a cycle.
+        $excluded = [];
+        $pending = [$id];
+        while ($pending !== []) {
+            $node = array_pop($pending);
+            if (isset($excluded[$node])) {
+                continue;
+            }
+            $excluded[$node] = true;
+            foreach ($children[$node] ?? [] as $child) {
+                $pending[] = $child;
+            }
+        }
+
+        $options = '<option value="">Sin categor&iacute;a superior</option>';
+        foreach ($names as $candidate => $name) {
+            if (!isset($excluded[$candidate])) {
+                $options .= '<option value="' . $this->escape((string) $candidate) . '"'
+                    . ((string) $candidate === $parent ? ' selected' : '') . '>' . $this->escape($name) . '</option>';
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Keep each term in its original position, followed by its translations.
+     * @param list<array<string, mixed>> $rows
+     * @return iterable<array<string, mixed>>
+     */
+    private function groupedTaxonomies(array $rows, string $primaryLocale): iterable
+    {
+        $groups = [];
+        foreach ($rows as $row) {
+            $id = $this->scalar($row['public_id'] ?? null);
+            $groups[$id] ??= [];
+            if (($row['locale'] ?? null) === $primaryLocale) {
+                array_unshift($groups[$id], $row);
+            } else {
+                $groups[$id][] = $row;
+            }
+        }
+        foreach ($groups as $translations) {
+            yield from $translations;
+        }
+    }
+
+    private function taxonomyName(string $name, bool $fallback): string
+    {
+        return '<th scope="row">' . $this->escape($name)
+            . ($fallback ? ' <span class="webadminCommerce-badge webadminCommerce-badge--pending">Por traducir</span>' : '')
+            . '</th>';
+    }
+
+    private function taxonomyEditor(string $name, string $locale, string $forms, bool $fallback): string
     {
         if ($forms === '') {
             return '';
         }
+        $action = $fallback ? 'Traducir' : 'Editar';
         return '<td class="webadminCommerce-action">'
-            . $this->taxonomyDialog('Editar ' . $this->escape($name) . ' · ' . $this->language($locale), $forms, 'Editar')
+            . $this->taxonomyDialog($action . ' ' . $this->escape($name) . ' · ' . $this->language($locale), $forms, $action)
             . '</td>';
     }
 
@@ -415,17 +551,19 @@ final class CommerceAdminHtmlRenderer
     private function taxonomyDialog(string $title, string $forms, ?string $compact = null): string
     {
         $style = $compact === null ? 'primary' : 'compact';
+        $editing = $compact === 'Editar' || $compact === 'Traducir';
+        $detail = $editing ? substr($title, strlen($compact)) : ' · ' . $title;
         return '<details data-webadmin-dialog><summary class="webadminAction webadminAction--' . $style . '">'
-            . $this->icon($compact === 'Editar' ? 'edit' : 'add')
-            . ($compact === null ? $title : $compact . '<span class="webadminShell-visuallyHidden"> · ' . $title . '</span>')
+            . $this->icon($editing ? 'edit' : 'add')
+            . ($compact === null ? $title : $compact . '<span class="webadminShell-visuallyHidden">' . $detail . '</span>')
             . '</summary><div data-webadmin-dialog-body><h2>' . $title . '</h2>'
             . $forms . '</div></details>';
     }
 
     /** @param list<string> $columns */
-    private function taxonomySection(string $title, string $empty, string $forms, string $rows, array $columns): string
+    private function taxonomySection(string $title, string $empty, string $rows, array $columns): string
     {
-        $section = '<section data-webadmin-panel="' . $title . '"><header><h2>' . $title . '</h2>' . $forms . '</header>';
+        $section = '<section class="commercePanel" aria-label="' . $title . '" data-webadmin-panel="' . $title . '">';
         if ($rows === '') {
             return $section . '<p>' . $empty . '</p></section>';
         }
@@ -451,20 +589,26 @@ final class CommerceAdminHtmlRenderer
             $contact = $this->escape($this->scalar($inquiry['contact_name'] ?? null, 'Sin nombre'));
             $href = $this->path($basePath, '/inquiries/detail') . '?inquiry=' . rawurlencode($id);
             $rows .= '<tr><th scope="row">' . $contact . '</th>'
-                . $this->cell('Correo', '<a href="mailto:' . $email . '">' . $email . '</a>')
+                . $this->cell('Correo', $email)
                 . $this->cell('Idioma', $this->language($this->scalar($inquiry['locale'] ?? null)))
                 . $this->cell('Productos', (string) (int) ($inquiry['line_count'] ?? 0))
                 . $this->cell('Fecha UTC', $this->date($this->scalar($inquiry['created_at'] ?? null)))
                 . '<td class="webadminCommerce-action"><a class="webadminAction webadminAction--compact" data-webadmin-dialog-url href="'
                 . $href . '" aria-label="Ver solicitud de ' . $contact . '">Ver solicitud</a></td></tr>';
         }
-        $main = '<article class="webadminCommerce"><header><h1>Solicitudes</h1><p>Consulta de solo lectura.</p></header>';
+        $help = WebAdminContextHelp::steps('¿Cómo atiendo una solicitud?', [
+            'Abre la solicitud para ver el mensaje y los productos que interesan a la persona.',
+            'Elige una forma de contacto. Si tienes permiso de envío y hay correo configurado, puedes redactar una respuesta aquí.',
+            'Esta lista es de consulta. No confirma reservas ni pagos.',
+        ]);
+        $main = '<article class="webadminCommerce commerceWorkspace" data-commerce-inquiries>'
+            . CommerceAdminWorkspace::header('Solicitudes', $help) . '<div class="commercePanel">';
         $main .= $rows !== ''
             ? '<table aria-label="Solicitudes"><thead><tr><th scope="col">Contacto</th><th scope="col">Correo</th>'
                 . '<th scope="col">Idioma</th><th scope="col">Productos</th><th scope="col">Fecha UTC</th>'
                 . '<th scope="col">Acciones</th></tr></thead><tbody>' . $rows . '</tbody></table>'
             : '<p class="webadminCommerce-empty">' . ($page > 1 ? 'No hay solicitudes en esta página.' : 'Aún no hay solicitudes.') . '</p>';
-        $main .= $this->pagination($this->path($basePath, '/inquiries'), $page, $hasNext) . '</article>';
+        $main .= $this->pagination($this->path($basePath, '/inquiries'), $page, $hasNext) . '</div></article>';
 
         return $this->shell->render('Solicitudes', $main, $context);
     }
@@ -483,7 +627,9 @@ final class CommerceAdminHtmlRenderer
         string $basePath,
         array $inquiry,
         bool $canViewMedia,
-        WebAdminShellContext $context
+        WebAdminShellContext $context,
+        ?string $replyCsrf = null,
+        ?string $phoneRegion = null
     ): string {
         $lines = '';
         $adminBase = (string) preg_replace('#/commerce\z#', '', rtrim($basePath, '/'));
@@ -526,27 +672,30 @@ final class CommerceAdminHtmlRenderer
                 . $this->cell('Disponibilidad', $this->badge($this->scalar($line['availability_status'] ?? null)))
                 . $this->cell('Cantidad', (string) (int) ($line['quantity'] ?? 0)) . '</tr>';
         }
-        $phone = $this->scalar($inquiry['phone'] ?? null, '—');
+        $phone = $this->scalar($inquiry['phone'] ?? null);
+        $email = $this->scalar($inquiry['email'] ?? null);
+        $locale = $this->scalar($inquiry['locale'] ?? null);
+        $name = $this->scalar($inquiry['contact_name'] ?? null, 'Sin nombre');
         $message = $this->scalar($inquiry['message'] ?? null, 'Sin mensaje.');
-        $main = '<article class="webadminCommerce" data-webadmin-dialog-content><header><h1>Detalle de solicitud</h1>'
+        $main = '<article class="webadminCommerce commerceInquiry" data-webadmin-dialog-content><header><h1>Detalle de solicitud</h1>'
             . '<a class="webadminAction" data-webadmin-return href="' . $this->path($basePath, '/inquiries') . '">Volver a solicitudes</a></header>'
-            . '<dl><dt>Contacto</dt><dd>'
-            . $this->escape($this->scalar($inquiry['contact_name'] ?? null))
-            . '</dd><dt>Correo</dt><dd><a href="mailto:'
-            . $this->escape($this->scalar($inquiry['email'] ?? null)) . '">'
-            . $this->escape($this->scalar($inquiry['email'] ?? null))
-            . '</a></dd><dt>Teléfono</dt><dd>' . $this->escape($phone)
-            . '</dd><dt>Idioma</dt><dd>' . $this->language($this->scalar($inquiry['locale'] ?? null))
-            . '</dd><dt>Fecha UTC</dt><dd>' . $this->date($this->scalar($inquiry['created_at'] ?? null))
-            . '</dd><dt>Consentimiento</dt><dd>Versión de privacidad '
-            . $this->escape($this->scalar($inquiry['privacy_version'] ?? null))
-            . '</dd><dt>Mensaje</dt><dd>' . nl2br($this->escape($message)) . '</dd></dl>'
+            . '<section class="commerceContact"><h2>' . $this->escape($name) . '</h2>'
+            . '<p>' . $this->escape($email) . ($phone !== '' ? ' · ' . $this->escape($phone) : '') . '</p>'
+            . '<p>' . $this->language($locale) . ' · ' . $this->date($this->scalar($inquiry['created_at'] ?? null)) . ' UTC</p>'
+            . CommerceInquiryContactRenderer::render(
+                $basePath, $this->scalar($inquiry['public_id'] ?? null), $email, $phone, $locale, $phoneRegion,
+                $replyCsrf, $this->scalar($inquiry['reply_status'] ?? null)
+            )
+            . '</section><section class="commerceMessage"><h2>Mensaje</h2><p>'
+            . nl2br($this->escape($message)) . '</p></section>'
             . '<section><h2>Productos solicitados</h2><p>Precios y disponibilidad en el momento de la solicitud.</p>'
             . ($lines === '' ? '<p>La solicitud no contiene productos.</p>'
                 : '<table aria-label="Productos solicitados"><thead><tr>'
                     . '<th scope="col">Producto</th><th scope="col">Dirección web</th><th scope="col">Precio</th>'
                     . '<th scope="col">Disponibilidad</th><th scope="col">Cantidad</th></tr></thead><tbody>'
-                    . $lines . '</tbody></table>') . '</section></article>';
+                    . $lines . '</tbody></table>') . '</section>'
+            . '<details class="commercePrivacy"><summary>Consentimiento</summary><p>Versión de privacidad '
+            . $this->escape($this->scalar($inquiry['privacy_version'] ?? null)) . '</p></details></article>';
 
         return $this->shell->render('Detalle de solicitud', $main, $context);
     }
@@ -580,52 +729,98 @@ final class CommerceAdminHtmlRenderer
             ? $editor['selected_categories'] : [];
         $canonical = is_string($editor['canonical_category'] ?? null)
             ? $editor['canonical_category'] : '';
-        $categoryOptions = '';
-        $canonicalOptions = '<option value="">Selecciona una categor&iacute;a</option>';
-        foreach ($categories as $category) {
-            if (!is_array($category)) {
-                continue;
-            }
-            $id = $this->scalar($category['public_id'] ?? null);
-            $name = $this->scalar($category['name'] ?? null, 'Sin nombre');
-            $categoryOptions .= '<option value="' . $this->escape($id) . '"'
-                . (in_array($id, $selectedCategories, true) ? ' selected' : '')
-                . '>' . $this->escape($name) . '</option>';
-            $canonicalOptions .= '<option value="' . $this->escape($id) . '"'
-                . ($id === $canonical ? ' selected' : '') . '>'
-                . $this->escape($name) . '</option>';
+        $availableTags = is_array($editor['tags'] ?? null) ? $editor['tags'] : [];
+        $selectedTags = is_array($editor['selected_tags'] ?? null) ? $editor['selected_tags'] : [];
+        // The form replaces all assignments, even when the localized choices are incomplete.
+        $categoryIds = array_column($categories, 'public_id');
+        if (($canonical !== '' && !in_array($canonical, $categoryIds, true))
+            || array_diff($selectedCategories, $categoryIds) !== []
+            || array_diff($selectedTags, array_column($availableTags, 'public_id')) !== []
+        ) {
+            return '<section><h2>Clasificación</h2><p role="status">Faltan categorías o etiquetas ya asignadas. '
+                . 'Para conservarlas, la clasificación está bloqueada. Vuelve a abrir la ficha. '
+                . 'Si el problema continúa, avisa a un administrador.</p></section>';
         }
-        $tags = is_array($editor['tags'] ?? null) ? $editor['tags'] : [];
-        $selectedTags = is_array($editor['selected_tags'] ?? null)
-            ? $editor['selected_tags'] : [];
-        $tagOptions = '';
-        foreach ($tags as $tag) {
+        $extra = '';
+        foreach ($categories as $category) {
+            $id = $this->scalar($category['public_id'] ?? null);
+            $extra .= $this->choice('categories', $id, $this->escape($this->scalar($category['name'] ?? null, 'Sin nombre')),
+                $id !== $canonical && in_array($id, $selectedCategories, true));
+        }
+        $tags = '';
+        foreach ($availableTags as $tag) {
             if (!is_array($tag)) {
                 continue;
             }
             $id = $this->scalar($tag['public_id'] ?? null);
-            $tagOptions .= '<option value="' . $this->escape($id) . '"'
-                . (in_array($id, $selectedTags, true) ? ' selected' : '')
-                . '>' . $this->escape($this->scalar($tag['name'] ?? null, 'Sin nombre'))
-                . '</option>';
+            $tags .= $this->choice('tags', $id, $this->escape($this->scalar($tag['name'] ?? null, 'Sin nombre')),
+                in_array($id, $selectedTags, true));
         }
-        if ($categoryOptions === '') {
-            return '<section><h2>Familias y etiquetas</h2><p>Crea al menos una categor&iacute;a antes de activar el producto.</p></section>';
+        if ($categories === [] && !($editor['can_manage_categories'] ?? false)) {
+            return '<section><h2>Categoría principal</h2>'
+                . '<p>Pide a un administrador que cree una categoría para poder publicar.</p></section>';
         }
 
-        return '<section><h2>Familias y etiquetas</h2><form method="post" action="'
+        return '<section><div class="webadminHelpHeading"><h2>Clasificación</h2>'
+            . WebAdminContextHelp::steps('¿Qué categoría elijo?', [
+                'La categoría principal determina la dirección pública. El producto aparecerá en ella automáticamente.',
+                'Usa otras categorías si también debe aparecer en otros listados.',
+                'Las etiquetas sirven para agrupar productos con algo en común. Son opcionales.',
+            ]) . '</div><form method="post" action="'
             . $this->path($basePath, '/products/taxonomies/save') . '">'
             . $this->token($csrf)
-            . '<input type="hidden" name="product" value="'
-            . $this->escape($product->publicId()) . '">'
-            . '<p><label>Categor&iacute;as <select name="categories[]" multiple size="3" required>'
-            . $categoryOptions . '</select></label></p>'
-            . '<p><label>Categor&iacute;a can&oacute;nica <select name="canonical" required>'
-            . $canonicalOptions . '</select></label></p>'
-            . '<p>La categor&iacute;a can&oacute;nica construye la URL p&uacute;blica anidada.</p>'
-            . '<p><label>Etiquetas <select name="tags[]" multiple size="3">'
-            . $tagOptions . '</select></label></p>'
-            . '<button type="submit">Guardar familias y etiquetas</button></form></section>';
+            . '<input type="hidden" name="product" value="' . $this->escape($product->publicId()) . '">'
+            . '<input type="hidden" name="locale" value="' . $this->escape($product->requestedLocale()) . '">'
+            . '<input type="hidden" name="lock_version" value="' . $product->lockVersion() . '">'
+            . $this->categoryPicker($editor, true)
+            . '<details class="webadminCommerce-copy" data-commerce-extras'
+            . (count($categories) > 1 ? '' : ' hidden') . '><summary>Otras categorías</summary>'
+            . '<div class="commerceChoices">' . $extra . '</div></details>'
+            . ($tags === '' ? '' : '<details class="webadminCommerce-copy"><summary>Etiquetas</summary>'
+                . '<div class="commerceChoices">' . $tags . '</div></details>')
+            . '<button class="webadminAction webadminAction--primary" type="submit">Guardar clasificación</button></form></section>';
+    }
+
+    /** @param array<string,mixed> $editor */
+    private function categoryPicker(array $editor, bool $required): string
+    {
+        $canCreate = (bool) ($editor['can_manage_categories'] ?? false);
+        if (!$required && empty($editor['categories']) && !$canCreate) {
+            return '';
+        }
+        $options = '<option value="">' . ($required ? 'Elige una categoría' : 'Elegir más adelante') . '</option>';
+        foreach ($editor['categories'] ?? [] as $category) {
+            $id = $this->scalar($category['public_id'] ?? null);
+            $options .= '<option value="' . $this->escape($id) . '"'
+                . ($id === ($editor['canonical_category'] ?? null) ? ' selected' : '') . '>'
+                . $this->escape($this->scalar($category['name'] ?? null, 'Sin nombre')) . '</option>';
+        }
+
+        return '<div class="commerceCategoryPicker"><label>Categoría principal'
+            . ($required ? '' : ' <span class="commerceOptional">Opcional</span>')
+            . ' <select name="canonical"' . ($required ? ' required' : '') . '>' . $options . '</select></label>'
+            . ($canCreate ? '<button type="button" class="webadminAction" data-commerce-add-category hidden aria-haspopup="dialog">'
+                . $this->icon('add') . 'Nueva categoría</button>' : '') . '</div>';
+    }
+
+    private function quickCategoryDialog(string $basePath, string $csrf, string $locale): string
+    {
+        // A sibling of the product form so the category has its own submit and CSRF validation.
+        return '<dialog class="webadminDialog commerceQuickCategory" aria-label="Nueva categoría">'
+            . '<form method="post" action="' . $this->path($basePath, '/taxonomies/categories/create') . '">'
+            . '<h2 tabindex="-1" autofocus>Nueva categoría</h2><p>Se creará en ' . $this->language($locale)
+            . ' y quedará seleccionada en esta ficha.</p>'
+            . $this->taxonomyNameFields($csrf)
+            . '<input type="hidden" name="parent" value="">'
+            . '<div class="webadminCommerce-actions"><button type="button" class="webadminAction" data-commerce-cancel-category>Cancelar</button>'
+            . '<button type="submit" class="webadminAction webadminAction--primary">Crear y seleccionar</button>'
+            . '</div></form></dialog>';
+    }
+
+    private function choice(string $field, string $id, string $label, bool $checked): string
+    {
+        return '<label><input type="checkbox" name="' . $field . '[]" value="' . $this->escape($id) . '"'
+            . ($checked ? ' checked' : '') . '>' . $label . '</label>';
     }
 
     /** @param array<string, mixed> $editor */
@@ -662,6 +857,15 @@ final class CommerceAdminHtmlRenderer
             if ($field === '') {
                 continue;
             }
+            $heading = '<h3>' . $this->escape($this->scalar($attribute['name'] ?? null, $id)) . '</h3>';
+            if ($field === null) {
+                $forms .= $heading . (($editor['can_manage_categories'] ?? false)
+                    ? '<p>Esta característica aún no tiene opciones. Abre Atributos y pulsa «Opción» para añadir una.</p>'
+                        . '<a class="webadminAction" href="' . $this->path($basePath, '/taxonomies?tab=attributes')
+                        . '">Gestionar atributos</a>'
+                    : '<p>Esta característica aún no tiene opciones. Pide a un administrador que las añada.</p>');
+                continue;
+            }
             $forms .= '<form method="post" action="'
                 . $this->path($basePath, '/products/attributes/save') . '">'
                 . $this->token($csrf)
@@ -671,20 +875,19 @@ final class CommerceAdminHtmlRenderer
                 . $this->escape($id) . '">'
                 . '<input type="hidden" name="locale" value="'
                 . $this->escape($product->requestedLocale()) . '">'
-                . '<h3>' . $this->escape($this->scalar($attribute['name'] ?? null, $id))
-                . '</h3>' . $field
+                . $heading . $field
                 . '<button type="submit">Guardar caracter&iacute;stica</button></form>';
         }
 
-        return '<section><h2>Caracter&iacute;sticas</h2>'
-            . ($forms === ''
-                ? '<p>No hay definiciones aplicables a las familias asignadas.</p>'
-                : $forms)
-            . '</section>';
+        return $forms === '' ? '' : '<section><h2>Características</h2>' . $forms . '</section>';
     }
 
-    /** @param array<string, mixed> $attribute @param array<string, mixed> $stored */
-    private function attributeValueField(array $attribute, array $stored): string
+    /**
+     * @param array<string, mixed> $attribute
+     * @param array<string, mixed> $stored
+     * @return string|null Null means a selection needs options before it can be edited.
+     */
+    private function attributeValueField(array $attribute, array $stored): ?string
     {
         $type = $this->scalar($attribute['type'] ?? null);
         $unit = $this->scalar($attribute['unit'] ?? null);
@@ -697,8 +900,8 @@ final class CommerceAdminHtmlRenderer
                 . $this->escape($this->scalar($stored['number_value'] ?? null)) . '"></label></p>';
         }
         if ($type === 'boolean') {
-            $selected = in_array($stored['boolean_value'] ?? null, [1, '1'], true) ? '1' : '0';
-            return $this->select('value', 'Valor', ['1' => 'S&iacute;', '0' => 'No'], $selected);
+            $selected = isset($stored['boolean_value']) ? (string) (int) $stored['boolean_value'] : '';
+            return $this->select('value', 'Valor', ['' => 'Elige una opción', '1' => 'Sí', '0' => 'No'], $selected, true);
         }
         if ($type === 'date') {
             return '<p><label>Valor <input type="date" name="value" required value="'
@@ -721,12 +924,13 @@ final class CommerceAdminHtmlRenderer
                 . '</option>';
         }
         if ($options === '') {
-            return '<p>A&ntilde;ade opciones a esta definici&oacute;n antes de asignarla.</p>';
+            return null;
         }
 
-        return '<p><label>Valor <select name="value' . ($type === 'multiselect' ? '[]' : '')
-            . '"' . ($type === 'multiselect' ? ' multiple' : '')
-            . ' required>' . $options . '</select></label></p>';
+        return $type === 'multiselect'
+            ? '<p><label>Valores <select name="value[]" multiple required>' . $options . '</select></label></p>'
+            : '<p><label>Valor <select name="value" required><option value="">Elige una opción</option>'
+                . $options . '</select></label></p>';
     }
 
     /** @param array<string, mixed> $editor */
@@ -758,18 +962,22 @@ final class CommerceAdminHtmlRenderer
                     continue;
                 }
                 $id = $media['public_id'];
-                $forms .= '<form method="post" action="'
+                $forms .= '<details class="commercePhoto"><summary>' . $this->thumbnail((string) $adminBase, $id, $assets[$id] ?? [])
+                    . '<span>' . ($roles[$media['role'] ?? ''] ?? 'Imagen')
+                    . ' &middot; ' . $this->escape($this->scalar($assets[$id]['label'] ?? null, $id)) . '</span>'
+                    . '<span class="webadminCommerce-badge">'
+                    . (($media['translation_status'] ?? null) === 'translated' ? 'Traducido' : 'Texto original')
+                    . '</span></summary><form method="post" action="'
                     . $this->path($basePath, '/products/media/localization/save')
                     . '">' . $this->token($csrf)
                     . '<input type="hidden" name="product" value="'
                     . $this->escape($product->publicId()) . '">'
+                    . (!empty($editor['versioned_media'])
+                        ? '<input type="hidden" name="lock_version" value="' . $product->lockVersion() . '">' : '')
                     . '<input type="hidden" name="media" value="'
                     . $this->escape($id) . '">'
                     . '<input type="hidden" name="locale" value="'
                     . $this->escape($product->requestedLocale()) . '">'
-                    . '<h3>' . $this->thumbnail((string) $adminBase, $id, $assets[$id] ?? [])
-                    . ($roles[$media['role'] ?? ''] ?? 'Imagen')
-                    . ' &middot; ' . $this->escape($this->scalar($assets[$id]['label'] ?? null, $id)) . '</h3>'
                     . $this->input(
                         'alt_text',
                         'Texto alternativo',
@@ -778,20 +986,30 @@ final class CommerceAdminHtmlRenderer
                     )
                     . '<p><label>Pie de imagen <textarea name="caption" maxlength="2000">'
                     . $this->escape($this->scalar($media['caption'] ?? null))
-                    . '</textarea></label></p><p>Estado: '
-                    . (($media['translation_status'] ?? null) === 'translated' ? 'Traducido' : 'Texto original')
-                    . '</p><button type="submit">Guardar texto localizado</button></form>';
+                    . '</textarea></label></p><button type="submit">Guardar traducción</button></form></details>';
             }
 
-            return '<section><h2>Textos de portada y galería</h2><p>Selecciona las imágenes en el idioma principal. Aquí editas el texto alternativo y el pie de foto en '
-                . $this->language($product->requestedLocale()) . '.</p>'
+            return '<section><div class="webadminHelpHeading"><h2>Imágenes en '
+                . $this->language($product->requestedLocale()) . '</h2>'
+                . WebAdminContextHelp::steps('¿Cómo traduzco las imágenes?', [
+                    'La portada y la galería se eligen en el idioma principal y se mantienen en todos los idiomas.',
+                    'Abre una imagen, traduce el texto alternativo y el pie de foto si lo tiene. Guarda antes de abrir la siguiente.',
+                ]) . '</div>'
                 . ($forms === '' ? '<p>Este producto no tiene medios asignados.</p>' : $forms)
                 . '</section>';
         }
+        // Missing assignments would otherwise be submitted as removals, including their translations.
+        if (array_diff_key($byId, $assets) !== []) {
+            return '<section><h2>Portada y galería</h2><p role="status">Hay imágenes asignadas que no están disponibles. '
+                . 'Para conservarlas y mantener sus traducciones, la galería está bloqueada. '
+                . 'Revisa la biblioteca y vuelve a abrir la ficha. Si sigue igual, avisa a un administrador.</p>'
+                . '<a class="webadminAction" href="' . $this->escape((string) $adminBase . '/media')
+                . '">Abrir la biblioteca de medios</a></section>';
+        }
         $assetRows = '';
         $otherRows = '';
-        // Keep the public gallery order and include only assets available in the private library.
-        $gallery = array_replace(array_intersect_key($byId, $assets), $assets);
+        // Keep the public gallery order ahead of unassigned assets.
+        $gallery = array_replace($byId, $assets);
         foreach ($gallery as $asset) {
             if (!is_array($asset)) {
                 continue;
@@ -800,8 +1018,8 @@ final class CommerceAdminHtmlRenderer
             $label = $this->scalar($asset['label'] ?? null, $id);
             $stored = is_array($byId[$id] ?? null) ? $byId[$id] : [];
             $role = $this->scalar($stored['role'] ?? null, 'none');
-            $row = '<details><summary>' . $this->thumbnail((string) $adminBase, $id, $asset)
-                . $this->escape($label)
+            $row = '<details class="commercePhoto"><summary>' . $this->thumbnail((string) $adminBase, $id, $asset)
+                . '<span>' . $this->escape($label) . '</span>'
                 . ($role !== 'none' ? ' <span class="webadminCommerce-badge webadminCommerce-badge--success">'
                     . ($roles[$role] ?? 'Imagen') . '</span>' : '')
                 . '</summary><fieldset><legend class="webadminShell-visuallyHidden">' . $this->escape($label) . '</legend>'
@@ -822,7 +1040,7 @@ final class CommerceAdminHtmlRenderer
             }
         }
         if ($otherRows !== '') {
-            $assetRows .= '<details><summary>Añadir imágenes de la biblioteca</summary>'
+            $assetRows .= '<details data-commerce-library><summary>Añadir imágenes de la biblioteca</summary>'
                 . $otherRows . '</details>';
         }
         if ($assets === []) {
@@ -831,9 +1049,13 @@ final class CommerceAdminHtmlRenderer
                 . '">Abrir la biblioteca de medios</a>.</p></section>';
         }
 
-        return '<section><h2>Portada y galería</h2><p>Elige una portada y hasta ' . CommerceMediaLimits::GALLERY
-            . ' imágenes de galería. Escribe un texto alternativo para cada imagen que uses. '
-            . '<a class="webadminAction" href="' . $this->escape((string) $adminBase . '/media') . '">Abrir la biblioteca de medios</a>.</p>'
+        return '<section data-commerce-images="' . CommerceMediaLimits::GALLERY . '"><div class="webadminHelpHeading"><h2>Portada y galería</h2>'
+            . WebAdminContextHelp::steps('¿Cómo añado o retiro imágenes?', [
+                'Abre una imagen y elige su uso. Puedes asignar una portada y hasta ' . CommerceMediaLimits::GALLERY . ' fotos de galería.',
+                'Describe cada foto en el texto alternativo. El pie de imagen es opcional.',
+                'Elige «No usar» y guarda para quitar la foto de esta ficha. Se conserva en la biblioteca.',
+                'Si necesitas una foto nueva, guárdala primero en la biblioteca de medios.',
+            ]) . '</div><a class="webadminAction" href="' . $this->escape((string) $adminBase . '/media') . '">Abrir la biblioteca de medios</a>'
             . '<form method="post" action="'
             . $this->path($basePath, '/products/media/save') . '">'
             . $this->token($csrf)
@@ -863,13 +1085,21 @@ final class CommerceAdminHtmlRenderer
         return $this->taxonomyDialog('Nuevo atributo', '<form method="post" action="'
             . $this->path($basePath, '/taxonomies/attributes/create') . '">'
             . $this->token($csrf)
-            . $this->input('code', 'C&oacute;digo', '', true, '[a-z][a-z0-9_]{0,63}')
             . $this->input('name', 'Nombre', '', true)
-            . $this->select('type', 'Tipo', self::ATTRIBUTE_TYPES, 'text')
+            . '<div class="commerceType"><div class="webadminHelpHeading"><label for="commerce-type">Tipo</label>'
+            . WebAdminContextHelp::steps('¿Qué tipo de atributo necesito?', [
+                'Usa Texto para una descripción que se pueda traducir. Para una medida, elige Número e indica la unidad.',
+                'Usa Sí/No para una condición y Fecha para un día concreto.',
+                'Para ofrecer una lista, elige Selección única o múltiple. Después de crear el atributo, pulsa Opción para añadir cada valor.',
+                'Si lo vinculas a una categoría, solo se mostrará en las fichas de esa categoría.',
+                'El código se genera al escribir el nombre. Solo tienes que cambiarlo si ya existe.',
+            ]) . '</div>'
+            . '<select id="commerce-type" name="type">' . $this->options(self::ATTRIBUTE_TYPES, 'text') . '</select></div>'
             . '<p><label>Categoría opcional <select name="category">'
             . '<option value="">Sin categoría asignada</option>'
             . $categoryOptions . '</select></label></p>'
-            . '<details class="webadminCommerce-secondary"><summary>Unidad, filtros y orden</summary><div>'
+            . '<details class="webadminCommerce-secondary" data-commerce-auto open><summary>Unidad, filtros, orden y código</summary><div>'
+            . $this->input('code', 'Código interno', '', true, '[a-z][a-z0-9_]{0,63}')
             . $this->input('unit', 'Unidad', '')
             . $this->select('filterable', 'Usable como filtro', ['0' => 'No', '1' => 'S&iacute;'], '0')
             . '<p><label>Orden <input type="number" min="0" max="10000" name="sort_order" value="0" required></label></p>'
@@ -894,9 +1124,10 @@ final class CommerceAdminHtmlRenderer
             . $this->token($csrf)
             . '<input type="hidden" name="attribute" value="'
             . $this->escape($this->scalar($attribute['public_id'] ?? null)) . '">'
-            . $this->input('code', 'C&oacute;digo', '', true, '[a-z][a-z0-9_]{0,63}')
+            . $labels . '<details class="webadminCommerce-secondary" data-commerce-auto open><summary>Orden y código</summary><div>'
             . '<p><label>Orden <input type="number" min="0" max="10000" name="sort_order" value="0" required></label></p>'
-            . $labels . '<button type="submit">Añadir opción</button></form>', 'Opción');
+            . $this->input('code', 'Código interno', '', true, '[a-z][a-z0-9_]{0,63}')
+            . '</div></details><button type="submit">Añadir opción</button></form>', 'Opción');
     }
 
     /** @param list<array<string, mixed>> $attributes @param list<string> $languages */
@@ -936,21 +1167,29 @@ final class CommerceAdminHtmlRenderer
     }
 
     /** @param array<string, string> $options */
-    private function select(string $name, string $label, array $options, string $selected): string
+    private function select(string $name, string $label, array $options, string $selected, bool $required = false): string
     {
-        $html = '<p><label>' . $label . ' <select name="' . $name . '">';
+        return '<p><label>' . $label . ' <select name="' . $name . '"' . ($required ? ' required' : '') . '>'
+            . $this->options($options, $selected) . '</select></label></p>';
+    }
+
+    /** @param array<string|int, string> $options */
+    private function options(array $options, string $selected): string
+    {
+        $html = '';
         foreach ($options as $value => $copy) {
             $value = (string) $value;
             $html .= '<option value="' . $this->escape($value) . '"'
                 . ($value === $selected ? ' selected' : '') . '>' . $copy . '</option>';
         }
-        return $html . '</select></label></p>';
+        return $html;
     }
 
     private function input(string $name, string $label, string $value, bool $required = false, ?string $pattern = null): string
     {
         return '<p><label>' . $label . ' <input name="' . $name . '" value="'
             . $this->escape($value) . '"' . ($required ? ' required' : '')
+            . (in_array($name, ['slug', 'name'], true) ? ' maxlength="180"' : '')
             . ($pattern === null ? '' : ' pattern="' . $this->escape($pattern) . '"')
             . '></label></p>';
     }

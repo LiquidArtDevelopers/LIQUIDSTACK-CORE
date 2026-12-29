@@ -1183,20 +1183,6 @@
         var eventForm = root.querySelector('form[data-calendar-event-form]');
         if (eventForm) {
             initializeCategoryChoices(eventForm);
-            var lockVersion = eventForm.elements.namedItem('lock_version');
-            if (lockVersion && lockVersion.value === '0') {
-                eventForm.querySelectorAll('input[name$="[title]"]').forEach(function (title) {
-                    var slug = eventForm.elements.namedItem(title.name.replace(/\[title\]$/, '[slug]'));
-                    if (!slug) return;
-                    slug.addEventListener('input', function () { slug.dataset.calendarSuggested = 'false'; }, {signal: runtime.signal});
-                    title.addEventListener('input', function () {
-                        if (slug.value !== '' && slug.dataset.calendarSuggested !== 'true') return;
-                        slug.value = title.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-                            .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 180).replace(/-+$/g, '');
-                        slug.dataset.calendarSuggested = 'true';
-                    }, {signal: runtime.signal});
-                });
-            }
             var frequency = eventForm.elements.namedItem('recurrence[frequency]');
             var until = eventForm.elements.namedItem('recurrence[until]');
             var count = eventForm.elements.namedItem('recurrence[count]');

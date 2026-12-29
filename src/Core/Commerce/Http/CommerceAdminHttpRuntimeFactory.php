@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Commerce\Http;
 
 use App\Core\Commerce\Admin\CommerceAdminReadRepository;
+use App\Core\Commerce\Admin\CommerceAdminInquiryReplyService;
 use App\Core\Commerce\Admin\CommerceAdminMediaRepository;
 use App\Core\Commerce\Admin\CommerceAdminTaxonomyRepository;
 use App\Core\Commerce\CommerceCatalogService;
@@ -25,6 +26,7 @@ use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
+use App\Core\WebAdmin\Mail\WebAdminMailConfigurationLoader;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use App\Core\WebAdmin\Security\ExceptionTraceGuard;
@@ -186,6 +188,17 @@ final class CommerceAdminHttpRuntimeFactory implements CommerceAdminHttpRuntimeF
                     $webAdminScope
                 );
 
+            $replies = null;
+            try {
+                // Validate configuration only. No transport is opened in WebAdmin.
+                (new WebAdminMailConfigurationLoader())->load($context->environment());
+                if ($this->commerceSchemaGate->supportsInquiryReplies($pdo, $registry, $scopes)) {
+                    $replies = new CommerceAdminInquiryReplyService($pdo, $commerceTables, $mutationGate);
+                }
+            } catch (Throwable) {
+                // Keep the existing read-only inbox if outgoing mail is unavailable.
+            }
+
             return new CommerceAdminHttpRuntime(
                 $languages,
                 $commerceConfig,
@@ -218,7 +231,8 @@ final class CommerceAdminHttpRuntimeFactory implements CommerceAdminHttpRuntimeF
                     $pdo,
                     $commerceTables,
                     $mutationGate
-                )
+                ),
+                $replies
             );
         } catch (CommerceAdminHttpRuntimeException $exception) {
             throw $exception;

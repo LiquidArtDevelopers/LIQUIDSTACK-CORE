@@ -7,6 +7,7 @@ namespace App\Core\Modules\Commerce;
 use App\Core\Commerce\Configuration\CommerceConfig;
 use App\Core\Commerce\Configuration\CommerceConfigLoader;
 use App\Core\Commerce\Http\CommerceBasketCookie;
+use App\Core\Commerce\Http\CommercePublicHtmlCachePolicy;
 use App\Core\Commerce\Http\CommercePublicHttpController;
 use App\Core\Commerce\Http\CommercePublicHttpRuntimeFactory;
 use App\Core\Commerce\Http\CommercePublicItemRenderer;
@@ -168,9 +169,14 @@ final class CommercePublicRouteProvider implements
         $path = $this->config?->publicLookupPath($request->path()) ?? $request->path();
         $basketToken = $this->basketToken($request);
         if ($path === $basePath) {
+            $html = $this->shellRenderer()->renderCatalog($locale);
             return $this->shellResponse(
-                $this->shellRenderer()->renderCatalog($locale),
-                $basketToken !== null
+                $html,
+                $basketToken !== null ? 'noindex, follow' : 'index, follow',
+                CommercePublicHtmlCachePolicy::headers(
+                    $basketToken !== null,
+                    headers_list()
+                )
             );
         }
         if (!str_starts_with($path, $basePath . '/')) {
@@ -181,7 +187,8 @@ final class CommercePublicRouteProvider implements
         if ($inquiryPath !== null && $path === $inquiryPath) {
             return $this->shellResponse(
                 $this->shellRenderer()->renderInquiry($locale),
-                true
+                'noindex, follow',
+                ['Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0']
             );
         }
 
@@ -221,16 +228,16 @@ final class CommercePublicRouteProvider implements
         );
     }
 
-    private function shellResponse(string $html, bool $private): Response
-    {
+    /** @param array<string, string> $cacheHeaders */
+    private function shellResponse(
+        string $html,
+        string $robots,
+        array $cacheHeaders
+    ): Response {
         return new Response(200, $html, [
             'Content-Type' => 'text/html; charset=utf-8',
-            'Cache-Control' => $private
-                ? 'no-store, no-cache, must-revalidate, max-age=0'
-                : 'public, max-age=60, must-revalidate',
-            'X-Robots-Tag' => $private
-                ? 'noindex, follow'
-                : 'index, follow',
+            ...$cacheHeaders,
+            'X-Robots-Tag' => $robots,
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
         ]);

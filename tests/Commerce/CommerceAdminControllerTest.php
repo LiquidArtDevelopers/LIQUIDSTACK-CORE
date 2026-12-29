@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Commerce\Admin\CommerceAdminReadRepository;
+use App\Core\Commerce\Admin\CommerceAdminInquiryReplyService;
 use App\Core\Commerce\Admin\CommerceAdminMediaRepository;
 use App\Core\Commerce\Admin\CommerceAdminTaxonomyRepository;
 use App\Core\Commerce\CommerceCapabilities;
@@ -35,6 +36,9 @@ use App\Core\WebAdmin\Support\ClockInterface;
 use App\Core\WebAdmin\Support\RandomUuidV4Generator;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/CommerceProductEditorScenarios.php';
+require_once __DIR__ . '/CommerceInquiryReplyScenarios.php';
+
 final class CommerceAdminTestClock implements ClockInterface
 {
     public function now(): DateTimeImmutable
@@ -45,8 +49,12 @@ final class CommerceAdminTestClock implements ClockInterface
 
 final class CommerceAdminControllerTest extends TestCase
 {
+    use CommerceProductEditorScenarios;
+    use CommerceInquiryReplyScenarios;
+
     private PDO $pdo;
     private CommerceAdminHttpController $controller;
+    private CommerceAdminHttpRuntime $runtime;
     private string $session;
     private string $csrf;
 
@@ -133,6 +141,12 @@ final class CommerceAdminControllerTest extends TestCase
                     '/commerce',
                     CommerceCapabilities::PRODUCTS_VIEW
                 ),
+                new WebAdminNavigationItem(
+                    'commerce',
+                    'Categorías y atributos',
+                    '/commerce/taxonomies',
+                    CommerceCapabilities::TAXONOMIES_VIEW
+                ),
             ]),
             $this->pdo,
             $mutationGate,
@@ -148,8 +162,10 @@ final class CommerceAdminControllerTest extends TestCase
                 $this->pdo,
                 $commerceTables,
                 $mutationGate
-            )
+            ),
+            new CommerceAdminInquiryReplyService($this->pdo, $commerceTables, $mutationGate)
         );
+        $this->runtime = $runtime;
         $this->controller = new CommerceAdminHttpController($runtime);
     }
 
@@ -225,26 +241,153 @@ final class CommerceAdminControllerTest extends TestCase
         self::assertStringNotContainsString('data-webadmin-panel="Imágenes"', $body);
         self::assertStringNotContainsString('data-webadmin-panel="Clasificación"', $body);
         self::assertStringNotContainsString('fallback', $body);
+        self::assertStringContainsString('data-commerce-add-category', $body);
+        self::assertStringContainsString('<select name="canonical"><option value="">Elegir más adelante</option>', $body);
+        self::assertStringContainsString('aria-label="Nueva categoría"', $body);
+        self::assertStringContainsString('action="/admin/commerce/taxonomies/categories/create"', $body);
+        self::assertStringContainsString('data-commerce-cancel-category', $body);
+        self::assertStringNotContainsString('>Gestionar categorías</a>', $body);
+    }
+
+    public function testQuickCategoryCreationReturnsOnlyTheIdAndLinksTheFirstDraft(): void
+    {
+        $path = '/admin/commerce/taxonomies/categories/create';
+        $fields = ['csrf' => $this->csrf, 'name' => 'Furgonetas', 'slug' => 'furgonetas', 'parent' => ''];
+        $badToken = $this->post($path, ['csrf' => str_repeat('x', 43)] + $fields, json: true);
+        self::assertSame(403, $this->controller->createCategory($badToken)->status());
+        self::assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM ls_commerce_categories')->fetchColumn());
+
+        $response = $this->controller->createCategory($this->post($path, $fields, json: true));
+        self::assertSame(201, $response->status());
+        self::assertStringStartsWith('application/json', $response->headers()['Content-Type']);
+        self::assertSame('Accept', $response->headers()['Vary']);
+        self::assertStringContainsString('no-store', $response->headers()['Cache-Control']);
+        $data = json_decode($response->body(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame(['id'], array_keys($data));
+        self::assertMatchesRegularExpression('/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/D', $data['id']);
+        self::assertSame([$data['id']], $this->pdo->query('SELECT public_id FROM ls_commerce_categories')->fetchAll(PDO::FETCH_COLUMN));
+        $body = $this->controller->newProduct($this->get('/admin/commerce/products/new'))->body();
+        self::assertStringContainsString('<option value="' . $data['id'] . '">Furgonetas</option>', $body);
+        self::assertStringContainsString('data-commerce-add-category', $body);
+
+        $created = $this->controller->create($this->post(
+            '/admin/commerce/products/create', ['canonical' => $data['id']] + $this->productForm()
+        ));
+        self::assertSame(303, $created->status());
+        $assigned = $this->pdo->query('SELECT c.public_id, p.lock_version FROM ls_commerce_products p '
+            . 'JOIN ls_commerce_product_categories pc ON pc.product_id = p.id AND pc.category_id = p.canonical_category_id '
+            . 'JOIN ls_commerce_categories c ON c.id = pc.category_id');
+        self::assertSame([['public_id' => $data['id'], 'lock_version' => 1]], $assigned->fetchAll());
+    }
+
+    public function testInvalidOrMissingInitialCategoryLeavesNoPartialDraftAndEmptyIsAllowed(): void
+    {
+        $path = '/admin/commerce/products/create';
+        $before = $this->editorSnapshot();
+        foreach ([
+            ['malformed', 400, 'invalid'],
+            ['00000000-0000-4000-8000-000000000001', 404, 'missing'],
+        ] as [$id, $status, $reason]) {
+            $request = $this->post($path, ['canonical' => $id] + $this->productForm());
+            $this->editorFailure($this->controller->create($request), $status, $reason);
+            self::assertSame($before, $this->editorSnapshot());
+        }
+        $empty = $this->post($path, ['canonical' => ''] + $this->productForm());
+        self::assertSame(303, $this->controller->create($empty)->status());
+        self::assertSame([null], $this->pdo->query('SELECT canonical_category_id FROM ls_commerce_products')
+            ->fetchAll(PDO::FETCH_COLUMN));
+        self::assertSame([], $this->editorSnapshot()['product_categories']);
+    }
+
+    public function testProductCreationCanUseAnExistingCategoryOnlyWithTaxonomyViewPermission(): void
+    {
+        $id = $this->editorCategory('vehiculos');
+        $revoke = $this->pdo->prepare('DELETE FROM ls_webadmin_user_capabilities WHERE capability_id IN '
+            . '(SELECT id FROM ls_webadmin_capabilities WHERE code = :code)');
+        self::assertTrue($revoke->execute(['code' => CommerceCapabilities::TAXONOMIES_EDIT]));
+        $body = $this->controller->newProduct($this->get('/admin/commerce/products/new'))->body();
+        self::assertStringContainsString('name="canonical"', $body);
+        self::assertStringContainsString('<option value="' . $id . '">Vehiculos</option>', $body);
+        self::assertStringNotContainsString('data-commerce-add-category', $body);
+        self::assertStringNotContainsString('/taxonomies/categories/create', $body);
+        $quick = $this->post('/admin/commerce/taxonomies/categories/create', [
+            'csrf' => $this->csrf, 'name' => 'Otra', 'slug' => 'otra', 'parent' => '',
+        ], json: true);
+        self::assertSame(403, $this->controller->createCategory($quick)->status());
+        self::assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM ls_commerce_categories')->fetchColumn());
+        $path = '/admin/commerce/products/create';
+        $fields = ['canonical' => $id] + $this->productForm();
+        self::assertSame(303, $this->controller->create($this->post($path, $fields))->status());
+
+        self::assertTrue($revoke->execute(['code' => CommerceCapabilities::TAXONOMIES_VIEW]));
+        $body = $this->controller->newProduct($this->get('/admin/commerce/products/new'))->body();
+        self::assertStringNotContainsString('name="canonical"', $body);
+        self::assertStringNotContainsString('data-commerce-add-category', $body);
+        $catalog = $this->controller->index($this->get('/admin/commerce'));
+        self::assertSame(200, $catalog->status());
+        self::assertStringNotContainsString('/commerce/taxonomies', $catalog->body());
+        self::assertStringNotContainsString('Secciones de Productos', $catalog->body());
+        self::assertSame(403, $this->controller->taxonomies($this->get('/admin/commerce/taxonomies'))->status());
+        $before = $this->editorSnapshot();
+        $forged = $this->post($path, ['sku' => 'MATRIX-02', 'slug' => 'otra'] + $fields);
+        $this->editorFailure($this->controller->create($forged), 403, 'forbidden');
+        self::assertSame($before, $this->editorSnapshot());
     }
 
     public function testEmptyTaxonomiesHaveNoScrollRegionOrEmptyTable(): void
     {
-        $response = $this->controller->taxonomies($this->get('/admin/commerce/taxonomies'));
-        self::assertSame(200, $response->status());
-        $body = $response->body();
-        self::assertStringContainsString('<h1>Categorías y atributos</h1>', $body);
-        self::assertStringNotContainsString('<table', $body);
-        self::assertStringNotContainsString('webadminTableWrap', $body);
-        foreach (['categorías', 'etiquetas', 'atributos'] as $label) {
-            self::assertStringContainsString('Aún no hay ' . $label . '.', $body);
+        foreach (['categories' => 'Categorías', 'tags' => 'Etiquetas', 'attributes' => 'Atributos'] as $tab => $title) {
+            $query = $tab === 'categories' ? [] : ['tab' => $tab];
+            $response = $this->controller->taxonomies($this->get('/admin/commerce/taxonomies', query: $query));
+            self::assertSame(200, $response->status());
+            $body = $response->body();
+            $this->assertProductSections($body, $title);
+            self::assertStringContainsString('<h1>' . $title . '</h1>', $body);
+            self::assertStringNotContainsString('<table', $body);
+            self::assertStringNotContainsString('webadminTableWrap', $body);
+            self::assertStringContainsString('Aún no hay ' . lcfirst($title) . '.', $body);
+            self::assertStringContainsString('/admin/commerce/taxonomies/' . $tab . '/create', $body);
+            self::assertSame(1, substr_count($body, '<details data-webadmin-dialog>'));
+            self::assertSame(1, substr_count($body, 'data-webadmin-panel='));
+            $helpCount = $tab === 'attributes' ? 2 : 1;
+            self::assertSame($helpCount, substr_count($body, 'class="webadminHelp"'));
+            self::assertSame(1 + $helpCount, substr_count($body, '<div data-webadmin-dialog-body>'));
+            self::assertSame($tab === 'attributes', str_contains($body, '¿Qué tipo de atributo necesito?'));
+            self::assertSame($tab === 'attributes', str_contains($body, 'Unidad, filtros, orden y código'));
         }
-        foreach (['categories', 'tags', 'attributes'] as $path) {
-            self::assertStringContainsString('/admin/commerce/taxonomies/' . $path . '/create', $body);
+    }
+
+    public function testTaxonomyNavigationRejectsUnsupportedQueriesAndSupportsHead(): void
+    {
+        $path = '/admin/commerce/taxonomies';
+        foreach ([['tab' => ''], ['tab' => 'unknown'], ['tab' => 'tags', 'extra' => '1'], ['other' => 'tags']] as $query) {
+            self::assertSame(400, $this->controller->taxonomies($this->get($path, query: $query))->status());
         }
-        self::assertSame(3, substr_count($body, '<details data-webadmin-dialog>'));
-        self::assertSame(3, substr_count($body, '<div data-webadmin-dialog-body>'));
-        self::assertSame(3, substr_count($body, 'data-webadmin-panel='));
-        self::assertStringContainsString('Unidad, filtros y orden', $body);
+        foreach (['categories', 'tags', 'attributes'] as $tab) {
+            $response = $this->controller->taxonomies($this->get($path, 'HEAD', ['tab' => $tab]));
+            self::assertSame(200, $response->status());
+            self::assertSame('', $response->body());
+        }
+    }
+
+    private function assertProductSections(string $body, string $current): void
+    {
+        $dom = new DOMDocument();
+        self::assertTrue($dom->loadHTML($body, LIBXML_NOERROR | LIBXML_NONET));
+        $xpath = new DOMXPath($dom);
+        $links = '//nav[@aria-label="Secciones de Productos"]//a';
+        $sections = [];
+        foreach ($xpath->query($links) as $link) {
+            $sections[trim($link->textContent)] = $link->getAttribute('href');
+        }
+        self::assertSame([
+            'Catálogo' => '/admin/commerce',
+            'Categorías' => '/admin/commerce/taxonomies',
+            'Etiquetas' => '/admin/commerce/taxonomies?tab=tags',
+            'Atributos' => '/admin/commerce/taxonomies?tab=attributes',
+        ], $sections);
+        self::assertCount(1, $xpath->query($links . '[@aria-current="page"]'));
+        self::assertSame($current, $xpath->evaluate('normalize-space(' . $links . '[@aria-current="page"])'));
     }
 
     public function testTaxonomyListsRespectReadOnlyAccessAndTranslateAttributeTypes(): void
@@ -254,20 +397,23 @@ final class CommerceAdminControllerTest extends TestCase
         $category = ['public_id' => 'c', 'locale' => 'es', 'name' => '<modelo>', 'slug' => 'modelo'];
         $attribute = ['name' => 'Carga', 'code' => 'carga', 'type' => 'select', 'public_id' => 'a',
             'options' => [['label' => '<750 kg']]];
-        $html = $renderer->taxonomies('/manage/commerce', [$category], [$category], 'csrf', false, $context,
-            languages: ['es', 'eu'], attributes: [$attribute]);
-        self::assertSame(3, substr_count($html, '<table '));
-        self::assertStringNotContainsString('/taxonomies/', $html);
-        self::assertStringNotContainsString('<details>', $html);
-        self::assertStringNotContainsString('>Edición<', $html);
-        self::assertStringContainsString('&lt;modelo&gt;', $html);
-        self::assertStringContainsString('&lt;750 kg', $html);
-        self::assertStringContainsString('Selección única', $html);
+        foreach (['categories', 'tags', 'attributes'] as $tab) {
+            $html = $renderer->taxonomies('/manage/commerce', [$category], [$category], 'csrf', false, $context,
+                languages: ['es', 'eu'], attributes: [$attribute], tab: $tab);
+            self::assertSame(1, substr_count($html, '<table '));
+            self::assertStringNotContainsString('/taxonomies/', $html);
+            self::assertStringNotContainsString('<details>', $html);
+            self::assertStringNotContainsString('>Edición<', $html);
+            self::assertSame($tab !== 'attributes', str_contains($html, '&lt;modelo&gt;'));
+            self::assertSame($tab === 'attributes', str_contains($html, '&lt;750 kg'));
+            self::assertSame($tab === 'attributes', str_contains($html, 'Selección única'));
+        }
         $editable = $renderer->taxonomies('/manage/commerce', [], [], 'csrf', true, $context,
-            languages: ['es', 'eu'], attributes: [$attribute]);
+            languages: ['es', 'eu'], attributes: [$attribute], tab: 'attributes');
         self::assertStringContainsString('Nueva opción para Carga', $editable);
         self::assertStringContainsString('name="category"><option value="">Sin categoría asignada</option>', $editable);
-        self::assertStringContainsString('name="parent"><option value="">Sin categor&iacute;a superior</option>', $editable);
+        $categories = $renderer->taxonomies('/manage/commerce', [], [], 'csrf', true, $context);
+        self::assertStringContainsString('name="parent"><option value="">Sin categor&iacute;a superior</option>', $categories);
         self::assertStringContainsString('Etiqueta Euskera', $editable);
         self::assertStringContainsString('name="labels[eu]"', $editable);
         self::assertStringContainsString('/manage/commerce/taxonomies/attributes/options/create', $editable);
@@ -277,6 +423,7 @@ final class CommerceAdminControllerTest extends TestCase
     {
         $empty = $this->controller->index($this->get('/admin/commerce'));
         self::assertSame(200, $empty->status());
+        $this->assertProductSections($empty->body(), 'Catálogo');
         self::assertStringContainsString('<h1>Productos</h1>', $empty->body());
         self::assertSame(1, substr_count($empty->body(), '<main'));
 
@@ -306,7 +453,7 @@ final class CommerceAdminControllerTest extends TestCase
         self::assertStringContainsString('Furgoneta Matrix', $list->body());
         self::assertStringContainsString('12.345,67 EUR', $list->body());
 
-        self::assertSame(303, $this->controller->createCategory($this->post(
+        $categoryCreated = $this->controller->createCategory($this->post(
             '/admin/commerce/taxonomies/categories/create',
             [
                 'csrf' => $this->csrf,
@@ -314,35 +461,46 @@ final class CommerceAdminControllerTest extends TestCase
                 'slug' => 'furgonetas',
                 'parent' => '',
             ]
-        ))->status());
-        self::assertSame(303, $this->controller->createTag($this->post(
+        ));
+        self::assertSame(303, $categoryCreated->status());
+        self::assertSame('/admin/commerce/taxonomies', $categoryCreated->headers()['Location']);
+        $tagCreated = $this->controller->createTag($this->post(
             '/admin/commerce/taxonomies/tags/create',
             [
                 'csrf' => $this->csrf,
                 'name' => 'Ocasión',
                 'slug' => 'ocasion',
             ]
-        ))->status());
+        ));
+        self::assertSame(303, $tagCreated->status());
+        self::assertSame('/admin/commerce/taxonomies?tab=tags', $tagCreated->headers()['Location']);
         $taxonomies = $this->controller->taxonomies(
             $this->get('/admin/commerce/taxonomies')
         );
         self::assertSame(200, $taxonomies->status());
         self::assertStringContainsString('Furgonetas', $taxonomies->body());
-        self::assertStringContainsString('Ocasión', $taxonomies->body());
+        self::assertStringNotContainsString('Ocasión', $taxonomies->body());
+        $tags = $this->controller->taxonomies($this->get('/admin/commerce/taxonomies', query: ['tab' => 'tags']));
+        self::assertSame(200, $tags->status());
+        self::assertStringContainsString('Ocasión', $tags->body());
+        self::assertStringNotContainsString('Furgonetas', $tags->body());
+        $attributes = $this->controller->taxonomies($this->get('/admin/commerce/taxonomies', query: ['tab' => 'attributes']));
+        self::assertSame(200, $attributes->status());
         $category = (string) $this->pdo->query(
             'SELECT public_id FROM ls_commerce_categories LIMIT 1'
         )->fetchColumn();
-        self::assertGreaterThanOrEqual(2, substr_count(
-            $taxonomies->body(),
-            '<option value="' . $category . '">Furgonetas</option>'
-        ));
-        self::assertStringContainsString('>Español</td>', $taxonomies->body());
-        self::assertStringContainsString('>Euskera</td>', $taxonomies->body());
-        self::assertStringContainsString('class="webadminCommerce-key" aria-hidden="true">Idioma', $taxonomies->body());
-        self::assertSame(2, substr_count($taxonomies->body(), '<table '));
+        $choice = '<option value="' . $category . '">Furgonetas</option>';
+        self::assertSame(1, substr_count($taxonomies->body(), $choice));
+        self::assertSame(1, substr_count($attributes->body(), $choice));
+        foreach ([$taxonomies, $tags] as $listing) {
+            self::assertStringContainsString('>Español</td>', $listing->body());
+            self::assertStringContainsString('>Euskera</td>', $listing->body());
+            self::assertStringContainsString('class="webadminCommerce-key" aria-hidden="true">Idioma', $listing->body());
+            self::assertSame(1, substr_count($listing->body(), '<table '));
+        }
         self::assertStringContainsString('/admin/commerce/taxonomies/categories/parent/save', $taxonomies->body());
         self::assertStringContainsString('/admin/commerce/taxonomies/categories/order/save', $taxonomies->body());
-        self::assertStringContainsString('/admin/commerce/taxonomies/tags/localization/save', $taxonomies->body());
+        self::assertStringContainsString('/admin/commerce/taxonomies/tags/localization/save', $tags->body());
         self::assertSame(1, substr_count($taxonomies->body(), 'Guardar orden'));
     }
 
@@ -409,7 +567,7 @@ final class CommerceAdminControllerTest extends TestCase
         self::assertSame('7', (string) $this->pdo->query(
             'SELECT sort_order FROM ls_commerce_categories LIMIT 1'
         )->fetchColumn());
-        self::assertSame(303, $this->controller->saveTagLocalization($this->post(
+        $tagTranslated = $this->controller->saveTagLocalization($this->post(
             '/admin/commerce/taxonomies/tags/localization/save',
             [
                 'csrf' => $this->csrf,
@@ -418,7 +576,9 @@ final class CommerceAdminControllerTest extends TestCase
                 'name' => 'Aukera',
                 'slug' => 'aukera',
             ]
-        ))->status());
+        ));
+        self::assertSame(303, $tagTranslated->status());
+        self::assertSame('/admin/commerce/taxonomies?tab=tags', $tagTranslated->headers()['Location']);
 
         self::assertSame(303, $this->controller->saveProductTaxonomies($this->post(
             '/admin/commerce/products/taxonomies/save',
@@ -435,7 +595,7 @@ final class CommerceAdminControllerTest extends TestCase
             . 'ls_commerce_categories c ON c.id = p.canonical_category_id LIMIT 1'
         )->fetchColumn());
 
-        self::assertSame(303, $this->controller->createAttribute($this->post(
+        $attributeCreated = $this->controller->createAttribute($this->post(
             '/admin/commerce/taxonomies/attributes/create',
             [
                 'csrf' => $this->csrf,
@@ -447,11 +607,13 @@ final class CommerceAdminControllerTest extends TestCase
                 'sort_order' => '0',
                 'name' => 'Combustible',
             ]
-        ))->status());
+        ));
+        self::assertSame(303, $attributeCreated->status());
+        self::assertSame('/admin/commerce/taxonomies?tab=attributes', $attributeCreated->headers()['Location']);
         $attribute = (string) $this->pdo->query(
             'SELECT public_id FROM ls_commerce_attributes LIMIT 1'
         )->fetchColumn();
-        self::assertSame(303, $this->controller->createAttributeOption($this->post(
+        $optionCreated = $this->controller->createAttributeOption($this->post(
             '/admin/commerce/taxonomies/attributes/options/create',
             [
                 'csrf' => $this->csrf,
@@ -460,7 +622,9 @@ final class CommerceAdminControllerTest extends TestCase
                 'sort_order' => '0',
                 'labels' => ['es' => 'Diesel', 'eu' => 'Diesela'],
             ]
-        ))->status());
+        ));
+        self::assertSame(303, $optionCreated->status());
+        self::assertSame('/admin/commerce/taxonomies?tab=attributes', $optionCreated->headers()['Location']);
         $option = (string) $this->pdo->query(
             'SELECT public_id FROM ls_commerce_attribute_options LIMIT 1'
         )->fetchColumn();
@@ -520,7 +684,7 @@ final class CommerceAdminControllerTest extends TestCase
             ['product' => $product, 'locale' => 'es']
         ));
         self::assertSame(200, $primary->status());
-        self::assertStringContainsString('<details><summary><img', $primary->body());
+        self::assertStringContainsString('<details class="commercePhoto"><summary><img', $primary->body());
         self::assertStringContainsString('name="roles[' . $media . ']"', $primary->body());
         self::assertStringContainsString('value="cover" selected', $primary->body());
         self::assertSame(200, substr_count($primary->body(), 'name="roles['));
@@ -709,7 +873,8 @@ final class CommerceAdminControllerTest extends TestCase
             $this->get('/admin/commerce/inquiries')
         );
         self::assertSame(200, $response->status());
-        self::assertStringContainsString('Consulta de solo lectura', $response->body());
+        self::assertStringContainsString('¿Cómo atiendo una solicitud?', $response->body());
+        self::assertStringContainsString('Esta lista es de consulta', $response->body());
         self::assertStringContainsString('Ada Lovelace', $response->body());
 
         $detail = $this->controller->inquiryDetail($this->get(
@@ -857,7 +1022,7 @@ final class CommerceAdminControllerTest extends TestCase
     }
 
     /** @param array<string, mixed> $form */
-    private function post(string $path, array $form): Request
+    private function post(string $path, array $form, bool $json = false): Request
     {
         return Request::fromInput([
             'REQUEST_METHOD' => 'POST',
@@ -865,6 +1030,7 @@ final class CommerceAdminControllerTest extends TestCase
             'HTTPS' => 'on',
         ], form: $form, cookies: ['LS_WEBADMIN_SID' => $this->session], headers: [
             'Content-Type' => 'application/x-www-form-urlencoded',
+            ...($json ? ['Accept' => 'application/json'] : []),
         ]);
     }
 }

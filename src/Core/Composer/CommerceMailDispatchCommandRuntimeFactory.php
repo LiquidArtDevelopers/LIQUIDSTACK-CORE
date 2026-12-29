@@ -6,6 +6,7 @@ namespace App\Core\Composer;
 
 use App\Core\Commerce\Configuration\CommerceConfigException;
 use App\Core\Commerce\Configuration\CommerceConfigLoader;
+use App\Core\Commerce\Http\CommerceInquiryEnvironment;
 use App\Core\Commerce\Outbox\CommerceInquiryMailMessageFactory;
 use App\Core\Commerce\Outbox\CommerceInquiryOutboxDispatcher;
 use App\Core\Commerce\Outbox\CommerceInquiryOutboxRepository;
@@ -105,12 +106,21 @@ final class CommerceMailDispatchCommandRuntimeFactory implements
                 throw new CommerceMailDispatchCommandRuntimeException('commerce.mail.runtime_unavailable');
             }
             $tables = CommerceTableNames::fromPdo($pdo, $scope->tablePrefix());
+            try {
+                $inquiry = CommerceInquiryEnvironment::fromEnvironment($environment->values());
+            } catch (\InvalidArgumentException) {
+                // Reply-To is optional. Queued notifications remain deliverable.
+                $inquiry = null;
+            }
 
             return new CommerceMailDispatchCommandRuntime(new CommerceInquiryOutboxDispatcher(
                 new CommerceInquiryOutboxRepository($pdo, $tables),
-                new CommerceInquiryMailMessageFactory($mail),
+                new CommerceInquiryMailMessageFactory($mail, $inquiry),
                 $transport,
-                new SystemClock()
+                new SystemClock(),
+                $this->schemaGate->supportsInquiryReplies($pdo, $registry, $scopes)
+                    ? new CommerceInquiryOutboxRepository($pdo, $tables, replies: true)
+                    : null
             ));
         } catch (CommerceMailDispatchCommandRuntimeException $exception) {
             throw $exception;

@@ -984,22 +984,7 @@
         });
         var first = panels[0];
         root.insertBefore(bar, first.parentElement === root ? first : first.parentElement);
-        var selected = panels[0];
-        // Restore only the submitted taxonomy section for the next render of this list.
-        if (root.classList.contains('webadminCommerce--taxonomy')) {
-            var key = 'webadmin:taxonomy:' + location.pathname;
-            try {
-                selected = panels[Number(sessionStorage.getItem(key))] || selected;
-                sessionStorage.removeItem(key);
-            } catch (error) { /* Storage is optional. */ }
-            root.addEventListener('submit', function (event) {
-                var index = panels.indexOf(event.target.closest('[data-webadmin-panel]'));
-                if (index >= 0) {
-                    try { sessionStorage.setItem(key, String(index)); } catch (error) { /* No persistence. */ }
-                }
-            });
-        }
-        show(selected);
+        show(first);
     }
 
     function bindPermissionCount(group) {
@@ -1083,7 +1068,6 @@
                 body.querySelectorAll('[data-webadmin-switch]').forEach(bindPanels);
                 body.querySelectorAll('.webadminPermissions').forEach(bindPermissionCount);
                 bindOpeners(body);
-                if (body.classList.contains('webadminCommerce')) protectProductDraft(body);
                 openDialog(opener, body, opener.closest('main'));
             } catch (error) {
                 window.location.assign(opener.href);
@@ -1117,79 +1101,6 @@
         bindOpeners(document);
     }
 
-    function protectProductDraft(body) {
-        var changed = new Set();
-        var prompt;
-        function track(event) {
-            var field = event.target;
-            if (!field.form) return;
-            var dirty = field instanceof HTMLSelectElement
-                ? Array.from(field.options).some(function (option) { return option.selected !== option.defaultSelected; })
-                : field.value !== field.defaultValue;
-            if (dirty) changed.add(field);
-            else changed.delete(field);
-        }
-        body.addEventListener('input', track);
-        body.addEventListener('change', track);
-        body.addEventListener('click', function (event) {
-            if (changed.size && event.target.closest('a:not([data-webadmin-dialog-close])')
-                && !window.confirm('Hay cambios sin guardar. ¿Salir y descartarlos?')) event.preventDefault();
-        });
-        body.addEventListener('webadmin:dialog-before-close', function (event) {
-            if (!changed.size) return;
-            event.preventDefault();
-            if (prompt) {
-                prompt.querySelector('button').focus();
-                return;
-            }
-            prompt = document.createElement('div');
-            prompt.className = 'webadminCommerce-confirm';
-            prompt.setAttribute('role', 'alert');
-            var message = document.createElement('strong');
-            message.textContent = 'Tienes cambios sin guardar.';
-            var keep = document.createElement('button');
-            keep.type = 'button';
-            keep.className = 'webadminAction';
-            keep.textContent = 'Seguir editando';
-            var discard = document.createElement('button');
-            discard.type = 'button';
-            discard.className = 'webadminAction webadminAction--danger';
-            discard.textContent = 'Descartar cambios';
-            var previous = document.activeElement;
-            keep.addEventListener('click', function () {
-                prompt.remove();
-                prompt = null;
-                if (previous) previous.focus();
-            });
-            discard.addEventListener('click', function () { body.closest('dialog').close(); });
-            prompt.append(message, keep, discard);
-            body.insertBefore(prompt, body.querySelector('.webadminSwitch'));
-            keep.focus();
-        });
-        // Photos and classification have independent save endpoints.
-        body.addEventListener('submit', function (event) {
-            if (Array.from(changed).some(function (field) { return field.form !== event.target; })
-                && !window.confirm('Se guardará solo esta sección y se perderán los cambios de las otras. ¿Continuar?')) {
-                event.preventDefault();
-            }
-        });
-    }
-
-    function bindCommerceSlugs(root) {
-        root.addEventListener('input', function (event) {
-            var field = event.target;
-            if (!(field instanceof HTMLInputElement) || !field.form || !field.closest('.webadminCommerce')) return;
-            if (field.name === 'price' && field.value.includes(',')) {
-                field.value = field.value.replace(',', '.');
-            }
-            var slug = field.form.elements.namedItem('slug');
-            if (!(slug instanceof HTMLInputElement) || slug.defaultValue !== '') return;
-            if (field === slug) slug.dataset.manual = 'true';
-            if (!['name', 'title'].includes(field.name) || slug.dataset.manual) return;
-            slug.value = field.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-                .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-        });
-    }
 
     function bindProfileTimeZone(input) {
         if (
@@ -1256,10 +1167,112 @@
         });
     }
 
+    function bindSlugFields() {
+        // Only a value we generated may follow further title edits. Existing URLs,
+        // including those assigned by a dialog through .value, start out protected.
+        const suggestions = new WeakMap();
+        const updates = new WeakSet();
+        const slugName = /^(?:slug|localizations\[[^\]]+\]\[slug\])$/;
+        const sourceName = /^(?:title|h1|name|localizations\[[^\]]+\]\[title\])$/;
+
+        function editable(field) {
+            return field instanceof HTMLInputElement && field.type === 'text'
+                && !field.readOnly && !field.matches(':disabled') && field.form !== null;
+        }
+
+        function normalize(text, limit, typing = false) {
+            const value = text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '')
+                .replace(/æ/g, 'ae').replace(/œ/g, 'oe').replace(/ß/g, 'ss')
+                .replace(/ø/g, 'o').replace(/ł/g, 'l')
+                .replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, limit);
+            // Keep the separator between keystrokes, never at the end of a saved URL.
+            return typing && value.length < limit ? value : value.replace(/-$/, '');
+        }
+
+        function limitOf(slug) {
+            return slug.maxLength > 0 ? slug.maxLength : 190;
+        }
+
+        function notify(slug) {
+            const event = new Event('input', { bubbles: true });
+            updates.add(event);
+            slug.dispatchEvent(event);
+        }
+
+        function suggest(slug) {
+            if (!editable(slug) || (slug.value && suggestions.get(slug) !== slug.value)) return;
+            const fields = slug.form.elements;
+            const title = slug.name === 'slug'
+                ? fields.namedItem('title') || fields.namedItem('h1') || fields.namedItem('name')
+                : fields.namedItem(slug.name.replace(/\[slug\]$/, '[title]'));
+            if (!editable(title)) return;
+            const value = normalize(title.value, limitOf(slug));
+            suggestions.set(slug, value);
+            if (slug.value === value) return;
+            slug.value = value;
+            notify(slug);
+        }
+
+        function edit(slug, event) {
+            if (event.type === 'input' || event.type === 'compositionend') suggestions.delete(slug);
+            const raw = slug.value;
+            const typing = event.type === 'input' && event.inputType === 'insertText';
+            const value = normalize(raw, limitOf(slug), typing);
+            if (value !== raw) {
+                const cursor = normalize(raw.slice(0, slug.selectionStart), limitOf(slug), true).length;
+                slug.value = value;
+                if (document.activeElement === slug) slug.setSelectionRange(cursor, cursor);
+                if (event.type !== 'input' && value) notify(slug);
+            }
+            if (!value && event.type !== 'input' && event.type !== 'compositionend') suggest(slug);
+        }
+
+        // Capture before the editors validate, project a URL or build their AJAX payload.
+        function handle(event) {
+            const field = event.target;
+            if (event.isComposing || updates.has(event) || !editable(field)) return;
+            if (slugName.test(field.name)) {
+                edit(field, event);
+            } else if (sourceName.test(field.name)) {
+                const name = field.name.startsWith('localizations[')
+                    ? field.name.replace(/\[title\]$/, '[slug]') : 'slug';
+                suggest(field.form.elements.namedItem(name));
+            }
+        }
+
+        // Let editors record their saved values first. A suggestion on a draft
+        // without a URL must count as unsaved, including for Blog preview.
+        function initialSuggestions() {
+            document.querySelectorAll('input[name="slug"],input[name$="[slug]"]').forEach(slug => suggest(slug));
+        }
+        if (document.readyState === 'complete') initialSuggestions();
+        else window.addEventListener('DOMContentLoaded', initialSuggestions, { once: true });
+
+        // Quick editors can be inserted after page load with a title already set.
+        document.addEventListener('focusin', function (event) {
+            const form = event.target.form;
+            if (form && event.target.name !== 'slug') suggest(form.elements.namedItem('slug'));
+        }, true);
+        for (const type of ['input', 'change', 'compositionend', 'focusout']) {
+            document.addEventListener(type, handle, true);
+        }
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') handle(event);
+        }, true);
+        document.addEventListener('submit', function (event) {
+            for (const field of event.target.elements) {
+                if (slugName.test(field.name) && editable(field)) edit(field, event);
+            }
+        }, true);
+        document.addEventListener('reset', function (event) {
+            for (const field of event.target.elements) suggestions.delete(field);
+        }, true);
+    }
+
     function init() {
+        bindSlugFields();
         document.querySelectorAll('[data-webadmin-switch]').forEach(bindPanels);
         document.querySelectorAll('.webadminPermissions').forEach(bindPermissionCount);
-        document.querySelectorAll('.webadminShell-main').forEach(bindCommerceSlugs);
         bindActionDialogs();
         document.querySelectorAll('.webadminShell-main :is(.formsAdmin-table, .calendarAdmin-list, .accountsAdmin-tableScroll)')
             .forEach(bindTableViewport);

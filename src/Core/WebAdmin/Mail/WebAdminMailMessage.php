@@ -18,6 +18,7 @@ final class WebAdminMailMessage
     private readonly OpaqueSecret $subject;
     private readonly OpaqueSecret $textBody;
     private readonly OpaqueSecret $htmlBody;
+    private readonly ?OpaqueSecret $replyTo;
 
     public function __construct(
         #[SensitiveParameter]
@@ -29,10 +30,15 @@ final class WebAdminMailMessage
         #[SensitiveParameter]
         string $textBody,
         #[SensitiveParameter]
-        string $htmlBody
+        string $htmlBody,
+        #[SensitiveParameter]
+        ?string $replyTo = null
     ) {
         if (EmailAddress::fromString($recipientEmail)->value() !== $recipientEmail) {
             throw new InvalidArgumentException('Invalid mail recipient.');
+        }
+        if ($replyTo !== null && EmailAddress::fromString($replyTo)->value() !== $replyTo) {
+            throw new InvalidArgumentException('Invalid reply address.');
         }
         if (
             $recipientName !== null
@@ -67,6 +73,7 @@ final class WebAdminMailMessage
         $this->subject = OpaqueSecret::fromString($subject);
         $this->textBody = OpaqueSecret::fromString($textBody);
         $this->htmlBody = OpaqueSecret::fromString($htmlBody);
+        $this->replyTo = $replyTo === null ? null : OpaqueSecret::fromString($replyTo);
     }
 
     public function recipientEmail(): string
@@ -77,6 +84,11 @@ final class WebAdminMailMessage
     public function recipientName(): ?string
     {
         return $this->recipientName?->reveal();
+    }
+
+    public function replyTo(): ?string
+    {
+        return $this->replyTo?->reveal();
     }
 
     public function subject(): string

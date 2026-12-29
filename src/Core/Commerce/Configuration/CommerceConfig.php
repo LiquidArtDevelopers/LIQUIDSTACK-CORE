@@ -42,7 +42,8 @@ final class CommerceConfig
         private readonly int $socialProofMinimumCount,
         private readonly string $source,
         private readonly string $defaultLocale,
-        private readonly PublicUrlPolicy $publicUrlPolicy = new PublicUrlPolicy([])
+        private readonly PublicUrlPolicy $publicUrlPolicy = new PublicUrlPolicy([]),
+        private readonly ?string $phoneRegion = null
     ) {
     }
 
@@ -167,6 +168,12 @@ final class CommerceConfig
     public function defaultLocale(): string
     {
         return $this->defaultLocale;
+    }
+
+    /** A project choice independent from the customer's language. */
+    public function phoneRegion(): ?string
+    {
+        return $this->phoneRegion;
     }
 
     public function basketMaxItems(): int

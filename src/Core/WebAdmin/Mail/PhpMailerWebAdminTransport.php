@@ -108,6 +108,7 @@ final class PhpMailerWebAdminTransport implements WebAdminMailTransportInterface
         PHPMailer $mailer,
         WebAdminMailMessage $message
     ): void {
+        $replyTo = $message->replyTo();
         if (
             $mailer->setFrom(
                 $this->configuration->fromAddress(),
@@ -118,6 +119,7 @@ final class PhpMailerWebAdminTransport implements WebAdminMailTransportInterface
                 $message->recipientEmail(),
                 $message->recipientName() ?? ''
             ) !== true
+            || ($replyTo !== null && $mailer->addReplyTo($replyTo) !== true)
         ) {
             throw new WebAdminMailTransportException();
         }

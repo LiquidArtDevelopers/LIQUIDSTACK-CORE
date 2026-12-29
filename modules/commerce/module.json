@@ -36,6 +36,13 @@
     },
     "project_files": [
         {
+            "source": "published/assets",
+            "target": "public/assets/modules/commerce",
+            "type": "dir",
+            "policy": "managed_hash",
+            "group": "commerce-admin"
+        },
+        {
             "source": "resources/project/App/config/modules/commerce.php",
             "target": "App/config/modules/commerce.php",
             "type": "file",
