@@ -1,0 +1,142 @@
+// Progressive enhancement only. Addresses and search terms stay on this page.
+(() => {
+    'use strict';
+
+    const normalise = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es').trim();
+
+    function bindList(list) {
+        const filters = list.querySelector('[data-wc-filters]');
+        const search = filters.querySelector('[data-wc-search]');
+        const selects = [...filters.querySelectorAll('select')];
+        const counter = list.querySelector('[data-wc-counter]');
+        const empty = list.querySelector('[data-wc-empty]');
+        const more = list.querySelector('[data-wc-more]');
+        const rows = [...list.querySelectorAll('[data-wc-row]')].map(node => ({
+            node,
+            text: normalise(node.textContent),
+            issues: node.dataset.issues?.split(' ') || []
+        }));
+        const pageSize = more ? 20 : Infinity;
+        let limit = pageSize;
+
+        function update() {
+            const query = normalise(search.value);
+            let count = 0;
+            for (const {node, text, issues} of rows) {
+                const matches = text.includes(query) && selects.every(select => {
+                    const key = select.dataset.wcFilter;
+                    if (!select.value || node.dataset[key] === select.value) return true;
+                    if (key === 'kind') return select.value === 'incident' && issues.length > 0;
+                    return issues.includes(select.value);
+                });
+                if (matches) count++;
+                node.hidden = !matches || count > limit;
+            }
+            empty.hidden = count > 0;
+            if (counter) {
+                counter.hidden = false;
+                counter.textContent = Math.min(count, limit) + ' de ' + count;
+            }
+            if (more) more.hidden = limit >= count;
+        }
+
+        filters.hidden = false;
+        filters.addEventListener('input', () => {
+            limit = pageSize;
+            update();
+        });
+        search.addEventListener('keydown', event => {
+            if (event.key === 'Enter' && !event.isComposing) event.preventDefault();
+        });
+        more?.addEventListener('click', () => {
+            const visible = new Set(rows.filter(row => !row.node.hidden));
+            limit += pageSize;
+            update();
+            const next = rows.find(row => !row.node.hidden && !visible.has(row));
+            if (next) {
+                next.node.tabIndex = -1;
+                next.node.focus();
+            }
+        });
+        update();
+    }
+
+    function bindCompose(form) {
+        const selection = form.querySelector('[data-wc-selection]');
+        const total = form.querySelector('[data-wc-total]');
+        const length = form.querySelector('[data-wc-length]');
+        const error = form.querySelector('[data-wc-error]');
+        const categories = [...selection.querySelectorAll('[name="categories[]"]')];
+        const people = [...selection.querySelectorAll('[data-wc-row]')].map(row => ({
+            input: row.querySelector('input'),
+            groups: JSON.parse(row.dataset.groups).map(String),
+            email: row.querySelector('[data-wc-email]').textContent.toLowerCase()
+        }));
+        const fields = form.elements;
+
+        function refreshLength() {
+            length.textContent = fields.body.value.length.toLocaleString('es') + ' / 10.000';
+        }
+
+        function refresh() {
+            const all = fields.scope.value === 'all';
+            selection.hidden = all;
+            for (const fieldset of selection.querySelectorAll('fieldset')) fieldset.disabled = all;
+
+            const groups = new Set(categories.filter(input => input.checked).map(input => input.value));
+            const addresses = new Set();
+            let individuals = 0;
+            for (const person of people) {
+                if (person.input.checked) individuals++;
+                if (all || person.input.checked || person.groups.some(group => groups.has(group))) {
+                    addresses.add(person.email);
+                }
+            }
+
+            total.hidden = false;
+            total.textContent = addresses.size + (addresses.size === 1 ? ' destinatario' : ' destinatarios');
+            let problem = '';
+            if (!all && (individuals > 400 || groups.size > 100)) {
+                problem = 'Puedes elegir hasta 100 categorías y 400 cuentas individuales.';
+            } else if (addresses.size === 0) {
+                problem = 'Elige al menos una cuenta o una categoría con destinatarios.';
+            } else if (new TextEncoder().encode(fields.subject.value.trim()).length > 255) {
+                problem = 'Acorta el asunto. Algunos símbolos ocupan más espacio.';
+            }
+            error.textContent = problem;
+            return !problem;
+        }
+
+        form.addEventListener('input', event => {
+            if (event.target.type === 'search') return;
+            error.hidden = true;
+            if (event.target === fields.body) refreshLength();
+            else if (event.target !== fields.subject) refresh();
+        });
+        form.addEventListener('submit', event => {
+            if (refresh()) return;
+            event.preventDefault();
+            error.hidden = false;
+            error.tabIndex = -1;
+            error.focus();
+        });
+        refreshLength();
+        refresh();
+    }
+
+    function init() {
+        for (const root of document.querySelectorAll('.waComms:not([data-wc-ready])')) {
+            root.dataset.wcReady = '1';
+            const local = new Intl.DateTimeFormat('es', { dateStyle: 'short', timeStyle: 'short' });
+            for (const time of root.querySelectorAll('time[datetime]')) {
+                time.title = time.textContent;
+                time.textContent = local.format(new Date(time.dateTime));
+            }
+            root.querySelectorAll('[data-wc-list]').forEach(bindList);
+            root.querySelectorAll('[data-wc-compose]').forEach(bindCompose);
+        }
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+    else init();
+})();

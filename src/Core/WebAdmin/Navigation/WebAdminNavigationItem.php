@@ -14,7 +14,8 @@ final class WebAdminNavigationItem
         private readonly string $label,
         private readonly string $suffix,
         private readonly string $requiredCapability,
-        ?string $capabilityOwner = null
+        ?string $capabilityOwner = null,
+        public readonly ?WebAdminNavigationBadge $badge = null
     ) {
         if (preg_match('/\A[a-z][a-z0-9-]*\z/', $module) !== 1) {
             throw new InvalidArgumentException(
@@ -82,6 +83,11 @@ final class WebAdminNavigationItem
     }
 
     public function capabilityOwner(): string { return $this->capabilityOwner; }
+
+    public function withBadge(WebAdminNavigationBadge $badge): self
+    {
+        return new self($this->module, $this->label, $this->suffix, $this->requiredCapability, $this->capabilityOwner, $badge);
+    }
 
     public function equals(self $other): bool
     {

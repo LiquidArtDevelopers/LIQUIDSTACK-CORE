@@ -42,6 +42,32 @@ final class Classroom
         $this->audit = new EditorialAudit($this->db);
     }
 
+    /**
+     * The panel must not install a classroom, take a write lock or read pupil content.
+     * @return array{stories:int,issues:int}|null
+     */
+    public static function pendingReviews(string $dir): ?array
+    {
+        $file = $dir . '/schoolpress.sqlite';
+        if (!is_file($file) || is_link($file)) return null;
+        // SchoolPress uses SQLite's rollback journal (file header bytes 18–19).
+        // Opening an externally converted WAL database may create -shm and -wal even in read-only mode.
+        if (@file_get_contents($file, false, null, 18, 2) !== "\x01\x01") return null;
+
+        $flags = PHP_VERSION_ID >= 80400
+            ? [\Pdo\Sqlite::ATTR_OPEN_FLAGS => \Pdo\Sqlite::OPEN_READONLY]
+            : [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY];
+        $db = new PDO('sqlite:' . $file, null, null, $flags + [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $db->exec('PRAGMA busy_timeout = 100');
+        if ((int) $db->query('PRAGMA user_version')->fetchColumn() !== self::SCHEMA_VERSION) return null;
+
+        [$stories, $issues] = $db->query(
+            "SELECT (SELECT COUNT(*) FROM stories WHERE status='sent'),
+                    (SELECT COUNT(*) FROM issue WHERE status='review')"
+        )->fetch(PDO::FETCH_NUM);
+        return ['stories' => (int) $stories, 'issues' => (int) $issues];
+    }
+
     private function migrate(): void
     {
         $version = (int) $this->db->query('PRAGMA user_version')->fetchColumn();

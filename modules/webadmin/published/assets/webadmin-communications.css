@@ -1,0 +1,209 @@
+/* Scoped to the WebAdmin communications workspace. */
+.waComms {
+    --wc-subtle: #526179;
+    container: waComms / inline-size;
+    display: grid;
+    gap: 1.25rem;
+    width: min(100%, 78rem);
+    margin-inline: auto;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.waComms [hidden] { display: none !important; }
+.waComms :where(section, article, label, input, div, span, form, fieldset, output) { min-width: 0; }
+.waComms :focus-visible { outline: 3px solid var(--ls-webadmin-focus); outline-offset: 3px; }
+.waComms svg { flex: 0 0 auto; }
+.webadmin .waComms h1 { margin: 0; font-size: clamp(1.7rem, 3.5vw, 2.45rem); }
+.webadmin .waComms h2 { margin: 0; font-size: 1.2rem; line-height: 1.3; letter-spacing: -.025em; }
+.webadmin .waComms p { margin: 0; max-width: none; }
+.webadmin .waComms form { margin: 0; }
+.waComms :is(small, time, .waComms-hint) {
+    display: block;
+    font-weight: 450;
+    font-size: .88rem;
+    color: var(--wc-subtle);
+}
+.waComms time { font-variant-numeric: tabular-nums; }
+.webadmin .waComms :is(.waComms-bar, .waComms-line, .waComms-back, .waComms-confirm) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+.webadmin .waComms .waComms-bar { justify-content: space-between; }
+.webadmin .waComms :is(.waComms-line, .waComms-back, .waComms-confirm) { gap: .55rem; }
+.waComms :is(.waComms-back, .waComms-name a) {
+    color: var(--ls-webadmin-accent-hover);
+    font-weight: 700;
+    text-decoration: none;
+}
+.waComms :is(.waComms-back, .waComms-name a):hover { text-decoration: underline; text-underline-offset: .15em; }
+.waComms .waComms-back { width: fit-content; min-height: 2.5rem; font-size: .93rem; }
+.webadmin .waComms .waComms-columns {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr);
+    align-items: start;
+}
+.webadmin .waComms :is(.waComms-box, .waComms-stack, .waComms-field) {
+    display: grid;
+    gap: 1rem;
+    align-content: start;
+}
+.webadmin .waComms .waComms-box {
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius);
+    background: var(--ls-webadmin-surface);
+    box-shadow: var(--ls-webadmin-card-shadow);
+    padding: clamp(1rem, 2.3cqi, 1.75rem);
+}
+.waComms .waComms-empty { text-align: center; justify-items: center; color: var(--wc-subtle); }
+.webadmin .waComms .waComms-empty { padding-block: 4rem; }
+.waComms .waComms-empty svg { width: 3rem; height: 3rem; color: var(--ls-webadmin-accent); }
+.waComms .waComms-note {
+    background: #e6f5ee;
+    border-radius: var(--ls-webadmin-radius-sm);
+    color: var(--ls-webadmin-success);
+    font-size: .94rem;
+    font-weight: 600;
+    padding: .8rem 1rem;
+}
+.waComms .waComms-note[role="alert"] { color: var(--ls-webadmin-danger); background: #fff0ef; }
+.waComms .waComms-body {
+    padding-top: 1rem;
+    border-top: 1px solid var(--ls-webadmin-border);
+    white-space: pre-wrap;
+    line-height: 1.65;
+    max-height: 34rem;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+
+/* History and per-address delivery results */
+.waComms .waComms-filters { display: flex; gap: .65rem; flex-wrap: wrap; }
+.waComms .waComms-search { position: relative; flex: 1 1 17rem; font-weight: 450; }
+.waComms .waComms-search svg {
+    position: absolute;
+    top: 50%;
+    left: .85rem;
+    transform: translateY(-50%);
+    color: var(--wc-subtle);
+    pointer-events: none;
+}
+.waComms .waComms-search input { padding-inline-start: 2.55rem; }
+.waComms .waComms-filters select { flex: 0 1 auto; min-width: 0; width: auto; max-width: 100%; }
+.waComms :is(.waComms-rows, .waComms-directory) { margin: 0; padding: 0; list-style: none; }
+.waComms .waComms-row {
+    display: grid;
+    align-items: center;
+    gap: .85rem;
+    grid-template-columns: auto minmax(0, 1fr) minmax(8rem, auto) minmax(10rem, 19%);
+    padding: .92rem .4rem;
+    border-top: 1px solid var(--ls-webadmin-border);
+}
+.waComms .waComms-recipient { grid-template-columns: minmax(0, 1fr) auto auto minmax(10rem, 28%); }
+.waComms .waComms-row:is(:hover, :focus-within) { background: var(--ls-webadmin-surface-subtle); }
+.waComms .waComms-stamp {
+    width: 2.5rem;
+    height: 2.5rem;
+    display: grid;
+    place-items: center;
+    border-radius: .75rem;
+    background: var(--ls-webadmin-canvas);
+    color: var(--wc-subtle);
+}
+.waComms [data-kind="campaign"] .waComms-stamp, .waComms .waComms-active, .waComms .waComms-count {
+    color: var(--ls-webadmin-accent-hover);
+    background: var(--ls-webadmin-accent-soft);
+}
+.waComms :is(.waComms-name, .waComms-result) { display: grid; gap: .25rem; }
+.waComms .waComms-result { text-align: right; justify-items: end; }
+.waComms :is(.waComms-badge, .waComms-count) {
+    display: inline-flex;
+    gap: .45rem;
+    align-items: center;
+    padding: .28rem .7rem;
+    font-weight: 700;
+    border-radius: 2rem;
+    font-size: .84rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+.waComms .waComms-badge::before { content: ""; width: .44rem; height: .44rem; border-radius: 50%; background: currentColor; }
+.waComms .waComms-alert { background: #fff0df; color: #8d400b; }
+.waComms .waComms-success { background: #e6f5ee; color: var(--ls-webadmin-success); }
+.waComms .waComms-muted { background: var(--ls-webadmin-canvas); color: var(--wc-subtle); }
+.waComms [data-wc-more] { justify-self: center; }
+.waComms .waComms-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin: 0; }
+.waComms .waComms-stats div {
+    padding: .8rem;
+    border-radius: .65rem;
+    background: var(--ls-webadmin-surface-subtle);
+}
+.waComms .waComms-stats dt { font-size: .82rem; color: var(--wc-subtle); }
+.waComms .waComms-stats dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+
+/* Audience controls and review */
+.webadmin .waComms .waComms-field { gap: .45rem; }
+.webadmin .waComms .waComms-field :is(input, textarea) { font-weight: 450; line-height: 1.55; }
+.waComms .waComms-field + small { margin-top: -.5rem; }
+.webadmin .waComms .waComms-scope { display: flex; flex-wrap: wrap; gap: .5rem; }
+.waComms .waComms-tags { display: flex; flex-wrap: wrap; gap: .5rem; }
+.webadmin .waComms :is(.waComms-scope, .waComms-tags, .waComms-directory) label {
+    display: flex;
+    gap: .65rem;
+    align-items: center;
+    padding: .6rem .75rem;
+    min-height: 2.8rem;
+    border-radius: var(--ls-webadmin-radius-sm);
+    font-size: .93rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.waComms :is(.waComms-scope, .waComms-tags) label { border: 1px solid var(--ls-webadmin-border); }
+.waComms .waComms-scope label { flex: 1 1 10rem; }
+.waComms .waComms-scope input {
+    width: 1.15rem;
+    height: 1.15rem;
+    min-height: 0;
+    flex-shrink: 0;
+    margin: 0;
+    accent-color: var(--ls-webadmin-accent);
+}
+.waComms :is(.waComms-scope, .waComms-tags, .waComms-directory) label:hover { background: var(--ls-webadmin-surface-subtle); }
+.waComms :is(.waComms-scope, .waComms-tags, .waComms-directory) label:has(input:checked) {
+    border-color: var(--ls-webadmin-accent);
+    background: var(--ls-webadmin-accent-soft);
+    color: var(--ls-webadmin-accent-hover);
+}
+.waComms .waComms-directory {
+    max-height: 20rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border-block: 1px solid var(--ls-webadmin-border);
+    padding-block: .35rem;
+}
+.waComms .waComms-directory li { padding: .55rem .25rem; }
+.waComms .waComms-directory li + li { border-top: 1px solid var(--ls-webadmin-border); }
+.webadmin .waComms .waComms-confirm { flex-wrap: nowrap; font-size: .94rem; cursor: pointer; }
+
+@container waComms (max-width: 52rem) {
+    .webadmin .waComms .waComms-columns { grid-template-columns: minmax(0, 1fr); }
+    .waComms .waComms-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: .35rem .7rem; }
+    .waComms .waComms-stamp { grid-row: span 2; }
+    .waComms .waComms-result { grid-column: 3; grid-row: 1 / 3; align-self: center; }
+    .waComms .waComms-row time { grid-column: 2; }
+    .waComms .waComms-recipient { grid-template-columns: auto 1fr minmax(8rem, 28%); }
+    .waComms .waComms-recipient .waComms-name { grid-column: 1 / 3; }
+    .waComms .waComms-filters select { flex: 1 1 10rem; }
+}
+@container waComms (max-width: 34rem) {
+    .webadmin .waComms .waComms-bar .webadminAction { width: 100%; }
+    .waComms .waComms-row { display: flex; flex-wrap: wrap; padding-inline: 0; gap: .55rem .8rem; }
+    .waComms .waComms-stamp { display: none; }
+    .waComms .waComms-row .waComms-name { flex-basis: 100%; }
+    .waComms .waComms-result { display: flex; flex-wrap: wrap; align-items: center; text-align: left; gap: .55rem; }
+    .waComms .waComms-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .waComms .waComms-filters select { flex-basis: 100%; }
+}

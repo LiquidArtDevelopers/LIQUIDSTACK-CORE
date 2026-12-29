@@ -24,10 +24,10 @@ final class SchoolPress
         $this->origin = ProjectRuntimeProfile::fromEnvironment($context->environment())->origin();
     }
 
-    private function storage(bool $create = false): ?string
+    private static function storage(ModuleRuntimeContext $context, bool $create = false): ?string
     {
-        $media = $this->context->environment()['LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT'] ?? null;
-        $root = realpath($this->context->projectRoot());
+        $media = $context->environment()['LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT'] ?? null;
+        $root = realpath($context->projectRoot());
         $parent = is_string($media) && $media !== '' ? realpath(dirname($media)) : false;
         if (!$root || !$parent || dirname($parent) === $parent) {
             if (!$create) return null;
@@ -43,6 +43,14 @@ final class SchoolPress
             if (!@mkdir($dir, 0700) && !is_dir($dir)) throw new RuntimeException('Storage unavailable');
         }
         return $dir;
+    }
+
+    /** @return array{stories:int,issues:int}|null */
+    public static function pendingReviews(ModuleRuntimeContext $context): ?array
+    {
+        if (!$context->environmentIsUsable()) return null;
+        $dir = self::storage($context);
+        return $dir === null ? null : Classroom::pendingReviews($dir);
     }
 
     public static function sitemap(ModuleRuntimeContext $context): array
@@ -67,7 +75,7 @@ final class SchoolPress
 
     private function read(?int $number): array
     {
-        $dir = $this->storage();
+        $dir = self::storage($this->context);
         $initial = $this->config['identity'];
         if ($dir && is_file($dir . '/schoolpress.sqlite')) {
             return (new Classroom($dir, $initial))->publication($number);
@@ -137,14 +145,14 @@ final class SchoolPress
         }
         $path = $request->path();
         if (preg_match('~^/egunkaria/identity-logo/([a-f0-9]{64})$~D', $path, $match)) {
-            $dir = $this->storage();
+            $dir = self::storage($this->context);
             $logo = $dir && is_file($dir . '/schoolpress.sqlite')
                 ? (new Classroom($dir, $this->config['identity']))->identityLogo($match[1]) : null;
             return $logo === null ? self::response(404) : self::response(200, $logo, 'image/webp');
         }
         if ($path === '/egunkaria/weather') {
             try {
-                return self::json(Weather::forecast($this->storage(true), $this->config['latitude'], $this->config['longitude']));
+                return self::json(Weather::forecast(self::storage($this->context, true), $this->config['latitude'], $this->config['longitude']));
             } catch (Throwable) {
                 return self::json(['error' => 'forecast'], 503);
             }
@@ -176,7 +184,7 @@ final class SchoolPress
                     throw new RequestError('invalid', 413);
                 }
             }
-            $dir = $this->storage(true);
+            $dir = self::storage($this->context, true);
             $room = new Classroom($dir, $this->config['identity'], $teacher);
             $csrf = (string) $request->header('X-CSRF');
             if ($teacher !== null) {

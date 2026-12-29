@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace App\Core\Modules\Accounts;
 use App\Core\Accounts\Http\Admin\{AccountsAdminController,AccountsAdminRequestPolicy,AccountsAdminRuntimeFactory,AccountsAdminRuntimeFactoryInterface};
 use App\Core\Accounts\Http\AccountsHttpResponseFactory;
+use App\Core\Communications\CommunicationsController;
 use App\Core\Environment\ProjectRuntimeProfile;
 use App\Core\Http\{PrivateRouteTransportPolicy,Request,Response};
 use App\Core\Modules\{ModuleRegistry,ModuleRouteProviderInterface,ModuleRuntimeContext};
@@ -29,6 +30,13 @@ final class AccountsAdminRouteProvider implements ModuleRouteProviderInterface
             if ($path === null) return;
             if ($path !== $config->basePath()) $config = $config->withBasePath($path);
             $base = $path . '/accounts';
+            if (CommunicationsNavigationProvider::availableIn($context->projectRoot())) {
+                $mail = $path . '/communications';
+                $routes->claimPrefix('accounts', $mail, [$this, 'notFound'], [$this, 'methodNotAllowed']);
+                foreach (['GET', 'POST'] as $method) {
+                    $routes->add('accounts', $method, $mail, fn(Request $request): Response => $this->handle('communications', $request));
+                }
+            }
             // This independent native claim also works when Accounts is registered
             // before WebAdmin. The longest matching owner remains explicit.
             $routes->claimPrefix('accounts', $base, [$this, 'notFound'], [$this, 'methodNotAllowed']);
@@ -52,6 +60,10 @@ final class AccountsAdminRouteProvider implements ModuleRouteProviderInterface
         $sid = $request->cookie($this->config->cookieName());
         if (!is_string($sid) || !(new SecureTokenGenerator())->hasValidFormat($sid)) return $responses->redirect($this->config->basePath() . '/login');
         try {
+            if ($operation === 'communications') {
+                $runtime = $this->factory->create($this->context, $this->config);
+                return (new CommunicationsController($runtime, $this->context))->handle($request);
+            }
             $this->controller ??= new AccountsAdminController($this->factory->create($this->context, $this->config), $this->policy);
             return $this->controller->handle($operation, $request);
         } catch (Throwable) {

@@ -250,6 +250,8 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/commerce/resources/project/src/scss/showroom/commerce.scss',
             'modules/webadmin/published/assets/webadmin.css',
             'modules/webadmin/published/assets/webadmin.js',
+            'modules/webadmin/published/assets/webadmin-communications.css',
+            'modules/webadmin/published/assets/webadmin-communications.js',
             'modules/webadmin/published/assets/webadmin-dashboard.css',
             'modules/webadmin/published/assets/webadmin-media-picker.css',
             'modules/webadmin/published/assets/webadmin-media-picker.js',
@@ -293,6 +295,8 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/webadmin/published/assets/webadmin-access.js',
             'modules/webadmin/published/assets/webadmin-calendar.css',
             'modules/webadmin/published/assets/webadmin-calendar.js',
+            'modules/webadmin/published/assets/webadmin-communications.css',
+            'modules/webadmin/published/assets/webadmin-communications.js',
             'modules/webadmin/published/assets/webadmin-dashboard.css',
             'modules/webadmin/published/assets/webadmin-media-picker.css',
             'modules/webadmin/published/assets/webadmin-media-picker.js',
@@ -308,6 +312,6 @@ final class CanonicalModuleDistributionTest extends TestCase
         )));
         self::assertContains('modules/commerce/resources/project/App/app/commerce/CommerceSelection.php', $published);
         self::assertContains('modules/commerce/resources/project/src/js/resources/_commerceBasket.js', $published);
-        self::assertCount(179, $published);
+        self::assertCount(181, $published);
     }
 }

@@ -175,7 +175,7 @@ final class WebAdminHttpRuntimeFactory implements
                 $config->tablePrefix()
             );
             $navigation = WebAdminNavigationCatalogFactory::fromRegistry(
-                $registry
+                $registry, $context
             );
             $clock = new SystemClock();
             $uuidGenerator = new RandomUuidV4Generator();
@@ -232,7 +232,8 @@ final class WebAdminHttpRuntimeFactory implements
                     passwordResetMailSender:
                         $this->passwordResetMailSender(
                             $environment,
-                            $config->basePath()
+                            $config->basePath(),
+                            $context
                         )
                 ),
                 new UserManagementService(
@@ -273,7 +274,8 @@ final class WebAdminHttpRuntimeFactory implements
     /** @param array<string, mixed> $environment */
     private function passwordResetMailSender(
         array $environment,
-        string $basePath
+        string $basePath,
+        ModuleRuntimeContext $context
     ): ?PasswordResetMailSenderInterface {
         try {
             $mailConfiguration =
@@ -288,7 +290,7 @@ final class WebAdminHttpRuntimeFactory implements
                     $mailConfiguration,
                     $basePath
                 ),
-                $transport
+                $transport, $context
             );
         } catch (Throwable) {
             // Invalid SMTP affects only an eligible recovery attempt. Login,

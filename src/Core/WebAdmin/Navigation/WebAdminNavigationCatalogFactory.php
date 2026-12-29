@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\Navigation;
 
 use App\Core\Modules\ModuleRegistry;
+use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Modules\ModuleWebAdminNavigationBadgeProviderInterface;
 use App\Core\Modules\ModuleWebAdminNavigationProviderInterface;
 use RuntimeException;
 
@@ -12,9 +14,11 @@ use RuntimeException;
 final class WebAdminNavigationCatalogFactory
 {
     public static function fromRegistry(
-        ModuleRegistry $registry
+        ModuleRegistry $registry,
+        ?ModuleRuntimeContext $context = null
     ): WebAdminNavigationCatalog {
         $items = [];
+        $badges = [];
 
         foreach ($registry->webAdminNavigationProviders() as $registered) {
             $className = $registered['class'];
@@ -33,8 +37,11 @@ final class WebAdminNavigationCatalogFactory
             }
 
             $items[] = $item;
+            if ($context?->environmentIsUsable() && $provider instanceof ModuleWebAdminNavigationBadgeProviderInterface) {
+                $badges[$item->suffix()] = static fn () => $provider->webAdminNavigationBadge($context);
+            }
         }
 
-        return new WebAdminNavigationCatalog($items);
+        return new WebAdminNavigationCatalog($items, $badges);
     }
 }

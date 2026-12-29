@@ -41,7 +41,7 @@ final class WebAdminShellContextFactory
                 $sessionToken,
                 $item->requiredCapability()
             )) {
-                $visible[] = $item;
+                $visible[] = $this->navigation->forAuthorizedViewer($item);
             }
         }
 

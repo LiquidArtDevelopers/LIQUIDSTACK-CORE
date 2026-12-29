@@ -10,13 +10,14 @@ use App\Core\Http\Response;
 use App\Core\Modules\ModuleProjectProviderInterface;
 use App\Core\Modules\ModuleRouteProviderInterface;
 use App\Core\Modules\ModuleRuntimeContext;
-use App\Core\Modules\ModuleWebAdminNavigationProviderInterface;
+use App\Core\Modules\ModuleWebAdminNavigationBadgeProviderInterface;
 use App\Core\Routing\ModuleRouteCollection;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationBadge;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
 use App\Core\WebAdmin\Security\SecureTokenGenerator;
@@ -24,7 +25,7 @@ use App\Core\SchoolPress\SchoolPress;
 use App\Core\SchoolPress\RequestError;
 use Throwable;
 
-final class SchoolPressProvider implements ModuleProjectProviderInterface, ModuleRouteProviderInterface, ModuleWebAdminNavigationProviderInterface
+final class SchoolPressProvider implements ModuleProjectProviderInterface, ModuleRouteProviderInterface, ModuleWebAdminNavigationBadgeProviderInterface
 {
     public function __construct(
         private readonly WebAdminHttpRuntimeFactoryInterface $factory = new WebAdminHttpRuntimeFactory(),
@@ -46,6 +47,22 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
     public function webAdminNavigationItem(): WebAdminNavigationItem
     {
         return new WebAdminNavigationItem('webadmin', 'Periódico escolar', '/schoolpress', 'webadmin.access');
+    }
+
+    public function webAdminNavigationBadge(ModuleRuntimeContext $context): ?WebAdminNavigationBadge
+    {
+        if (!self::availableIn($context->projectRoot())) return null;
+        $pending = SchoolPress::pendingReviews($context);
+        if ($pending === null) return null;
+
+        $stories = $pending['stories'];
+        $issues = $pending['issues'];
+        $parts = [];
+        if ($stories > 0) $parts[] = $stories === 1 ? '1 texto' : $stories . ' textos';
+        if ($issues > 0) $parts[] = $issues === 1 ? '1 número' : $issues . ' números';
+        return $parts === [] ? null : new WebAdminNavigationBadge(
+            $stories + $issues, implode(' y ', $parts) . ' por revisar'
+        );
     }
 
     public function registerRoutes(ModuleRouteCollection $routes, ModuleRuntimeContext $context): void

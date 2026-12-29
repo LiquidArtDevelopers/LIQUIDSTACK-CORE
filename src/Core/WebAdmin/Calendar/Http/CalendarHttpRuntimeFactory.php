@@ -76,7 +76,7 @@ final class CalendarHttpRuntimeFactory implements CalendarHttpRuntimeFactoryInte
             $public = null;
             try { $public = (new CalendarPublicConfigLoader())->load($context->projectRoot(), $languages, $environment); } catch (Throwable) { /* A public configuration failure must not hide the private editor. */ }
             return new CalendarHttpRuntime($config, $authentication, $authorization, $repository, $service,
-                WebAdminNavigationCatalogFactory::fromRegistry($registry), $languages, $public,
+                WebAdminNavigationCatalogFactory::fromRegistry($registry, $context), $languages, $public,
                 new PdoMediaRepository($pdo, $tables, true), daysReady: $collections !== null, projectRoot: $context->projectRoot());
         } catch (Throwable) {
             throw new RuntimeException('webadmin.calendar.runtime_unavailable');

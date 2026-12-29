@@ -22,6 +22,8 @@ Registrar SchoolPress::sitemap como proveedor en App/config/sitemaps.php para /s
 
 El animal identifica un perfil persistente. Cambiar el PIN cierra sus sesiones y conserva los trabajos y las notas. Si otra persona necesita un espacio independiente, asignarle otro animal.
 
+Al cargar WebAdmin, el menú y el escritorio muestran los textos enviados y los números pendientes de revisión. Si no queda trabajo pendiente, el contador desaparece. Se consulta únicamente el recuento en modo lectura. La consulta no crea el periódico ni avisa por correo.
+
 ## Ejemplo privado para docentes
 
 En **Berrikusi → Adibidea ikusi** (Revisar → Ver ejemplo) el profesorado puede hojear e imprimir una muestra independiente, leer los artículos y probar los juegos. **Berrikuspenera itzuli** vuelve a la revisión. El ejemplo utiliza la cabecera del centro, conserva los juegos y consulta el tiempo actual si aparece ese módulo. Se puede consultar con el acceso del alumnado cerrado.

@@ -218,7 +218,17 @@ final class WebAdminMailDispatchCommandRuntimeFactory implements
                 );
             }
 
-            return new WebAdminMailDispatchCommandRuntime($dispatcher);
+            $campaigns = null;
+            if ($registry->isEnabled('accounts')
+                && \App\Core\Modules\Accounts\CommunicationsNavigationProvider::availableIn($projectRoot)) {
+                $context = new ModuleRuntimeContext($projectRoot, $environment->values());
+                $campaignTransport = $transport instanceof \App\Core\WebAdmin\Mail\PhpMailerWebAdminTransport
+                    || $transport instanceof \App\Core\WebAdmin\Mail\LocalCaptureSmtpWebAdminTransport
+                    ? new \App\Core\Communications\CampaignTransport($mailConfiguration) : $transport;
+                $campaigns = static fn($report, int $limit) => (new \App\Core\Communications\Communications($context))
+                    ->dispatch($config, $campaignTransport, $report, $limit);
+            }
+            return new WebAdminMailDispatchCommandRuntime($dispatcher, $campaigns);
         } catch (WebAdminMailDispatchCommandRuntimeException $exception) {
             throw $exception;
         } catch (Throwable) {

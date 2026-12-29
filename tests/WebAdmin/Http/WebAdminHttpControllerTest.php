@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 use App\Core\Http\Request;
 use App\Core\Modules\Migrations\MigrationScope;
+use App\Core\Modules\Accounts\CommunicationsNavigationProvider;
+use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Modules\WebAdmin\SchoolPressProvider;
 use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
@@ -12,6 +15,10 @@ use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Http\WebAdminHttpController;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntime;
+use App\Core\WebAdmin\Http\WebAdminShellContextFactory;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationBadge;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\SecurityKey;
@@ -81,6 +88,57 @@ final class WebAdminHttpControllerTest extends TestCase
             'zend.exception_ignore_args',
             $this->previousExceptionTraceSetting
         );
+    }
+
+    public function testPanelLoadsCountsOnlyForVisibleLinksAndCommunicationsNeedsAccountsAndConfig(): void
+    {
+        $root = sys_get_temp_dir() . '/panel-navigation-' . bin2hex(random_bytes(8));
+        mkdir($root . '/App/config', 0700, true);
+        try {
+            $links = static function () use ($root): array {
+                $items = WebAdminNavigationCatalogFactory::fromRegistry(ModuleRegistry::forProject($root))->items();
+                return array_map(static fn ($item) => $item->suffix(), $items);
+            };
+            file_put_contents($root . '/composer.json', '{"require":{"liquidstack/webadmin":"*","liquidstack/accounts":"*"}}');
+            self::assertNotContains('/communications', $links());
+            file_put_contents($root . '/App/config/communications.php', '<?php throw new LogicException("do not send");');
+            self::assertContains('/communications', $links());
+            file_put_contents($root . '/composer.json', '{"require":{"liquidstack/webadmin":"*"}}');
+            self::assertNotContains('/communications', $links());
+        } finally {
+            (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
+        }
+
+        $this->seedActiveUser('editor@example.test', true);
+        $form = $this->controller->loginForm($this->get('/admin/login'));
+        [$pre] = $this->cookieFrom($form, 'LS_WEBADMIN_PREAUTH');
+        $login = $this->controller->login($this->post('/admin/login', [
+            'csrf' => $this->hiddenCsrf($form->body()), 'email' => 'editor@example.test', 'password' => self::PASSWORD,
+        ], $pre, 'LS_WEBADMIN_PREAUTH'));
+        [$token] = $this->cookieFrom($login, 'LS_WEBADMIN_SID');
+        $reads = 0;
+        $count = static function () use (&$reads): WebAdminNavigationBadge {
+            $reads++;
+            return new WebAdminNavigationBadge(1, '1 texto por revisar');
+        };
+        $catalog = new WebAdminNavigationCatalog([
+            (new SchoolPressProvider())->webAdminNavigationItem(),
+            (new CommunicationsNavigationProvider())->webAdminNavigationItem(),
+        ], ['/schoolpress'=>$count, '/communications'=>$count]);
+        $auth = new WebAdminAuthorizationService($this->pdo, WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_'));
+        $factory = new WebAdminShellContextFactory('/panel', $auth, $catalog);
+        self::assertSame([], $factory->create('invalid', 'csrf', '')->moduleNavigation());
+        self::assertSame(0, $reads);
+        $visible = $factory->create($token, 'csrf', '')->moduleNavigation();
+        self::assertSame(1, $reads);
+        self::assertCount(1, $visible);
+        self::assertSame('/schoolpress', $visible[0]->suffix());
+        self::assertSame(1, $visible[0]->badge->count);
+        $this->pdo->exec("UPDATE ls_webadmin_user_roles SET role_id=(SELECT id FROM ls_webadmin_roles WHERE code='site_admin')");
+        $visible = $factory->create($token, 'csrf', '')->moduleNavigation();
+        self::assertCount(2, $visible);
+        self::assertSame('/communications', $visible[0]->suffix());
+        self::assertSame('webadmin.users.capabilities.manage', $visible[0]->requiredCapability());
     }
 
     public function testCompleteLoginDashboardAndLogoutFlow(): void

@@ -11,12 +11,14 @@ final class WebAdminMailDispatchCommandRuntime implements
     WebAdminMailDispatchCommandRuntimeInterface
 {
     public function __construct(
-        private readonly WebAdminOutboxDispatcher $dispatcher
+        private readonly WebAdminOutboxDispatcher $dispatcher,
+        private readonly ?\Closure $campaigns = null
     ) {
     }
 
     public function dispatch(int $limit): WebAdminOutboxDispatchReport
     {
-        return $this->dispatcher->dispatchBatch($limit);
+        $report = $this->dispatcher->dispatchBatch($limit);
+        return $this->campaigns === null ? $report : ($this->campaigns)($report, $limit);
     }
 }

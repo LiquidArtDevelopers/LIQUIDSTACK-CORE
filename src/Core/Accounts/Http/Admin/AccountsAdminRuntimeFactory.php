@@ -56,7 +56,7 @@ final class AccountsAdminRuntimeFactory implements AccountsAdminRuntimeFactoryIn
             $authentication = new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($pdo, $tables), $config, $key, $clock, new RandomUuidV4Generator(), $hasher);
             $authorization = new WebAdminAuthorizationService($pdo, $tables, $clock, passwordHasher: $hasher);
             $mutationGate = new WebAdminMutationActorGate($pdo, $tables, $config, $key, $clock, passwordHasher: $hasher);
-            $navigation = WebAdminNavigationCatalogFactory::fromRegistry($registry);
+            $navigation = WebAdminNavigationCatalogFactory::fromRegistry($registry, $context);
             // Only a validated invitation POST needs the project's mail adapter.
             // Reuse the operator's PDO so the authorization gate and grant commit together.
             $invitations = null;
@@ -68,7 +68,7 @@ final class AccountsAdminRuntimeFactory implements AccountsAdminRuntimeFactoryIn
                 };
             }
             $categories = new AccountsCategories(new AccountsProfileRepository($pdo, $accounts->tablePrefix(), $roles), $catalog->categories());
-            return new AccountsAdminRuntime($config, $accounts, new AccountsRoleService($roles, $catalog->codes()), new WebAdminAccountsAccess($config, $authentication, $authorization, $mutationGate, $navigation), $catalog, $invitations, $categories);
+            return new AccountsAdminRuntime($config, $accounts, new AccountsRoleService($roles, $catalog->codes()), new WebAdminAccountsAccess($config, $authentication, $authorization, $mutationGate, $navigation), $catalog, $invitations, $categories, new \App\Core\Communications\MailActivity($pdo, $tables));
         } catch (Throwable) { throw new RuntimeException('accounts.admin.runtime_unavailable'); }
     }
 }

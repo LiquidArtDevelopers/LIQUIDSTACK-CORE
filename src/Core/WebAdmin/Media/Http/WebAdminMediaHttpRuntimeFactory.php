@@ -236,7 +236,7 @@ final class WebAdminMediaHttpRuntimeFactory implements
                 $authentication,
                 $authorization,
                 $media,
-                WebAdminNavigationCatalogFactory::fromRegistry($registry),
+                WebAdminNavigationCatalogFactory::fromRegistry($registry, $context),
                 $acceptAvifSource,
                 $supportsQuarantineDeletion
             );

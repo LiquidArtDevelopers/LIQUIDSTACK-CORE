@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\Http;
 
+use App\Core\WebAdmin\Navigation\WebAdminNavigationBadge;
+
 /** Shared semantic layout for authenticated WebAdmin feature screens. */
 final class WebAdminShellRenderer
 {
@@ -120,7 +122,8 @@ final class WebAdminShellRenderer
                 $context,
                 $item->suffix(),
                 $item->label(),
-                $activeSuffix
+                $activeSuffix,
+                $item->badge
             );
         }
         $html = '<nav class="webadminShell-nav" aria-label="Administraci&oacute;n">';
@@ -159,7 +162,8 @@ final class WebAdminShellRenderer
         WebAdminShellContext $context,
         string $suffix,
         string $label,
-        ?string $activeSuffix
+        ?string $activeSuffix,
+        ?WebAdminNavigationBadge $badge = null
     ): string {
         $current = $activeSuffix === $suffix
             ? ' aria-current="page"'
@@ -170,7 +174,11 @@ final class WebAdminShellRenderer
             . $current
             . (substr_count($suffix, '/') > 1 ? ' data-webadmin-nav-depth="1"' : '')
             . '>' . $this->navigationIcon($suffix)
-            . '<span>' . $this->escape($label, false) . '</span></a></li>';
+            . '<span>' . $this->escape($label, false) . '</span>'
+            . ($badge === null ? '' : '<strong class="webadminShell-badge" aria-hidden="true" title="'
+                . $this->escape($badge->description) . '">' . $badge->count . '</strong>'
+                . '<span class="webadminShell-visuallyHidden">, ' . $this->escape($badge->description) . '</span>')
+            . '</a></li>';
     }
 
     private function navigationIcon(string $suffix): string
@@ -182,12 +190,12 @@ final class WebAdminShellRenderer
             str_contains($suffix, '/organizers') => 'people',
             str_starts_with($suffix, '/calendar') => 'calendar',
             $suffix === '/blog/settings/presentation' => 'type',
-            $suffix === '/school-documents', str_starts_with($suffix, '/blog') => 'article',
+            $suffix === '/school-documents', $suffix === '/schoolpress', str_starts_with($suffix, '/blog') => 'article',
             str_starts_with($suffix, '/media') => 'image',
             str_starts_with($suffix, '/forms') => 'form',
             $suffix === '/social' => 'social',
             str_starts_with($suffix, '/users'), str_starts_with($suffix, '/accounts') => 'people',
-            $suffix === '/commerce/inquiries' => 'inbox',
+            $suffix === '/commerce/inquiries', $suffix === '/communications' => 'inbox',
             $suffix === '/commerce/taxonomies' => 'tag',
             str_starts_with($suffix, '/commerce') => 'bag',
             str_starts_with($suffix, '/profile') => 'profile',

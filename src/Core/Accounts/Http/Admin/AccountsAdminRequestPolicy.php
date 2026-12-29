@@ -7,6 +7,7 @@ final class AccountsAdminRequestPolicy
 {
     public function accepts(string $operation, Request $request): bool
     {
+        if ($operation === 'communications') return \App\Core\Communications\CampaignDraft::accepts($request);
         if (!$request->isValid() || $request->bodySize() > 32768 || $request->uploadedFiles() !== [] || $request->isMultipartFormData()) return false;
         if (in_array($operation, ['index', 'user', 'roles'], true)) {
             if (!in_array($request->method(), ['GET', 'HEAD'], true) || $request->formParams() !== [] || $request->body() !== '') return false;

@@ -568,7 +568,7 @@ final class BlogAdminHttpRuntimeFactory implements
                     ),
                     new BlogSeoStaticPageInventory($projectRoot)
                 ),
-                WebAdminNavigationCatalogFactory::fromRegistry($registry),
+                WebAdminNavigationCatalogFactory::fromRegistry($registry, $context),
                 $editorCategoryCatalog,
                 $analyticsReport,
                 $layoutEditorReady,

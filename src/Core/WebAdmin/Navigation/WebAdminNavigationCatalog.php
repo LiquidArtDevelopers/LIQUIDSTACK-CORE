@@ -13,8 +13,9 @@ final class WebAdminNavigationCatalog
 
     /**
      * @param list<WebAdminNavigationItem> $items
+     * @param array<string, \Closure():?WebAdminNavigationBadge> $badges
      */
-    public function __construct(array $items = [])
+    public function __construct(array $items = [], private readonly array $badges = [])
     {
         if (!array_is_list($items)) {
             throw new InvalidArgumentException(
@@ -70,5 +71,20 @@ final class WebAdminNavigationCatalog
     public function items(): array
     {
         return $this->items;
+    }
+
+    /** Each shell gets a fresh count. Never put per-user results back in the catalog. */
+    public function forAuthorizedViewer(WebAdminNavigationItem $item): WebAdminNavigationItem
+    {
+        $read = $this->badges[$item->suffix()] ?? null;
+        if ($read === null) return $item;
+
+        try {
+            $badge = $read();
+            return $badge === null ? $item : $item->withBadge($badge);
+        } catch (\Throwable) {
+            // An optional summary must not break navigation or imply that the queue is empty.
+            return $item;
+        }
     }
 }

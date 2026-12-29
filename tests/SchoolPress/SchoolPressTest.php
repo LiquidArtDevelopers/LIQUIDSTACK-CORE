@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Http\Request;
+use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Modules\WebAdmin\SchoolPressProvider;
 use App\Core\Routing\ModuleRouteCollection;
@@ -10,6 +11,8 @@ use App\Core\SchoolPress\Classroom;
 use App\Core\SchoolPress\RequestError;
 use App\Core\SchoolPress\SchoolPress;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Http\WebAdminHtmlRenderer;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -183,6 +186,68 @@ PHP);
         self::assertSame(200, $response->status());
         self::assertSame($seconds, json_decode($response->body(), true, 32, JSON_THROW_ON_ERROR)['idleSeconds']);
         self::assertStringContainsString('/assets/egunkaria/ui.js?v=', $desk->studio(teacherEntry:true)->body());
+    }
+
+    public function testPanelCountsOnlyWorkAwaitingReviewWithoutInstallingOrChangingThePaper(): void
+    {
+        $project = $this->ctx->projectRoot();
+        $dir = $this->root . '/schoolpress';
+        $file = $dir . '/schoolpress.sqlite';
+        $other = $this->root . '/empty';
+        mkdir($other);
+        $missing = new ModuleRuntimeContext($project, ['LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT' => $other . '/media']);
+        self::assertNull(SchoolPress::pendingReviews($missing));
+        self::assertDirectoryDoesNotExist($other . '/schoolpress');
+        mkdir($other . '/schoolpress');
+        self::assertNull(SchoolPress::pendingReviews($missing));
+        self::assertSame(['.', '..'], scandir($other . '/schoolpress'));
+        $wal = new PDO('sqlite:' . $other . '/schoolpress/schoolpress.sqlite');
+        $wal->query('PRAGMA journal_mode = WAL')->fetchColumn();
+        $wal->exec('CREATE TABLE unrelated (id INTEGER)');
+        unset($wal);
+        $before = scandir($other . '/schoolpress');
+        self::assertNull(SchoolPress::pendingReviews($missing));
+        self::assertSame($before, scandir($other . '/schoolpress'));
+
+        file_put_contents($project . '/composer.json', '{"require":{"liquidstack/webadmin":"*"}}');
+        file_put_contents($project . '/App/config/schoolpress.php', '<?php throw new LogicException("do not load the studio");');
+        $nav = WebAdminNavigationCatalogFactory::fromRegistry(ModuleRegistry::forProject($project), $this->ctx);
+        $items = array_values(array_filter($nav->items(), static fn ($item) => $item->suffix() === '/schoolpress'));
+        self::assertCount(1, $items);
+        $link = static fn () => $nav->forAuthorizedViewer($items[0]);
+        self::assertNull($link()->badge);
+        $this->enter();
+        $story = ['id'=>'','version'=>0,'kind'=>'news','title'=>'Private draft','lead'=>'Lead','body'=>'Content','image'=>'','fastener'=>'tape'];
+        $id = $this->write(['action'=>'save','story'=>$story])['savedId'];
+        self::assertNull($link()->badge);
+        $this->write(['action'=>'submit','id'=>$id,'version'=>1]);
+        self::assertSame('1 texto por revisar', $link()->badge->description);
+        $this->teach(['action'=>'review','id'=>$id,'version'=>2,'approve'=>true,'note'=>'Private feedback']);
+        self::assertNull($link()->badge);
+        $this->write(['action'=>'layout','issueId'=>1,'layoutVersion'=>1,'pages'=>[[$id]]]);
+        $this->write(['action'=>'submitIssue','issueId'=>1,'layoutVersion'=>2]);
+        self::assertSame('1 número por revisar', $link()->badge->description);
+        foreach (['Second', 'Third'] as $title) {
+            $id = $this->write(['action'=>'save','story'=>['title'=>$title] + $story])['savedId'];
+            $this->write(['action'=>'submit','id'=>$id,'version'=>1]);
+        }
+        $before = [scandir($dir), hash_file('sha256', $file)];
+        $current = $link();
+        self::assertSame(3, $current->badge->count);
+        self::assertSame('2 textos y 1 número por revisar', $current->badge->description);
+        self::assertNull($items[0]->badge);
+        $html = (new WebAdminHtmlRenderer())->dashboard('/panel', 'test', moduleNavigation: [$current]);
+        self::assertSame(2, substr_count($html, 'href="/panel/schoolpress"'));
+        self::assertSame(2, substr_count($html, 'class="webadminShell-badge" aria-hidden="true"'));
+        self::assertStringContainsString('webadminShell-visuallyHidden">, 2 textos y 1 número por revisar', $html);
+        self::assertStringContainsString('<span>2 textos y 1 número por revisar</span>', $html);
+        self::assertStringNotContainsString('Private', $html);
+        self::assertSame($before, [scandir($dir), hash_file('sha256', $file)]);
+        $this->teach(['action'=>'review','id'=>$id,'version'=>2,'approve'=>false,'note'=>'Try again']);
+        $this->teach(['action'=>'publishIssue','issueId'=>1,'layoutVersion'=>3]);
+        self::assertSame('1 texto por revisar', $link()->badge->description);
+        $this->teach(['action'=>'withdrawIssue','issueId'=>1,'layoutVersion'=>4]);
+        self::assertSame('1 texto por revisar', $link()->badge->description);
     }
 
     public function testOnlyRatifiedIssuesAreIndexableAndWithdrawalIsImmediate(): void

@@ -6,7 +6,7 @@ final class AccountsAdminActor
 {
     private readonly OpaqueSecret $session;
     private readonly OpaqueSecret $csrf;
-    public function __construct(#[\SensitiveParameter] string $session, #[\SensitiveParameter] string $csrf)
+    public function __construct(#[\SensitiveParameter] string $session, #[\SensitiveParameter] string $csrf, public readonly ?string $publicId = null)
     {
         $this->session = OpaqueSecret::fromString($session); $this->csrf = OpaqueSecret::fromString($csrf);
     }

@@ -97,7 +97,9 @@ final class WebAdminHtmlRenderer
             $shell->brand
         );
         return $this->shellRenderer->render('Gestión web',
-            (new WebAdminDashboardHtmlRenderer())->render($basePath, $summary, $showProfileLink, $viewerName, $timeZone),
+            (new WebAdminDashboardHtmlRenderer())->render(
+                $basePath, $summary, $showProfileLink, $viewerName, $timeZone, $shell->moduleNavigation()
+            ),
             $dashboardShell);
     }
 

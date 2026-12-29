@@ -614,9 +614,16 @@
             "sha256:53ad1b2b382ab8ec66dc37037b0c7fe021a6c5abc5c041f887561ab04c57cd77",
             "sha256:61344014a36940fb93461a2fe373f3349e0bdb01fc990f1024de31f5b9b91f13"
         ],
+        "modules/webadmin/published/assets/webadmin-communications.css": [
+            "sha256:c308d927bc07b12c33c4405bb798264c51549ce394da29b4bb47415c0c7e8221"
+        ],
+        "modules/webadmin/published/assets/webadmin-communications.js": [
+            "sha256:34bd909fea3ab126c37819c35af5095e1b383aabf6b493264d57467b1048f2c2"
+        ],
         "modules/webadmin/published/assets/webadmin-dashboard.css": [
             "sha256:4e0ce8bfcb64e2b5e9fbaf211bad4e939d677ce17b2c87f6cb28e61534a55b9e",
-            "sha256:adc7bce9c14040ef967ec6cf4bcef57c4480513386b4aaa51ec9a6df0087f518"
+            "sha256:adc7bce9c14040ef967ec6cf4bcef57c4480513386b4aaa51ec9a6df0087f518",
+            "sha256:d39399ccf9669bf9b0d04c90a12316c9ba6277443ebb37a5094aba8ce64158c3"
         ],
         "modules/webadmin/published/assets/webadmin-media-picker.css": [
             "sha256:899fcd8cd615fb6f626b552d3b082c875c64e19673783a5ab5954d2855523fec",
@@ -645,6 +652,7 @@
             "sha256:09a469a55042338e64f8354a2dc195da524b38ba5433ca2eaff6238d0e9324c5",
             "sha256:1c6938f47c4236d7867ac1a164dc3fd127eed9592320b48fb2f401bf696c4656",
             "sha256:2fce83210db4e4ac594035f1bd6f59619e537b79bd7878ae9ced504add8cea91",
+            "sha256:3a2ed37a3f4d3686c40b7b2b79709807cb2d26ff3bf44521324cf6ac34b1b402",
             "sha256:3e014255c2b3eeec4889be0ab7c47fa6def1218bb26734d7fead5c94a15dbd48",
             "sha256:431167fe8533720c79e99bf2d35742f7d15148c41665affecb6e286736bd8dc3",
             "sha256:54f16739291ddecfef5dcbed1d6233a2965ded000ebad2009b1577bc5a48b9e0",

@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Communications;
+
+use App\Core\Accounts\AccountsCategories;
+use App\Core\Http\Request;
+use InvalidArgumentException;
+use SensitiveParameter;
+
+/** The preview travels as form data. Confirmations bind it to a session and an exact audience. */
+final class CampaignDraft
+{
+    public static function accepts(Request $request): bool
+    {
+        if (!$request->isValid() || $request->bodySize() > 160000 || $request->uploadedFiles() || $request->isMultipartFormData()) {
+            return false;
+        }
+        if (in_array($request->method(), ['GET', 'HEAD'], true)) {
+            if ($request->formParams() || $request->body() !== '') return false;
+            foreach ($request->queryParams() as $key => $value) {
+                if (!is_string($value) || !in_array($key, ['view','id','reuse','queued'], true) || strlen($value) > 24) return false;
+            }
+            return true;
+        }
+        if ($request->method() !== 'POST' || $request->queryParams()
+            || strtolower(trim(explode(';', $request->header('content-type') ?? '')[0])) !== 'application/x-www-form-urlencoded') {
+            return false;
+        }
+        $input = $request->formParams();
+        if (!in_array($input['action'] ?? '', ['edit', 'review', 'confirm'], true)) return false;
+        foreach ($input as $key => $value) {
+            if (in_array($key, ['people', 'categories'], true)) {
+                if (!is_array($value) || !array_is_list($value) || count($value) > ($key === 'people' ? 400 : 100)) return false;
+                foreach ($value as $item) {
+                    if ($key === 'people'
+                        ? (!is_string($item) || !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/', $item))
+                        : !AccountsCategories::validKey($item)) return false;
+                }
+            } elseif (!is_string($value) || !in_array($key, ['csrf','action','id','scope','subject','body','confirm'], true)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static function from(array $input): array
+    {
+        $scope = $input['scope'] ?? 'selection';
+        $categories = $scope === 'all' ? [] : array_values(array_unique($input['categories'] ?? []));
+        $people = $scope === 'all' ? [] : array_values(array_unique($input['people'] ?? []));
+        sort($categories, SORT_STRING);
+        sort($people, SORT_STRING);
+        $subject = trim($input['subject'] ?? '');
+        $body = trim(str_replace(["\r\n", "\r"], "\n", $input['body'] ?? ''));
+        return compact('subject', 'body', 'scope', 'categories', 'people');
+    }
+
+    public static function validate(array $draft): void
+    {
+        if (!in_array($draft['scope'], ['all', 'selection'], true)
+            || ($draft['scope'] === 'selection' && !$draft['categories'] && !$draft['people'])) {
+            throw new InvalidArgumentException('Elige al menos una categoría o una cuenta.');
+        }
+        if (!preg_match('/\A[^\p{C}\r\n]{1,150}\z/u', $draft['subject']) || strlen($draft['subject']) > 255) {
+            throw new InvalidArgumentException('Escribe un asunto más breve, en una sola línea.');
+        }
+        if ($draft['body'] === '' || !mb_check_encoding($draft['body'], 'UTF-8') || mb_strlen($draft['body'], 'UTF-8') > 10000
+            || preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $draft['body'])) {
+            throw new InvalidArgumentException('Escribe un mensaje de hasta 10.000 caracteres.');
+        }
+    }
+
+    public static function sign(
+        #[SensitiveParameter] string $key,
+        #[SensitiveParameter] string $csrf,
+        array $draft, array $recipients, ?string $challenge = null
+    ): string {
+        if ($key === '' || $csrf === '') throw new \RuntimeException('Missing signing material.');
+        $challenge ??= time() . '.' . bin2hex(random_bytes(16));
+        $data = json_encode(['communications/v1', $csrf, $challenge, $draft, $recipients], JSON_THROW_ON_ERROR);
+        return $challenge . '.' . hash_hmac('sha256', $data, $key);
+    }
+
+    public static function matches(string $id, #[SensitiveParameter] string $key, #[SensitiveParameter] string $csrf,
+        array $draft, array $recipients): bool
+    {
+        if (!preg_match('/\A([0-9]{10})\.([a-f0-9]{32})\.[a-f0-9]{64}\z/', $id, $parts)) return false;
+        if ((int) $parts[1] > time() || (int) $parts[1] < time() - 1800) return false;
+        return hash_equals(self::sign($key, $csrf, $draft, $recipients, $parts[1] . '.' . $parts[2]), $id);
+    }
+}

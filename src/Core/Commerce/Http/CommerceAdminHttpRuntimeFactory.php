@@ -203,7 +203,7 @@ final class CommerceAdminHttpRuntimeFactory implements CommerceAdminHttpRuntimeF
                 ),
                 $authentication,
                 $authorization,
-                WebAdminNavigationCatalogFactory::fromRegistry($registry),
+                WebAdminNavigationCatalogFactory::fromRegistry($registry, $context),
                 $pdo,
                 $mutationGate,
                 $this->clock,

@@ -17,9 +17,10 @@ final class WebAdminAccountsAccess implements AccountsAdminAccess
         if (!is_string($token) || !$this->authorization->mayAccessWebAdmin($token)) return $responses->redirect($this->config->basePath() . '/login');
         if (!$this->authorization->hasCapability($token, self::MANAGE)) return $responses->plain(403, 'No tienes permiso para gestionar las cuentas web.');
         if ($request->method() === 'HEAD') return new AccountsAdminActor($token, '');
-        if ($this->authentication->resolveAuthenticatedSession($token) === null) return $responses->redirect($this->config->basePath() . '/login');
+        $person = $this->authentication->resolveAuthenticatedSession($token);
+        if ($person === null) return $responses->redirect($this->config->basePath() . '/login');
         $csrf = $this->authentication->authenticatedCsrfToken($token)?->csrfToken();
-        return is_string($csrf) ? new AccountsAdminActor($token, $csrf) : $responses->redirect($this->config->basePath() . '/login');
+        return is_string($csrf) ? new AccountsAdminActor($token, $csrf, $person->userPublicId()) : $responses->redirect($this->config->basePath() . '/login');
     }
     public function can(AccountsAdminActor $actor, string $capability): bool { return $this->authorization->hasCapability($actor->sessionToken(), $capability); }
     public function authorizeMutation(AccountsAdminActor $actor, array $capabilities): void

@@ -6,7 +6,12 @@
     "resources": [],
     "providers": {
         "routes": ["App\\Core\\Modules\\Accounts\\AccountsRouteProvider", "App\\Core\\Modules\\Accounts\\AccountsAdminRouteProvider"],
-        "middleware": [], "services": [], "navigation": ["App\\Core\\Modules\\Accounts\\AccountsAdminNavigationProvider"], "capabilities": [],
+        "middleware": [], "services": [],
+        "navigation": [
+            "App\\Core\\Modules\\Accounts\\AccountsAdminNavigationProvider",
+            "App\\Core\\Modules\\Accounts\\CommunicationsNavigationProvider"
+        ],
+        "capabilities": [],
         "migrations": ["App\\Core\\Modules\\Accounts\\AccountsMigrationProvider"],
         "sitemap": []
     },

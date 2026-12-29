@@ -9,7 +9,7 @@ use Closure;
 final class AccountsAdminRuntime
 {
     /** @param null|Closure():\App\Core\Accounts\AccountsService $invitationService */
-    public function __construct(public readonly WebAdminConfig $webadmin, public readonly AccountsConfig $accounts, public readonly AccountsRoleService $roles, public readonly AccountsAdminAccess $access, public readonly AccountsAccessCatalog $catalog, public readonly ?Closure $invitationService = null, public readonly ?AccountsCategories $categories = null) {}
+    public function __construct(public readonly WebAdminConfig $webadmin, public readonly AccountsConfig $accounts, public readonly AccountsRoleService $roles, public readonly AccountsAdminAccess $access, public readonly AccountsAccessCatalog $catalog, public readonly ?Closure $invitationService = null, public readonly ?AccountsCategories $categories = null, public readonly ?\App\Core\Communications\MailActivity $activity = null) {}
     /** @return list<string> */
     public function invitationLocales(): array
     {

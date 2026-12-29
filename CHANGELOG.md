@@ -4,6 +4,20 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.55.0] - 2026-12-29
+
+### WebAdmin y Accounts
+
+- Nuevo panel opcional de [Comunicados](docs/communications.md) para seleccionar
+  cuentas activas por categoría o individualmente, revisar la audiencia y
+  consultar envíos e incidencias. Requiere el permiso de gestión de Usuarios web.
+  La tarea de correo de WebAdmin da prioridad a las invitaciones.
+- Las instalaciones con SchoolPress ven el total de textos y números pendientes
+  en el menú y en el escritorio. No se envían avisos de revisión.
+- Resincronizar los recursos de WebAdmin y publicar sus estilos y scripts.
+  La función de comunicados requiere activación por sitio, almacenamiento privado
+  persistente y PDO SQLite. No hay migraciones en la base de Accounts.
+
 ## [1.54.2] - 2026-12-29
 
 ### SchoolPress

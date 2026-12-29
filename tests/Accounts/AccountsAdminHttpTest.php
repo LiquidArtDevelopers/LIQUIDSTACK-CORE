@@ -29,7 +29,7 @@ final class AccountsAdminTestAccess implements AccountsAdminAccess
     {
         if ($request->cookie('LS_WEBADMIN_SID') !== $this->sid) return new Response(303, '', ['Location' => '/admin/login']);
         if (!$this->manage) return new Response(403, 'Forbidden');
-        return new AccountsAdminActor($this->sid, $request->method() === 'HEAD' ? '' : $this->csrf);
+        return new AccountsAdminActor($this->sid, $request->method() === 'HEAD' ? '' : $this->csrf, 'test-operator');
     }
     public function can(AccountsAdminActor $actor, string $capability): bool { return $capability === self::SUSPEND ? $this->suspend : $this->manage; }
     public function authorizeMutation(AccountsAdminActor $actor, array $capabilities): void
@@ -69,6 +69,64 @@ final class AccountsAdminHttpTest extends TestCase
     {
         return Request::fromInput(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $path, 'HTTP_HOST' => 'portal.example.invalid', 'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1'], $query, $form, $cookies ?? ['LS_WEBADMIN_SID' => $this->access->sid], $headers + ($method === 'POST' ? ['content-type' => 'application/x-www-form-urlencoded', 'origin' => 'https://portal.example.invalid'] : []), $method === 'POST' ? http_build_query($form) : '');
     }
+    public function testCampaignReviewUsesCurrentPermissionsAndUniqueRecipients(): void
+    {
+        $root = sys_get_temp_dir() . '/campaign-review-' . bin2hex(random_bytes(6));
+        mkdir($root . '/app/App/config', 0700, true);
+        try {
+            file_put_contents($root . '/app/App/config/communications.php', "<?php return ['permission'=>'portal'];");
+            $context = new ModuleRuntimeContext($root . '/app', [
+                'LIQUIDSTACK_WEBADMIN_SECURITY_KEY'=>str_repeat('k', 43),
+                'LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT'=>$root . '/media',
+            ]);
+            $tables = \App\Core\WebAdmin\Persistence\WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_');
+            $runtime = new AccountsAdminRuntime($this->runtime->webadmin, $this->runtime->accounts, $this->roles,
+                $this->access, $this->runtime->catalog, categories:$this->runtime->categories,
+                activity:new \App\Core\Communications\MailActivity($this->pdo, $tables));
+            $controller = new \App\Core\Communications\CommunicationsController($runtime, $context);
+            $service = new \App\Core\Communications\Communications($context);
+            $audience = $service->audience($runtime);
+            $id = '22222222-2222-4222-8222-222222222222';
+            $this->accounts->provision($id, 'active@example.test', 'Example', 'synthetic', ['portal'], time());
+            $this->accounts->provision('33333333-3333-4333-8333-333333333333', 'other@example.test', '', 'synthetic', [], time());
+            $runtime->categories->replace($id, [], 'Taller', 0, static fn()=>null);
+            $group = array_key_first($runtime->categories->memberships($id));
+            $post = ['csrf'=>$this->access->csrf, 'action'=>'review', 'subject'=>'Aviso', 'body'=>"A\nB", 'scope'=>'selection',
+                'categories'=>[$group], 'people'=>[$id]];
+            $send = fn(array $p) => $controller->handle($this->request('POST', '/admin/communications', $p));
+            self::assertCount(1, $audience->directory()['people']);
+            self::assertCount(1, $audience->recipients($post));
+            self::assertSame(403, $send(['csrf'=>'bad']+$post)->status());
+            $this->access->manage = false;
+            self::assertSame(403, $send($post)->status());
+            $this->access->manage = true;
+            $response = $send($post);
+            self::assertSame(200, $response->status(), $response->body());
+            self::assertSame(1, preg_match('/name="id" value="([^"]+)"/', $response->body(), $m));
+            $confirm = ['action'=>'confirm', 'confirm'=>'1', 'id'=>$m[1]] + $post;
+            self::assertSame(200, $send(['subject'=>'Unreviewed']+$confirm)->status());
+            self::assertSame([], $service->queue()->history());
+            $this->access->mutationAllowed = false;
+            self::assertSame(403, $send($confirm)->status());
+            $this->access->mutationAllowed = true;
+            self::assertSame(303, $send(['body'=>"A\r\nB"]+$confirm)->status());
+            self::assertSame(303, $send($confirm)->status());
+            self::assertCount(1, $service->queue()->history());
+            $onlyCategory = ['people'=>[]]+$post;
+            $before = $audience->resolve($id, $onlyCategory);
+            $runtime->categories->replace($id, [], '', 1, static fn()=>null);
+            self::assertNull($audience->resolve($id, $onlyCategory));
+            $runtime->categories->replace($id, [], 'Taller', 2, static fn()=>null);
+            self::assertNotSame($before['eligibility'], $audience->resolve($id, $onlyCategory)['eligibility']);
+            $this->roles->suspendAccount($id, 1);
+            self::assertNull($audience->resolve($id, $post));
+            self::assertSame(200, $send($confirm)->status());
+            self::assertCount(1, $service->queue()->history());
+        } finally {
+            (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
+        }
+    }
+
     private function post(string $operation, array $input, bool $json = false): Response
     {
         return $this->controller->handle($operation, $this->request('POST', '/admin/accounts/action', ['csrf' => $this->access->csrf] + $input, headers: $json ? ['accept' => 'application/json', 'x-liquidstack-accounts-admin' => 'async'] : []));

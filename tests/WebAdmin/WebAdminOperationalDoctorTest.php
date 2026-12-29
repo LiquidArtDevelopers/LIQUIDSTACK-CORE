@@ -169,6 +169,8 @@ final class WebAdminOperationalDoctorTest extends TestCase
             'public/assets/modules/webadmin/webadmin-access.js',
             'public/assets/modules/webadmin/webadmin-calendar.css',
             'public/assets/modules/webadmin/webadmin-calendar.js',
+            'public/assets/modules/webadmin/webadmin-communications.css',
+            'public/assets/modules/webadmin/webadmin-communications.js',
             'public/assets/modules/webadmin/webadmin-dashboard.css',
             'public/assets/modules/webadmin/webadmin-media-picker.css',
             'public/assets/modules/webadmin/webadmin-media-picker.js',

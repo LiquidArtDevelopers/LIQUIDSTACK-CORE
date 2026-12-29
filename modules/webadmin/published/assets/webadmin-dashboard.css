@@ -25,6 +25,31 @@
     justify-content: space-between;
 }
 
+.webadmin .webadminDashboard-review {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .4rem .8rem;
+    padding: .8rem 1rem;
+    color: inherit;
+    background: var(--ls-webadmin-accent-soft);
+    border-radius: var(--ls-webadmin-radius-sm);
+    text-decoration: none;
+}
+
+.webadmin .webadminDashboard-open {
+    margin-inline-start: auto;
+    color: var(--ls-webadmin-accent);
+    text-decoration: underline;
+    text-underline-offset: .15em;
+    font-weight: 650;
+}
+
+.webadmin .webadminDashboard-review:is(:hover, :focus-visible) {
+    outline: 2px solid var(--ls-webadmin-focus);
+    outline-offset: 2px;
+}
+
 .webadmin .webadminDashboard :is(h1, h2, p) {
     margin: 0;
 }

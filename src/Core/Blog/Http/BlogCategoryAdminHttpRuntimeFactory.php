@@ -283,7 +283,7 @@ final class BlogCategoryAdminHttpRuntimeFactory implements
                 $authorization,
                 $pdo,
                 $actorGate,
-                WebAdminNavigationCatalogFactory::fromRegistry($registry)
+                WebAdminNavigationCatalogFactory::fromRegistry($registry, $context)
             );
         } catch (BlogAdminHttpRuntimeException $exception) {
             throw $exception;

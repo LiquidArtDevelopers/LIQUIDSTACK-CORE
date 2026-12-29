@@ -5,7 +5,8 @@ namespace App\Core\WebAdmin\Http;
 /** Permission-filtered server-rendered overview. All links work without JavaScript. */
 final class WebAdminDashboardHtmlRenderer
 {
-    public function render(string $base, array $sections, bool $profileLink, ?string $name, string $zone): string
+    /** @param list<\App\Core\WebAdmin\Navigation\WebAdminNavigationItem> $navigation */
+    public function render(string $base, array $sections, bool $profileLink, ?string $name, string $zone, array $navigation = []): string
     {
         $html = '<section class="webadminDashboard" aria-labelledby="webadmin-title"><header class="webadminDashboard-header"><div>';
         if ($name !== null && trim($name) !== '') {
@@ -17,7 +18,17 @@ final class WebAdminDashboardHtmlRenderer
                 .$this->url($base, '/profile').'">'.$this->icon('profile').'Mi perfil</a>';
         }
         $html .= '</header>';
+        $pending = '';
+        foreach ($navigation as $item) {
+            if ($item->badge === null) continue;
+            $pending .= '<a class="webadminDashboard-review" href="'.$this->url($base, $item->suffix()).'">'
+                .'<strong class="webadminShell-badge" aria-hidden="true">'.$item->badge->count.'</strong>'
+                .'<strong>'.$this->e($item->label()).'</strong><span>'.$this->e($item->badge->description).'</span>'
+                .'<span class="webadminDashboard-open">Abrir</span></a>';
+        }
+        $html .= $pending;
         if ($sections === []) {
+            if ($pending !== '') return $html.'</section>';
             return $html.'<p>Abre el menú para consultar las herramientas disponibles para tu cuenta.</p></section>';
         }
 
