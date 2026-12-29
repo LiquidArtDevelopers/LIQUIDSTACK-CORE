@@ -9,6 +9,7 @@ use App\Core\Routing\ModuleRouteCollection;
 use App\Core\SchoolPress\Classroom;
 use App\Core\SchoolPress\RequestError;
 use App\Core\SchoolPress\SchoolPress;
+use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -171,6 +172,17 @@ PHP);
         self::assertStringContainsString('id="teacher-example"', $response->body());
         self::assertStringContainsString('PRIVATE_EXAMPLE\u003C', $response->body());
         self::assertStringNotContainsString('PRIVATE_EXAMPLE</script>', $response->body());
+    }
+
+    public function testTeacherDeskKeepsTheWebAdminDeadlineAndLoadsTheVersionedEntry(): void
+    {
+        $desk = new SchoolPress($this->ctx);
+        $seconds = WebAdminConfig::DEFAULT_IDLE_TTL_SECONDS;
+        $request = Request::fromInput(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>'/admin/schoolpress/api']);
+        $response = $desk->api($request, $this->teacher + ['idleSeconds' => $seconds]);
+        self::assertSame(200, $response->status());
+        self::assertSame($seconds, json_decode($response->body(), true, 32, JSON_THROW_ON_ERROR)['idleSeconds']);
+        self::assertStringContainsString('/assets/egunkaria/ui.js?v=', $desk->studio(teacherEntry:true)->body());
     }
 
     public function testOnlyRatifiedIssuesAreIndexableAndWithdrawalIsImmediate(): void

@@ -4,6 +4,15 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.54.1] - 2026-12-29
+
+### SchoolPress
+
+- El escritorio docente conserva la fecha de caducidad de WebAdmin incluso
+  cuando la sesión supera el máximo de un temporizador del navegador.
+  Los proyectos con SchoolPress deben volver a publicar los recursos de
+  la redacción, incluido `expiry.js`. No requiere migraciones.
+
 ## [1.54.0] - 2026-12-29
 
 ### WebAdmin

@@ -2,6 +2,7 @@ import {L,h,locale,applyLanguage,languagesFor,languageNames,animals,animal,face,
 import {customize} from './identity.js';
 import {desk, editStory, profiles, storyDialog} from './desk.js';
 import {edition} from './edition.js';
+import {createExpiryTimer} from './expiry.js';
 
 const byId = id => document.getElementById(id);
 const main = byId('stage'), bar = byId('bar'), popup = byId('popup'), notice = byId('notice');
@@ -27,7 +28,7 @@ profilesChannel?.addEventListener('message',()=>{
 });
 const teacher = () => state.role === 'teacher';
 const logged = () => state.role !== 'guest';
-let idleTimer, expiry=0;
+const expiry = createExpiryTimer(clearDesk);
 function clearDesk(){
   life?.destroy?.();
   life=null;
@@ -37,13 +38,8 @@ function clearDesk(){
   bar.replaceChildren();
   location.replace(teacherDesk?adminBase+'/login':'/egunkaria/ikasleak/');
 }
-function setExpiry(seconds){
-  clearTimeout(idleTimer);
-  expiry=seconds?Date.now()+seconds*1000:0;
-  if(expiry)idleTimer=setTimeout(clearDesk,seconds*1000);
-}
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden && expiry && Date.now()>=expiry)clearDesk();
+  if(!document.hidden)expiry.check();
 });
 function notify(text, error = false) {
   clearTimeout(timer);
@@ -63,7 +59,7 @@ async function request(payload, {refreshState=true,entry=false}={}) {
   if(result.error==='locked')throw Object.assign(new Error('locked'),{wait:result.retryAfter});
   if (!response.ok || result.error) throw new Error(result.error || 'network');
   if(refreshState)state = result;
-  setExpiry(result.idleSeconds);
+  expiry.reset(result.idleSeconds);
   if (payload && ['login','logout'].includes(payload.action)) profilesChannel?.postMessage('changed');
   return result;
 }
