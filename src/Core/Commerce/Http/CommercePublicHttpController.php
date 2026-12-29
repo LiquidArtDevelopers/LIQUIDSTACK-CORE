@@ -114,14 +114,16 @@ final class CommercePublicHttpController
                 $config->publicUrlPath((string) $product->publicPath())
             );
 
+            $html = $this->renderer->render($page);
             return new Response(
                 200,
-                $this->renderer->render($page),
+                $html,
                 [
                     'Content-Type' => 'text/html; charset=utf-8',
-                    'Cache-Control' => $basketToken === null
-                        ? 'public, max-age=60, must-revalidate'
-                        : 'private, no-cache, must-revalidate',
+                    ...CommercePublicHtmlCachePolicy::headers(
+                        $basketToken !== null,
+                        headers_list()
+                    ),
                     'X-Robots-Tag' => $page->robotsDirective(),
                     'X-Content-Type-Options' => 'nosniff',
                     'Referrer-Policy' => 'strict-origin-when-cross-origin',

@@ -9,6 +9,7 @@ use App\Core\Commerce\BasketSnapshot;
 use App\Core\Commerce\CommerceBasketService;
 use App\Core\Commerce\Configuration\CommerceConfig;
 use App\Core\Commerce\CommercePublicProduct;
+use App\Core\Commerce\Http\CommercePublicHtmlCachePolicy;
 use App\Core\Commerce\Http\CommercePublicHttpController;
 use App\Core\Commerce\Http\CommercePublicHttpRuntime;
 use App\Core\Commerce\Http\CommercePublicItemRenderer;
@@ -75,10 +76,29 @@ final class CommercePublicHttpControllerTest extends TestCase
         self::assertNotNull($response);
         self::assertSame(200, $response->status());
         self::assertSame('Mesa modular', $response->body());
+        self::assertSame('public, no-cache, must-revalidate', $response->headers()['Cache-Control']);
+        self::assertSame('Cookie', $response->headers()['Vary']);
         self::assertSame(
             'index, follow',
             $response->headers()['X-Robots-Tag'] ?? null
         );
+    }
+
+    public function testItRetainsProjectPrivacyAndVaryHeadersForCommerceHtml(): void
+    {
+        foreach (['private', 'no-store'] as $directive) {
+            $headers = CommercePublicHtmlCachePolicy::headers(false, [
+                'Cache-Control: max-age=60, ' . $directive,
+                'Vary: Accept-Encoding, cookie',
+                'vary: Accept-Language, ACCEPT-ENCODING',
+            ]);
+            self::assertSame('Cookie, Accept-Encoding, Accept-Language', $headers['Vary']);
+            self::assertStringContainsString('private', $headers['Cache-Control']);
+            self::assertStringContainsString('no-store', $headers['Cache-Control']);
+        }
+
+        $headers = CommercePublicHtmlCachePolicy::headers(false, ['Vary: *', 'Vary: Cookie']);
+        self::assertSame('*', $headers['Vary']);
     }
 
     public function testItPreservesHistoricPathAsPermanentRedirect(): void
@@ -101,6 +121,7 @@ final class CommercePublicHttpControllerTest extends TestCase
 
         self::assertNotNull($response);
         self::assertSame(301, $response->status());
+        self::assertSame('public, max-age=300, must-revalidate', $response->headers()['Cache-Control']);
         self::assertSame(
             '/es/comercio/mesas/mesa-modular',
             $response->headers()['Location'] ?? null
@@ -184,9 +205,10 @@ final class CommercePublicHttpControllerTest extends TestCase
         self::assertNotNull($response);
         self::assertSame('1', $response->body());
         self::assertSame(
-            'private, no-cache, must-revalidate',
+            'private, no-store, no-cache, must-revalidate, max-age=0',
             $response->headers()['Cache-Control'] ?? null
         );
+        self::assertSame('Cookie', $response->headers()['Vary']);
     }
 
     public function testSitemapExcludesFallbackVariantsAndSupportsEtag(): void
