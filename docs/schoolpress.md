@@ -17,7 +17,10 @@ Registrar SchoolPress::sitemap como proveedor en App/config/sitemaps.php para /s
 1. Entrar desde WebAdmin en Periódico escolar, con el permiso webadmin.access. Las cuentas de familias son independientes.
 2. En Taldea, asignar un PIN a cada animal, habilitarlo y elegir quién puede maquetar. Abrir la redacción con el interruptor de acceso. Cerrar la redacción invalida las sesiones de los alumnos.
 3. En /egunkaria/ikasleak/ el alumnado crea noticias y entrevistas, las envía para revisión y maqueta trabajos aprobados. Tres errores de acceso activan una espera. El docente puede consultar los fallos y desbloquear un animal.
-4. Revisar textos y composición. Solo el docente ratifica el ejemplar y lo publica. Retirarlo revoca la lectura pública y elimina la URL del mapa. El historial conserva las decisiones de revisión.
+4. Pulsar **Berrikusi** para actualizar la bandeja de textos y números. **Bidali irakasleari** coloca el trabajo en esa bandeja interna. No envía un correo. El alumnado puede consultar las correcciones en **Nire lanak**.
+5. Revisar textos y composición. Solo el docente ratifica el ejemplar y lo publica. Retirarlo revoca la lectura pública y elimina la URL del mapa. El historial conserva las decisiones de revisión.
+
+El animal identifica un perfil persistente. Cambiar el PIN cierra sus sesiones y conserva los trabajos y las notas. Si otra persona necesita un espacio independiente, asignarle otro animal.
 
 ## Ejemplo privado para docentes
 

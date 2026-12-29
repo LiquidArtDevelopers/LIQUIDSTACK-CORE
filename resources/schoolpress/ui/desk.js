@@ -254,6 +254,7 @@ export function profiles(ctx) {
       </label>
       <p class="hint">${p.enabled ? L('Utzi hutsik oraingo gakoa mantentzeko.','Déjala en blanco para mantener la clave actual.'):
         L('Aukeratu lau zenbaki.','Elige cuatro cifras.')}</p>
+      <p class="hint">${L('Gakoa aldatuta ere, animalia honen lanak eta oharrak ez dira ezabatzen.','Cambiar la clave conserva los trabajos y las notas de este animal.')}</p>
       <button class="primary">${icon('tick')} ${L('Gorde','Guardar')}</button></form>`,'small');
     ctx.onForm(d,async form=>{
       await ctx.request({action:'profile',id:p.id,enabled:form.has('enabled'),password:form.get('pin'),layoutAllowed:form.has('layout')});
@@ -275,32 +276,45 @@ export function editStory(ctx,s) {
     s.showFarewell ??= !!s.farewell.trim();
     s.pairs=s.pairs?.map(pair=>({...pair})) ?? [emptyPair()];
   }
-  let changed=false, saving=null, timeout, generation=0, closing=false;
+  let changed=false, saving=null, timeout, generation=0, closing=false, pending=null;
   let step = s.step ?? 0;
   const saved = () => s.id ? icon('tick')+L(' Gordeta',' Guardado'):'';
   const unsaved = () => L('Gorde gabe','Sin guardar');
   let saveState=saved();
   const status = text=>{
     saveState=text;
-    main.querySelector('.saved').innerHTML=text;
+    const indicator=main.querySelector('.saved');
+    if(indicator)indicator.innerHTML=text;
   };
   async function flush() {
     clearTimeout(timeout);
     while(saving) await saving;
     if(!changed) return;
-    const seq=generation;
+    // Ante una respuesta perdida, confirmar primero la copia exacta que se envió.
+    // El alumno puede seguir escribiendo durante el reintento, incluso en las parejas de la entrevista.
+    if(!pending) {
+      const {id,version,kind,title,lead,image,fastener}=s;
+      const content=interview?{pairs:s.pairs.map(pair=>({...pair})),guest:s.guest,farewell:s.farewell}:{body:s.body};
+      const story={id,version,kind,title,lead,...content,image,fastener};
+      if(!id)story.createId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+      pending={seq:generation,story};
+    }
+    const {seq,story}=pending;
     status(L('Gordetzen…','Guardando…'));
     saving=(async()=>{
       try {
-        const {id,version,kind,title,lead,image,fastener}=s;
-        const content=interview?{pairs:s.pairs,guest:s.guest,farewell:s.farewell}:{body:s.body};
-        const result=await ctx.request({action:'save',story:{id,version,kind,title,lead,...content,image,fastener}});
+        const result=await ctx.request({action:'save',story});
         const newStory=result.stories.find(a=>a.id===result.savedId);
         s.id=newStory.id;
         s.version=newStory.version;
+        pending=null;
         changed=seq!==generation;
         status(changed?unsaved():saved());
-      } catch(e) {status(unsaved());throw e;}
+      } catch(e) {
+        if(e.rejected)pending=null;
+        status(unsaved());
+        throw e;
+      }
       finally {saving=null;}
     })();
     await saving;
@@ -413,7 +427,7 @@ export function editStory(ctx,s) {
         await ctx.request({action:'submit',id:s.id,version:s.version});
         await ctx.go();
         ctx.celebrate();
-        ctx.notify(L('Bidalita!','¡Enviado!'));
+        ctx.notify(L('Bidalita! Irakasleak «Berrikusi» atalean ikusiko du.','¡Enviado! Tu profe lo verá en «Revisar».'));
       }finally {closing=false;}
     });
   }

@@ -1,8 +1,9 @@
 import {L,h,locale,applyLanguage,languagesFor,languageNames,animals,animal,face,icon,brand,markLogo,applyIdentity,message} from './text.js';
 import {customize} from './identity.js';
-import {desk, editStory, profiles, storyDialog} from './desk.js';
+import {desk, editStory, profiles, storyDialog} from './desk.js?v=1.54.2';
 import {edition} from './edition.js';
 import {createExpiryTimer} from './expiry.js';
+import {confirmsChange} from './confirmation.js';
 
 const byId = id => document.getElementById(id);
 const main = byId('stage'), bar = byId('bar'), popup = byId('popup'), notice = byId('notice');
@@ -18,13 +19,26 @@ const example=exampleNode?JSON.parse(exampleNode.textContent):null;
 if(exampleNode)exampleNode.remove();
 const adminBase=teacherDesk?deskPath.slice(0,-'/schoolpress'.length):'';
 const profilesChannel=!teacherDesk && typeof BroadcastChannel==='function'?new BroadcastChannel('schoolpress-pupils'):null;
+const session = new AbortController();
 profilesChannel?.addEventListener('message',()=>{
+  // Recargar con ?entry=1 aquí invalidaría la sesión recién abierta en la otra pestaña.
+  profilesChannel.close();
+  session.abort();
+  expiry.reset(0);
   life?.destroy?.();
   life=null;
   popup.close();
-  main.replaceChildren();
+  popup.replaceChildren();
+  notice.replaceChildren();
+  notice.className='';
   bar.replaceChildren();
-  location.reload();
+  state=detail=null;
+  main.inert=false;
+  main.removeAttribute('aria-busy');
+  main.className='home';
+  main.innerHTML=`<p role="status">${L('Beste fitxa batean aldatu da saioa.','La sesión ha cambiado en otra pestaña.')}</p>
+    <button class="primary">${icon('arrow')}${L('Berriro sartu','Volver a entrar')}</button>`;
+  main.querySelector('button').onclick=()=>location.reload();
 });
 const teacher = () => state.role === 'teacher';
 const logged = () => state.role !== 'guest';
@@ -53,11 +67,24 @@ async function request(payload, {refreshState=true,entry=false}={}) {
   } : {};
   if(teacherDesk && state?.issue?.id)options.headers={...options.headers,'X-Issue':String(state.issue.id)};
   const endpoint=teacherDesk?deskPath+'/api':'/egunkaria/ikasleak/api'+(entry?'?entry=1':'');
-  const response = await fetch(endpoint, { ...options,cache:'no-store' });
-  const result = await response.json();
+  let response,result;
+  try {
+    response = await fetch(endpoint, { ...options,cache:'no-store',signal:session.signal });
+    result = await response.json();
+  } catch(error) {
+    if(session.signal.aborted || (response && !response.ok) ||
+      !['review','layout','submitIssue','publishIssue','returnIssue','withdrawIssue'].includes(payload?.action))throw error;
+    const current=await request(null,{refreshState:false});
+    if(!confirmsChange(payload,current))throw error;
+    if(refreshState)state=current;
+    return current;
+  }
+  session.signal.throwIfAborted();
   if(result.error==='expired')clearDesk();
   if(result.error==='locked')throw Object.assign(new Error('locked'),{wait:result.retryAfter});
-  if (!response.ok || result.error) throw new Error(result.error || 'network');
+  if (!response.ok || result.error) throw Object.assign(new Error(result.error || 'network'),{
+    rejected:response.status>=400 && response.status<500
+  });
   if(refreshState)state = result;
   expiry.reset(result.idleSeconds);
   if (payload && ['login','logout'].includes(payload.action)) profilesChannel?.postMessage('changed');
@@ -101,8 +128,9 @@ function onForm(d, callback) {
   };
 }
 async function go(next = 'home', args = null, options = {}) {
-  if (navigating) return;
+  if (navigating || session.signal.aborted) return;
   navigating = true;
+  main.inert=true;
   try {
     if (life?.flush && !options.discard) await life.flush();
     if (next === 'logout') {
@@ -131,9 +159,10 @@ async function go(next = 'home', args = null, options = {}) {
     life?.destroy?.();
     view=next;
     detail=args;
+    main.inert=false;
     render(cycle);
   } catch(e) { notify(message(e.message),true); }
-  finally { navigating=false; }
+  finally { navigating=false;main.inert=false; }
 }
 const ctx = { celebrate,get data(){return state;},teacher,main,modal,request,notify,go,onForm,read:s=>storyDialog(ctx,s),
   hasExample:!!example,
@@ -264,10 +293,11 @@ byId('press').addEventListener('click',e=>{
 window.addEventListener('beforeunload',event=>{
   if(life?.dirty?.()) {event.preventDefault();event.returnValue=true;}
 });
-window.addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });
+window.addEventListener('pageshow',e=>{ if(e.persisted && !session.signal.aborted) location.reload(); });
 request(null,{entry:!teacherDesk}).then(()=>{
   render();
 }).catch(()=>{
+  if(session.signal.aborted)return;
   main.removeAttribute('aria-busy');
   main.innerHTML=`<p>${message('connection')}</p><button class="primary">${L('Berriro','Reintentar')}</button>`;
   main.querySelector('button').onclick=()=>location.reload();

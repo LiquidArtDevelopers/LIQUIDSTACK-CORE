@@ -279,7 +279,10 @@ final class Classroom
         } elseif (!$teacher && $action === 'save' && is_array($post['story'] ?? null)) {
             return ['savedId' => $this->save($user['id'], $post['story'])];
         } elseif (!$teacher && $action === 'submit') {
-            $story = $this->story($post, $user['id']);
+            $story = $this->story($post, $user['id'], 'sent');
+            if ($story['status'] === 'sent') {
+                return []; // La respuesta del envío anterior no llegó al navegador.
+            }
             if (trim($story['title']) === '' || trim($story['body']) === '') {
                 throw new RequestError('incomplete');
             }
@@ -350,7 +353,7 @@ final class Classroom
             ->execute([(int) $post['enabled'], (int) $layout, $hash, (int) (!$post['enabled'] || $pin !== ''), $profile['id']]);
     }
 
-    private function story(array $input, ?string $owner): array
+    private function story(array $input, ?string $owner, ?string $retryStatus = null): array
     {
         $stmt = $this->db->prepare('SELECT * FROM stories WHERE id = ?');
         $stmt->execute([self::text($input, 'id', 48)]);
@@ -358,7 +361,12 @@ final class Classroom
         if (!$story || ($owner !== null && $story['owner'] !== $owner)) {
             throw new RequestError('forbidden', 403);
         }
-        if ($story['version'] !== ($input['version'] ?? null)) {
+        $version = $input['version'] ?? null;
+        if ($owner !== null && $story['status'] === $retryStatus && $version === $story['version'] - 1) {
+            // Solo la versión inmediatamente posterior. save() coteja además todo el contenido.
+            return $story;
+        }
+        if ($story['version'] !== $version) {
             throw new RequestError('conflict', 409);
         }
         $editable = $owner === null ? ['sent'] : ['draft', 'returned'];
@@ -385,7 +393,7 @@ final class Classroom
             || !in_array($data['fastener'] ?? null, ['tape', 'peg', 'pin', 'stitch'], true)) {
             throw new RequestError('invalid');
         }
-        $previous = $id === '' ? null : $this->story($data, $owner);
+        $previous = $id === '' ? null : $this->story($data, $owner, 'draft');
         $guest = null;
         $farewell = '';
         if ($data['kind'] === 'interview') {
@@ -421,11 +429,34 @@ final class Classroom
             $data['kind'], self::text($data, 'title', 140), self::text($data, 'lead', 500),
             $body, $pairsJson, $guest, $farewell, $data['image'], $data['fastener'],
         ];
+        if ($previous !== null && $previous['version'] !== $data['version']) {
+            self::confirmRetry($previous, $values);
+            return $id;
+        }
         if ($id === '') {
             if (($data['version'] ?? null) !== 0) {
                 throw new RequestError('invalid');
             }
-            $id = bin2hex(random_bytes(12));
+            if (array_key_exists('createId', $data)) {
+                $createId = $data['createId'];
+                if (!is_string($createId) || !preg_match('/\A[0-9a-f]{32}\z/', $createId)) {
+                    throw new RequestError('invalid');
+                }
+                // Una clave aleatoria por borrador y perfil. La transacción ya serializa los INSERT.
+                $id = substr(hash('sha256', 'schoolpress:story:' . $owner . ':' . $createId), 0, 24);
+                $lookup = $this->db->prepare('SELECT * FROM stories WHERE id=?');
+                $lookup->execute([$id]);
+                $existing = $lookup->fetch();
+                if ($existing !== false) {
+                    if ($existing['owner'] !== $owner || $existing['status'] !== 'draft' || $existing['version'] !== 1) {
+                        throw new RequestError('conflict', 409);
+                    }
+                    self::confirmRetry($existing, $values);
+                    return $id;
+                }
+            } else {
+                $id = bin2hex(random_bytes(12));
+            }
             $this->db->prepare(
                 'INSERT INTO stories (kind, title, lead, body, pairs, guest, farewell, image, fastener, id, owner)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -437,6 +468,14 @@ final class Classroom
             )->execute([...$values, $id]);
         }
         return $id;
+    }
+
+    private static function confirmRetry(array $row, array $values): void
+    {
+        if ([$row['kind'], $row['title'], $row['lead'], $row['body'], $row['pairs'], $row['guest'],
+            $row['farewell'], $row['image'], $row['fastener']] !== $values) {
+            throw new RequestError('conflict', 409);
+        }
     }
 
     private function review(array $post): void

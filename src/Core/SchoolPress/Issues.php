@@ -108,7 +108,13 @@ final class Issues
             'withdrawIssue' => 'published',
             default => throw new RequestError('forbidden', 403),
         };
-        $id = array_key_exists('issueId', $post) ? $post['issueId'] : ($action === 'layout' ? 1 : null);
+        $id = $post['issueId'] ?? null;
+        // Solo una instalación con el ejemplar inicial admite clientes que aún no envían issueId.
+        // Las versiones son locales a cada ejemplar y pueden coincidir entre números distintos.
+        if ($action === 'layout' && !array_key_exists('issueId', $post)
+            && !$this->db->query('SELECT 1 FROM issue WHERE id <> 1 LIMIT 1')->fetchColumn()) {
+            $id = 1;
+        }
         if (!is_int($id) || $id < 1) {
             throw new RequestError('invalid');
         }
