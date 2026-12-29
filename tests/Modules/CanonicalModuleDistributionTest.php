@@ -258,6 +258,7 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/webadmin/published/assets/webadmin-rates.css',
             'modules/webadmin/published/assets/webadmin-rates.js',
             'modules/webadmin/published/assets/webadmin-school-documents.css',
+            'modules/webadmin/published/assets/webadmin-school-documents.js',
             'modules/webadmin/published/assets/webadmin-social.css',
             'modules/webadmin/published/assets/webadmin-social.js',
             'modules/webadmin/published/assets/webadmin-calendar.css',
@@ -303,6 +304,7 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/webadmin/published/assets/webadmin-rates.css',
             'modules/webadmin/published/assets/webadmin-rates.js',
             'modules/webadmin/published/assets/webadmin-school-documents.css',
+            'modules/webadmin/published/assets/webadmin-school-documents.js',
             'modules/webadmin/published/assets/webadmin-social.css',
             'modules/webadmin/published/assets/webadmin-social.js',
             'modules/webadmin/published/assets/webadmin.css',
@@ -312,6 +314,6 @@ final class CanonicalModuleDistributionTest extends TestCase
         )));
         self::assertContains('modules/commerce/resources/project/App/app/commerce/CommerceSelection.php', $published);
         self::assertContains('modules/commerce/resources/project/src/js/resources/_commerceBasket.js', $published);
-        self::assertCount(181, $published);
+        self::assertCount(182, $published);
     }
 }

@@ -18,13 +18,19 @@ final class PublishedSchoolDocuments
 
     public static function enabled(string $projectRoot): bool
     {
-        return self::kinds($projectRoot) !== [];
+        $config = self::options($projectRoot);
+        return self::kinds($projectRoot) !== [] || (($config['kinds'] ?? null) === []
+            && ($config['private']['audiences'] ?? false) === true
+            && is_string($config['private']['permission'] ?? null)
+            && ModuleRegistry::forProject($projectRoot)->isEnabled('accounts'));
     }
 
     /** @internal Non-secret, project-owned settings. */
     public static function options(string $projectRoot): array
     {
-        $file = $projectRoot . '/App/config/modules/school-documents.php';
+        $file = $projectRoot . '/App/config/modules/documents.php';
+        $generic = is_file($file) || is_link($file);
+        if (!$generic) $file = $projectRoot . '/App/config/modules/school-documents.php';
         if (!is_file($file) || is_link($file) || is_link(dirname($file))) {
             return [];
         }
@@ -33,7 +39,7 @@ final class PublishedSchoolDocuments
         try {
             $config = (static fn(string $path) => require $path)($file);
             $output = ob_get_clean();
-            return $output === '' && is_array($config) && ($config['enabled'] ?? null) === true ? $config : [];
+            return $output === '' && is_array($config) && ($config['enabled'] ?? null) === true ? ($generic ? $config + ['kinds' => []] : $config) : [];
         } catch (Throwable) {
             while (ob_get_level() > $level) {
                 ob_end_clean();

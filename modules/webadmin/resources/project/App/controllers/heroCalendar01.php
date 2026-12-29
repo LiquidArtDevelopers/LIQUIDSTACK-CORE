@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/_calendarResources.php';
-/** Header/H1: 3–14 word title supplied through the native H1 module; image optional, never dummy. */
+/** Header/H1: 3–14 word title supplied through the native H1 module; optional fallback=arc only when there is no usable photo. */
 function controller_heroCalendar01(int $i=0,array $params=[]):string
 {
     $content=is_string($params['{content}']??null)?$params['{content}']:'';if(preg_match_all('/<h1\b/i',$content)!==1)return '';
@@ -15,5 +15,6 @@ function controller_heroCalendar01(int $i=0,array $params=[]):string
     $nativeWidth=$contained&&$width>0?min($width,576):576;
     $size=$contained?'(min-width:800px) '.$nativeWidth.'px, min(90vw, '.$nativeWidth.'px)':'100vw';
     $image=str_replace(['loading="lazy"','sizes="(min-width:1400px) 30vw, (min-width:800px) 45vw, 85vw"'],['fetchpriority="high"','sizes="'.$size.'"'],$image);
-    return render('App/templates/_heroCalendar01.html',['{id}'=>'heroCalendar01-'.sprintf('%02d',max(0,$i)),'{inline}'=>liquidstack_calendar_inline_root($params['inline']??null),'{media-size}'=>$contained?' style="--calendar-media-native-width:'.$nativeWidth.'px"':'','{class}'=>$image===''?'heroCalendar01--text':($contained?'heroCalendar01--contained':'heroCalendar01--image'),'{media}'=>$image,'{content}'=>$content]);
+    $fallback = ($params['fallback'] ?? null) === 'arc' ? 'heroCalendar01--text heroCalendar01--arc' : 'heroCalendar01--text';
+    return render('App/templates/_heroCalendar01.html',['{id}'=>'heroCalendar01-'.sprintf('%02d',max(0,$i)),'{inline}'=>liquidstack_calendar_inline_root($params['inline']??null),'{media-size}'=>$contained?' style="--calendar-media-native-width:'.$nativeWidth.'px"':'','{class}'=>$image===''?$fallback:($contained?'heroCalendar01--contained':'heroCalendar01--image'),'{media}'=>$image,'{content}'=>$content]);
 }

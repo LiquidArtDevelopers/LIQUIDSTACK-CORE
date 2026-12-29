@@ -341,8 +341,9 @@
                 title.textContent = (index + 1) + '. ' + date(item.start) + end + ' · ' + name(type);
                 detail.textContent = !end ? word('Solo este día', 'Egun hau bakarrik') : item.weekdays.length === 7 ? word('Todos los días', 'Egunero')
                     : item.weekdays.map(day => days[day - 1].parentNode.textContent).join(' · ');
-                if (index) buttons.append(action(word('Subir', 'Gora'), 'up', 'regla ' + (index + 1)));
-                if (index < plan.ranges.length - 1) buttons.append(action(word('Bajar', 'Behera'), 'down', 'regla ' + (index + 1)));
+                const rule = word('regla ' + (index + 1), (index + 1) + '. araua');
+                if (index) buttons.append(action(word('Subir', 'Gora'), 'up', rule));
+                if (index < plan.ranges.length - 1) buttons.append(action(word('Bajar', 'Behera'), 'down', rule));
             }
             buttons.append(action(word('Editar', 'Editatu'), 'edit', title.textContent));
             text.append(title, detail);
@@ -612,6 +613,10 @@
     }
 
     function initialize(root) {
+        root.querySelectorAll('.calendarAdmin-thumbnail > img').forEach(function (image) {
+            if (image.complete && !image.naturalWidth) image.remove();
+            else image.addEventListener('error', function () { image.remove(); }, {signal: runtime.signal});
+        });
         root.querySelectorAll('[data-calendar-days]').forEach(initializeDays);
         root.querySelectorAll('[aria-invalid="true"]').forEach(revealField);
         root.addEventListener('invalid', function (event) { revealField(event.target); }, {capture: true, signal: runtime.signal});
@@ -719,7 +724,16 @@
             contentSummary();
             var clearCover = eventForm.querySelector('[data-calendar-media-clear]');
             var cover = eventForm.elements.namedItem('featured_media_id');
-            function updateCoverAction() { if (clearCover && cover) clearCover.hidden = !cover.value; }
+            var emptyCover = eventForm.querySelector('[data-calendar-media-empty]');
+            var openCover = eventForm.querySelector('[data-calendar-media-open]');
+            function updateCoverAction() {
+                if (!cover) return;
+                if (clearCover) clearCover.hidden = !cover.value;
+                if (emptyCover) emptyCover.hidden = !!cover.value;
+                if (openCover) openCover.textContent = cover.value
+                    ? word('Cambiar imagen', 'Irudia aldatu')
+                    : word('Elegir imagen de la biblioteca', 'Liburutegiko irudia aukeratu');
+            }
             if (cover) cover.addEventListener('change', updateCoverAction, {signal:runtime.signal});
             updateCoverAction();
 
@@ -965,12 +979,22 @@
         field.value = detail.public_id;
         field.dispatchEvent(new Event('change', {bubbles: true}));
         var preview = form.querySelector('[data-calendar-media-preview]');
-        var imageUrl = sameOriginUrl(detail.thumbnail_url);
-        if (preview && imageUrl) {
-            var image = preview instanceof HTMLImageElement ? preview : preview.querySelector('img');
-            if (!image) { image = document.createElement('img'); preview.replaceChildren(image); }
-            image.src = imageUrl.href;
-            image.alt = '';
+        var imageUrl = detail.thumbnail_url && sameOriginUrl(detail.thumbnail_url);
+        if (preview instanceof HTMLImageElement) {
+            if (imageUrl) preview.src = imageUrl.href;
+            else preview.removeAttribute('src');
+            preview.hidden = !imageUrl;
+        } else if (preview) {
+            var message = document.createElement('p');
+            message.textContent = imageUrl ? word('Imagen seleccionada', 'Hautatutako irudia')
+                : word('Imagen seleccionada. Vista previa no disponible.', 'Irudia hautatu da. Aurrebista ez dago erabilgarri.');
+            preview.replaceChildren(message);
+            if (imageUrl) {
+                var image = document.createElement('img');
+                image.src = imageUrl.href;
+                image.alt = '';
+                preview.prepend(image);
+            }
             preview.hidden = false;
         }
     }, {signal: runtime.signal});

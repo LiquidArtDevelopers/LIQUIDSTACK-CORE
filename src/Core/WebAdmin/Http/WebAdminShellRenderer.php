@@ -180,10 +180,10 @@ final class WebAdminShellRenderer
             );
         }
         $html = '<nav class="webadminShell-nav" aria-label="' . WebAdminUi::text('Administraci&oacute;n', 'Administrazioa') . '">';
-        foreach (['workspace', 'publishing', 'calendar', 'commerce', 'people', 'tools', 'settings'] as $key) {
+        foreach (['workspace', 'publishing', 'calendar', 'documents', 'commerce', 'people', 'tools', 'settings'] as $key) {
             if (!isset($groups[$key])) continue;
             $caption = $key === 'workspace'
-                || (($key === 'calendar' || ($key === 'publishing' && $entry !== null))
+                || (($key === 'calendar' || $key === 'documents' || ($key === 'publishing' && $entry !== null))
                     && count($groups[$key]['items']) === 1)
                 ? 'webadminShell-visuallyHidden' : 'webadminShell-navGroupLabel';
             $html .= '<div class="webadminShell-navGroup">'
@@ -203,7 +203,8 @@ final class WebAdminShellRenderer
     /** @return array{string,string} */
     private function navigationGroup(string $suffix, string $module): array
     {
-        if ($suffix === '/calendar' || $suffix === '/school-documents' || str_starts_with($suffix, '/calendar/')) return ['calendar', 'Calendario'];
+        if ($suffix === '/school-documents') return ['documents', 'Documentos'];
+        if ($suffix === '/calendar' || str_starts_with($suffix, '/calendar/')) return ['calendar', 'Calendario'];
         if ($module === 'blog' || str_starts_with($suffix, '/blog')) return ['publishing', 'Blog'];
         if ($module === 'commerce') return ['commerce', 'Comercio'];
         if ($module === 'accounts') return ['people', 'Personas'];
@@ -245,7 +246,8 @@ final class WebAdminShellRenderer
             str_contains($suffix, '/organizers') => 'people',
             str_starts_with($suffix, '/calendar') => 'calendar',
             $suffix === '/blog/settings/presentation' => 'type',
-            $suffix === '/school-documents', $suffix === '/schoolpress', str_starts_with($suffix, '/blog') => 'article',
+            $suffix === '/school-documents' => 'folder',
+            $suffix === '/schoolpress', str_starts_with($suffix, '/blog') => 'article',
             str_starts_with($suffix, '/media') => 'image',
             str_starts_with($suffix, '/forms') => 'form',
             $suffix === '/social' => 'social',
@@ -263,6 +265,7 @@ final class WebAdminShellRenderer
     private function icon(string $name): string
     {
         $paths = match ($name) {
+            'folder' => '<path d="M3 8V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Zm0 2h18"/>',
             'dashboard' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
             'article' => '<path d="M8 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M9 7h6M9 11h6M9 15h4M3 3h2v13"/>',
             'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2m-8 3h2"/>',
@@ -298,7 +301,7 @@ final class WebAdminShellRenderer
             'Blog' => 'Bloga', 'Configuraci&oacute;n' => 'Ezarpenak', 'Estilo editorial' => 'Argitalpen-estiloa',
             'Calendario' => 'Egutegia', 'Usuarios web y accesos' => 'Webguneko erabiltzaileak eta sarbideak',
             'Herramientas' => 'Tresnak', 'Formularios' => 'Inprimakiak', 'Comunicados' => 'Jakinarazpenak',
-            'Redes sociales' => 'Sare sozialak', 'Documentos escolares' => 'Eskolako dokumentuak',
+            'Redes sociales' => 'Sare sozialak', 'Documentos' => 'Dokumentuak',
             'Periódico escolar' => 'Eskolako egunkaria', 'Biblioteca de medios' => 'Multimedia-liburutegia',
             'Mi perfil' => 'Nire profila', 'Comercio' => 'Denda', 'Tarifas' => 'Tarifak',
             default => $label,

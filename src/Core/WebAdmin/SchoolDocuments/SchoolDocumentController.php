@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\SchoolDocuments;
 
+use App\Core\Accounts\Http\Admin\AccountsAdminAccess;
+use App\Core\WebAdmin\Http\WebAdminUi as Ui;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
@@ -39,7 +41,7 @@ final class SchoolDocumentController
             && $auth->hasCapability($sid, 'webadmin.media.view')
             && $auth->hasCapability($sid, 'webadmin.media.upload');
         if (!$auth->hasCapability($sid, 'webadmin.calendar.view') || ($action !== 'index' && !$canPublish)) {
-            return $this->responses->plain(403, 'No tienes permiso para esta acción.');
+            return $this->responses->plain(403, Ui::text('No tienes permiso para esta acción.', 'Ez duzu ekintza hau egiteko baimenik.'));
         }
         if ($request->method() === 'HEAD') {
             return $this->responses->html(200, '');
@@ -50,39 +52,52 @@ final class SchoolDocumentController
             return $this->responses->redirect($base . '/login');
         }
         if ($action !== 'index' && !ConstantTime::equals($csrf, (string) $request->form('csrf'))) {
-            return $this->responses->plain(403, 'La sesión del formulario ha caducado. Recarga la página.');
+            return $this->responses->plain(403, Ui::text('La sesión del formulario ha caducado. Recarga la página.', 'Formularioaren saioa iraungi da. Kargatu orria berriro.'));
         }
         $family = str_starts_with($action, 'family-');
-        if ($family && (!$this->families || !in_array($request->form('level'), $this->families->levels, true))) {
-            return $this->responses->plain(403, 'Este nivel no está habilitado en el área privada.');
+        $canTarget = $this->families?->audience && $auth->hasCapability($sid, AccountsAdminAccess::MANAGE);
+        if ($family && (!$this->families || (!$this->families->accepts((string) $request->form('level'), (string) $request->form('type'))
+                && !($request->form('level') === 'general' && $action === 'family-save' && $this->families->audience))
+            || ($this->families->audience && !$canTarget))) {
+            return $this->responses->plain(403, Ui::text('Este acceso no está habilitado.', 'Sarbide hau ez dago gaituta.'));
         }
         if (!$family && $action !== 'index' && !isset($this->store->kinds[(string) $request->form('kind')])) {
-            return $this->responses->plain(403, 'Este tipo de documento no está habilitado en el centro.');
+            return $this->responses->plain(403, Ui::text('Este tipo de documento no está habilitado.', 'Dokumentu mota hau ez dago gaituta.'));
         }
 
         $today = new DateTimeImmutable('now', new DateTimeZone('Europe/Madrid'));
-        $current = (int) $today->format('Y') - ((int) $today->format('n') < 9 ? 1 : 0);
+        $academic = $this->store->kinds || $this->families?->levels;
+        $current = (int) $today->format('Y') - ($academic && (int) $today->format('n') < 9 ? 1 : 0);
         $year = $action === 'index' ? (int) ($request->query('year') ?? $current) : (int) $request->form('year');
         $status = 200;
-        $message = match ($request->query('done')) {
-            'saved' => 'Documento publicado. Puedes abrir el PDF para comprobarlo.',
-            'removed' => 'Se ha retirado el documento del panel. Si hay una edición original en la web, vuelve a estar disponible.',
-            'family-saved' => 'PDF disponible únicamente en el área privada de familias.',
-            'family-removed' => 'PDF retirado del área privada de familias.',
+        $view = $action !== 'index' ? ($family ? 'private' : 'public') : $request->query('view');
+        $done = $request->query('done');
+        if (in_array($done, ['removed', 'saved'], true)) $view = 'public';
+        $page = (int) ($request->query('page') ?? 1);
+        $labels = $canTarget ? $this->families->audience->labels() : [];
+        $message = match ($done) {
+            'access' => Ui::text('Acceso actualizado.', 'Sarbidea eguneratu da.'),
+            'saved' => Ui::text('PDF publicado en la web.', 'PDFa webgunean argitaratu da.'),
+            'removed' => Ui::text('Se ha retirado el PDF. Si existe un original, vuelve a estar disponible.', 'PDFa kendu da. Jatorrizkoa badago, berriro dago eskuragarri.'),
+            'family-saved' => Ui::text('PDF compartido en el área privada.', 'PDFa gune pribatuan partekatu da.'),
+            'family-removed' => Ui::text('PDF retirado del área privada.', 'PDFa gune pribatutik kendu da.'),
             default => '',
         };
         if ($action !== 'index') {
             try {
                 $upload = str_ends_with($action, 'save') ? $request->uploadedFile('pdf') : null;
+                if (str_ends_with($action, 'save') && !$upload) {
+                    throw new InvalidArgumentException(Ui::text('Elige un archivo PDF.', 'Aukeratu PDF fitxategi bat.'));
+                }
                 $saved = $family
-                    ? $this->families->publish($request->formParams(), $user->userId(), $upload)
+                    ? $this->families->publish($request->formParams(), $user->userId(), $upload, $action === 'family-access')
                     : $this->store->publish($year, (string) $request->form('kind'), (string) $request->form('version'), $user->userId(), $upload);
                 if ($saved) {
-                    $result = ($family ? 'family-' : '') . ($upload ? 'saved' : 'removed');
+                    $result = $action === 'family-access' ? 'access' : ($family ? 'family-' : '') . ($upload ? 'saved' : 'removed');
                     return $this->responses->redirect($path . '?year=' . $year . '&done=' . $result);
                 }
                 $status = 409;
-                $message = 'El documento ha cambiado desde que abriste la página. Revisa la versión actual antes de volver a publicar.';
+                $message = Ui::text('El documento ha cambiado. Revisa la versión actual antes de continuar.', 'Dokumentua aldatu da. Jarraitu aurretik, berrikusi uneko bertsioa.');
             } catch (InvalidArgumentException $error) {
                 $status = 422;
                 $message = $error->getMessage();
@@ -90,10 +105,11 @@ final class SchoolDocumentController
         }
 
         $shell = (new WebAdminShellContextFactory($base, $auth, $this->runtime->navigation()))->create(
-            $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'])
+            $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'], ['/assets/modules/webadmin/webadmin-school-documents.js'], revision: 2)
         );
         $html = (new SchoolDocumentView())->render(
-            $shell, $this->store, $csrf, $year, $current, $canPublish, $message, $status >= 400, $this->families
+            $shell, $this->store, $csrf, $year, $current, $canPublish, $message, $status >= 400, $this->families,
+            $view, $page, $canTarget, $labels, $status === 422 ? $request->formParams() : []
         );
         return $this->responses->html($status, $html, ['Referrer-Policy' => 'same-origin']);
     }

@@ -25,7 +25,7 @@ final class WebAdminSchoolDocumentsPublicProvider implements ModuleProjectProvid
 
     public static function availableIn(string $projectRoot): bool
     {
-        return PublishedSchoolDocuments::enabled($projectRoot);
+        return PublishedSchoolDocuments::kinds($projectRoot) !== [];
     }
 
     public static function publicRoutePrefixes(ModuleRuntimeContext $context): array

@@ -4,7 +4,10 @@ declare(strict_types=1);
 namespace LiquidStack\Core\Tests\WebAdmin\Calendar;
 
 use App\Core\Http\{Request,Response};
+use App\Core\WebAdmin\Calendar\CalendarDayPlan;
+use App\Core\WebAdmin\Calendar\Http\CalendarDaysHtmlRenderer;
 use App\Core\WebAdmin\Calendar\Http\CalendarHtmlRenderer;
+use App\Core\WebAdmin\Http\WebAdminBrand;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminUi;
 use DOMDocument;
@@ -54,6 +57,13 @@ final class CalendarAdminWorkspacePresentationTest extends TestCase
             $editor = $this->event($event, ['starts_local'=>'invalid']);
             self::assertSame('Argitaratuta', $editor->query('//select[@name="status"]/option[@value="published"]')->item(0)->textContent);
             self::assertStringContainsString('Gorde gabe · Argitaratuta', $editor->evaluate('string(//span[contains(@class,"calendarAdmin-badge")])'));
+            $days = (new CalendarDaysHtmlRenderer())->render('/admin', 'fixture-token', [
+                'scopes' => ['' => 'Agenda general', 'pista' => 'Pista'],
+                'plan' => CalendarDayPlan::blank(''), 'can_edit' => true,
+            ], ['es', 'eu']);
+            self::assertStringContainsString('Jardunaldiak · Agenda orokorra', $days);
+            self::assertStringNotContainsString('Agenda general', $days);
+            self::assertStringContainsString('<option value="pista">Pista</option>', $days);
             return new Response(200, '');
         });
         self::assertSame('es', WebAdminUi::language());
@@ -158,6 +168,27 @@ final class CalendarAdminWorkspacePresentationTest extends TestCase
         self::assertSame(0, $xpath->query('//script[not(@src)]')->length);
         self::assertStringContainsString('05/02/2030 · 17:30', $html);
         self::assertSame(2, $xpath->query('//nav[@aria-label="Paginación de eventos"]/a')->length);
+    }
+
+    public function testBrandIsAVisualFallbackAndNeverAnEventAttachment(): void
+    {
+        $root = sys_get_temp_dir() . '/calendar-logo-' . bin2hex(random_bytes(6));
+        $fs = new \Symfony\Component\Filesystem\Filesystem();
+        try {
+            $fs->mkdir([$root.'/App/config', $root.'/public/assets']);
+            file_put_contents($root.'/App/config/webadmin-brand.php', "<?php return ['name'=>'Demo', 'logo'=>'/assets/project.svg'];");
+            file_put_contents($root.'/public/assets/project.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+            $shell = new WebAdminShellContext('/admin', 'token', '/calendar', brand: WebAdminBrand::forProject($root));
+            $renderer = new CalendarHtmlRenderer();
+            $index = $renderer->index('/admin', 'token', [['public_id'=>'event']], [], 'events', '', 1, false, true, $shell);
+            self::assertSame(1, $this->xpath($index)->query('//tbody//img[@src="/assets/project.svg" and @alt=""]')->length);
+            $editor = $this->xpath($renderer->event('/admin', 'token', [], [], ['es'], 'UTC', true, true, true, true, $shell));
+            self::assertSame(1, $editor->query('//*[@data-calendar-media-empty and not(@hidden)]//img[@src="/assets/project.svg"]')->length);
+            self::assertSame(1, $editor->query('//input[@name="featured_media_id" and @value=""]')->length);
+            self::assertSame(1, $editor->query('//*[@data-calendar-media-preview and @hidden]')->length);
+        } finally {
+            $fs->remove($root);
+        }
     }
 
     public function testEmptyCalendarAndSearchDoNotRenderAnEmptyTableOrPager(): void

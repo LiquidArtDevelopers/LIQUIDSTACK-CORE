@@ -34,12 +34,17 @@ final class CalendarHttpController
             $tab = (string)($request->query('tab') ?? 'events');
             $q = (string)($request->query('q') ?? ''); $page=(int)($request->query('page') ?? '1');
             $events = $tab==='events' ? $this->runtime->repository()->listEvents($q,51,($page-1)*50) : [];
+            $hasNext = count($events) > 50;
+            $events = array_slice($events, 0, 50);
+            $mediaIds = array_values(array_filter(array_column($events, 'featured_media_id'), 'is_string'));
+            $covers = $mediaIds && $this->runtime->authorization()->hasCapability($context['session'], 'webadmin.media.view')
+                ? $this->runtime->featuredMediaReferences($mediaIds) : [];
             $directories=$this->directories(); $directory=null;
             if ($tab!=='events' && is_string($request->query('id'))) {
                 foreach ($directories[$tab] as $candidate) if ($candidate['public_id']===$request->query('id')) $directory=$candidate;
                 if ($directory===null) return $this->responses->plain(404,'Not found');
             }
-            return $this->responses->html(200,$this->renderer->index($this->base(),$context['csrf'],array_slice($events,0,50),$directories,$tab,$q,$page,count($events)>50,$this->can($context,'manage'),$this->shell($context),$directory,[], $request->query('saved')==='1'?WebAdminUi::text('Cambios guardados.', 'Aldaketak gorde dira.'):'',$this->runtime->languages(),$request->query('saved')==='1', daysReady: $this->runtime->daysReady));
+            return $this->responses->html(200,$this->renderer->index($this->base(),$context['csrf'],$events,$directories,$tab,$q,$page,$hasNext,$this->can($context,'manage'),$this->shell($context),$directory,[], $request->query('saved')==='1'?WebAdminUi::text('Cambios guardados.', 'Aldaketak gorde dira.'):'',$this->runtime->languages(),$request->query('saved')==='1', daysReady: $this->runtime->daysReady, covers: $covers));
         } catch (Throwable) { return $this->responses->plain(503,WebAdminUi::text('El calendario no está disponible temporalmente.', 'Egutegia ez dago erabilgarri une honetan.')); }
     }
     public function days(Request $request): Response

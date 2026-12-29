@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Modules\WebAdmin;
 
+use App\Core\Accounts\AccountsCategories;
+use App\Core\WebAdmin\Http\WebAdminUi as Ui;
 use App\Core\Environment\ProjectRuntimeProfile;
 use App\Core\Http\PrivateRouteTransportPolicy;
 use App\Core\Http\Request;
@@ -47,7 +49,7 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
 
     public function webAdminNavigationItem(): WebAdminNavigationItem
     {
-        return new WebAdminNavigationItem('webadmin', 'Documentos escolares', '/school-documents', 'webadmin.calendar.view');
+        return new WebAdminNavigationItem('webadmin', 'Documentos', '/school-documents', 'webadmin.calendar.view');
     }
 
     public function registerRoutes(ModuleRouteCollection $routes, ModuleRuntimeContext $context): void
@@ -71,7 +73,8 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
                 static fn(Request $request, array $allowed = []): Response => $responses->plain(405, 'Method not allowed')->withAddedHeader('Allow', implode(', ', $allowed))
             );
             $operations = ['index' => '', 'save' => '/save', 'remove' => '/remove'];
-            if (FamilyDocumentStore::forProject($context->projectRoot(), $context->environment())) {
+            if ($private = FamilyDocumentStore::forProject($context->projectRoot(), $context->environment())) {
+                if ($private->audience) $operations['family-access'] = '/family-access';
                 $operations += ['family-save' => '/family-save', 'family-remove' => '/family-remove'];
             }
             foreach ($operations as $action => $suffix) {
@@ -86,7 +89,7 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
     private function handle(string $action, Request $request, ModuleRuntimeContext $context, WebAdminConfig $config): Response
     {
         $responses = new WebAdminHttpResponseFactory($config);
-        $bad = $responses->plain(400, 'Solicitud no válida. Comprueba el tamaño del PDF y los campos del formulario.');
+        $bad = $responses->plain(400, Ui::text('Comprueba el tamaño del PDF y los campos del formulario.', 'Egiaztatu PDFaren tamaina eta formularioko eremuak.'));
         if (!$this->transport->accepts($request, $context->environment()) || !$this->accepts($action, $request)) {
             return $bad;
         }
@@ -110,7 +113,7 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             $family = FamilyDocumentStore::forProject($context->projectRoot(), $context->environment());
             return (new SchoolDocumentController($runtime, $store, $responses, $family))->handle($action, $request, $sid);
         } catch (Throwable) {
-            return $responses->plain(503, 'No se ha podido abrir Documentos escolares. Revisa el almacenamiento privado y los permisos.');
+            return $responses->plain(503, Ui::text('No se ha podido abrir Documentos. Revisa el almacenamiento privado y los permisos.', 'Ezin izan dira dokumentuak ireki. Egiaztatu biltegiratze pribatua eta baimenak.'));
         }
     }
 
@@ -122,9 +125,11 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
         if ($action === 'index') {
             $query = $request->queryParams();
             return !$request->formParams() && !$request->isMultipartFormData() && !$request->uploadedFiles()
-                && !array_diff(array_keys($query), ['year', 'done'])
+                && !array_diff(array_keys($query), ['year', 'done', 'page', 'view'])
+                && (!isset($query['page']) || (is_string($query['page']) && preg_match('/\A[1-9]\d{0,4}\z/', $query['page'])))
+                && (!isset($query['view']) || in_array($query['view'], ['private', 'public'], true))
                 && (!isset($query['year']) || (is_string($query['year']) && preg_match('/\A20\d\d\z/', $query['year'])))
-                && (!isset($query['done']) || in_array($query['done'], ['saved', 'removed', 'family-saved', 'family-removed'], true));
+                && (!isset($query['done']) || in_array($query['done'], ['saved', 'removed', 'family-saved', 'family-removed', 'access'], true));
         }
         $fields = $request->formParams();
         $family = str_starts_with($action, 'family-');
@@ -133,6 +138,15 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
         if ($family && $save) {
             $keys[] = 'title_eu';
             $keys[] = 'title_es';
+        }
+        if ($family && ($save || $action === 'family-access')) {
+            if (isset($fields['scope'])) $keys[] = 'scope';
+            if (array_key_exists('categories', $fields)) {
+                $values = $fields['categories'];
+                if (!is_array($values) || !array_is_list($values) || count($values) > AccountsCategories::LIMIT
+                    || count(array_filter($values, AccountsCategories::validKey(...))) !== count($values)) return false;
+                unset($fields['categories']);
+            }
         }
         if (!$save) {
             $keys[] = 'confirm';
@@ -143,7 +157,7 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             || (!$family && !isset(PublishedSchoolDocuments::TYPES[$fields['kind']]))
             || ($family && (!preg_match('/\A(?:new|[a-f0-9]{24})\z/', $fields['id'])
                 || !in_array($fields['type'], ['timetable', 'document'], true)
-                || strlen($fields['level']) > 3 || strlen($fields['title_eu'] ?? '') > 480 || strlen($fields['title_es'] ?? '') > 480))
+                || strlen($fields['level']) > 7 || strlen($fields['title_eu'] ?? '') > 480 || strlen($fields['title_es'] ?? '') > 480))
             || !preg_match('/\A(?:initial|[a-f0-9]{32})\z/', $fields['version'])) {
             return false;
         }

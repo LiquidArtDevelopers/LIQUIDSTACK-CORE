@@ -28,6 +28,10 @@ final class CalendarDaysHtmlRenderer
         $plan = $workspace['plan'];
         $edit = $workspace['can_edit'];
         $scopes = $workspace['scopes'];
+        // Only the standard agenda is interface copy. Collection titles belong to the site.
+        if (($scopes[''] ?? null) === 'Agenda general') {
+            $scopes[''] = WebAdminUi::text('Agenda general', 'Agenda orokorra');
+        }
         $html = '<div class="calendarAdmin-editorMain" data-calendar-days>'
             . '<div class="calendarAdmin-toolbar"><div><h2>' . WebAdminUi::text('Jornadas · ', 'Jardunaldiak · ').$this->e($scopes[$plan['scope']]).'</h2>'
             . '<p class="calendarAdmin-help">' . WebAdminUi::text('Cada agenda tiene su propia leyenda. Los eventos se gestionan por separado.', 'Agenda bakoitzak bere legenda du. Ekitaldiak bereiz kudeatzen dira.') . '</p></div>';

@@ -7,6 +7,7 @@ use App\Core\Accounts\Http\AccountsFileResponder;
 use App\Core\Accounts\Http\AccountsProjectLoader;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
+use App\Core\Http\UploadedFile;
 use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Modules\WebAdmin\WebAdminSchoolDocumentsProvider;
@@ -21,6 +22,7 @@ use App\Core\WebAdmin\Http\WebAdminHttpRuntime;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\SchoolDocuments\FamilyDocumentStore;
 use App\Core\WebAdmin\SchoolDocuments\FamilySchoolDocuments;
 use App\Core\WebAdmin\SchoolDocuments\PublishedSchoolDocuments;
 use App\Core\WebAdmin\SchoolDocuments\SchoolDocumentStore;
@@ -76,13 +78,32 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         file_put_contents($this->root . '/App/config/modules/school-documents.php', '<?php return ' . var_export($config, true) . ';');
     }
 
-    private function enableFamilies(): AccountPrincipal
+    private function enableAccounts(): void
     {
         file_put_contents($this->root . '/composer.json', '{"require":{"liquidstack/webadmin":"*", "liquidstack/accounts":"*"}}');
         file_put_contents($this->root . '/App/config/accounts-access.php', "<?php return ['permissions'=>['portal'=>['label'=>'Familias']]];");
         mkdir($this->root . '/App/app', 0700, true);
         file_put_contents($this->root . '/App/app/accounts-files.php',
             '<?php return new \App\Core\WebAdmin\SchoolDocuments\FamilySchoolDocuments(dirname(__DIR__,2), ' . var_export($this->env, true) . ');');
+    }
+
+    private function enableGenericDocuments(): FamilyDocumentStore
+    {
+        $this->enableAccounts();
+        unlink($this->root . '/App/config/modules/school-documents.php');
+        file_put_contents($this->root . '/App/config/modules/documents.php', "<?php return [
+            'enabled' => true,
+            'private' => ['permission' => 'portal', 'role' => 'member', 'audiences' => true],
+        ];");
+        $this->register();
+        $store = FamilyDocumentStore::forProject($this->root, $this->env);
+        self::assertNotNull($store);
+        return $store;
+    }
+
+    private function enableFamilies(): AccountPrincipal
+    {
+        $this->enableAccounts();
         $this->configure(['enabled' => true, 'kinds' => ['calendar'], 'private' => [
             'levels' => ['hh', 'lh', 'hh2', 'hh3', 'hh4', 'hh5', 'lh1', 'lh2', 'lh3', 'lh4', 'lh5', 'lh6'],
             'permission' => 'portal',
@@ -121,17 +142,19 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         return $this->runtime;
     }
 
+    private function upload(string $pdf): array
+    {
+        $tmp = $this->root . '/test-upload';
+        file_put_contents($tmp, $pdf);
+        clearstatcache(true, $tmp);
+        return ['name' => '../../foreign.pdf', 'type' => 'application/pdf', 'tmp_name' => $tmp, 'size' => strlen($pdf), 'error' => UPLOAD_ERR_OK];
+    }
+
     private function admin(string $action = '', array $data = [], ?string $pdf = null,
         bool $session = true, string $origin = 'https://example.test'): Response
     {
         $post = $action !== '';
-        $files = [];
-        if ($pdf !== null) {
-            $tmp = $this->root . '/test-upload';
-            file_put_contents($tmp, $pdf);
-            clearstatcache(true, $tmp);
-            $files['pdf'] = ['name' => '../../foreign.pdf', 'type' => 'application/pdf', 'tmp_name' => $tmp, 'size' => strlen($pdf), 'error' => UPLOAD_ERR_OK];
-        }
+        $files = $pdf === null ? [] : ['pdf' => $this->upload($pdf)];
         return $this->routes->dispatch(Request::fromInput(
             ['REQUEST_METHOD' => $post ? 'POST' : 'GET', 'REQUEST_URI' => '/admin/school-documents' . $action,
                 'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1'],
@@ -276,6 +299,106 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         }
     }
 
+    public function testGenericDocumentsRequireBothRoleAndPermissionAndHaveNoPublicCalendar(): void
+    {
+        $calendarForm = $this->form();
+        $store = $this->enableGenericDocuments();
+        self::assertSame([], $store->levels);
+        self::assertTrue($store->accepts('general', 'document'));
+        self::assertFalse($store->accepts('general', 'timetable'));
+        self::assertFalse($store->accepts('hh', 'document'));
+        self::assertTrue(WebAdminSchoolDocumentsProvider::availableIn($this->root));
+        self::assertFalse(WebAdminSchoolDocumentsPublicProvider::availableIn($this->root));
+        self::assertSame([], PublishedSchoolDocuments::kinds($this->root));
+        self::assertSame(403, $this->admin('/save', $calendarForm, $this->pdf())->status());
+
+        $form = ['title_es' => 'Acta', 'scope' => 'all'] + $this->familyForm('general', 'document');
+        self::assertTrue($store->publish($form, 1, UploadedFile::fromTestInput($this->upload($this->pdf()))));
+        $member = new AccountPrincipal('a', 'a@example.test', 'A', ['portal'], ['member']);
+        $rows = FamilySchoolDocuments::all($this->root, $member, $this->env);
+        self::assertCount(1, $rows);
+        self::assertSame($this->pdf(), $this->familyFile($rows[0]['open'], $member)->body());
+        foreach ([
+            new AccountPrincipal('b', 'b@example.test', 'B', ['portal'], ['guest']),
+            new AccountPrincipal('c', 'c@example.test', 'C', [], ['member']),
+        ] as $denied) {
+            self::assertSame([], FamilySchoolDocuments::all($this->root, $denied, $this->env));
+            self::assertSame(404, $this->familyFile($rows[0]['open'], $denied)->status());
+            self::assertSame(404, $this->familyFile($rows[0]['download'], $denied, true)->status());
+        }
+    }
+
+    public function testGenericDocumentsRejectInvalidAudiencesBeforeWriting(): void
+    {
+        $store = $this->enableGenericDocuments();
+        $form = ['title_es' => 'Acta'] + $this->familyForm('general', 'document');
+        $upload = UploadedFile::fromTestInput($this->upload($this->pdf()));
+        $key = 'c' . str_repeat('a', 32);
+        foreach ([
+            [],
+            ['scope' => 'keep'],
+            ['scope' => 'all', 'categories' => [$key]],
+            ['scope' => 'categories', 'categories' => []],
+            ['scope' => 'categories', 'categories' => ['invalid']],
+            ['scope' => 'categories', 'categories' => [$key, $key]],
+            ['scope' => 'categories', 'categories' => ['key' => $key]],
+        ] as $selection) {
+            try {
+                $store->publish($selection + $form, 1, $upload);
+                self::fail('An invalid selection must not publish the document.');
+            } catch (InvalidArgumentException) {
+                self::assertSame([], $store->records());
+            }
+        }
+        self::assertDirectoryDoesNotExist($this->root . '/shared');
+    }
+
+    public function testReplacingPdfPreservesExistingAudienceAndCannotWidenAccess(): void
+    {
+        $store = $this->enableGenericDocuments();
+        $form = ['title_es' => 'Acta'] + $this->familyForm('general', 'document');
+        self::assertTrue($store->publish(['scope' => 'all'] + $form, 1, UploadedFile::fromTestInput($this->upload($this->pdf()))));
+
+        // Seed an existing restricted snapshot without a live Accounts database.
+        $original = $store->records()[0];
+        $original['audience'] = [
+            'categories' => ['c' . str_repeat('a', 32)],
+            'grants' => [hash('sha256', 'fixture') => true],
+            'count' => 1,
+        ];
+        $dir = (new SchoolDocumentStore($this->root, $this->env))->familyRoot(false);
+        file_put_contents($dir . '/2026-' . $original['id'] . '.json', json_encode($original, JSON_THROW_ON_ERROR));
+        $replace = ['id' => $original['id'], 'version' => $original['version']] + $form;
+        $next = UploadedFile::fromTestInput($this->upload($this->pdf('second')));
+        foreach ([
+            [],
+            ['scope' => 'all'],
+            ['scope' => 'categories', 'categories' => ['c' . str_repeat('b', 32)]],
+            ['scope' => 'keep', 'categories' => $original['audience']['categories']],
+        ] as $selection) {
+            try {
+                $store->publish($selection + $replace, 1, $next);
+                self::fail('Replacing a PDF must not change its audience.');
+            } catch (InvalidArgumentException) {
+                self::assertSame([$original], $store->records());
+            }
+        }
+        self::assertTrue($store->publish(['scope' => 'keep'] + $replace, 1, $next));
+        $updated = $store->records()[0];
+        self::assertSame($original['audience'], $updated['audience']);
+        self::assertNotSame($original['version'], $updated['version']);
+        self::assertSame(hash('sha256', $this->pdf('second')), $updated['sha256']);
+        self::assertFalse($store->publish(['scope' => 'all'] + $replace, 1, null, true));
+        self::assertSame([$updated], $store->records());
+
+        $changeAccess = ['scope' => 'all', 'version' => $updated['version']] + $replace;
+        self::assertTrue($store->publish($changeAccess, 1, null, true));
+        $shared = $store->records()[0];
+        self::assertArrayNotHasKey('audience', $shared);
+        self::assertSame($updated['sha256'], $shared['sha256']);
+        self::assertNotSame($updated['version'], $shared['version']);
+    }
+
     public function testFamilyDocumentsUseAccountsOnlyAndCanBeReplacedAndRevoked(): void
     {
         $form = $this->familyForm();
@@ -285,8 +408,13 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         $noAccess = new AccountPrincipal('other', 'account@example.test', 'Other', []);
         $html = $this->admin('', ['year' => '2026'])->body();
         self::assertStringContainsString('action="/admin/school-documents/family-save"', $html);
-        self::assertStringContainsString('id="pdf-calendar"', $html);
-        self::assertStringNotContainsString('id="pdf-hh"', $html);
+        self::assertStringNotContainsString('id="pdf-calendar"', $html);
+        self::assertStringContainsString('id="webadmin-nav-documents"', $html);
+        self::assertStringNotContainsString('Documentos escolares', $html);
+        $public = $this->admin('', ['year' => '2026', 'view' => 'public'])->body();
+        self::assertStringContainsString('id="pdf-calendar"', $public);
+        self::assertStringNotContainsString('id="pdf-hh"', $public);
+        self::assertStringNotContainsString('/family-save', $public);
         self::assertSame(403, $this->admin('/family-save', ['csrf' => 'bad'] + $form, $pdf)->status());
         self::assertSame(403, $this->admin('/family-save', ['level' => 'hh1'] + $form, $pdf)->status());
         self::assertSame(400, $this->admin('/family-save', $form, $pdf, true, 'https://other.example.test')->status());

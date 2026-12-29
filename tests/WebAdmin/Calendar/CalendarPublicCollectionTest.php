@@ -24,6 +24,32 @@ final class CalendarPublicCollectionTest extends TestCase
         $before=count($reader->reads);try{$builder->collection($definition,'es',['category'=>'outside']);self::fail('Out-of-scope selection accepted');}catch(InvalidArgumentException $error){self::assertSame('calendar.public.category_outside_scope',$error->getMessage());}
         self::assertCount($before,$reader->reads);
     }
+    public function testNumericZeroIsARealCategoryInTheGridSliderNavigationAndReturnLink(): void
+    {
+        $categories = calendarCollectionFixtureCategories();
+        $categories[0]['slug'] = '0';
+        $first = calendarCollectionFixtureEvent(1);
+        $first['categories'] = [$categories[0]];
+        $reader = new CalendarPublicCollectionFixtureReader([$first, calendarCollectionFixtureEvent(2, [1])], $categories);
+        $builder = $this->builder($reader);
+        $definition = calendarCollectionFixtureDefinition(['0', 'second']);
+        $query = ['date' => '2026-11-11', 'category' => '0'];
+        $page = $builder->collection($definition, 'es', $query);
+
+        self::assertSame('0', $page->data['category']);
+        self::assertSame(['evento-1'], array_column($page->upcoming, 'slug'));
+        $events = array_merge(...array_column($page->data['periods'][0]['days'], 'events'));
+        self::assertSame(['evento-1'], array_column($events, 'slug'));
+        self::assertStringContainsString('category=0#', $page->data['navigation']['next']);
+        self::assertStringContainsString('return_category=0', $page->upcoming[0]['url']);
+        $context = $builder->collectionContext($definition, 'es');
+        $event = $builder->event('es', 'evento-1', null, $context, $query);
+        self::assertSame('/seccion/?view=month&date=2026-11-11&category=0#calendario-registered-80', $event->data['index_url']);
+
+        $this->expectExceptionMessage('calendar.public.category_outside_scope');
+        $builder->collection(calendarCollectionFixtureDefinition(['second']), 'es', $query);
+    }
+
     public function testUnknownConfiguredCategoryFailsClosedBeforeOccurrenceReads():void
     {
         $reader=new CalendarPublicCollectionFixtureReader([calendarCollectionFixtureEvent()],calendarCollectionFixtureCategories());

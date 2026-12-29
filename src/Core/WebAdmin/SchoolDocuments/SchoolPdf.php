@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\SchoolDocuments;
 
 use App\Core\Http\UploadedFile;
+use App\Core\WebAdmin\Http\WebAdminUi as Ui;
 use InvalidArgumentException;
 
 /** Restrict publications to passive PDF exports from trusted school editors. */
@@ -15,7 +16,7 @@ final class SchoolPdf
     public static function fromUpload(UploadedFile $file): string
     {
         if ($file->size() > self::LIMIT) {
-            throw new InvalidArgumentException('El PDF debe ocupar como máximo 5 MiB.');
+            throw new InvalidArgumentException(Ui::text('El PDF debe ocupar como máximo 5 MiB.', 'PDFak 5 MiB izan ditzake gehienez.'));
         }
         $bytes = file_get_contents($file->temporaryPath(), false, null, 0, self::LIMIT + 1);
         if (!is_string($bytes) || strlen($bytes) !== $file->size()
@@ -26,7 +27,7 @@ final class SchoolPdf
             || !preg_match('~/Root\s+[0-9]+\s+[0-9]+\s+R\b~', $bytes)
             || !preg_match('~/Type\s*/Catalog\b~', $bytes)
             || !preg_match('~/Type\s*/Page\b~', $bytes)) {
-            throw new InvalidArgumentException('Selecciona un documento PDF completo y legible. Si es necesario, vuelve a exportarlo como PDF para impresión.');
+            throw new InvalidArgumentException(Ui::text('Selecciona un documento PDF completo y legible. Si es necesario, vuelve a exportarlo como PDF para impresión.', 'Hautatu PDF oso eta irakurgarri bat. Behar izanez gero, esportatu berriro inprimatzeko PDF gisa.'));
         }
 
         // PDF names can escape their bytes with #XX. Permit the signed C2PA manifest in school exports.
@@ -35,7 +36,7 @@ final class SchoolPdf
             || preg_match('~/(?:JavaScript|JS|AA|OpenAction|Launch|RichMedia|XFA|AcroForm|SubmitForm|ImportData|GoToR|Encrypt|Movie|Sound|FileAttachment|ObjStm)\b~i', $names) !== 0
             || preg_match('~/EmbeddedFile\b(?!\s*/Subtype\s*/application/c2pa\b)~i', $names) !== 0
             || str_contains($bytes, '<?php') || str_contains($bytes, '<?=')) {
-            throw new InvalidArgumentException('Utiliza un PDF para impresión, sin formularios, acciones, adjuntos ni contraseña.');
+            throw new InvalidArgumentException(Ui::text('Utiliza un PDF para impresión, sin formularios, acciones, adjuntos ni contraseña.', 'Erabili inprimatzeko PDF bat, formulariorik, ekintzarik, eranskinik eta pasahitzik gabe.'));
         }
         return $bytes;
     }

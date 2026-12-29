@@ -43,6 +43,11 @@ final class WebAdminUi
             $selected = $request->query(self::PARAM);
             $query = $request->queryParams();
             unset($query[self::PARAM]);
+            // Keep the current document tab when switching language after a write.
+            if ($request->path() === $prefix . '/school-documents' && isset($query['done'])) {
+                $query['view'] = in_array($query['done'], ['saved', 'removed'], true) ? 'public' : 'private';
+                unset($query['done']);
+            }
             // Only reuse a path already matched by the private router. Never accept a return URL.
             $url = $request->method() === 'GET' && $request->isValid()
                 ? $request->path() . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '')

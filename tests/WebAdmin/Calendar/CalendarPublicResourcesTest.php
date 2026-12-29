@@ -34,6 +34,11 @@ final class CalendarPublicResourcesTest extends TestCase
         $plain=controller('heroCalendar01',90,['{content}'=>$title]);self::assertSame(1,$this->xpath($plain)->query('//header//h1')->length);self::assertStringNotContainsString('<img',$plain);self::assertStringContainsString('heroCalendar01--text',$plain);
         $photo=controller('heroCalendar01',90,['{content}'=>$title,'media_fit'=>'cover','media'=>['src'=>'/calendar/media/real.avif','alt'=>'Foto real','width'=>1200,'height'=>800,'variants'=>[['url'=>'/calendar/media/real.avif','width'=>1200]]]]);self::assertStringContainsString('fetchpriority="high"',$photo);self::assertStringContainsString('sizes="100vw"',$photo);self::assertStringContainsString('alt="Foto real"',$photo);
         self::assertSame('',controller('heroCalendar01',91,['{content}'=>'<p>Sin H1</p>']));
+        self::assertStringNotContainsString('heroCalendar01--arc', $plain);
+        $withPhoto = controller('heroCalendar01',90,['{content}'=>$title,'fallback'=>'arc',
+            'media'=>['src'=>'/calendar/media/real.avif','alt'=>'Foto real','width'=>1200,'height'=>800]]);
+        self::assertStringContainsString('heroCalendar01--contained', $withPhoto);
+        self::assertStringNotContainsString('heroCalendar01--arc', $withPhoto);
     }
     public function testCalendarPostersAndSmallPhotosRemainFullFrameWithAnExplicitCoverOverride():void
     {
@@ -242,5 +247,14 @@ final class CalendarPublicResourcesTest extends TestCase
         self::assertSame('',$output);self::assertSame(['https://example.test/assets/css/calendar-test.css'],$css);self::assertSame('https://example.test/assets/js/calendar-test.js',$js);
         self::assertSame($calendarPage->title,$title->text);self::assertSame($calendarPage->title,$GLOBALS['title']->text);self::assertSame($calendarPage->description,$description->content);self::assertSame($calendarPage->description,$GLOBALS['description']->content);
         self::assertStringContainsString('<h1',$calendarHero);self::assertStringNotContainsString('Matrix ipsum',$calendarHero);
+        self::assertStringNotContainsString('heroCalendar01--arc', $calendarHero);
+        $calendarPage = (new CalendarPublicPageBuilder(new CalendarPublicNativeFixtureReader([calendarPublicNativeFixtureEvent()]),
+            calendarPublicNativeFixtureConfig(), new CalendarPublicNativeFixtureClock()))->event('es','evento-1');
+        require dirname(__DIR__,3).'/modules/webadmin/resources/project/App/app/_moduleCalendarPublicEvent.php';
+        self::assertStringContainsString('heroCalendar01--arc', $calendarHero);
+        self::assertStringNotContainsString('<img', $calendarHero);
+        self::assertSame('Evento 1', $this->xpath($calendarHero)->evaluate('string(//header//h1)'));
+        self::assertNull($pageMeta['image']);
+        self::assertArrayNotHasKey('image', $calendarSchema);
     }
 }

@@ -25,7 +25,8 @@ final class CalendarHtmlRenderer
     private array $fieldErrors=[];
     public function __construct(private readonly WebAdminShellRenderer $shell = new WebAdminShellRenderer()) {}
 
-    public function index(string $base, string $csrf, array $events, array $directories, string $tab, string $search, int $page, bool $hasNext, bool $manage, WebAdminShellContext $shell, ?array $directory = null, array $errors = [], string $message = '', array $languages = ['es'], bool $saved = false, bool $daysReady = false): string
+    /** @param array<string,MediaPickerReference> $covers */
+    public function index(string $base, string $csrf, array $events, array $directories, string $tab, string $search, int $page, bool $hasNext, bool $manage, WebAdminShellContext $shell, ?array $directory = null, array $errors = [], string $message = '', array $languages = ['es'], bool $saved = false, bool $daysReady = false, array $covers = []): string
     {
         $this->fieldErrors = $errors;
         $html = $this->start($base, WebAdminUi::text('Calendario', 'Egutegia'), $tab, $daysReady) . $this->message($message, $errors, $saved);
@@ -61,9 +62,15 @@ final class CalendarHtmlRenderer
                     }
                     $href = $this->e($base.'/calendar/events/edit?id='.($event['public_id'] ?? ''));
                     $status = in_array($event['status'] ?? '', ['draft','published','cancelled','archived'], true) ? $event['status'] : 'draft';
-                    $html .= '<tr><td><a class="calendarAdmin-eventTitle" href="'.$href.'">'.$this->e($copy['title'] ?? WebAdminUi::text('Evento sin título', 'Izenbururik gabeko ekitaldia')).'</a>'
+                    $mediaId = $event['featured_media_id'] ?? '';
+                    $cover = $covers[$mediaId] ?? null;
+                    $thumbnail = $cover instanceof MediaPickerReference && $cover->publicId() === $mediaId
+                        ? $cover->thumbnailUrl() : null;
+                    $html .= '<tr><td><div class="calendarAdmin-eventIdentity">'
+                        . $this->thumbnail($thumbnail, $shell->brand?->logo)
+                        . '<div><a class="calendarAdmin-eventTitle" href="'.$href.'">'.$this->e($copy['title'] ?? WebAdminUi::text('Evento sin título', 'Izenbururik gabeko ekitaldia')).'</a>'
                         . '<span class="calendarAdmin-eventMeta">'.(!empty($event['all_day']) ? WebAdminUi::text('Todo el día', 'Egun osoa') : WebAdminUi::text('Con horario', 'Ordutegiarekin'))
-                        . (($event['recurrence']['frequency'] ?? 'none') !== 'none' ? WebAdminUi::text(' &middot; Serie recurrente', ' &middot; Errepikatzen den ekitaldia') : '').'</span></td>'
+                        . (($event['recurrence']['frequency'] ?? 'none') !== 'none' ? WebAdminUi::text(' &middot; Serie recurrente', ' &middot; Errepikatzen den ekitaldia') : '').'</span></div></div></td>'
                         . '<td><span class="calendarAdmin-date">'.$this->e($this->dateLabel((string)($event['starts_local'] ?? ''), !empty($event['all_day']))).'</span>'
                         . '<span class="calendarAdmin-eventMeta">'.$this->e($event['timezone'] ?? '').'</span></td>'
                         . '<td><span class="calendarAdmin-badge calendarAdmin-badge--'.$status.'">'.$this->e($this->statusLabel($status)).'</span></td>'
@@ -124,6 +131,18 @@ final class CalendarHtmlRenderer
         return $this->shell->render(WebAdminUi::text('Calendario', 'Egutegia'), $html.'</div>', $shell);
     }
 
+    /** The site mark is decorative. It is never stored as an event attachment. */
+    private function thumbnail(?string $photo, ?string $logo): string
+    {
+        $src = $photo ?? $logo;
+        $variant = $photo !== null ? 'photo' : ($logo !== null ? 'brand' : 'icon');
+        return '<span class="calendarAdmin-thumbnail calendarAdmin-thumbnail--'.$variant.'" aria-hidden="true">'
+            . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">'
+            . '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4m8-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg>'
+            . ($src === null ? '' : '<img src="'.$this->e($src).'" alt="" width="72" height="54" loading="lazy" decoding="async">')
+            . '</span>';
+    }
+
     public function days(string $base, string $csrf, array $workspace, array $languages, WebAdminShellContext $shell): string
     {
         $html = $this->start($base, WebAdminUi::text('Calendario', 'Egutegia'), 'days', true)
@@ -182,9 +201,14 @@ final class CalendarHtmlRenderer
         if (!$mediaView || !$selectedMedia || $featuredMedia?->publicId() !== $event['featured_media_id']) $featuredMedia = null;
         $thumbnail = $featuredMedia?->thumbnailUrl();
         $html .= '<fieldset class="calendarAdmin-panel calendarAdmin-cover"><legend>' . WebAdminUi::text('Imagen destacada', 'Irudi nagusia') . '</legend>'.$this->hidden('featured_media_id',$event['featured_media_id']??'')
-            . '<div class="calendarAdmin-coverPreview" data-calendar-media-preview>'.($thumbnail!==null?'<img src="'.$this->e($thumbnail).'" alt="'.$this->e($event['featured_alt']??'').'"><p>' . WebAdminUi::text('Imagen seleccionada', 'Hautatutako irudia') . '</p>':($selectedMedia?'<p>' . WebAdminUi::text('Imagen seleccionada. Vista previa no disponible.', 'Irudia hautatu da. Aurrebista ez dago erabilgarri.') . '</p>':'<span aria-hidden="true">&plus;</span><p>' . WebAdminUi::text('Una imagen para presentar el evento', 'Ekitaldia aurkezteko irudia') . '</p>')).'</div>'
+            . '<div class="calendarAdmin-coverPreview" data-calendar-media-empty'.($selectedMedia?' hidden':'').'>'
+            . $this->thumbnail(null, $shell->brand?->logo)
+            . '<p>'.WebAdminUi::text('Sin imagen destacada. Se mostrará la cabecera predeterminada.', 'Irudi nagusirik gabe, goiburu lehenetsia agertuko da.').'</p></div>'
+            . '<div class="calendarAdmin-coverPreview" data-calendar-media-preview'.($selectedMedia?'':' hidden').'>'
+            . ($thumbnail!==null?'<img src="'.$this->e($thumbnail).'" alt="'.$this->e($event['featured_alt']??'').'"><p>' . WebAdminUi::text('Imagen seleccionada', 'Hautatutako irudia') . '</p>'
+                :'<p>' . WebAdminUi::text('Imagen seleccionada. Vista previa no disponible.', 'Irudia hautatu da. Aurrebista ez dago erabilgarri.') . '</p>').'</div>'
             . '<div class="calendarAdmin-mediaActions">'.($mediaView?'<button type="button" class="webadminAction" data-calendar-media-open>'.($selectedMedia?WebAdminUi::text('Cambiar imagen', 'Irudia aldatu'):WebAdminUi::text('Elegir imagen de la biblioteca', 'Liburutegiko irudia aukeratu')).'</button>':'<p class="calendarAdmin-help">' . WebAdminUi::text('Solicita permiso para acceder a la biblioteca de medios.', 'Eskatu multimedia-liburutegian sartzeko baimena.') . '</p>')
-            . '<button type="button" class="webadminAction webadminAction--danger" data-calendar-media-clear>' . WebAdminUi::text('Quitar imagen', 'Irudia kendu') . '</button></div>'
+            . ($manage && $mediaView ? '<button type="button" class="webadminAction webadminAction--danger" data-calendar-media-clear'.($selectedMedia?'':' hidden').'>' . WebAdminUi::text('Quitar imagen', 'Irudia kendu') . '</button>' : '').'</div>'
             . $this->field('featured_alt',WebAdminUi::text('Descripción de la imagen', 'Irudiaren deskribapena'),$event['featured_alt']??'','text',' maxlength="300"')
             . '<p class="calendarAdmin-help">' . WebAdminUi::text('Describe lo que aparece en la foto para que sea accesible.', 'Deskribatu argazkian ikusten dena, irudia irisgarria izan dadin.') . '</p></fieldset>'
             . '<fieldset class="calendarAdmin-panel calendarAdmin-classification"><legend>' . WebAdminUi::text('Categorías', 'Kategoriak') . '</legend>'

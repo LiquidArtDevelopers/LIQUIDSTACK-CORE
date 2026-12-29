@@ -177,6 +177,7 @@ final class WebAdminOperationalDoctorTest extends TestCase
             'public/assets/modules/webadmin/webadmin-rates.css',
             'public/assets/modules/webadmin/webadmin-rates.js',
             'public/assets/modules/webadmin/webadmin-school-documents.css',
+            'public/assets/modules/webadmin/webadmin-school-documents.js',
             'public/assets/modules/webadmin/webadmin-social.css',
             'public/assets/modules/webadmin/webadmin-social.js',
             'public/assets/modules/webadmin/webadmin.css',

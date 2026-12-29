@@ -614,6 +614,7 @@
             "sha256:f927bff480dce5439d477a00e8e350c6762294f1056e3d06747fe32eb06d5f42"
         ],
         "modules/webadmin/published/assets/webadmin-calendar.css": [
+            "sha256:125c8103600150b8c3cc8e5a1a0ce00ced51bfd9277d4e1fdc327c85e3efecb5",
             "sha256:13f4453d0471b236cc3b33761905e4fd56d0bbb5a272618c765dd35b74d71113",
             "sha256:700d480ee4eaa1ac1708e957480de5e3ae5bfd774a5800b8cfb11ad130031666",
             "sha256:d44feadaf4ff71e22750b09b89246345738eebad0c9965111b13fd8ca2cc4e29",
@@ -623,7 +624,7 @@
             "sha256:2e536e40567d8a2118d8f5f08128e2e8bb3c623dc1655247f30762ef7f90bdbb",
             "sha256:53ad1b2b382ab8ec66dc37037b0c7fe021a6c5abc5c041f887561ab04c57cd77",
             "sha256:61344014a36940fb93461a2fe373f3349e0bdb01fc990f1024de31f5b9b91f13",
-            "sha256:88f089df16ecb0cf5291cbf541d7cf173abea279904ef95dc08df4486482e070"
+            "sha256:d4f2b15d9adfea483aab20896b79f49eb1f13b2e3ad18190c07fa473fa9c712e"
         ],
         "modules/webadmin/published/assets/webadmin-communications.css": [
             "sha256:c308d927bc07b12c33c4405bb798264c51549ce394da29b4bb47415c0c7e8221"
@@ -653,7 +654,11 @@
             "sha256:3ebce1863bc03eb92cd3855b98116ec2f41575d93dd2faa93fb57ccd0168ffb3"
         ],
         "modules/webadmin/published/assets/webadmin-school-documents.css": [
-            "sha256:4cc035e8e652b96ceaae0549899076da26d55ad40b1526ea1612710559f0d77a"
+            "sha256:4cc035e8e652b96ceaae0549899076da26d55ad40b1526ea1612710559f0d77a",
+            "sha256:b4b2fd73abacf320322d2901cc0334351171d59abdf93be2400f58212874e756"
+        ],
+        "modules/webadmin/published/assets/webadmin-school-documents.js": [
+            "sha256:c43279901d7483890d50b3d79d9848cc51932a6693b294b4ba9626038a865b8d"
         ],
         "modules/webadmin/published/assets/webadmin-social.css": [
             "sha256:97f3a6d3db2a2c3a9e4355dd71aafba13113e88051d5f3163b12f4c2a90d302f"
@@ -698,6 +703,7 @@
             "sha256:4513a0b5352dfabd7f23b8722c7f91c18fa216ff512bd2530619844ecab587f4"
         ],
         "modules/webadmin/resources/project/App/app/_moduleCalendarPublicShell.php": [
+            "sha256:3d92c5917e2989c3ceeea251f4ff7c73631085c294e5c401dc4f6675440168d1",
             "sha256:5336acefff0ce52488bfc3eaefe31faac65f9b0a82b0b8f56b44c393f847b027",
             "sha256:aff520244090b2c87104945144f5c312ef940019e0777a88255d347ea85d18b2"
         ],
@@ -712,7 +718,8 @@
         ],
         "modules/webadmin/resources/project/App/controllers/heroCalendar01.php": [
             "sha256:dc3fac54c37b24ebbe2fd94f9723e3eace0b95286049957b54bd48d79d2b73a0",
-            "sha256:e1b68b8b0bc770ddfa6d491b63b7650238069d691377a5ef4f4ca52ac51ed4bb"
+            "sha256:e1b68b8b0bc770ddfa6d491b63b7650238069d691377a5ef4f4ca52ac51ed4bb",
+            "sha256:ed01dd1ab2f8be100f6a8b77c33240ea874eb8b8c309f4b73bbbb2c5ff8542f5"
         ],
         "modules/webadmin/resources/project/App/controllers/moduleCalendarGrid01.php": [
             "sha256:3a7c7e16ee05b96d2058e58b4070aa9a755bd8e4975d76c5d76146e44f152860",
@@ -772,6 +779,7 @@
             "sha256:51cffde45521aebd7cafc5b4391ad19f16df52e1d17f3f10d486f49f0f68811b"
         ],
         "modules/webadmin/resources/project/src/scss/resources/_heroCalendar01.scss": [
+            "sha256:5a570e15e7c7e24fee51d2f9271b0ed924ff6a6fc23e553d851187dd59316a26",
             "sha256:7cbc266862601ef1a86d54d48dccb820551a18a4ba4f9af8ea29a4ebf25c2b96",
             "sha256:aca0ccb0030d179c4bb425f184579ec658b8e90d7bed43954b67f8bfcd9f25f7"
         ],

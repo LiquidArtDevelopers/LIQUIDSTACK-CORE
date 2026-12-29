@@ -24,6 +24,25 @@ no crea una traducción. La descripción es un textarea con párrafos escapados.
 Guardar una proyección de texto sin modificarla conserva el HTML seguro
 original, incluidos enlaces y listas.
 
+## Una agenda y varias vistas
+
+Gestiona eventos, categorías, lugares y organizadores una sola vez. La agenda general consulta todas las categorías. Para una sección, registra su clave en `App/config/calendar-collections.php` con las rutas, los catálogos y las claves de texto de la página. El campo `category_slugs` admite entre 1 y 32 identificadores únicos. Por ejemplo, `['natacion']` o `['natacion', 'waterpolo']`. Basta con que el evento pertenezca a una de las categorías. Si falta una de ellas, revisa la configuración antes de publicar la sección.
+
+Con el arranque de colecciones cargado y la petición disponible, la vista selecciona la colección por su clave. El filtro se aplica en el servidor antes de renderizar la cuadrícula, la navegación y los próximos eventos. La variable `$request` es la petición de la ruta.
+
+```php
+require_once __DIR__ . '/../app/_moduleCalendarPublicCollections.php';
+$page = $calendarPublicCollectionRuntime?->collection('natacion', $lang, $request->queryParams());
+if ($page) {
+    $data = $page->data;
+    $i = (int) $data['collection']['instance'];
+    $grid = controller('moduleCalendarGrid01', $i, ['calendar' => $data]);
+    echo controller('sectionCalendar01', $i, ['calendar' => $data, '{grid}' => $grid]);
+}
+```
+
+Mantén el CSS, el JS y las etiquetas de color de la plantilla de calendario del consumidor. Cada cambio de mes conserva el filtro de la sección. El parámetro de la URL solo puede reducir la selección. Los periodos de jornadas se gestionan por separado.
+
 ## Trabajo editorial
 
 Con JavaScript, «Todo el día» pide dos fechas civiles. El último día se incluye en el evento. Al enviarlo, el navegador calcula la medianoche siguiente como límite exclusivo y respeta los cambios de hora. Sin JavaScript se introducen ambas medianoches. Para un evento puntual se admite que el inicio y el fin coincidan. «No se conoce el final» omite la hora de cierre en eventos con hora.
@@ -36,6 +55,10 @@ Crear o recuperar categorías, organizadores y lugares desde sus selectores.
 Los diálogos permiten añadirlos sin abandonar el borrador. La foto se elige
 en Media: su miniatura usa una variante realmente disponible, sin suponer un
 ancho. Las referencias siguen protegidas cuando se archiva un evento.
+El listado usa como alternativa el logotipo configurado para el panel. El
+detalle público usa `heroCalendar01` con `fallback => 'arc'` para dibujar un
+semicírculo cuando falta una foto. El gráfico es decorativo y no se guarda
+como medio del evento. Revisa las plantillas personalizadas tras sincronizar.
 
 Fechas guardadas en UTC y zona IANA explícita. El default genérico es UTC;
 cada proyecto debe declarar su zona. El final es exclusivo: un día completo

@@ -74,6 +74,17 @@ final class CalendarService
             if($actor===null)throw new CalendarException('calendar.unauthorized');
             $data=CalendarEventInput::event($input);$data['public_id']??=$this->uuids->generateV4();
             $old=$this->repository->lockEvent($data['public_id']);
+            // An omitted picker leaves the attachment in place. Only an explicit
+            // empty selection removes it, under the same gate as inline editing.
+            if ($old !== null) {
+                if (!array_key_exists('featured_media_id', $input)) {
+                    $data['featured_media_id'] = $old['featured_media_id'];
+                }
+                if ($data['featured_media_id'] === $old['featured_media_id'] && !array_key_exists('featured_alt', $input)) {
+                    $data['featured_alt'] = $old['featured_alt'];
+                }
+            }
+            $this->authorizeMediaChange($old['featured_media_id'] ?? null, $data['featured_media_id'], $sid, $csrf);
             if($data['all_day'])foreach($old['exceptions']??[] as $exception){
                 if(($exception['action']??null)!=='move')continue;
                 $moveStart=$exception['starts_local']??null;$moveEnd=$exception['ends_local']??null;
@@ -103,7 +114,7 @@ final class CalendarService
             if(!in_array($old['status'],['published','cancelled'],true))throw new CalendarException('calendar.inline_unpublished');
             if($old['lock_version']!==$expectedRevision||!hash_equals(CalendarInlineCopyInput::fingerprint($old),$expectedHash))throw new CalendarException('calendar.conflict');
             $input=CalendarInlineCopyInput::patch($old,$locale,$field,$value);
-            if($input['featured_media_id']!==$old['featured_media_id']&&$this->actorGate->authorize($sid,$csrf,'webadmin.media.view')===null)throw new CalendarException('calendar.unauthorized');
+            $this->authorizeMediaChange($old['featured_media_id'], $input['featured_media_id'], $sid, $csrf);
             if($input['all_day'])foreach($old['exceptions']??[] as $exception){
                 if(($exception['action']??null)!=='move')continue;
                 $moveStart=$exception['starts_local']??null;$moveEnd=$exception['ends_local']??null;
@@ -113,6 +124,13 @@ final class CalendarService
             return $this->repository->putEvent($input,$actor,$this->clock->now(),$this->uuids->generateV4());
         });
     }
+    private function authorizeMediaChange(?string $current, ?string $next, #[\SensitiveParameter] string $sid, #[\SensitiveParameter] string $csrf): void
+    {
+        if ($current !== $next && $this->actorGate->authorize($sid, $csrf, 'webadmin.media.view') === null) {
+            throw new CalendarException('calendar.unauthorized');
+        }
+    }
+
     public function saveException(array $input,#[\SensitiveParameter]string $sid,#[\SensitiveParameter]string $csrf): array
     {
         return $this->repository->transaction(function()use($input,$sid,$csrf):array{

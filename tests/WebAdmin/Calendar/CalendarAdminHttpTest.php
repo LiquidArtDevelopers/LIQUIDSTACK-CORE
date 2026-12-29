@@ -23,6 +23,7 @@ use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Media\MediaCatalogRepositoryInterface;
+use App\Core\WebAdmin\Media\MediaCatalogAsset;
 use App\Core\WebAdmin\Media\PdoMediaRepository;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use App\Core\WebAdmin\Security\PasswordHasher;
@@ -442,6 +443,34 @@ final class CalendarAdminHttpTest extends TestCase
         self::assertSame($expected,$xpath->query('//*[@data-calendar-media-preview]/img')->item(0)?->getAttribute('src'));
         self::assertSame($expected,$xpath->query('//*[@data-webadmin-media-picker-select]/option[@value="'.$media.'"]')->item(0)?->getAttribute('data-media-thumbnail'));
         self::assertStringNotContainsString('width=320',$response->body());
+        self::assertSame(1,$xpath->query('//*[@data-calendar-media-empty and @hidden]')->length);
+        $listing = $this->controller->index($this->request('GET', '/admin/calendar'));
+        self::assertSame(200, $listing->status());
+        $thumb = $this->xpath($listing->body())->query('//tbody//img[@loading="lazy" and @alt=""]')->item(0);
+        self::assertSame($expected, $thumb?->getAttribute('src'));
+    }
+
+    public function testIndexResolvesRepeatedCoversOnceAndKeepsUnillustratedEvents(): void
+    {
+        $media = $this->createFeaturedEvent();
+        foreach (['40000000-0000-4000-8000-000000000001' => $media, '40000000-0000-4000-8000-000000000002' => ''] as $id => $image) {
+            $form = $this->form(['public_id' => $id, 'featured_media_id' => $image]);
+            $form['localizations']['es']['slug'] = 'evento-' . substr($id, -1);
+            self::assertSame(303, $this->controller->saveEvent($this->request('POST', '/admin/calendar/events/save', $form))->status());
+        }
+        $catalog = $this->createMock(MediaCatalogRepositoryInterface::class);
+        $catalog->expects(self::once())->method('catalogAssetsByPublicIds')->with([$media])
+            ->willReturn([new MediaCatalogAsset($media, 'Private label', 480)]);
+        $runtime = new CalendarHttpRuntime($this->runtime->config(), $this->runtime->authentication(),
+            $this->runtime->authorization(), $this->repository, $this->service, $this->runtime->navigation(),
+            $this->runtime->languages(), mediaCatalog: $catalog);
+        $response = (new CalendarHttpController($runtime))->index($this->request('GET', '/admin/calendar'));
+        self::assertSame(200, $response->status());
+        self::assertStringNotContainsString('Private label', $response->body());
+        $xpath = $this->xpath($response->body());
+        self::assertSame(3, $xpath->query('//tbody/tr')->length);
+        self::assertSame(2, $xpath->query('//tbody//img[starts-with(@src,"/admin/media/file?")]')->length);
+        self::assertSame(1, $xpath->query('//tbody//*[contains(@class,"calendarAdmin-thumbnail--icon")]')->length);
     }
     public function testUnavailableAndUnpermittedMediaKeepSelectionWithoutEmittingBrokenImages():void
     {
@@ -451,16 +480,51 @@ final class CalendarAdminHttpTest extends TestCase
         self::assertSame(200,$unavailable->status());$xpath=$this->xpath($unavailable->body());
         self::assertSame(0,$xpath->query('//*[@data-calendar-media-preview]/img')->length);
         self::assertSame(0,$xpath->query('//*[@data-webadmin-media-picker-select]/option[@value="'.$media.'"]')->length);
+        $listing = $this->controller->index($this->request('GET', '/admin/calendar'));
+        self::assertSame(200, $listing->status());
+        self::assertStringNotContainsString($media, $listing->body());
         self::assertSame($media,$xpath->query('//input[@name="featured_media_id"]')->item(0)?->getAttribute('value'));
         $this->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id=(SELECT id FROM wa_capabilities WHERE code='webadmin.media.view')");
         $catalog=$this->createMock(MediaCatalogRepositoryInterface::class);
         $catalog->expects(self::never())->method('catalogAssetsByPublicIds');
         $runtime=new CalendarHttpRuntime($this->runtime->config(),$this->runtime->authentication(),$this->runtime->authorization(),$this->repository,$this->service,$this->runtime->navigation(),$this->runtime->languages(),mediaCatalog:$catalog);
         $denied=(new CalendarHttpController($runtime))->edit($this->request('GET','/admin/calendar/events/edit',[],['id'=>self::EVENT]));
+        $listing = (new CalendarHttpController($runtime))->index($this->request('GET', '/admin/calendar'));
+        self::assertSame(200, $listing->status());
+        self::assertStringNotContainsString($media, $listing->body());
         self::assertSame(200,$denied->status());$xpath=$this->xpath($denied->body());
         self::assertSame(0,$xpath->query('//*[@data-calendar-media-preview]/img')->length);
         self::assertSame(0,$xpath->query('//*[@data-webadmin-media-picker]')->length);
+        self::assertSame(0,$xpath->query('//*[@data-calendar-media-open or @data-calendar-media-clear]')->length);
         self::assertSame($media,$xpath->query('//input[@name="featured_media_id"]')->item(0)?->getAttribute('value'));
+    }
+
+    public function testFormCanEditTextButCannotAddReplaceOrRemovePhotosWithoutMediaPermission(): void
+    {
+        $media = $this->createFeaturedEvent();
+        $this->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id=(SELECT id FROM wa_capabilities WHERE code='webadmin.media.view')");
+        $save = fn(array $form) => $this->controller->saveEvent($this->request('POST','/admin/calendar/events/save',$form));
+        $otherId = '70000000-0000-4000-8000-000000000007';
+        $new = $this->form(['public_id'=>$otherId, 'featured_media_id'=>$media]);
+        $new['localizations']['es']['slug'] = 'otra-cita';
+        self::assertSame(403, $save($new)->status());
+        self::assertNull($this->repository->event($otherId));
+        $before = $this->repository->event(self::EVENT);
+        foreach (['', $otherId] as $change) {
+            self::assertSame(403, $save($this->form(['lock_version'=>'1','featured_media_id'=>$change]))->status());
+            self::assertSame($before, $this->repository->event(self::EVENT));
+        }
+        $textOnly = $this->form(['lock_version'=>'1']);
+        $textOnly['localizations']['es']['title'] = 'Título nuevo';
+        self::assertSame(303, $save($textOnly)->status());
+        $updated = $this->repository->event(self::EVENT);
+        self::assertSame('Título nuevo', $updated['localizations']['es']['title']);
+        self::assertSame($media, $updated['featured_media_id']);
+        self::assertSame($before['featured_alt'], $updated['featured_alt']);
+        $withExisting = $this->form(['lock_version'=>'2', 'featured_media_id'=>$media, 'featured_alt'=>'Otra descripción']);
+        self::assertSame(303, $save($withExisting)->status());
+        self::assertSame($media, $this->repository->event(self::EVENT)['featured_media_id']);
+        self::assertSame('Otra descripción', $this->repository->event(self::EVENT)['featured_alt']);
     }
     public function testSavedEventAndDirectoryNoticesAreStatusInsteadOfErrorAlerts():void
     {

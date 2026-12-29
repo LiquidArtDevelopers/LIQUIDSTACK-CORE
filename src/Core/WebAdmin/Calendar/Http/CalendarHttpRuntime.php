@@ -40,11 +40,27 @@ final class CalendarHttpRuntime
     public function timezone(): string { return $this->publicConfig?->timezone() ?? 'UTC'; }
     public function featuredMediaReference(string $publicId): ?MediaPickerReference
     {
-        if ($this->mediaCatalog === null) return null;
+        return $this->featuredMediaReferences([$publicId])[$publicId] ?? null;
+    }
+
+    /**
+     * Resolve only the visible page in a single bounded catalog lookup.
+     * The caller must first check webadmin.media.view.
+     *
+     * @param list<string> $publicIds
+     * @return array<string,MediaPickerReference>
+     */
+    public function featuredMediaReferences(array $publicIds): array
+    {
+        if ($this->mediaCatalog === null || !$publicIds || count($publicIds) > MediaCatalogRepositoryInterface::MAX_LOOKUP_ITEMS) {
+            return [];
+        }
+        $references = [];
         try {
-            foreach ($this->mediaCatalog->catalogAssetsByPublicIds([$publicId]) as $asset) {
-                if ($asset->publicId() !== $publicId) continue;
-                return new MediaPickerReference($asset->publicId(), $asset->label(),
+            $ids = array_values(array_unique($publicIds));
+            foreach ($this->mediaCatalog->catalogAssetsByPublicIds($ids) as $asset) {
+                if (!in_array($asset->publicId(), $ids, true)) continue;
+                $references[$asset->publicId()] = new MediaPickerReference($asset->publicId(), $asset->label(),
                     $this->config->basePath().'/media/file?'.http_build_query([
                         'asset'=>$asset->publicId(), 'width'=>(string)$asset->thumbnailWidth(),
                     ], '', '&', PHP_QUERY_RFC3986));
@@ -53,7 +69,7 @@ final class CalendarHttpRuntime
             // An unavailable/quarantined selection must not break the editor
             // or invent a thumbnail variant that the private library lacks.
         }
-        return null;
+        return $references;
     }
     public function previewUrl(array $event, string $locale): ?string
     {

@@ -22,5 +22,10 @@ $languageAlternates=[];foreach($calendarPage->alternates as $locale=>$path){$pag
 $robots=(object)['content'=>$calendarSecurity->noindex?'noindex,nofollow':'index,follow'];
 $calendarSchema=$calendarPage->structuredData;if($calendarSchema!==null){$calendarSchema['url']=$pageMeta['canonical'];if(isset($calendarSchema['image'])&&str_starts_with($calendarSchema['image'],'/'))$calendarSchema['image']=$calendarSecurity->origin.$calendarSchema['image'];}
 $calendarInlineTitle=liquidstack_calendar_inline_field($calendarEvent['inline']??null,'title');if($calendarInlineTitle==='')$calendarInlineTitle=' data-lang="calendar_dynamic_h1" data-lang-format="ssr"';
-$calendarHero=controller('heroCalendar01',90,['media'=>$calendarEvent['media']??null,'inline'=>$calendarEvent['inline']??null,'{content}'=>controller('moduleH1Type04',90,['{eyebrow}'=>'','{intro}'=>'','{header-primary}'=>'<h1 class="moduleH1Type04-title"'.$calendarInlineTitle.'>'.$escape($calendarPage->title).'</h1>'])]);
+$calendarHero=controller('heroCalendar01',90,[
+    'media'=>$calendarEvent['media']??null,
+    'inline'=>$calendarEvent['inline']??null,
+    'fallback'=>$calendarPage->kind === 'event' ? 'arc' : 'text',
+    '{content}'=>controller('moduleH1Type04',90,['{eyebrow}'=>'','{intro}'=>'','{header-primary}'=>'<h1 class="moduleH1Type04-title"'.$calendarInlineTitle.'>'.$escape($calendarPage->title).'</h1>']),
+]);
 unset($root,$catalogName,$catalogFile,$catalog,$key,$value,$locale,$path,$calendarAssets,$calendarMetadata,$calendarSeoTitle,$calendarSeoDescription);

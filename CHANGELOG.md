@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Calendario y Documentos de WebAdmin
+
+- Calendario y Documentos tienen entradas independientes en el menú, con las rutas actuales. El listado de eventos muestra la imagen o el logotipo configurado. El detalle público ofrece una cabecera con semicírculo si falta la foto. La edición conserva la foto cuando se omite el selector y verifica el permiso de medios para cambiarla.
+- Se conserva el filtro de categoría incluso cuando su identificador es `0`. La [guía del calendario](docs/webadmin-calendar.md) explica cómo presentar una o varias categorías por sección y cómo iniciar las jornadas desde una plantilla.
+- [Documentos](docs/webadmin-school-documents.md) permite activar una biblioteca privada con Accounts sin niveles ni calendario público. Admite limitar los PDF a un rol y compartirlos con todas las cuentas autorizadas o con miembros actuales de las categorías seleccionadas. Al sustituir un PDF se conservan los destinatarios.
+- Actualizar el paquete y sincronizar los recursos del módulo con Composer. Compilar los estilos y revisar las plantillas de calendario personalizadas. La distribución por categorías requiere activar `private.audiences` y comprobar los permisos de gestión. El cambio no requiere dependencias de interfaz ni migraciones nuevas.
+
 ## [1.55.1] - 2026-12-29
 
 ### Comunicados

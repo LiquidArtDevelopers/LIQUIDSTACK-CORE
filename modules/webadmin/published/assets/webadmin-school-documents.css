@@ -1,40 +1,106 @@
-/* This optional screen uses the shared WebAdmin palette and shell. */
-.schoolDocs { max-width: 70rem; margin-inline: auto; line-height: 1.5; overflow-wrap: anywhere; }
-.schoolDocs :is(h1,h2,h3,p) { margin: 0; }
-.schoolDocs h1 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.24; letter-spacing: -.03em; margin-block: .2rem .6rem; }
-.schoolDocs h2 { font-size: 1.25rem; }
-.schoolDocs h3 { font-size: 1.1rem; }
-.schoolDocs p { color: #53647b; font-size: .94rem; }
-.schoolDocs header p:first-child { font-size: .8rem; color: var(--ls-webadmin-accent); text-transform: uppercase; font-weight: 720; letter-spacing: .06em; }
-.schoolDocs-courses, .schoolDocs form, .schoolDocs-links { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-.schoolDocs-courses { margin-block: 1.35rem; gap: 1.25rem; }
-.schoolDocs p.schoolDocs-links { margin-block-start: .65rem; }
-.schoolDocs section { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 1rem; padding: 1.2rem; background: white; border: 1px solid var(--ls-webadmin-border); border-radius: .85rem; box-shadow: var(--ls-webadmin-card-shadow); margin-block: 1rem; }
-.schoolDocs section form { min-width: 0; gap: .5rem; }
-.schoolDocs section form label { width: 100%; }
-.schoolDocs label, .schoolDocs summary { font-size: .9rem; font-weight: 650; }
-.schoolDocs summary { cursor: pointer; color: var(--ls-webadmin-danger); padding: .5rem 0; }
-.schoolDocs details { grid-column: 1 / -1; border-top: 1px solid var(--ls-webadmin-border); }
-.schoolDocs details button { background: var(--ls-webadmin-danger); }
-.schoolDocs input:not([type="checkbox"]) { font: inherit; max-width: 100%; min-width: 0; padding: .5rem .65rem; border: 1px solid #8797af; color: var(--ls-webadmin-text); background: white; border-radius: .55rem; min-height: 2.75rem; }
-.schoolDocs input[type="file"] { flex: 1 1 15rem; }
-.schoolDocs button { border: 0; font: inherit; min-height: 2.75rem; font-weight: 650; padding: .5rem .9rem; border-radius: .55rem; cursor: pointer; background: var(--ls-webadmin-accent); color: white; }
-.schoolDocs button:hover { filter: brightness(.9); }
-.schoolDocs a { font-weight: 650; color: var(--ls-webadmin-accent-hover); text-underline-offset: .15em; }
-.schoolDocs :is(a,button,input,select,summary):focus-visible { outline: solid 3px var(--ls-webadmin-focus); outline-offset: 3px; }
-.schoolDocs-private { margin-block-start: 2rem; padding-block-start: 1.5rem; border-top: 2px solid var(--ls-webadmin-border); }
-.schoolDocs-private label { display: grid; gap: .4rem; min-width: 0; }
-.schoolDocs-private :is(input[type="text"], input[type="file"], select) { width: 100%; }
-.schoolDocs-private select { min-width: 0; font: inherit; background: white; color: var(--ls-webadmin-text); min-height: 2.75rem; border: 1px solid #8797af; border-radius: .55rem; padding-inline: .5rem; }
-.schoolDocs-private .schoolDocs-upload { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); margin-block: 1rem; background: white; border: 1px solid var(--ls-webadmin-border); padding: 1rem; border-radius: .85rem; }
-.schoolDocs-upload :is(details,p) { grid-column: 1 / -1; }
-.schoolDocs-upload details { border: none; }
-.schoolDocs-upload summary { color: var(--ls-webadmin-accent-hover); }
-.schoolDocs-upload button { align-self: end; }
-.schoolDocs-private details form label { display: block; }
-.schoolDocs p[role] { padding: .8rem 1rem; background: white; border-inline-start: .25rem solid var(--ls-webadmin-accent); color: var(--ls-webadmin-text); margin-block: .85rem; }
-.schoolDocs p[role="alert"] { border-color: var(--ls-webadmin-danger); }
-@media (max-width: 52rem) {
-    .schoolDocs section { grid-template-columns: minmax(0, 1fr); padding: 1rem; }
-    .schoolDocs section input[type="file"] { flex-basis: 100%; }
+/* Shared document library. Forms use the native WebAdmin disclosure/dialog. */
+.webadmin .waDocs {
+    container: documents / inline-size;
+    display: grid;
+    gap: clamp(1.15rem, 2vw, 2rem);
+    min-width: 0;
+    line-height: 1.5;
+}
+.webadmin .waDocs :is(h1,h2,h3,p,form,fieldset) { margin: 0; min-width: 0; }
+.webadmin .waDocs h1 { font-size: clamp(1.85rem,3vw,2.5rem); letter-spacing: -.035em; }
+.webadmin .waDocs h2 { font-size: 1.2rem; letter-spacing: -.02em; }
+.webadmin .waDocs h3 { font-size: 1rem; overflow-wrap: anywhere; }
+.webadmin .waDocs p { color: var(--ls-webadmin-muted); font-size: .9rem; }
+.webadmin .waDocs :is(.waDocs-bar,.waDocs-actions,.waDocs-pages,.waDocs-period,.waDocs-tabs,.waDocs-tags,.waDocs-buttons) {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .55rem;
+}
+.webadmin .waDocs .waDocs-bar { justify-content: space-between; gap: 1rem; }
+.webadmin .waDocs .waDocs-tabs {
+    width: fit-content; max-width: 100%; gap: .3rem; padding: .3rem;
+    background: var(--ls-webadmin-surface); border: 1px solid var(--ls-webadmin-border);
+    border-radius: var(--ls-webadmin-radius-sm);
+}
+.webadmin .waDocs-tabs a {
+    flex: auto; padding: .7rem .95rem; font-size: .9rem; font-weight: 650;
+    text-decoration: none; text-align: center; color: var(--ls-webadmin-text); border-radius: .45rem;
+}
+.webadmin .waDocs-tabs a:hover { background: var(--ls-webadmin-canvas); }
+.webadmin .waDocs-tabs a[aria-current] { color: var(--ls-webadmin-accent-hover); background: var(--ls-webadmin-accent-soft); }
+.webadmin .waDocs form.waDocs-period {
+    display: grid; grid-template-columns: auto minmax(6.7rem, 7.7rem) auto;
+    margin-inline-start: auto; font-size: .9rem; align-items: center;
+}
+@container documents (max-width: 35rem) {
+    .webadmin .waDocs form.waDocs-period { margin-inline-start: 0; gap: .4rem; }
+}
+.webadmin .waDocs-panel {
+    padding: clamp(1rem, 2.4vw, 2rem); background: var(--ls-webadmin-surface);
+    border-radius: var(--ls-webadmin-radius); border: 1px solid var(--ls-webadmin-border);
+    box-shadow: var(--ls-webadmin-card-shadow); min-width: 0;
+}
+.webadmin .waDocs-panel > .waDocs-bar { padding-bottom: 1.25rem; }
+.webadmin .waDocs-row {
+    border-top: 1px solid var(--ls-webadmin-border);
+    display: grid; grid-template-columns: auto minmax(0, 1fr);
+    gap: .9rem; padding-block: 1.1rem; align-items: center;
+}
+.webadmin .waDocs-icon {
+    width: 2.85rem; height: 2.85rem; border-radius: .75rem; display: inline-grid; place-items: center;
+    background: var(--ls-webadmin-accent-soft); color: var(--ls-webadmin-accent);
+}
+.webadmin .waDocs-row .waDocs-actions,.webadmin .waDocs-row .waDocs-tags { grid-column: 1/-1; }
+.webadmin .waDocs-tags span {
+    display: inline-block; border-radius: .45rem; color: var(--ls-webadmin-success);
+    background: color-mix(in srgb, currentColor 8%, white);
+    font-size: .82rem; padding: .28rem .65rem; font-weight: 650; overflow-wrap: anywhere;
+}
+.webadmin .waDocs .waDocs-actions .webadminAction { padding-inline: .8rem; font-size: .86rem; }
+.webadmin .waDocs .waDocs-pages,.webadmin .waDocs .waDocs-buttons { justify-content: center; }
+.webadmin .waDocs-empty { text-align: center; padding: 2.8rem 1rem; border-top: 1px solid var(--ls-webadmin-border); }
+.webadmin .waDocs-empty h3 { margin: .8rem auto .3rem; }
+.webadmin .waDocs :is([role=status],[role=alert]) { padding: .85rem 1.1rem; border-radius: .65rem; }
+.webadmin .waDocs [role=status] { color: var(--ls-webadmin-success); background: #e4f6ed; }
+.webadmin .waDocs [role=alert] { color: var(--ls-webadmin-danger); background: #fcecec; }
+.webadmin .waDocs .waDocs-form { display: grid; gap: 1.1rem; min-width: 0; }
+.webadmin .waDocs fieldset { border: 0; padding: 0; }
+.webadmin .waDocs fieldset.waDocs-audience { display: flex; flex-wrap: wrap; gap: .35rem; }
+.webadmin .waDocs fieldset.waDocs-audience > .waDocs-choice { flex: auto; margin: 0; }
+.webadmin .waDocs .waDocs-categories { flex-basis: 100%; }
+.webadmin .waDocs .waDocs-period input[type=number] { width: 100%; padding-inline: .5rem; }
+.webadmin .waDocs legend { padding: 0; margin-bottom: .45rem; font-weight: 750; }
+.webadmin .waDocs .waDocs-pair {
+    display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
+}
+.webadmin .waDocs label { font-size: .9rem; font-weight: 650; min-width: 0; }
+.webadmin .waDocs label:not(.waDocs-choice) { display: grid; gap: .3rem; }
+.webadmin .waDocs :is(input:not([type=checkbox],[type=radio]),select) {
+    background: var(--ls-webadmin-surface); border: 1px solid var(--ls-webadmin-border);
+    border-radius: .5rem; min-width: 0; width: 100%; padding: .6rem .8rem; min-height: 2.75rem;
+    color: var(--ls-webadmin-text); font: inherit;
+}
+.webadmin .waDocs .waDocs-choice {
+    display: inline-flex; gap: .55rem; min-height: 2.75rem; align-items: center; cursor: pointer;
+    margin-right: .4rem; overflow-wrap: anywhere; padding-inline: .65rem;
+    border-radius: .55rem; border: 1px solid var(--ls-webadmin-border); margin-block: .2rem;
+}
+.webadmin .waDocs-choice:has(:checked) { background: var(--ls-webadmin-accent-soft); color: var(--ls-webadmin-accent-hover); }
+.webadmin .waDocs-choice input:is([type=checkbox],[type=radio]) {
+    width: 1.05rem; height: 1.05rem; flex-shrink: 0; margin: 0; accent-color: var(--ls-webadmin-accent);
+}
+.webadmin .waDocs .waDocs-categories { margin-top: .6rem; }
+.webadmin .waDocs .waDocs-categories p { margin-bottom: .35rem; }
+.webadmin .waDocs [hidden] { display: none; }
+.webadmin .waDocs details[open] > [data-webadmin-dialog-body] { padding-block: 1rem; max-width: 38rem; }
+.webadmin .waDocs .waDocs-form [type=file] { max-width: 100%; overflow: hidden; }
+.webadmin .waDocs .waDocs-form [type=file]::file-selector-button {
+    padding: .5rem .7rem; border-radius: .4rem; border: 0; margin-right: .55rem;
+    background: var(--ls-webadmin-accent-soft); color: var(--ls-webadmin-accent-hover); cursor: pointer;
+}
+@container documents (min-width: 55rem) {
+    .webadmin .waDocs .waDocs-row { grid-template-columns: auto minmax(12rem,1fr) minmax(8rem,.6fr) auto; }
+    .webadmin .waDocs .waDocs-row .waDocs-tags { grid-column: 3; }
+    .webadmin .waDocs .waDocs-row .waDocs-actions { grid-column: 4; justify-content: end; }
+    .webadmin .waDocs .waDocs-row:not(:has(.waDocs-tags)) { grid-template-columns: auto 1fr auto; }
+    .webadmin .waDocs .waDocs-row:not(:has(.waDocs-tags)) .waDocs-actions { grid-column: 3; }
+    .webadmin .waDocs .waDocs-row:has(details[open] > [data-webadmin-dialog-body]) { display: block; }
 }

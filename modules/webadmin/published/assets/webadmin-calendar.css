@@ -197,9 +197,26 @@
 .calendarAdmin .calendarAdmin-list { border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); }
 .calendarAdmin .calendarAdmin-list table { display: table; width: 100%; margin: 0; min-width: 0; border: 0; overflow: visible; }
 .calendarAdmin .calendarAdmin-list th { background: var(--ls-webadmin-surface-subtle, #f8fafc); color: var(--ls-webadmin-muted, #68758b); font-size: .73rem; text-transform: uppercase; letter-spacing: .055em; padding: .9rem 1rem; }
-.calendarAdmin .calendarAdmin-list td { padding: 1.2rem 1rem; }
+.calendarAdmin .calendarAdmin-list td { padding: .95rem 1rem; vertical-align: middle; }
 .calendarAdmin .calendarAdmin-list tbody tr:last-child td { border-bottom: 0; }
 .calendarAdmin .calendarAdmin-list tbody tr:hover { background: var(--ls-webadmin-surface-subtle, #f8fafc); }
+.calendarAdmin .calendarAdmin-eventIdentity {
+    display: grid; grid-template-columns: clamp(3.25rem, 10cqi, 4.5rem) minmax(0, 1fr);
+    gap: clamp(.65rem, 1.5cqi, 1rem); align-items: center;
+}
+.calendarAdmin .calendarAdmin-thumbnail {
+    display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; overflow: hidden;
+    background: var(--ls-webadmin-surface-subtle, #f8fafc); color: var(--ls-webadmin-muted, #68758b);
+    border-radius: .55rem; border: 1px solid var(--ls-webadmin-border, #dfe5ee);
+}
+.calendarAdmin .calendarAdmin-thumbnail > svg,
+.calendarAdmin .calendarAdmin-thumbnail > img { grid-area: 1 / 1; }
+.calendarAdmin .calendarAdmin-thumbnail > svg { width: 40%; }
+.calendarAdmin .calendarAdmin-thumbnail > img {
+    display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; background: white;
+}
+.calendarAdmin .calendarAdmin-thumbnail--brand > img { object-fit: contain; padding: .2rem; }
+.calendarAdmin .calendarAdmin-coverPreview > .calendarAdmin-thumbnail { width: 6rem; margin: 0; }
 .calendarAdmin .calendarAdmin-eventTitle { display: inline-block; font-weight: 700; color: var(--ls-webadmin-text, #182235); text-decoration: none; line-height: 1.45; }
 .calendarAdmin .calendarAdmin-eventTitle:hover { color: var(--ls-webadmin-accent, #245eb4); text-decoration: underline; }
 .calendarAdmin .calendarAdmin-eventMeta { display: block; color: var(--ls-webadmin-muted, #68758b); font-size: .75rem; margin-top: .35rem; }
@@ -257,9 +274,9 @@
 .calendarAdmin .calendarAdmin-recurrencePanel [data-calendar-weekdays] > span { flex-basis: 100%; font-size: .8rem; font-weight: 650; }
 .calendarAdmin .calendarAdmin-recurrencePanel [data-calendar-weekdays] label { padding: .5rem .6rem; background: var(--ls-webadmin-surface-subtle, #f8fafc); border-radius: .5rem; font-size: .76rem; }
 .calendarAdmin .calendarAdmin-coverPreview { display: grid; place-items: center; align-content: center; min-height: 10rem; padding: 1rem; border: 1px dashed var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); background: var(--ls-webadmin-surface-subtle, #f8fafc); color: var(--ls-webadmin-muted, #68758b); text-align: center; }
-.calendarAdmin .calendarAdmin-coverPreview > span { font-size: 2rem; line-height: 1; font-weight: 300; margin-block: .75rem; }
+.calendarAdmin .calendarAdmin-coverPreview[hidden] { display: none; }
 .calendarAdmin .calendarAdmin-coverPreview > p { margin: .5rem 0; font-size: .75rem; }
-.calendarAdmin .calendarAdmin-coverPreview img { width: 100%; max-height: 14rem; object-fit: cover; border-radius: .4rem; }
+.calendarAdmin .calendarAdmin-coverPreview > img { width: 100%; max-height: 14rem; object-fit: contain; border-radius: .4rem; }
 .calendarAdmin .calendarAdmin-mediaActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
 .calendarAdmin .calendarAdmin-mediaActions > button { font-size: .78rem; }
 .calendarAdmin .calendarAdmin-publication,

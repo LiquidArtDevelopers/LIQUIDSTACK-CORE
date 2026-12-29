@@ -32,6 +32,7 @@ final class FamilySchoolDocuments implements AccountsFileLocator
         $prefix = (new AccountsConfigLoader())->load($projectRoot, $environment)->backendPath() . '/file?id=school-';
         $list = [];
         foreach ($store->records() as $row) {
+            if (!$store->visibleTo($principal, $row)) continue;
             $url = $prefix . $row['year'] . '-' . $row['id'] . '-' . $row['version'] . '-';
             $list[] = [
                 'year' => $row['year'], 'level' => $row['level'], 'type' => $row['type'],
@@ -48,10 +49,10 @@ final class FamilySchoolDocuments implements AccountsFileLocator
             return null;
         }
         $row = $store->resolve($id);
-        if (!$row) {
+        if (!$row || !$store->visibleTo($principal, $row)) {
             return null;
         }
-        $filename = strtoupper($row['level']) . '-' . $row['year'] . '-' . ($row['year'] + 1)
+        $filename = strtoupper($row['level']) . '-' . $row['year'] . ($store->levels ? '-' . ($row['year'] + 1) : '')
             . ($row['type'] === 'document' ? '-' . substr($row['id'], 0, 8) : '') . '.pdf';
         return new AccountsDownloadFile(
             $row['root'], 'files/' . $row['version'] . '.pdf', $filename, 'application/pdf',

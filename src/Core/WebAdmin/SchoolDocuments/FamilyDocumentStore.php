@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\SchoolDocuments;
 
 use App\Core\Accounts\Http\Admin\AccountsAccessCatalogLoader;
+use App\Core\Accounts\Domain\AccountPrincipal;
+use App\Core\Accounts\AccountsCategories;
+use App\Core\WebAdmin\Documents\DocumentAudience;
+use App\Core\WebAdmin\Http\WebAdminUi as Ui;
 use App\Core\Http\UploadedFile;
 use App\Core\Modules\ModuleRegistry;
 use InvalidArgumentException;
@@ -12,7 +16,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * One shared collection for permitted families. The level is a sorting label,
+ * Private collection for authorized accounts. The level is a sorting label,
  * not a child profile, a class membership or a separate permission.
  */
 final class FamilyDocumentStore
@@ -22,16 +26,24 @@ final class FamilyDocumentStore
     private function __construct(
         private readonly SchoolDocumentStore $storage,
         public readonly array $levels,
-        public readonly string $permission
+        public readonly string $permission,
+        public readonly ?DocumentAudience $audience,
+        public readonly ?string $role
     ) {
     }
 
     public static function forProject(string $root, #[\SensitiveParameter] array $environment): ?self
     {
         $config = PublishedSchoolDocuments::options($root)['private'] ?? null;
-        if (!is_array($config) || !PublishedSchoolDocuments::enabled($root)
+        if (!is_array($config)) return null;
+        $directed = ($config['audiences'] ?? false) === true;
+        $role = $config['role'] ?? null;
+        if ($directed && !array_key_exists('levels', $config)) $config['levels'] = [];
+        if (!PublishedSchoolDocuments::enabled($root)
+            || (array_key_exists('audiences', $config) && !is_bool($config['audiences']))
+            || ($role !== null && (!is_string($role) || !preg_match('/\A[a-z][a-z0-9._-]{0,63}\z/', $role)))
             || !is_array($config['levels'] ?? null) || !array_is_list($config['levels'])
-            || !$config['levels'] || !is_string($config['permission'] ?? null)) {
+            || (!$directed && !$config['levels']) || !is_string($config['permission'] ?? null)) {
             return null;
         }
         foreach ($config['levels'] as $level) {
@@ -46,9 +58,28 @@ final class FamilyDocumentStore
                 return null;
             }
             return new self(new SchoolDocumentStore($root, $environment),
-                array_values(array_unique($config['levels'])), $config['permission']);
+                array_values(array_unique($config['levels'])), $config['permission'],
+                $directed ? new DocumentAudience($root, $environment, $config['permission'], $role) : null, $role);
         } catch (Throwable) {
             return null;
+        }
+    }
+
+    public function accepts(string $level, string $type): bool
+    {
+        return ($level === 'general' && $type === 'document' && $this->audience !== null)
+            || in_array($level, $this->levels, true);
+    }
+
+    /** The same authorization decision protects both the index and direct requests. */
+    public function visibleTo(AccountPrincipal $account, array $row): bool
+    {
+        if (!$account->hasPermission($this->permission) || ($this->role && !$account->hasRole($this->role))) return false;
+        if (!array_key_exists('audience', $row)) return true;
+        try {
+            return $this->audience?->permits($account, $row['audience']) === true;
+        } catch (Throwable) {
+            return false;
         }
     }
 
@@ -67,7 +98,7 @@ final class FamilyDocumentStore
                 continue;
             }
             $record = $this->read($root, (int) $m[1], $m[2]);
-            if ($record !== null && in_array($record['level'], $this->levels, true)) {
+            if ($record !== null && $this->accepts($record['level'], $record['type'])) {
                 $records[] = $record;
             }
         }
@@ -85,7 +116,7 @@ final class FamilyDocumentStore
         }
         $root = $this->storage->familyRoot(false);
         $record = $root === null ? null : $this->read($root, (int) $m[1], $m[2]);
-        if (!$record || !in_array($record['level'], $this->levels, true) || !hash_equals($record['version'], $m[3])) {
+        if (!$record || !$this->accepts($record['level'], $record['type']) || !hash_equals($record['version'], $m[3])) {
             return null;
         }
         return ['root' => $root, 'inline' => $m[4] === 'open'] + $record;
@@ -97,9 +128,13 @@ final class FamilyDocumentStore
         if (!is_file($path) || is_link($path)) {
             return null;
         }
-        $row = json_decode((string) file_get_contents($path, false, null, 0, 4097), true, 5, JSON_THROW_ON_ERROR);
+        $row = json_decode((string) file_get_contents($path, false, null, 0, 1500000), true, 6, JSON_THROW_ON_ERROR);
         if (!is_array($row) || ($row['id'] ?? null) !== $id || ($row['year'] ?? null) !== $year
-            || !in_array($row['level'] ?? null, self::LEVELS, true)
+            || !in_array($row['level'] ?? null, [...self::LEVELS, 'general'], true)
+            || (array_key_exists('audience', $row) && (!is_array($row['audience']['categories'] ?? null)
+                || !$row['audience']['categories'] || !is_array($row['audience']['grants'] ?? null)
+                || !is_int($row['audience']['count'] ?? null)
+                || count(array_filter($row['audience']['categories'], AccountsCategories::validKey(...))) !== count($row['audience']['categories'])))
             || !in_array($row['type'] ?? null, ['timetable', 'document'], true)
             || !is_string($row['title']['eu'] ?? null) || !is_string($row['title']['es'] ?? null)
             || !is_int($row['saved'] ?? null) || !is_int($row['bytes'] ?? null)
@@ -121,11 +156,11 @@ final class FamilyDocumentStore
         $es = trim((string) ($input['title_es'] ?? ''));
         foreach ([$eu, $es] as $title) {
             if (!preg_match('/\A[^\p{C}<>]{0,120}\z/u', $title)) {
-                throw new InvalidArgumentException('El título debe tener como máximo 120 caracteres de texto.');
+                throw new InvalidArgumentException(Ui::text('El título debe tener como máximo 120 caracteres de texto.', 'Izenburuak 120 karaktere izan ditzake gehienez.'));
             }
         }
         if ($eu === '' && $es === '') {
-            throw new InvalidArgumentException('Indica el título del documento en al menos un idioma.');
+            throw new InvalidArgumentException(Ui::text('Indica el título del documento en al menos un idioma.', 'Idatzi dokumentuaren izenburua hizkuntza batean gutxienez.'));
         }
         return ['eu' => $eu === '' ? $es : $eu, 'es' => $es === '' ? $eu : $es];
     }
@@ -134,21 +169,40 @@ final class FamilyDocumentStore
      * Publish raw PDF bytes under a random revision. A single atomic metadata
      * replacement makes that revision visible. Stale links stop resolving.
      */
-    public function publish(array $fields, int $actor, ?UploadedFile $upload): bool
+    public function publish(array $fields, int $actor, ?UploadedFile $upload, bool $accessOnly = false): bool
     {
         $year = (int) $fields['year'];
         $level = $fields['level'];
         $type = $fields['type'];
         $create = $fields['id'] === 'new';
-        if ($year < 2000 || $year > 2099 || !in_array($level, $this->levels, true)
+        if ($level === 'general' && $type === 'timetable') {
+            throw new InvalidArgumentException(Ui::text('Elige el nivel del horario.', 'Hautatu ordutegiaren maila.'));
+        }
+        if ($year < 2000 || $year > 2099 || !$this->accepts($level, $type)
             || !in_array($type, ['timetable', 'document'], true)
+            || ($accessOnly && (!$this->audience || $create || $upload))
             || ($create && (!$upload || $fields['version'] !== 'initial'))
             || (!$create && !preg_match('/\A[0-9a-f]{24}\z/', $fields['id']))) {
-            throw new InvalidArgumentException('Comprueba el curso, el nivel y el tipo de documento.');
+            throw new InvalidArgumentException(Ui::text('Comprueba el año y el tipo de documento.', 'Egiaztatu urtea eta dokumentu mota.'));
         }
         $id = $create ? bin2hex(random_bytes(12)) : $fields['id'];
         $title = $upload ? self::titles($year, $level, $type, $fields) : [];
         $pdf = $upload ? SchoolPdf::fromUpload($upload) : null;
+        $scope = $fields['scope'] ?? null;
+        $audience = null;
+        if ($upload || $accessOnly) {
+            if (!$this->audience && ($scope !== null || isset($fields['categories']))) {
+                throw new InvalidArgumentException(Ui::text('Selección no disponible.', 'Ezin da hautaketa hori egin.'));
+            }
+            if ($this->audience) {
+                $replace = !$create && !$accessOnly;
+                if (!$replace && $scope === 'categories') {
+                    $audience = $this->audience->snapshot($fields['categories'] ?? []);
+                } elseif ($scope !== ($replace ? 'keep' : 'all') || isset($fields['categories'])) {
+                    throw new InvalidArgumentException(Ui::text('Revisa quién puede ver el PDF.', 'Berrikusi nork ikus dezakeen PDFa.'));
+                }
+            }
+        }
         $root = $this->storage->familyRoot(true);
         $lockPath = $root . '/.publish.lock';
         if (is_link($lockPath) || !($lock = @fopen($lockPath, 'cb'))) {
@@ -168,9 +222,20 @@ final class FamilyDocumentStore
             if ($create && $type === 'timetable') {
                 foreach ($this->records($year) as $existing) {
                     if ($existing['type'] === $type && $existing['level'] === $level) {
-                        throw new InvalidArgumentException('Ya hay un horario para este nivel y curso. Usa «Sustituir PDF» en el horario existente.');
+                        throw new InvalidArgumentException(Ui::text('Ya hay un horario para este nivel y curso. Usa «Sustituir PDF» en el horario existente.', 'Maila horrek badu ordutegia ikasturte honetan. Hautatu «Ordeztu PDFa» lehendik dagoen ordutegian.'));
                     }
                 }
+            }
+            if ($old && isset($old['audience']) && !$this->audience && $upload) {
+                throw new InvalidArgumentException(Ui::text('El documento está restringido.', 'Dokumentuak sarbide mugatua du.'));
+            }
+            if ($accessOnly) {
+                $source = $root . '/files/' . $old['version'] . '.pdf';
+                $pdf = is_link($source) ? false : file_get_contents($source, false, null, 0, SchoolPdf::LIMIT + 1);
+                if (!is_string($pdf) || !hash_equals($old['sha256'], hash('sha256', $pdf))) {
+                    throw new RuntimeException('documents.invalid_revision');
+                }
+                $title = $old['title'];
             }
             if ($pdf !== null) {
                 $version = bin2hex(random_bytes(16));
@@ -179,6 +244,8 @@ final class FamilyDocumentStore
                     'actor' => $actor, 'saved' => time(), 'version' => $version,
                     'sha256' => hash('sha256', $pdf), 'bytes' => strlen($pdf),
                 ];
+                if ($scope === 'keep') $audience = $old['audience'] ?? null;
+                if ($audience !== null) $record['audience'] = $audience;
                 $target = $root . '/files/' . $version . '.pdf';
                 $tmp = $root . '/.' . $version;
                 self::write($target, $pdf);

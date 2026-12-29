@@ -49,7 +49,8 @@ final class CalendarPublicPageBuilder
     {
         $index=$context?->definition->path($locale)??$this->config->indexPath($locale);if($index===null)throw new RuntimeException('calendar.public.not_found');
         $labels=CalendarPublicText::labels($locale);$now=$this->clock->now();$window=CalendarPublicWindow::fromQuery($query,$this->config->timezone(),$now);
-        $category=$categoryRoute??(($query['category']??'')?:null);$categories=$context?->scope->categories??$this->categories($locale);
+        $category = $categoryRoute ?? self::queryCategory($query);
+        $categories = $context?->scope->categories ?? $this->categories($locale);
         $selected=null;foreach($categories as $item)if($item['slug']===$category)$selected=$item;
         if($category!==null&&$selected===null){if($context!==null)throw new InvalidArgumentException('calendar.public.category_outside_scope');throw new RuntimeException('calendar.public.not_found');}
         $activeScope=$context?->scope->selected($category);
@@ -126,7 +127,12 @@ final class CalendarPublicPageBuilder
         if($projected['organizer_label']!==''){$schema['organizer']=['@type'=>'Organization','name'=>$projected['organizer_label']];if($projected['organizer_phone']!=='')$schema['organizer']['telephone']=$projected['organizer_phone'];if($projected['organizer_website']!=='')$schema['organizer']['url']=$projected['organizer_website'];}
         if($projected['media']!==null)$schema['image']=$projected['media']['src'];
         $back=$this->config->indexPath($locale);
-        if($context!==null){$returnWindow=CalendarPublicWindow::fromQuery($returnQuery,$this->config->timezone(),$this->clock->now());$returnCategory=($returnQuery['category']??'')?:null;$context->scope->selected($returnCategory);$back=$context->pageUrl($returnWindow->view,$returnWindow->anchor()->format('Y-m-d'),$returnCategory);}
+        if ($context !== null) {
+            $returnWindow = CalendarPublicWindow::fromQuery($returnQuery, $this->config->timezone(), $this->clock->now());
+            $returnCategory = self::queryCategory($returnQuery);
+            $context->scope->selected($returnCategory);
+            $back = $context->pageUrl($returnWindow->view, $returnWindow->anchor()->format('Y-m-d'), $returnCategory);
+        }
         return new CalendarPublicPage('event',$locale,$canonical,$projected['title'],CalendarPublicText::excerpt($projected['description']),['labels'=>$labels,'categories'=>$projected['categories'],'index_url'=>$back,'metadata'=>$this->config->metadata($locale,$canonical)],$alternates,[], $projected,$schema);
     }
 
@@ -174,6 +180,13 @@ final class CalendarPublicPageBuilder
     {
         if(!is_string($value)||!preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\z/',$value))throw new RuntimeException('calendar.public.datetime_invalid');return new DateTimeImmutable($value);
     }
+    /** After window validation, only the empty option means all categories. */
+    private static function queryCategory(array $query): ?string
+    {
+        $slug = $query['category'] ?? '';
+        return $slug === '' ? null : $slug;
+    }
+
     private function queryUrl(string $path,string $view,string $date,?string $category,?CalendarPublicCollectionContext $context=null):string
     {
         if($context!==null)return $context->pageUrl($view,$date,$category);
