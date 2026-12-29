@@ -69,6 +69,34 @@ final class AccountsAdminHttpTest extends TestCase
     {
         return Request::fromInput(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $path, 'HTTP_HOST' => 'portal.example.invalid', 'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1'], $query, $form, $cookies ?? ['LS_WEBADMIN_SID' => $this->access->sid], $headers + ($method === 'POST' ? ['content-type' => 'application/x-www-form-urlencoded', 'origin' => 'https://portal.example.invalid'] : []), $method === 'POST' ? http_build_query($form) : '');
     }
+    public function testCampaignAcceptsEarlierRecordedActivationsAndStillRequiresAccess(): void
+    {
+        $paths = [];
+        foreach (AccountsConfig::PUBLIC_PATH_NAMES as $name) $paths['es'][$name] = "/es/portal/$name/";
+        $copy = ['prefix'=>'Acepto las', 'terms_label'=>'condiciones', 'terms_url'=>'/uso/', 'between'=>'y he leído la',
+            'privacy_label'=>'información de privacidad', 'privacy_url'=>'/privacidad/', 'suffix'=>'.'];
+        $config = new AccountsConfig(publicPaths:$paths, registrationMode:'invitation', acceptanceVersion:'v3', acceptance:['es'=>$copy]);
+        $runtime = new AccountsAdminRuntime(WebAdminConfig::defaults(), $config, $this->roles, $this->access,
+            $this->runtime->catalog, categories:$this->runtime->categories);
+        $audience = new \App\Core\Communications\CampaignAudience($runtime, 'portal');
+        $old = '22222222-2222-4222-8222-222222222222';
+        $new = '33333333-3333-4333-8333-333333333333';
+        $missing = '44444444-4444-4444-8444-444444444444';
+        foreach ([$old=>'v2', $new=>'v3', $missing=>null] as $id=>$version) {
+            $this->accounts->provision($id, $id.'@example.test', 'Example', 'synthetic', ['portal'], time());
+            if ($version !== null) {
+                $this->pdo->prepare("INSERT INTO ls_accounts_activation (account_id,admin_alias,accepted_at,accepted_version) VALUES (?,'',?,?)")
+                    ->execute([$id,time(),$version]);
+            }
+        }
+        $draft = ['scope'=>'all'];
+        self::assertSame([$old,$new], array_column($audience->recipients($draft), 'id'));
+        self::assertNull($audience->resolve($missing, $draft));
+        self::assertSame('v2', $this->roles->account($old)['accepted_version']);
+        $this->roles->suspendAccount($old, 1);
+        self::assertNull($audience->resolve($old, $draft));
+    }
+
     public function testCampaignReviewUsesCurrentPermissionsAndUniqueRecipients(): void
     {
         $root = sys_get_temp_dir() . '/campaign-review-' . bin2hex(random_bytes(6));

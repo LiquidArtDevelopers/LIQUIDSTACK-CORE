@@ -21,7 +21,9 @@ final class CampaignAudience
         $acceptance = $this->runtime->accounts->acceptanceVersion();
         return $row['status'] === 'active'
             && (!$this->runtime->tracksActivation() || $row['password_set_at'] !== null)
-            && ($acceptance === null || ($row['accepted_at'] !== null && $row['accepted_version'] === $acceptance))
+            // Accounts applies a new acceptance version to pending activations only.
+            // Keep the original record of existing accounts, including its version.
+            && ($acceptance === null || ($row['accepted_at'] !== null && ($row['accepted_version'] ?? '') !== ''))
             && in_array($this->permission, $this->runtime->roles->accountRoles($row['id'])->effectivePermissions(), true);
     }
 

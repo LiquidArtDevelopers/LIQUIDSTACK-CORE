@@ -4,6 +4,15 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.55.1] - 2026-12-29
+
+### Comunicados
+
+- Las cuentas activas que aceptaron una versión anterior de las condiciones
+  conservan su acceso a los comunicados. Se siguen comprobando la activación,
+  el permiso actual y las categorías en la revisión y antes de enviar.
+  No se modifica la aceptación registrada.
+
 ## [1.55.0] - 2026-12-29
 
 ### WebAdmin y Accounts
