@@ -1,0 +1,123 @@
+/* This component also runs on sites with their own dialog, heading and button resets. */
+dialog#ls-release-notice,
+dialog#ls-release-notice * {
+    all: revert;
+    box-sizing: border-box;
+    font: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+    color: inherit;
+    overflow-wrap: anywhere;
+}
+dialog#ls-release-notice::before,
+dialog#ls-release-notice::after,
+dialog#ls-release-notice *::before,
+dialog#ls-release-notice *::after {
+    content: none;
+}
+dialog#ls-release-notice:not([open]),
+dialog#ls-release-notice [hidden] {
+    display: none;
+}
+dialog#ls-release-notice[open] {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 2147483647;
+    margin: auto;
+    width: min(480px, calc(100vw - 32px));
+    max-width: none;
+    height: fit-content;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    padding: clamp(20px, 5vw, 32px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #405065;
+    border-radius: 20px;
+    background: #142337;
+    box-shadow: 0 22px 70px #080f1c52;
+    color: #f7fbff;
+    text-align: left;
+    font: 400 16px/1.5 system-ui, sans-serif;
+    color-scheme: dark;
+}
+dialog#ls-release-notice::backdrop {
+    background: rgb(8 18 32 / 65%);
+    backdrop-filter: blur(3px);
+}
+dialog#ls-release-notice .ls-r-title {
+    display: block;
+    margin: 0 35px 12px 0;
+    font-weight: 720;
+    font-size: clamp(21px, 4vw, 25px);
+    line-height: 1.24;
+    text-wrap: balance;
+}
+dialog#ls-release-notice .ls-r-message {
+    display: block;
+    margin: 0;
+    color: #d7e3ef;
+}
+dialog#ls-release-notice .ls-r-clock:not([hidden]) {
+    display: block;
+    margin-top: 20px;
+    padding: 12px;
+    border-radius: 12px;
+    color: #abf4de;
+    background: #20394c;
+    font-size: 30px;
+    font-weight: 730;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+    text-align: center;
+}
+dialog#ls-release-notice .ls-r-actions {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 24px;
+    gap: 12px;
+}
+dialog#ls-release-notice button {
+    display: inline-flex;
+    flex: 1 1 166px;
+    justify-content: center;
+    align-items: center;
+    max-width: 100%;
+    min-height: 46px;
+    padding: 11px 14px;
+    border: 1px solid #7d94ae;
+    border-radius: 11px;
+    text-align: center;
+    white-space: normal;
+    cursor: pointer;
+    background: transparent;
+    color: #fff;
+    font: 650 15px/1.35 system-ui, sans-serif;
+}
+dialog#ls-release-notice button.ls-r-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 46px;
+    padding: 0;
+    border-color: transparent;
+    font: 400 27px/1 system-ui, sans-serif;
+}
+dialog#ls-release-notice button:is(:hover, :focus-visible) {
+    background: #33475e;
+    color: white;
+}
+dialog#ls-release-notice button.ls-r-now {
+    border-color: transparent;
+    background: #85e7cb;
+    color: #0e2634;
+}
+dialog#ls-release-notice button.ls-r-now:is(:hover, :focus-visible) {
+    background: #b6f4df;
+    color: #0e2634;
+}
+dialog#ls-release-notice button:focus-visible {
+    outline: 3px solid #85c9ff;
+    outline-offset: 3px;
+}

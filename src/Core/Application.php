@@ -5,6 +5,7 @@ namespace App\Core;
 use App\Core\Environment\ProjectEnvironmentLoader;
 use App\Core\Environment\ProjectEnvironmentLoadResult;
 use App\Core\Http\Request;
+use App\Core\Http\ReleaseNotice;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Seo\SitemapEndpoint;
 use App\Core\Routing\DynamicProjectRoute;
@@ -21,6 +22,8 @@ class Application
     private string $projectRoot;
 
     private ?string $coreRoot;
+
+    private ?ReleaseNotice $release = null;
 
     public function __construct(string $projectRoot, ?string $coreRoot = null)
     {
@@ -43,6 +46,17 @@ class Application
         $_ENV = array_replace($_ENV, $environment);
 
         $request = Request::fromGlobals();
+        $this->release = null;
+        if (PHP_SAPI !== 'cli' && !$this->isDevMode() && $environmentResult->isUsable()
+            && in_array($request->method(), ['GET', 'HEAD'], true) && $request->isValid()) {
+            $notice = new ReleaseNotice($this->projectRoot, $environment);
+            $asset = $notice->asset($request);
+            if ($asset !== null) {
+                $asset->emit();
+                return;
+            }
+            if ($request->method() === 'GET') $this->release = $notice;
+        }
         $moduleResponse = ModuleRouteDispatcher::forProject(
             $this->projectRoot,
             $environment,
@@ -51,7 +65,7 @@ class Application
         )->dispatch($request);
 
         if ($moduleResponse !== null) {
-            $moduleResponse->emit();
+            ($this->release?->page($moduleResponse) ?? $moduleResponse)->emit();
             return;
         }
 
@@ -70,7 +84,7 @@ class Application
             $request
         );
         if ($moduleResponse !== null) {
-            $moduleResponse->emit();
+            ($this->release?->page($moduleResponse) ?? $moduleResponse)->emit();
             return;
         }
 
@@ -247,7 +261,7 @@ class Application
 
         $moduleResponse = $publicRouteDispatcher->dispatch($request);
         if ($moduleResponse !== null) {
-            $moduleResponse->emit();
+            ($this->release?->page($moduleResponse) ?? $moduleResponse)->emit();
             return;
         }
 
@@ -336,6 +350,7 @@ class Application
             }
         }
 
+        $this->release?->beginView();
         require_once $view;
     }
 

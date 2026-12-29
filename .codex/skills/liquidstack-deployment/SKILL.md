@@ -206,6 +206,29 @@ Antes de darlo por terminado:
    anterior. Un login operativo, un `doctor` correcto o un envío manual no
    demuestran que las invitaciones futuras se procesen automáticamente.
 
+## Actualización de páginas abiertas
+
+Core incorpora el aviso a las páginas HTML completas de producción servidas por
+Application. No añadir otro modal en cada web. El idioma de la página prevalece
+sobre LANG_DEFAULT y el primer idioma registrado en App/config/langs.php.
+
+- Identificar la revisión activa de cada web. En despliegues por directorio o
+  fichero privado .release se reconoce SHA-run-attempt. Si el alojamiento
+  mantiene las dependencias aparte, usar LIQUIDSTACK_RELEASE_ID ligado a la
+  activación o App/config/deployment-revision.php que devuelva la revisión
+  publicada y null durante la transición. En su ausencia Core usa la referencia
+  de Composer y el manifiesto de Vite. Probar también un cambio solo de PHP.
+- Verificar tras la publicación que X-LiquidStack-Release coincide en el HTML
+  y en /_liquidstack/release/check.js. Este último debe responder sin caché,
+  sin sesión y sin redirección. Las rutas notice.js y notice.css han de cargar
+  desde el mismo origen con la política de seguridad vigente. Mantener el
+  versionado de recursos y la revalidación del HTML en el servidor y el CDN.
+- Dejar una pestaña abierta entre dos despliegues. El aviso confirma dos veces
+  el cambio y permite aplazar la recarga. Comprobar que la edición, el panel
+  y las operaciones pendientes se conservan. Los editores externos pueden
+  cancelar el evento liquidstack:before-reload o marcar data-ls-reload-blocked.
+  Una subida sin activar en producción no debe generar el aviso.
+
 ## Entrega
 
 Indicar qué dispara el workflow, qué commit se construye, qué artefacto se

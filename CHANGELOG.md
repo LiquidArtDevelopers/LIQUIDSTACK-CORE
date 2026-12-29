@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.57.0] - 2026-12-30
+
+### Actualización de páginas abiertas
+
+- Core detecta una nueva revisión activa del propio sitio. Ofrece recarga con cuenta atrás en páginas de lectura, protege la edición y usa el idioma visible o el principal de la web. El panel requiere confirmación.
+- Actualizar el bloqueo de Composer y desplegar el paquete completo. Comprobar la revisión y las rutas de aviso según la [guía de despliegue](.codex/skills/liquidstack-deployment/SKILL.md#actualización-de-páginas-abiertas).
+
 ## [1.56.1] - 2026-12-29
 
 ### SchoolPress
