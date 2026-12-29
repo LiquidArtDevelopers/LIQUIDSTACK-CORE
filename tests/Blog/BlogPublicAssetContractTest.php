@@ -99,6 +99,23 @@ final class BlogPublicAssetContractTest extends TestCase
         );
     }
 
+    public function testHiddenYoutubeTriggerLeavesTheWholeGridToThePlayer(): void
+    {
+        $root = dirname(__DIR__, 2) . '/modules/blog/';
+        foreach ([
+            'published/assets/blog-public.css',
+            'resources/project/src/scss/resources/_artBlogArticle01.scss',
+        ] as $path) {
+            $css = file_get_contents($root . $path);
+            self::assertIsString($css);
+            self::assertMatchesRegularExpression(
+                '/\.blogDocument__videoTrigger\[hidden\]\s*\{[^}]*display:\s*none;/',
+                $css,
+                $path
+            );
+        }
+    }
+
     public function testYoutubeRuntimeRequiresConsentAndCleansItsLifecycle(): void
     {
         $asset = dirname(__DIR__, 2)
