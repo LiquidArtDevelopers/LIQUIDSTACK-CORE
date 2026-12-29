@@ -16,13 +16,14 @@ final class SchoolDocumentView
 {
     public function render(WebAdminShellContext $shell, SchoolDocumentStore $store, string $csrf, int $year,
         int $current, bool $canPublish, string $message, bool $error, ?FamilyDocumentStore $families = null,
-        ?string $view = null, int $page = 1, bool $canTarget = false, array $labels = [], array $input = []): string
+        ?string $view = null, int $page = 1, bool $canTarget = false, array $labels = [], array $input = [],
+        ?FamilyDocumentStore $library = null): string
     {
         $path = self::escape($shell->basePath() . '/school-documents');
         $title = Ui::text('Documentos', 'Dokumentuak');
         $tabs = [];
         if ($families) $tabs['private'] = Ui::text('Área privada', 'Gune pribatua');
-        if ($store->kinds) $tabs['public'] = Ui::text('Web pública', 'Webgune publikoa');
+        if ($library || $store->kinds) $tabs['public'] = Ui::text('Web pública', 'Webgune publikoa');
         $view = isset($tabs[$view]) ? $view : array_key_first($tabs);
         $academic = $store->kinds || $families?->levels;
         $period = static fn(int $y): string => $academic ? "$y/" . ($y + 1) : (string) $y;
@@ -35,8 +36,10 @@ final class SchoolDocumentView
             $help[] = Ui::text('Al salir de la categoría se pierde el acceso. Para incluir nuevas altas, vuelve a guardar la selección en Acceso.',
                 'Kategoriatik irtetean, sarbidea galtzen da. Kontu berriak sartzeko, gorde berriro hautaketa Sarbidea atalean.');
         }
-        if ($store->kinds) $help[] = Ui::text('Cualquier persona puede descargar los PDF de la web pública. Cambiar el archivo no modifica las jornadas de la agenda.',
-            'Edonork deskarga ditzake webgune publikoko PDFak. Fitxategia aldatzeak ez ditu egutegiko jardunaldiak aldatzen.');
+        if ($library || $store->kinds) $help[] = Ui::text('Cualquier persona puede descargar los PDF de la web pública.',
+            'Edonork deskarga ditzake webgune publikoko PDFak.');
+        if (isset($store->kinds['calendar'])) $help[] = Ui::text('Cambiar el PDF del calendario no modifica las jornadas de la agenda.',
+            'Egutegiaren PDFa aldatzeak ez ditu agendako jardunaldiak aldatzen.');
         $html = '<div class="waDocs"><header><div class="webadminHelpHeading"><h1>' . $title . '</h1>'
             . WebAdminContextHelp::steps(Ui::text('Quién puede ver los documentos', 'Nork ikus ditzake dokumentuak'), $help)
             . '</div></header>';
@@ -44,8 +47,10 @@ final class SchoolDocumentView
             return (new WebAdminShellRenderer())->render($title, $html . '<p>'
                 . Ui::text('La biblioteca no está disponible.', 'Liburutegia ez dago erabilgarri.') . '</p></div>', $shell);
         }
-        $private = $families?->records() ?? [];
-        $years = array_unique([$year, $current, min($current + 1, 2099), ...$store->years(), ...array_column($private, 'year')]);
+        $public = $view === 'public';
+        $collection = $public ? $library : $families;
+        $records = $collection?->records() ?? [];
+        $years = array_unique([$year, $current, min($current + 1, 2099), ...$store->years(), ...array_column($records, 'year')]);
         rsort($years, SORT_NUMERIC);
         $html .= '<div class="waDocs-bar">';
         if (count($tabs) > 1) {
@@ -65,16 +70,24 @@ final class SchoolDocumentView
         $html .= '</datalist><button class="webadminAction webadminAction--compact">' . Ui::text('Ver', 'Ikusi') . '</button></form></div>';
         if ($message !== '') $html .= '<p role="' . ($error ? 'alert' : 'status') . '">' . self::escape($message) . '</p>';
         $heading = ($academic ? Ui::text('Curso ', 'Ikasturtea · ') : '') . $period($year);
-        $html .= '<section class="waDocs-panel"><div class="waDocs-bar"><div><h2>' . $heading . '</h2><p>'
-            . ($view === 'public' ? Ui::text('Estos PDF se pueden consultar sin iniciar sesión.', 'PDF hauek saioa hasi gabe ikus daitezke.')
+        $html .= '<section class="waDocs-panel"><div class="waDocs-bar"><div><h2>'
+            . ($public && $library ? Ui::text('Biblioteca pública', 'Liburutegi publikoa') . ' · ' : '') . $heading . '</h2><p>'
+            . ($public ? Ui::text('Estos PDF se pueden consultar sin iniciar sesión.', 'PDF hauek saioa hasi gabe ikus daitezke.')
                 : Ui::text('Solo las cuentas autorizadas pueden abrir estos PDF.', 'Baimendutako kontuek soilik ireki ditzakete PDF hauek.'))
             . '</p></div>';
         $fields = self::hidden('csrf', $csrf) . self::hidden('year', (string) $year);
-        if ($view === 'private') {
-            $html .= (new FamilyDocumentView())->render($path, $fields, $families, $private, $year, $page,
-                $canPublish && (!$families->audience || $canTarget), $labels, $input);
+        if ($collection) {
+            $html .= (new FamilyDocumentView($public))->render($path, $fields, $collection, $records, $year, $page,
+                $canPublish && ($public || !$collection->audience || $canTarget), $public ? [] : $labels, $input);
         } else {
-            $html .= '</div>' . $this->publicFiles($path, $fields, $store, $year, $canPublish);
+            $html .= '</div>';
+        }
+        if ($public && $store->kinds) {
+            if ($library) {
+                $html .= '</section><section class="waDocs-panel"><div class="waDocs-bar"><h2>'
+                    . Ui::text('Documentos del curso', 'Ikasturteko dokumentuak') . ' · ' . $period($year) . '</h2></div>';
+            }
+            $html .= $this->publicFiles($path, $fields, $store, $year, $canPublish);
         }
         return (new WebAdminShellRenderer())->render($title, $html . '</section></div>', $shell);
     }
@@ -146,14 +159,18 @@ final class SchoolDocumentView
             . '<input id="' . $id . '" name="pdf" type="file" accept="application/pdf,.pdf" required></label>';
     }
 
-    public static function withdraw(string $action, string $fields, string $name, bool $public): string
+    public static function withdraw(string $action, string $fields, string $name, bool $public, bool $library = false, bool $open = false): string
     {
         $label = Ui::text('Retirar', 'Kendu');
+        $warning = match (true) {
+            $library => Ui::text('Retirar el PDF de la web pública. El enlace dejará de funcionar.',
+                'Kendu PDFa webgune publikotik. Estekak ez du funtzionatuko.'),
+            $public => Ui::text('Retirar el PDF del panel y recuperar el original si existe.', 'Kendu PDFa paneletik eta berreskuratu jatorrizkoa, baldin badago.'),
+            default => Ui::text('Retirar el PDF de todas las cuentas que tienen acceso.', 'Kendu PDFa sarbidea duten kontu guztiei.'),
+        };
         return self::dialog($label, $label . ' · ' . $name, '<form method="post" action="' . $action . '" class="waDocs-form">'
             . $fields . '<label class="waDocs-choice"><input type="checkbox" name="confirm" value="1" required>'
-            . ($public ? Ui::text('Retirar el PDF del panel y recuperar el original si existe.', 'Kendu PDFa paneletik eta berreskuratu jatorrizkoa, baldin badago.')
-                : Ui::text('Retirar el PDF de todas las cuentas que tienen acceso.', 'Kendu PDFa sarbidea duten kontu guztiei.'))
-            . '</label>' . self::submit(Ui::text('Confirmar retirada', 'Berretsi kentzea'), 'danger') . '</form>', 'danger');
+            . $warning . '</label>' . self::submit(Ui::text('Confirmar retirada', 'Berretsi kentzea'), 'danger') . '</form>', 'danger', $open);
     }
 
     public static function escape(string $value): string

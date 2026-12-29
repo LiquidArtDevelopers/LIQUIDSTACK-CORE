@@ -64,6 +64,25 @@ const assertFit = async page => {
         .map(n => [n.tagName, n.scrollWidth, n.clientWidth]).filter(([,w,available]) => w > available+1));
     assert.deepEqual(overflow, []);
 };
+const preview = page => page.locator('[data-days-preview]');
+const inspect = page => page.locator('[data-days-inspect]');
+const januaryDay = (page, day) => preview(page).locator(`button[data-day="2027-01-${day}"]`);
+const assertJanuary = async (page, exceptionWins) => {
+    assert(await preview(page).isVisible());
+    for (const day of [10, 11, 12, 13, 14, 15, 16]) {
+        const painted = day >= 11 && day <= 15 && !(day === 13 && exceptionWins);
+        assert.equal(await januaryDay(page, day).getAttribute('data-calendar-day-kind'),
+            painted ? 'jornada-normal' : null, 'Unexpected preview for January ' + day);
+    }
+};
+const inspectVisibleDay = async page => {
+    const before = requests;
+    await preview(page).locator('button[data-day]:visible').first().click();
+    assert(await inspect(page).isVisible());
+    assert((await inspect(page).innerText()).trim().length > 0);
+    assert.equal(requests, before);
+    await assertFit(page);
+};
 const launch = () => engine.launch(launcher === 'chromium' ? {executablePath: process.env.CHROME_BIN} : {});
 
 async function run(browser) {
@@ -125,6 +144,7 @@ async function run(browser) {
         await p.uncheck('[name=weekday][value="6"]');
         await p.uncheck('[name=weekday][value="7"]');
         await apply.click();
+        await assertJanuary(p, false);
         await typeEdit.click();
         await remove.click();
         assert.match(await p.innerText('[open] [role=alert]'), /fechas/);
@@ -133,11 +153,94 @@ async function run(browser) {
         await p.selectOption('[name=type]', '');
         await p.fill('[name=start]', '2027-01-13');
         await apply.click();
-        await p.click('[data-days-action=up]');
+        await assertJanuary(p, true);
+        const rules = p.locator('[data-days-list=ranges] li');
+        assert.match(await rules.first().innerText(), /^11\/01\/2027/);
+        assert.match(await rules.first().innerText(), /De lunes a viernes/);
+        assert.match(await rules.last().innerText(), /Miércoles/);
+        await januaryDay(p, 13).click();
+        await p.selectOption('[data-preview-language]', 'eu');
+        assert.match(await p.innerText('[data-preview-month]'), /urtarrila/i);
+        assert.match(await p.innerText('[data-preview-grid]'), /Al\b.*Ar\b/s);
+        assert.match(await inspect(p).innerText(), /Ohiko jardunaldia/);
+        await p.selectOption('[data-preview-language]', 'es');
+        assert.match(await inspect(p).innerText(), /Sin color/i);
+        assert.match(await inspect(p).innerText(), /Jornada normal/);
+        await p.click('[data-days-list=ranges] [data-days-action=up]');
         assert.match(await p.locator('[data-days-list=ranges] li').first().textContent(), /Sin color/);
-        await p.click('[data-days-action=down]');
+        await assertJanuary(p, false);
+        await p.click('[data-days-list=ranges] [data-days-action=down]');
         assert.match(await p.locator('[data-days-list=ranges] li').last().textContent(), /Sin color/);
-
+        await assertJanuary(p, true);
+    });
+    await scenario('Preview follows calendar keys without publishing pending changes', async () => {
+        await januaryDay(p, 13).click();
+        for (const [key, day] of [['ArrowLeft', 12], ['ArrowRight', 13], ['ArrowDown', 20], ['ArrowUp', 13]]) {
+            await p.keyboard.press(key);
+            assert.equal(await januaryDay(p, day).evaluate(n => n === document.activeElement), true, key);
+        }
+        await januaryDay(p, 12).press('Enter');
+        assert.match(await inspect(p).innerText(), /Jornada normal/);
+        assert.doesNotMatch(await inspect(p).innerText(), /Sin color/i);
+        assert.equal(await inspect(p).locator('img').count(), 0);
+        assert.equal(requests, 0);
+        assert.deepEqual(plans.first, empty('first'));
+        assert.match(await status.textContent(), /sin guardar/);
+    });
+    await scenario('Drag a range in either direction and assign a day type without publishing', async () => {
+        await p.locator('[data-preview-grid]').evaluate(grid => grid.scrollIntoView({block:'center'}));
+        const move = async day => {
+            const box = await januaryDay(p, day).boundingBox();
+            await p.mouse.move(box.x + box.width/2, box.y + box.height/2, {steps: 6});
+        };
+        for (const [first,last] of [[15,19],[19,15]]) {
+            await move(first);
+            await p.mouse.down();
+            await move(last);
+            assert.equal(await p.locator('[data-in-range]').count(), 5);
+            await p.mouse.up();
+            assert.equal(await p.inputValue('dialog[open] [name=start]'),'2027-01-15');
+            assert.equal(await p.inputValue('dialog[open] [name=end]'),'2027-01-19');
+            assert.equal(await p.locator('[data-in-range]').count(), 0);
+            if (first === 15) {
+                await cancel.click();
+                assert.equal(await rangeEdit.count(),2);
+            } else {
+                await p.uncheck('[name=weekday][value="7"]');
+                await apply.click();
+                assert.equal(await rangeEdit.count(),3);
+                assert.equal(await januaryDay(p, 18).getAttribute('data-calendar-day-kind'),'jornada-normal');
+                assert.equal(await januaryDay(p, 17).getAttribute('data-calendar-day-kind'),null);
+                assert.equal(await januaryDay(p, 15).evaluate(n => n === document.activeElement),true);
+                await rangeEdit.last().click();
+                confirm();
+                await remove.click();
+                assert.equal(await rangeEdit.count(),2);
+            }
+        }
+        assert.equal(requests, 0);
+    });
+    await scenario('Two presses can span months, with keyboard selection, Escape and a single day', async () => {
+        const picker = p.locator('[data-pick-dates]');
+        await picker.click();
+        await januaryDay(p, 29).press('Enter');
+        await p.click('[data-month-step="1"]');
+        await p.locator('button[data-day="2027-02-02"]').press('Enter');
+        assert.equal(await p.inputValue('dialog[open] [name=start]'),'2027-01-29');
+        assert.equal(await p.inputValue('dialog[open] [name=end]'),'2027-02-02');
+        await cancel.click();
+        await p.click('[data-month-step="-1"]');
+        await picker.click();
+        await januaryDay(p, 16).click();
+        await p.keyboard.press('Escape');
+        assert.equal(await picker.getAttribute('aria-pressed'),'false');
+        await picker.click();
+        await januaryDay(p, 17).click();
+        await januaryDay(p, 17).click();
+        assert.equal(await p.inputValue('dialog[open] [name=start]'),'2027-01-17');
+        assert.equal(await p.inputValue('dialog[open] [name=end]'),'');
+        await cancel.click();
+        assert.equal(requests,0);
     });
     await scenario('Save and reopen', async () => {
         await savePlan();
@@ -155,6 +258,8 @@ async function run(browser) {
         for (const width of [320,390,768,1440]) {
             await p.setViewportSize({width,height:740});
             await assertFit(p);
+            await inspectVisibleDay(p);
+            assert(await save.isDisabled());
             await typeEdit.click();
             await assertFit(p);
             await p.keyboard.press('Escape');
@@ -188,6 +293,11 @@ async function run(browser) {
             assert.equal(await read.locator('[data-days-save]').isVisible(),false);
             assert.equal(await read.locator('[data-days-add]').first().isVisible(),false);
             assert.equal(await read.locator('[data-days-list=ranges] li').count(),2);
+            if (js) {
+                await inspectVisibleDay(read);
+                assert.equal(await read.locator('[data-pick-dates],[data-pickable]').count(),0);
+                assert.equal(await read.locator('[data-days-action]').count(), 0);
+            }
             await read.close();
         }
         canEdit=true;

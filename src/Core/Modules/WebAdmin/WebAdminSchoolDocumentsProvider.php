@@ -75,7 +75,10 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             $operations = ['index' => '', 'save' => '/save', 'remove' => '/remove'];
             if ($private = FamilyDocumentStore::forProject($context->projectRoot(), $context->environment())) {
                 if ($private->audience) $operations['family-access'] = '/family-access';
-                $operations += ['family-save' => '/family-save', 'family-remove' => '/family-remove'];
+                $operations += ['family-save' => '/family-save', 'family-remove' => '/family-remove', 'family-edit' => '/family-edit'];
+            }
+            if (FamilyDocumentStore::forPublicProject($context->projectRoot(), $context->environment())) {
+                $operations += ['library-save' => '/library-save', 'library-remove' => '/library-remove', 'library-edit' => '/library-edit'];
             }
             foreach ($operations as $action => $suffix) {
                 $routes->add('webadmin', $suffix === '' ? 'GET' : 'POST', $prefix . $suffix,
@@ -111,7 +114,8 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             $runtime = $this->factory->create($context, $config);
             $store = new SchoolDocumentStore($context->projectRoot(), $context->environment());
             $family = FamilyDocumentStore::forProject($context->projectRoot(), $context->environment());
-            return (new SchoolDocumentController($runtime, $store, $responses, $family))->handle($action, $request, $sid);
+            $library = FamilyDocumentStore::forPublicProject($context->projectRoot(), $context->environment());
+            return (new SchoolDocumentController($runtime, $store, $responses, $family, $library))->handle($action, $request, $sid);
         } catch (Throwable) {
             return $responses->plain(503, Ui::text('No se ha podido abrir Documentos. Revisa el almacenamiento privado y los permisos.', 'Ezin izan dira dokumentuak ireki. Egiaztatu biltegiratze pribatua eta baimenak.'));
         }
@@ -129,15 +133,22 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
                 && (!isset($query['page']) || (is_string($query['page']) && preg_match('/\A[1-9]\d{0,4}\z/', $query['page'])))
                 && (!isset($query['view']) || in_array($query['view'], ['private', 'public'], true))
                 && (!isset($query['year']) || (is_string($query['year']) && preg_match('/\A20\d\d\z/', $query['year'])))
-                && (!isset($query['done']) || in_array($query['done'], ['saved', 'removed', 'family-saved', 'family-removed', 'access'], true));
+                && (!isset($query['done']) || in_array($query['done'], ['saved', 'removed', 'family-saved', 'family-removed', 'family-edited', 'access',
+                    'library-saved', 'library-removed', 'library-edited'], true));
         }
         $fields = $request->formParams();
         $family = str_starts_with($action, 'family-');
-        $save = in_array($action, ['save', 'family-save'], true);
-        $keys = $family ? ['csrf', 'year', 'level', 'type', 'id', 'version'] : ['csrf', 'year', 'kind', 'version'];
-        if ($family && $save) {
+        $library = str_starts_with($action, 'library-');
+        $collection = $family || $library;
+        $save = str_ends_with($action, 'save');
+        $edit = str_ends_with($action, '-edit');
+        $keys = $collection ? ['csrf', 'year', 'level', 'type', 'id', 'version'] : ['csrf', 'year', 'kind', 'version'];
+        if ($collection && ($save || $edit)) {
             $keys[] = 'title_eu';
             $keys[] = 'title_es';
+            // Existing private forms without a classification retain the original date.
+            if ($library || $edit || isset($fields['placement'])) $keys[] = 'placement';
+            if (isset($fields['date'], $fields['placement'])) $keys[] = 'date';
         }
         if ($family && ($save || $action === 'family-access')) {
             if (isset($fields['scope'])) $keys[] = 'scope';
@@ -148,14 +159,17 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
                 unset($fields['categories']);
             }
         }
-        if (!$save) {
+        if (!$save && !$edit) {
             $keys[] = 'confirm';
         }
         if ($request->queryParams() || count($fields) !== count($keys) || array_diff(array_keys($fields), $keys)
             || count(array_filter($fields, 'is_string')) !== count($fields)
             || strlen($fields['csrf']) > 128 || !preg_match('/\A20\d\d\z/', $fields['year'])
-            || (!$family && !isset(PublishedSchoolDocuments::TYPES[$fields['kind']]))
-            || ($family && (!preg_match('/\A(?:new|[a-f0-9]{24})\z/', $fields['id'])
+            || (!$collection && !isset(PublishedSchoolDocuments::TYPES[$fields['kind']]))
+            || ($library && ($fields['type'] !== 'document' || $fields['level'] !== 'general'))
+            || ($edit && ($fields['id'] === 'new' || $fields['type'] !== 'document'))
+            || strlen($fields['date'] ?? '') > 10 || strlen($fields['placement'] ?? '') > 12
+            || ($collection && (!preg_match('/\A(?:new|[a-f0-9]{24})\z/', $fields['id'])
                 || !in_array($fields['type'], ['timetable', 'document'], true)
                 || strlen($fields['level']) > 7 || strlen($fields['title_eu'] ?? '') > 480 || strlen($fields['title_es'] ?? '') > 480))
             || !preg_match('/\A(?:initial|[a-f0-9]{32})\z/', $fields['version'])) {
@@ -163,7 +177,7 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
         }
         return $save
             ? $request->isMultipartFormData() && array_keys($request->uploadedFiles()) === ['pdf']
-            : !$request->uploadedFiles() && !$request->isMultipartFormData() && $fields['confirm'] === '1'
+            : !$request->uploadedFiles() && !$request->isMultipartFormData() && ($edit || $fields['confirm'] === '1')
                 && strtolower(trim(explode(';', (string) $request->header('Content-Type'))[0])) === 'application/x-www-form-urlencoded';
     }
 }

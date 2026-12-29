@@ -46,6 +46,13 @@ final class SchoolDocumentStore
         return $this->ensure($create, $path . '/files') ? $path : null;
     }
 
+    /** @internal Separate from protected files and the one-per-year calendar snapshots. */
+    public function libraryRoot(bool $create): ?string
+    {
+        $path = $this->directory . '/library';
+        return $this->ensure($create, $path . '/files') ? $path : null;
+    }
+
     private function ensure(bool $create, ?string $directory = null): bool
     {
         $path = $directory ?? $this->directory;

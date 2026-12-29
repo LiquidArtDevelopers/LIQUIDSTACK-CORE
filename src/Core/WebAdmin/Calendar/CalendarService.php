@@ -24,6 +24,11 @@ final class CalendarService
     {
         $this->clock=$clock??new SystemClock();$this->uuids=$uuids??new RandomUuidV4Generator();
     }
+    public function collectionFallback(string $scope): ?string
+    {
+        return $this->collections?->get($scope)?->contentFallbackLocale;
+    }
+
     /** Empty scope is the standalone agenda. Collections never inherit its rules. */
     public function dayScopes(?string $projectRoot = null): array
     {

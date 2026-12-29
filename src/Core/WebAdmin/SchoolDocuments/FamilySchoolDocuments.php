@@ -20,7 +20,7 @@ final class FamilySchoolDocuments implements AccountsFileLocator
 
     /**
      * Only for a server-rendered, guarded Accounts page with a live session.
-     * @return list<array{year:int,level:string,type:string,title:array{eu:string,es:string},bytes:int,open:string,download:string}>
+     * @return list<array{year:int,level:string,type:string,title:array{eu:string,es:string},bytes:int,open:string,download:string,placement?:string,date?:string}>
      */
     public static function all(string $projectRoot, AccountPrincipal $principal, #[\SensitiveParameter] ?array $environment = null): array
     {
@@ -34,10 +34,7 @@ final class FamilySchoolDocuments implements AccountsFileLocator
         foreach ($store->records() as $row) {
             if (!$store->visibleTo($principal, $row)) continue;
             $url = $prefix . $row['year'] . '-' . $row['id'] . '-' . $row['version'] . '-';
-            $list[] = [
-                'year' => $row['year'], 'level' => $row['level'], 'type' => $row['type'],
-                'title' => $row['title'], 'bytes' => $row['bytes'], 'open' => $url . 'open', 'download' => $url . 'download',
-            ];
+            $list[] = FamilyDocumentStore::presentation($row) + ['open' => $url . 'open', 'download' => $url . 'download'];
         }
         return $list;
     }

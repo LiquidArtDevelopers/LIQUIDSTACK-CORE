@@ -15,6 +15,8 @@
     display: flex; flex-wrap: wrap; align-items: center; gap: .55rem;
 }
 .webadmin .waDocs .waDocs-bar { justify-content: space-between; gap: 1rem; }
+.webadmin .waDocs .waDocs-bar > div { min-width: 0; overflow-wrap: anywhere; }
+.webadmin .waDocs .waDocs-bar h2 + p { margin-top: .3rem; }
 .webadmin .waDocs .waDocs-tabs {
     width: fit-content; max-width: 100%; gap: .3rem; padding: .3rem;
     background: var(--ls-webadmin-surface); border: 1px solid var(--ls-webadmin-border);
@@ -67,6 +69,22 @@
 .webadmin .waDocs fieldset.waDocs-audience > .waDocs-choice { flex: auto; margin: 0; }
 .webadmin .waDocs .waDocs-categories { flex-basis: 100%; }
 .webadmin .waDocs .waDocs-period input[type=number] { width: 100%; padding-inline: .5rem; }
+.webadmin .waDocs .waDocs-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem;
+    margin-top: .4rem; font-size: .82rem; font-variant-numeric: tabular-nums;
+}
+.webadmin .waDocs .waDocs-placement {
+    background: var(--ls-webadmin-canvas); color: var(--ls-webadmin-text);
+    padding: .18rem .55rem; font-weight: 650; border-radius: .4rem;
+}
+.webadmin .waDocs .waDocs-placement--fixed {
+    background: var(--ls-webadmin-accent-soft); color: var(--ls-webadmin-accent-hover);
+}
+.webadmin .waDocs .waDocs-notice {
+    padding: .75rem 1rem; background: var(--ls-webadmin-accent-soft); color: var(--ls-webadmin-text);
+    border-radius: .6rem; font-size: .875rem;
+}
+.webadmin .waDocs .waDocs-notice strong { color: var(--ls-webadmin-accent-hover); display: block; }
 .webadmin .waDocs legend { padding: 0; margin-bottom: .45rem; font-weight: 750; }
 .webadmin .waDocs .waDocs-pair {
     display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
@@ -87,20 +105,51 @@
 .webadmin .waDocs-choice input:is([type=checkbox],[type=radio]) {
     width: 1.05rem; height: 1.05rem; flex-shrink: 0; margin: 0; accent-color: var(--ls-webadmin-accent);
 }
+.webadmin .waDocs .waDocs-choice:hover,
+.webadmin .waDocs .waDocs-choice:has(input:checked) { border-color: var(--ls-webadmin-accent); }
+.webadmin .waDocs .waDocs-location .waDocs-pair { gap: .6rem; }
+.webadmin .waDocs .waDocs-location .waDocs-choice {
+    margin: 0; align-items: start; padding: .75rem .85rem;
+}
+.webadmin .waDocs .waDocs-location .waDocs-choice input { margin-top: .15rem; }
+.webadmin .waDocs .waDocs-location small {
+    display: block; color: var(--ls-webadmin-text); font-size: .82rem; font-weight: 400; line-height: 1.4;
+    margin-top: .15rem;
+}
+.webadmin .waDocs .waDocs-date {
+    display: flex; align-items: end; gap: .4rem 1.1rem; flex-wrap: wrap; margin-top: .85rem;
+}
+.webadmin .waDocs .waDocs-date label { max-width: 100%; flex: 1 1 12rem; }
+.webadmin .waDocs .waDocs-date p {
+    flex: 1.4 1 13rem; font-size: .82rem; line-height: 1.4; padding-block: .2rem;
+}
+.webadmin .waDocs .waDocs-date input[type=date] { max-width: 100%; }
 .webadmin .waDocs .waDocs-categories { margin-top: .6rem; }
 .webadmin .waDocs .waDocs-categories p { margin-bottom: .35rem; }
 .webadmin .waDocs [hidden] { display: none; }
 .webadmin .waDocs details[open] > [data-webadmin-dialog-body] { padding-block: 1rem; max-width: 38rem; }
+.webadmin .waDocs details[open]:has(> [data-webadmin-dialog-body]) { flex: 1 0 100%; min-width: 0; }
+.webadmin .waDocs [data-webadmin-dialog-body] h2 { overflow-wrap: anywhere; margin-bottom: 1rem; }
 .webadmin .waDocs .waDocs-form [type=file] { max-width: 100%; overflow: hidden; }
 .webadmin .waDocs .waDocs-form [type=file]::file-selector-button {
     padding: .5rem .7rem; border-radius: .4rem; border: 0; margin-right: .55rem;
     background: var(--ls-webadmin-accent-soft); color: var(--ls-webadmin-accent-hover); cursor: pointer;
 }
+@container documents (max-width: 32rem) {
+    .webadmin .waDocs .waDocs-actions {
+        display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,7.5rem),1fr));
+        align-items: stretch;
+    }
+    .webadmin .waDocs .waDocs-actions > details:has(> [data-webadmin-dialog-body]):is([open]) { grid-column: 1/-1; }
+    .webadmin .waDocs .waDocs-actions > :is(details,a),
+    .webadmin .waDocs .waDocs-actions .webadminAction { width: 100%; min-width: 0; }
+    .webadmin .waDocs .waDocs-actions .webadminAction { padding-inline: .4rem; }
+}
 @container documents (min-width: 55rem) {
-    .webadmin .waDocs .waDocs-row { grid-template-columns: auto minmax(12rem,1fr) minmax(8rem,.6fr) auto; }
+    .webadmin .waDocs .waDocs-row { grid-template-columns: auto minmax(12rem,1fr) minmax(8rem,.6fr) minmax(16rem,max-content); }
     .webadmin .waDocs .waDocs-row .waDocs-tags { grid-column: 3; }
     .webadmin .waDocs .waDocs-row .waDocs-actions { grid-column: 4; justify-content: end; }
-    .webadmin .waDocs .waDocs-row:not(:has(.waDocs-tags)) { grid-template-columns: auto 1fr auto; }
+    .webadmin .waDocs .waDocs-row:not(:has(.waDocs-tags)) { grid-template-columns: auto minmax(12rem,1fr) minmax(16rem,max-content); }
     .webadmin .waDocs .waDocs-row:not(:has(.waDocs-tags)) .waDocs-actions { grid-column: 3; }
     .webadmin .waDocs .waDocs-row:has(details[open] > [data-webadmin-dialog-body]) { display: block; }
 }

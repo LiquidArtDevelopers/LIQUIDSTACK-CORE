@@ -86,16 +86,33 @@ distingue calendarios, no otorga permisos específicos por sección.
    color y símbolo. Puedes añadir una nota por idioma y hasta ocho franjas
    horarias ordenadas que no se solapen. Al editar el tipo cambian todas
    las fechas que lo usan.
-2. Pulsa **Añadir fechas**. Elige el tipo, la primera y la última fecha
-   incluidas y los días de la semana. Para un solo día basta la fecha inicial.
-3. Usa **Subir** y **Bajar** para ordenar las reglas. Cuando coincidan varias,
-   gana la última. Por ejemplo, aplica un horario de lunes a viernes todo el
-   trimestre, añade una jornada reducida para la última semana y deja un
-   festivo al final. **Sin color** elimina la marca en las fechas elegidas.
+2. En la vista mensual arrastra del primer día al último, en cualquier
+   sentido. Al soltar, elige el tipo y revisa los días de la semana.
+   También puedes pulsar **Seleccionar fechas** y marcar los dos extremos
+   con dos pulsaciones. Puedes cambiar de mes entre ellas. Para un solo día,
+   márcalo dos veces. Con teclado usa las flechas y pulsa Intro en cada
+   extremo. Esc cancela la selección. **Añadir fechas** permite introducir
+   el intervalo manualmente. El inicio y el fin están incluidos.
+3. Sitúa primero las reglas generales y después las excepciones. En cada
+   fecha se aplica la última regla que coincida tanto en el intervalo como
+   en el día de la semana. **Más prioridad** mueve la regla una posición
+   hacia abajo y **Menos prioridad** la mueve hacia arriba. Una regla nueva
+   se añade al final. **Sin color** borra la marca de los días elegidos.
    Antes de borrar un tipo hay que retirar o reasignar sus reglas.
-4. **Aplicar** actualiza el borrador en el navegador. **Guardar jornadas**
-   publica el plan de esa agenda. Si otra persona lo ha cambiado, la pantalla
-   permite abrir la versión guardada en otra pestaña sin perder el borrador.
+4. **Aplicar** actualiza el borrador en el navegador. Pulsa un intervalo
+   de la lista para ir al mes correspondiente. Al seleccionar un día verás
+   el horario, la regla aplicada y las demás coincidencias. El símbolo usa
+   el color elegido. El fondo mezcla ese color con blanco al 10 % en las
+   casillas y al 17 % en la leyenda, como en la agenda pública.
+5. **Guardar jornadas** publica el plan de esa agenda. Si otra persona lo
+   ha cambiado, la pantalla permite abrir la versión guardada en otra
+   pestaña sin perder el borrador.
+
+El selector de la vista previa permite revisar el nombre y la nota de
+cada jornada en los idiomas configurados en el sitio. Cada campo admite
+hasta veinte traducciones. Los controles del panel se ofrecen en euskera
+y castellano. Consultar el plan en modo de lectura permite navegar por
+el mes y ver las coincidencias sin abrir el editor.
 
 La lectura requiere `webadmin.calendar.view`. Guardar exige también
 `webadmin.calendar.manage` y `webadmin.calendar.publish`. El servidor valida

@@ -496,6 +496,160 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         self::assertStringNotContainsString('/family-save', $this->admin()->body());
     }
 
+    private function assertDocumentRedirect(Response $response, string $done): void
+    {
+        self::assertSame(303, $response->status(), $done);
+        self::assertSame('/admin/school-documents?year=2026&done=' . $done, $response->headers()['Location']);
+    }
+
+    public function testPublicLibraryUsesDedicatedHttpActionsAndKeepsTheCalendarIntact(): void
+    {
+        $fields = ['placement' => 'fixed', 'date' => '', 'title_es' => 'Guía'] + $this->familyForm('general', 'document');
+        $pdf = $this->pdf('public');
+        self::assertSame(404, $this->admin('/library-save', $fields, $pdf)->status());
+        $this->configure(['enabled' => true, 'kinds' => ['calendar'], 'public_library' => true]);
+        $this->register();
+        $this->assertDocumentRedirect($this->admin('/save', $this->form(), $this->pdf('calendar')), 'saved');
+        $calendar = PublishedSchoolDocuments::find($this->root, 2026, 'calendar', $this->env);
+        $store = FamilyDocumentStore::forPublicProject($this->root, $this->env);
+        self::assertNotNull($store);
+        $html = $this->admin('', ['view' => 'public', 'year' => '2026'])->body();
+        self::assertStringContainsString('action="/admin/school-documents/library-save"', $html);
+        self::assertStringContainsString('id="pdf-calendar"', $html);
+        self::assertStringNotContainsString('/family-save', $html);
+        self::assertStringNotContainsString('name="scope"', $html);
+        self::assertSame(403, $this->admin('/library-save', ['csrf' => 'invalid'] + $fields, $pdf)->status());
+        self::assertSame(400, $this->admin('/library-save', $fields, $pdf, true, 'https://other.example.test')->status());
+        foreach ([
+            ['scope' => 'all'], ['categories' => ['c' . str_repeat('a', 32)]],
+            ['type' => 'timetable', 'level' => 'hh'], ['level' => 'lh'],
+            ['placement' => 'dated', 'date' => '2026-02-29'],
+        ] as $invalid) {
+            self::assertContains($this->admin('/library-save', $invalid + $fields, $pdf)->status(), [400, 403, 422]);
+        }
+        self::assertSame([], $store->records());
+        $this->assertDocumentRedirect($this->admin('/library-save', $fields, $pdf), 'library-saved');
+        $record = $store->records()[0];
+        $first = $store->publicLinks($record);
+        $html = $this->admin('', ['done' => 'library-saved', 'year' => '2026'])->body();
+        self::assertStringContainsString('action="/admin/school-documents/library-edit"', $html);
+        self::assertStringContainsString('action="/admin/school-documents/library-remove"', $html);
+        self::assertStringContainsString('href="' . $first['open'] . '"', $html);
+        self::assertSame($pdf, $this->deliver($first['download'])->body());
+        $edit = ['id' => $record['id'], 'version' => $record['version'], 'placement' => 'dated',
+            'date' => '2027-01-17', 'title_es' => 'Guía actualizada'] + $fields;
+        self::assertSame(400, $this->admin('/library-edit', $edit, $pdf)->status());
+        self::assertSame(400, $this->admin('/library-edit', $edit + ['confirm' => '1'])->status());
+        self::assertSame(400, $this->admin('/library-edit', $edit + ['scope' => 'all'])->status());
+        self::assertSame(400, $this->admin('/library-edit', array_diff_key($edit, ['placement' => true]))->status());
+        self::assertSame(403, $this->admin('/library-edit', ['csrf' => 'expired'] + $edit)->status());
+        self::assertSame([$record], $store->records());
+        $this->assertDocumentRedirect($this->admin('/library-edit', $edit), 'library-edited');
+        self::assertSame(409, $this->admin('/library-edit', $edit)->status());
+        self::assertSame(404, $this->deliver($first['open'])->status());
+        $updated = PublishedSchoolDocuments::library($this->root, $this->env)[0];
+        self::assertSame('Guía actualizada', $updated['title']['es']);
+        self::assertSame('dated', $updated['placement']);
+        self::assertSame('2027-01-17', $updated['date']);
+        self::assertSame($pdf, $this->deliver($updated['open'])->body());
+        $remove = array_intersect_key($edit, array_flip(['csrf', 'year', 'id', 'type', 'level']));
+        $remove['version'] = $store->records()[0]['version'];
+        self::assertSame(400, $this->admin('/library-remove', $remove)->status());
+        self::assertSame(400, $this->admin('/library-remove', $remove + ['confirm' => '0'])->status());
+        $this->assertDocumentRedirect($this->admin('/library-remove', $remove + ['confirm' => '1']), 'library-removed');
+        self::assertSame(404, $this->deliver($updated['download'])->status());
+        self::assertSame([], $store->records());
+        self::assertSame($this->pdf('calendar'), $this->deliver($calendar['open'])->body());
+    }
+
+    public function testPrivateMetadataEditMaintainsRolePermissionAndScopeBoundaries(): void
+    {
+        $this->enableAccounts();
+        $this->configure(['enabled' => true, 'kinds' => [], 'public_library' => true,
+            'private' => ['permission' => 'portal', 'role' => 'member', 'levels' => ['hh']]]);
+        $this->register();
+        $public = FamilyDocumentStore::forPublicProject($this->root, $this->env);
+        $private = FamilyDocumentStore::forProject($this->root, $this->env);
+        $publicForm = ['title_es' => 'Información general', 'placement' => 'fixed', 'date' => '']
+            + $this->familyForm('general', 'document');
+        $privateForm = ['title_es' => 'Acta interna', 'placement' => 'dated', 'date' => '2026-12-14']
+            + $this->familyForm('hh', 'document');
+        $this->assertDocumentRedirect($this->admin('/library-save', $publicForm, $this->pdf('web')), 'library-saved');
+        $this->assertDocumentRedirect($this->admin('/family-save', $privateForm, $this->pdf('internal')), 'family-saved');
+        $web = $public->records()[0];
+        $internal = $private->records()[0];
+        $webRef = array_intersect_key($web, ['id' => true, 'version' => true]);
+        $privateRef = array_intersect_key($internal, ['id' => true, 'version' => true]);
+        $member = new AccountPrincipal('a', 'member@example.test', 'A', ['portal'], ['member']);
+        $first = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame(409, $this->admin('/library-edit', $privateRef + $publicForm)->status());
+        self::assertSame(409, $this->admin('/family-edit', $webRef + $privateForm)->status());
+        self::assertSame(409, $this->admin('/library-save', $privateRef + $publicForm, $this->pdf('new'))->status());
+        self::assertSame(409, $this->admin('/family-save', $webRef + $privateForm, $this->pdf('new'))->status());
+        $remove = ['confirm' => '1', 'year' => '2026', 'type' => 'document', 'csrf' => $this->f->csrf];
+        self::assertSame(409, $this->admin('/library-remove', $privateRef + $remove + ['level' => 'general'])->status());
+        self::assertSame(409, $this->admin('/family-remove', $webRef + $remove + ['level' => 'hh'])->status());
+        self::assertSame([$web], $public->records());
+        self::assertSame([$internal], $private->records());
+        $edit = ['placement' => 'fixed', 'date' => '', 'title_eu' => 'Akta'] + $privateRef + $privateForm;
+        foreach ([['scope' => 'all'], ['categories' => ['c' . str_repeat('a', 32)]], ['confirm' => '1']] as $extra) {
+            self::assertSame(400, $this->admin('/family-edit', $edit + $extra)->status());
+        }
+        self::assertSame(400, $this->admin('/family-edit', $edit, $this->pdf())->status());
+        self::assertSame(400, $this->admin('/family-edit', ['type' => 'timetable'] + $edit)->status());
+        $this->assertDocumentRedirect($this->admin('/family-edit', $edit), 'family-edited');
+        self::assertSame(409, $this->admin('/family-edit', $edit)->status());
+        self::assertSame(404, $this->familyFile($first['open'], $member)->status());
+        $next = FamilySchoolDocuments::all($this->root, $member, $this->env)[0];
+        self::assertSame('fixed', $next['placement']);
+        self::assertSame('Akta', $next['title']['eu']);
+        self::assertSame($this->pdf('internal'), $this->familyFile($next['download'], $member)->body());
+        foreach ([
+            new AccountPrincipal('b', 'guest@example.test', 'B', ['portal'], ['guest']),
+            new AccountPrincipal('c', 'other@example.test', 'C', [], ['member']),
+        ] as $denied) {
+            self::assertSame([], FamilySchoolDocuments::all($this->root, $denied, $this->env));
+            self::assertSame(404, $this->familyFile($next['open'], $denied)->status());
+            self::assertSame(404, $this->familyFile($next['download'], $denied, true)->status());
+        }
+        $result = $this->admin('', ['year' => '2026', 'done' => 'family-edited'])->body();
+        self::assertStringContainsString('/family-edit', $result);
+        self::assertStringNotContainsString('/library-edit', $result);
+        $website = $this->admin('', ['year' => '2026', 'view' => 'public'])->body();
+        self::assertStringNotContainsString('Acta interna', $website);
+        self::assertSame(['Información general'], array_column(array_column(PublishedSchoolDocuments::library($this->root, $this->env), 'title'), 'es'));
+        $this->f->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id IN (SELECT id FROM wa_capabilities WHERE code='webadmin.calendar.publish')");
+        self::assertSame(403, $this->admin('/family-edit', $edit)->status());
+        self::assertSame(403, $this->admin('/library-edit', $webRef + $publicForm)->status());
+    }
+
+    public function testEditingATargetedDocumentOverHttpCannotRefreshOrExpandItsAudience(): void
+    {
+        $store = $this->enableGenericDocuments();
+        $form = ['placement' => 'fixed', 'date' => '', 'title_es' => 'Circular'] + $this->familyForm('general', 'document');
+        $this->assertDocumentRedirect($this->admin('/family-save', $form + ['scope' => 'all'], $this->pdf()), 'family-saved');
+        // A stored grant from an earlier publication. A metadata edit must not query or recompute recipients.
+        $record = $store->records()[0];
+        $record['audience'] = ['categories' => ['c' . str_repeat('a', 32)],
+            'grants' => [hash('sha256', 'fixture') => true], 'count' => 1];
+        $dir = (new SchoolDocumentStore($this->root, $this->env))->familyRoot(false);
+        file_put_contents($dir . '/2026-' . $record['id'] . '.json', json_encode($record, JSON_THROW_ON_ERROR));
+        $edit = ['id' => $record['id'], 'version' => $record['version'], 'title_es' => 'Circular revisada',
+            'placement' => 'dated', 'date' => '2025-11-02'] + $form;
+        self::assertSame(400, $this->admin('/family-edit', $edit + ['scope' => 'all'])->status());
+        self::assertSame(400, $this->admin('/family-edit', $edit + ['categories' => $record['audience']['categories']])->status());
+        $this->assertDocumentRedirect($this->admin('/family-edit', $edit), 'family-edited');
+        $edited = $store->records()[0];
+        self::assertSame($record['audience'], $edited['audience']);
+        self::assertSame($record['sha256'], $edited['sha256']);
+        self::assertNotSame($record['version'], $edited['version']);
+        self::assertSame('2025-11-02', $edited['date']);
+        self::assertSame('Circular revisada', $edited['title']['es']);
+        $this->f->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id IN (SELECT id FROM wa_capabilities WHERE code='webadmin.users.capabilities.manage')");
+        self::assertSame(403, $this->admin('/family-edit', ['version' => $edited['version']] + $edit)->status());
+        self::assertSame([$edited], $store->records());
+    }
+
     public function testNoWritesWithInvalidScopeSessionOriginCsrfOrPermission(): void
     {
         $form = $this->form();

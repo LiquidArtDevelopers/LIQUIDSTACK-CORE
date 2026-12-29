@@ -23,7 +23,8 @@ final class SchoolDocumentController
         private readonly WebAdminHttpRuntime $runtime,
         private readonly SchoolDocumentStore $store,
         private readonly WebAdminHttpResponseFactory $responses,
-        private readonly ?FamilyDocumentStore $families = null
+        private readonly ?FamilyDocumentStore $families = null,
+        private readonly ?FamilyDocumentStore $library = null
     ) {
     }
 
@@ -55,13 +56,15 @@ final class SchoolDocumentController
             return $this->responses->plain(403, Ui::text('La sesión del formulario ha caducado. Recarga la página.', 'Formularioaren saioa iraungi da. Kargatu orria berriro.'));
         }
         $family = str_starts_with($action, 'family-');
+        $library = str_starts_with($action, 'library-');
         $canTarget = $this->families?->audience && $auth->hasCapability($sid, AccountsAdminAccess::MANAGE);
         if ($family && (!$this->families || (!$this->families->accepts((string) $request->form('level'), (string) $request->form('type'))
                 && !($request->form('level') === 'general' && $action === 'family-save' && $this->families->audience))
             || ($this->families->audience && !$canTarget))) {
             return $this->responses->plain(403, Ui::text('Este acceso no está habilitado.', 'Sarbide hau ez dago gaituta.'));
         }
-        if (!$family && $action !== 'index' && !isset($this->store->kinds[(string) $request->form('kind')])) {
+        if (($library && !$this->library)
+            || (!$family && !$library && $action !== 'index' && !isset($this->store->kinds[(string) $request->form('kind')]))) {
             return $this->responses->plain(403, Ui::text('Este tipo de documento no está habilitado.', 'Dokumentu mota hau ez dago gaituta.'));
         }
 
@@ -72,13 +75,17 @@ final class SchoolDocumentController
         $status = 200;
         $view = $action !== 'index' ? ($family ? 'private' : 'public') : $request->query('view');
         $done = $request->query('done');
-        if (in_array($done, ['removed', 'saved'], true)) $view = 'public';
+        if ($action === 'index' && is_string($done)) {
+            $view = str_starts_with($done, 'family-') || $done === 'access' ? 'private' : 'public';
+        }
         $page = (int) ($request->query('page') ?? 1);
-        $labels = $canTarget ? $this->families->audience->labels() : [];
         $message = match ($done) {
             'access' => Ui::text('Acceso actualizado.', 'Sarbidea eguneratu da.'),
             'saved' => Ui::text('PDF publicado en la web.', 'PDFa webgunean argitaratu da.'),
             'removed' => Ui::text('Se ha retirado el PDF. Si existe un original, vuelve a estar disponible.', 'PDFa kendu da. Jatorrizkoa badago, berriro dago eskuragarri.'),
+            'library-saved' => Ui::text('PDF publicado en la web.', 'PDFa webgunean argitaratu da.'),
+            'library-removed' => Ui::text('PDF retirado de la web pública.', 'PDFa webgune publikotik kendu da.'),
+            'library-edited', 'family-edited' => Ui::text('Documento actualizado.', 'Dokumentua eguneratu da.'),
             'family-saved' => Ui::text('PDF compartido en el área privada.', 'PDFa gune pribatuan partekatu da.'),
             'family-removed' => Ui::text('PDF retirado del área privada.', 'PDFa gune pribatutik kendu da.'),
             default => '',
@@ -89,11 +96,15 @@ final class SchoolDocumentController
                 if (str_ends_with($action, 'save') && !$upload) {
                     throw new InvalidArgumentException(Ui::text('Elige un archivo PDF.', 'Aukeratu PDF fitxategi bat.'));
                 }
-                $saved = $family
-                    ? $this->families->publish($request->formParams(), $user->userId(), $upload, $action === 'family-access')
+                // Routes determine visibility. The form cannot switch a private record to a public store.
+                $collection = $family ? $this->families : ($library ? $this->library : null);
+                $edit = str_ends_with($action, '-edit');
+                $saved = $collection
+                    ? $collection->publish($request->formParams(), $user->userId(), $upload, $action === 'family-access', $edit)
                     : $this->store->publish($year, (string) $request->form('kind'), (string) $request->form('version'), $user->userId(), $upload);
                 if ($saved) {
-                    $result = $action === 'family-access' ? 'access' : ($family ? 'family-' : '') . ($upload ? 'saved' : 'removed');
+                    $prefix = $family ? 'family-' : ($library ? 'library-' : '');
+                    $result = $action === 'family-access' ? 'access' : $prefix . ($edit ? 'edited' : ($upload ? 'saved' : 'removed'));
                     return $this->responses->redirect($path . '?year=' . $year . '&done=' . $result);
                 }
                 $status = 409;
@@ -104,12 +115,13 @@ final class SchoolDocumentController
             }
         }
 
+        $labels = $canTarget ? $this->families->audience->labels() : [];
         $shell = (new WebAdminShellContextFactory($base, $auth, $this->runtime->navigation()))->create(
-            $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'], ['/assets/modules/webadmin/webadmin-school-documents.js'], revision: 2)
+            $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'], ['/assets/modules/webadmin/webadmin-school-documents.js'], revision: 3)
         );
         $html = (new SchoolDocumentView())->render(
             $shell, $this->store, $csrf, $year, $current, $canPublish, $message, $status >= 400, $this->families,
-            $view, $page, $canTarget, $labels, $status === 422 ? $request->formParams() : []
+            $view, $page, $canTarget, $labels, $status === 422 ? ['_action' => $action] + $request->formParams() : [], $this->library
         );
         return $this->responses->html($status, $html, ['Referrer-Policy' => 'same-origin']);
     }

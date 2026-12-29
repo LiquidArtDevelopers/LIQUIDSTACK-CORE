@@ -48,3 +48,77 @@
   }
   @media (min-width: c.$tablet) { &-periods { gap: 3rem; } }
 }
+
+// The document workspace opts in via the wrapper. Standalone and editable groups keep their layout.
+.documentLibrary {
+  --library-ink: #{c.$color01};
+  --library-accent: #{c.$color02};
+  --library-paper: #{c.$color00};
+  --library-line: color-mix(in srgb, var(--library-ink) 23%, transparent);
+  --library-soft: color-mix(in srgb, var(--library-accent) 9%, white);
+  display: grid;
+  gap: clamp(1.25rem, 3vw, 2.75rem);
+  grid-template-columns: auto minmax(0, 1fr);
+  container: documentLibrary / inline-size;
+  align-items: start;
+  min-width: 0;
+  [hidden] { display: none !important; }
+  > div { min-width: 0; grid-column: 1 / -1; }
+  .sectionDocumentLibrary01 {
+    display: block; width: 100%; min-height: 0; padding: 0; margin: 0; color: var(--library-ink);
+    > :is(h2,h3,h4) { font-size: clamp(1.35rem, 2.25vw, 1.8rem); margin: 0 0 .85rem; }
+    &-group { width: 100%; background: var(--library-paper); border-radius: 1rem; border: 1px solid var(--library-line); }
+    &-groups { width: 100%; gap: .75rem; }
+    &-periods { width: 100%; padding: clamp(.9rem, 2vw, 1.35rem); gap: 1.5rem; }
+    &-period > h4 { margin: 0 0 .85rem; color: var(--library-accent); font-size: 1.2rem; }
+    &-entry + &-entry { margin-block-start: 1rem; }
+    &-date { color: var(--library-ink); margin: 0; font-size: .94rem; }
+    summary { padding: .8rem 1.15rem; background: var(--library-soft); }
+    summary > h3 { font: inherit; font-weight: bold; }
+    ul { padding: 0; gap: .75rem; list-style: none; }
+    li {
+      display: grid; align-items: center; gap: .15rem 1rem; grid-template-columns: minmax(0,1fr) auto;
+      border-bottom: 1px dashed var(--library-line); padding: .35rem 0 .5rem; min-width: 0;
+    }
+    &-name { font-weight: 750; }
+    &-meta { font-size: .85rem; }
+    &-name, &-meta { grid-column: 1 / -1; overflow-wrap: anywhere; }
+    :is(.sectionDocumentLibrary01-open, .sectionDocumentLibrary01-download) {
+      color: var(--library-accent); min-height: 2.75rem; justify-self: start;
+      display: inline-flex; align-items: center; gap: .3rem; text-decoration: none; font: inherit;
+      font-weight: bold; background: transparent; padding: 0; border: 0; cursor: pointer;
+      &:hover { color: var(--library-ink); }
+    }
+  }
+  &-tabs, &-pager { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+  &-tabs { margin-bottom: .9rem; }
+  &-pager { padding: .85rem; border-bottom: 1px solid var(--library-line); justify-content: space-between; }
+  &-archive { container: documentArchive / inline-size; }
+  @container documentArchive (min-width: 32rem) {
+    &-archive .sectionDocumentLibrary01 {
+      li { grid-template-columns: minmax(0, 1fr) auto auto; }
+      &-name, &-meta { grid-column: 1; }
+      &-open, &-download { grid-row: 1 / 3; }
+      &-open { grid-column: 2; }
+      &-download { grid-column: 3; }
+    }
+  }
+  &-filter { color: inherit; font: inherit; border: 1px solid var(--library-line); padding: .45rem; border-radius: .6rem; min-width: 0; flex: 1 1 12rem; min-height: 2.75rem; background-color: var(--library-paper); }
+  @container documentArchive (max-width: 29rem) {
+    &-archive &-filter { flex-basis: 100%; }
+  }
+  &-count { font-variant-numeric: tabular-nums; font-size: .9rem; }
+  &-tabs button, &-pager button {
+    font: inherit; font-size: .95rem; font-weight: 700; min-width: 2.75rem; min-height: 2.75rem;
+    color: var(--library-accent); background: var(--library-paper); cursor: pointer;
+    border-radius: 2rem; border: 1px solid var(--library-line); padding: .35rem .85rem;
+    &:enabled:hover { background-color: var(--library-soft); }
+    &[aria-selected='true'], &[aria-selected='true']:hover { color: #fff; background-color: var(--library-accent); }
+    &:disabled { opacity: .46; cursor: default; }
+  }
+  :is(a, button, select, [role='tabpanel']):focus-visible { outline: 3px solid var(--library-accent); outline-offset: 3px; }
+  @container documentLibrary (min-width: 48rem) {
+    &-fixed:has(+ .documentLibrary-archive) { grid-column: 1 / 2; width: clamp(16rem, 34cqi, 25rem); }
+    &-fixed + &-archive { grid-column: 2 / 3; grid-row: 1; }
+  }
+}

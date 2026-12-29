@@ -19,7 +19,7 @@ final class PublishedSchoolDocuments
     public static function enabled(string $projectRoot): bool
     {
         $config = self::options($projectRoot);
-        return self::kinds($projectRoot) !== [] || (($config['kinds'] ?? null) === []
+        return ($config['public_library'] ?? false) === true || self::kinds($projectRoot) !== [] || (($config['kinds'] ?? null) === []
             && ($config['private']['audiences'] ?? false) === true
             && is_string($config['private']['permission'] ?? null)
             && ModuleRegistry::forProject($projectRoot)->isEnabled('accounts'));
@@ -82,6 +82,25 @@ final class PublishedSchoolDocuments
             return $store->links($year, $kind, $store->read($year, $kind));
         } catch (Throwable) {
             return null;
+        }
+    }
+
+    /**
+     * Only the opt-in public collection. Never use a private collection as fallback.
+     * @return list<array{year:int,level:string,type:string,title:array{eu:string,es:string},bytes:int,open:string,download:string,placement:string,date:string}>
+     */
+    public static function library(string $projectRoot, ?array $environment = null): array
+    {
+        try {
+            $store = FamilyDocumentStore::forPublicProject($projectRoot, $environment ?? $_ENV);
+            if (!$store) return [];
+            $list = [];
+            foreach ($store->records() as $row) {
+                $list[] = FamilyDocumentStore::presentation($row) + $store->publicLinks($row);
+            }
+            return $list;
+        } catch (Throwable) {
+            return [];
         }
     }
 

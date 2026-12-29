@@ -36,7 +36,10 @@ function controller_sectionDocumentLibrary01(int $i = 0, array $params = []): st
     };
     $headingKey = "sectionDocumentLibrary01_{$pad}_heading";
     $introKey = "sectionDocumentLibrary01_{$pad}_intro";
-    $headingItem = ['inline' => $params['heading_inline'] ?? null, 'title' => $text($headingKey)];
+    // Los catálogos externos pueden aportar su propio encabezado, sin tomar
+    // prestados el texto, la introducción o la clave editable de una demo.
+    $customHeading = is_string($params['heading'] ?? null);
+    $headingItem = ['inline' => $params['heading_inline'] ?? null, 'title' => $customHeading ? $params['heading'] : $text($headingKey)];
     $heading = $localized($headingItem, 'title');
     $groups = $params['groups'] ?? [];
     if (trim($heading) === '' || !is_array($groups) || $groups === []) return '';
@@ -73,6 +76,24 @@ function controller_sectionDocumentLibrary01(int $i = 0, array $params = []): st
                     if (!is_array($document) || !is_string($document['title'] ?? null) || trim($document['title']) === '') continue;
                     $href = $safeHref($document['href'] ?? null);
                     if ($href === '') continue;
+                    if (isset($document['download_href'])) {
+                        $download = $safeHref($document['download_href']);
+                        $openLabel = $document['open_label'] ?? null;
+                        $downloadLabel = $document['download_label'] ?? null;
+                        if ($download === '' || !is_string($openLabel) || trim($openLabel) === ''
+                            || !is_string($downloadLabel) || trim($downloadLabel) === '') continue;
+                        $name = $escape($document['title']);
+                        $meta = is_string($document['meta'] ?? null) ? trim($document['meta']) : '';
+                        $viewer = ($document['pdf_viewer'] ?? false) === true && str_starts_with($href, '/')
+                            ? ' data-family-pdf="' . $name . '"' : '';
+                        $links .= '<li><span class="sectionDocumentLibrary01-name"' . $inline($document) . '>' . $name . '</span> '
+                            . ($meta !== '' ? '<small class="sectionDocumentLibrary01-meta">' . $escape($meta) . '</small> ' : '')
+                            . '<a class="sectionDocumentLibrary01-open" href="' . $escape($href) . '" target="_blank" rel="noopener noreferrer"'
+                            . $viewer . ' aria-label="' . $escape($openLabel) . ' · ' . $name . '">' . $escape($openLabel) . '</a> '
+                            . '<a class="sectionDocumentLibrary01-download" href="' . $escape($download) . '" download'
+                            . ' aria-label="' . $escape($downloadLabel) . ' · ' . $name . '">' . $escape($downloadLabel) . '</a></li>';
+                        continue;
+                    }
                     $title = is_string($document['link_title'] ?? null) ? $document['link_title'] : $document['title'];
                     $links .= '<li><a' . $inline($document) . ' href="' . $escape($href) . '" title="' . $escape($title) . '">' . $escape($document['title']) . '</a></li>';
                 }
@@ -81,10 +102,10 @@ function controller_sectionDocumentLibrary01(int $i = 0, array $params = []): st
                 $date = is_string($dateValue) ? trim(str_replace("\0", ' ', $dateValue)) : '';
                 $dateHtml = '';
                 if ($date !== '') {
-                    $dateTime = preg_match('/\A\d{2}\/\d{2}\/\d{4}\z/', $date)
-                        ? DateTimeImmutable::createFromFormat('!d/m/Y', $date) : false;
+                    $format = preg_match('/\A\d{4}\/\d{2}\/\d{2}\z/', $date) ? 'Y/m/d' : 'd/m/Y';
+                    $dateTime = DateTimeImmutable::createFromFormat('!' . $format, $date);
                     // El editor y el cambio de idioma reemplazan el texto del nodo enlazado.
-                    $dateHtml = $dateTime !== false && $dateTime->format('d/m/Y') === $date
+                    $dateHtml = $dateTime !== false && $dateTime->format($format) === $date
                         ? '<p class="sectionDocumentLibrary01-date"><time datetime="' . $dateTime->format('Y-m-d') . '"'
                             . $inline($entry) . '>' . $escape($date) . '</time></p>'
                         : '<p class="sectionDocumentLibrary01-date"' . $inline($entry) . '>' . $escape($date) . '</p>';
@@ -104,13 +125,15 @@ function controller_sectionDocumentLibrary01(int $i = 0, array $params = []): st
             . '<div class="sectionDocumentLibrary01-periods">' . $periods . '</div></details></article>';
     }
     if ($groupHtml === '') return '';
-    $id = 'document-library-' . $pad;
-    $intro = $text($introKey);
+    $id = is_string($params['id'] ?? null) && preg_match('/\A[A-Za-z][A-Za-z0-9_-]*\z/', $params['id'])
+        ? $params['id'] : 'document-library-' . $pad;
+    $intro = $customHeading ? '' : $text($introKey);
+    $headingBinding = $customHeading ? '' : ' data-lang="' . $headingKey . '" data-lang-format="text"';
     return render('App/templates/_sectionDocumentLibrary01.html', [
         '{id}' => $id, '{classVar}' => "sectionDocumentLibrary01_{$pad}_classVar",
         '{language-ssr-attributes}' => ($params['reactive_language'] ?? false) === true ? ' data-language-ssr-region' : '',
         '{heading}' => '<h' . $base . ' id="' . $id . '-heading"'
-            . ($inline($headingItem) ?: ' data-lang="' . $headingKey . '" data-lang-format="text"')
+            . ($inline($headingItem) ?: $headingBinding)
             . '>' . $escape($heading) . '</h' . $base . '>',
         '{intro}' => trim($intro) === '' ? '' : '<p class="sectionDocumentLibrary01-intro" data-lang="' . $introKey . '" data-lang-format="text">' . $escape($intro) . '</p>',
         '{groups}' => $groupHtml,

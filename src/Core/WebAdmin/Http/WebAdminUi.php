@@ -45,7 +45,7 @@ final class WebAdminUi
             unset($query[self::PARAM]);
             // Keep the current document tab when switching language after a write.
             if ($request->path() === $prefix . '/school-documents' && isset($query['done'])) {
-                $query['view'] = in_array($query['done'], ['saved', 'removed'], true) ? 'public' : 'private';
+                $query['view'] = in_array($query['done'], ['saved', 'removed', 'library-saved', 'library-removed', 'library-edited'], true) ? 'public' : 'private';
                 unset($query['done']);
             }
             // Only reuse a path already matched by the private router. Never accept a return URL.
@@ -53,7 +53,10 @@ final class WebAdminUi
                 ? $request->path() . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '')
                 : $prefix;
             // Password links and other one-time tickets never enter language links.
+            $calendarScope = $request->path() === $prefix . '/calendar/days' && is_string($query['scope'] ?? null)
+                && ($query['scope'] === '' || \App\Core\WebAdmin\Calendar\Public\CalendarPublicConfig::validSlug($query['scope']));
             if (array_diff(array_keys($query), [
+                ...($calendarScope ? ['scope'] : []),
                 'post', 'locale', 'page', 'q', 'search', 'filter', 'status', 'sort', 'order', 'view',
                 'category', 'tag', 'id', 'pick', 'user', 'role', 'type', 'month', 'year', 'event', 'date',
             ])) $url = $prefix;

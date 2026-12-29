@@ -65,6 +65,7 @@ final class CalendarHttpController
             }
             $workspace = [
                 'scopes' => $scopes,
+                'fallback' => $this->runtime->dayFallback($scope),
                 'plan' => $plan ?? $template ?? CalendarDayPlan::blank($scope),
                 'template' => $template !== null,
                 'can_edit' => $canEdit,
@@ -283,7 +284,7 @@ final class CalendarHttpController
     {
         return (new WebAdminShellContextFactory($this->base(),$this->runtime->authorization(),$this->runtime->navigation()))->create($context['session'],$context['csrf'],$this->base().'/calendar',assets:new WebAdminPageAssets(
             ['/assets/modules/webadmin/webadmin-calendar.css',WebAdminMediaPickerHtmlRenderer::STYLESHEET_PATH],
-            [WebAdminMediaPickerHtmlRenderer::SCRIPT_PATH,'/assets/modules/webadmin/webadmin-calendar.js']));
+            [WebAdminMediaPickerHtmlRenderer::SCRIPT_PATH,'/assets/modules/webadmin/webadmin-calendar.js'], revision: 3));
     }
     private function failure(CalendarException $error): array
     {

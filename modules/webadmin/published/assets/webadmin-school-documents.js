@@ -7,7 +7,22 @@
         const type = form.querySelector('select[name="type"]');
         const level = form.querySelector('select[name="level"]');
         const titles = form.querySelector('.waDocs-titles');
+        const location = form.querySelector('.waDocs-location');
+        const date = location?.querySelector('input[name="date"]');
+        const levelHint = form.querySelector('.waDocs-levelHint');
+        const titleFields = titles ? [...titles.querySelectorAll('input')] : [];
+        const syncTitles = () => {
+            if (titleFields.length) {
+                titleFields[0].required = !titles.hidden && !titleFields.some(field => field.value.trim());
+            }
+        };
         const sync = () => {
+            const timetable = type?.value === 'timetable';
+            if (location) {
+                location.hidden = timetable;
+                location.disabled = timetable;
+                date.required = !timetable && form.elements.placement.value === 'dated';
+            }
             if (scope) {
                 const categories = scope.querySelector('.waDocs-categories');
                 if (categories) {
@@ -19,7 +34,6 @@
                 }
             }
             if (type && level && titles) {
-                const timetable = type.value === 'timetable';
                 const general = level.querySelector('option[value="general"]');
                 if (general) {
                     general.disabled = timetable;
@@ -27,9 +41,11 @@
                     if (!timetable && !level.value) level.value = 'general';
                 }
                 titles.hidden = timetable;
-                form.querySelector('.waDocs-pair + p').hidden = !timetable;
+                if (levelHint) levelHint.hidden = !timetable;
             }
+            syncTitles();
         };
+        titles?.addEventListener('input', syncTitles);
         form.addEventListener('change', sync);
         window.addEventListener('pageshow', sync);
         sync();

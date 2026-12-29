@@ -38,6 +38,10 @@ final class CalendarHttpRuntime
     public function navigation(): WebAdminNavigationCatalog { return $this->navigation; }
     public function languages(): array { return $this->languages; }
     public function timezone(): string { return $this->publicConfig?->timezone() ?? 'UTC'; }
+    public function dayFallback(string $scope): ?string
+    {
+        return $scope === '' ? $this->publicConfig?->contentFallbackLocale() : $this->service->collectionFallback($scope);
+    }
     public function featuredMediaReference(string $publicId): ?MediaPickerReference
     {
         return $this->featuredMediaReferences([$publicId])[$publicId] ?? null;

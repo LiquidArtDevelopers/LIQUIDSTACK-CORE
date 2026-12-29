@@ -413,7 +413,6 @@
 .calendarAdmin .calendarAdmin-dayHour label { flex: 1 1 8rem; }
 .calendarAdmin .calendarAdmin-dayStyle label:nth-child(2) { flex: 1 1 7rem; }
 .calendarAdmin .calendarAdmin-dayStyle input[type=color] { padding: .2rem; width: 4.5rem; height: 2.9rem; cursor: pointer; }
-.calendarAdmin .calendarAdmin-dayStyle .calendarAdmin-dayMark { margin-block: .8rem; }
 .calendarAdmin [data-days-editor] .calendarAdmin-actions { display: flex; justify-content: flex-end; gap: .75rem; }
 .calendarAdmin [data-days-editor] [data-days-remove] { color: var(--ls-webadmin-danger, #a82626); margin-inline-end: auto; }
 .calendarAdmin .calendarAdmin-dayMark { flex: none; width: 1.25rem; height: 1.25rem; }
@@ -425,9 +424,108 @@
 .calendarAdmin [data-calendar-day-symbol=bridge] { clip-path: polygon(0 90%, 0 31%, 50% 9%, 100% 31%, 100% 90%, 70% 90%, 70% 51%, 50% 43%, 30% 51%, 30% 90%); }
 .calendarAdmin [data-calendar-day-symbol=bar] { clip-path: inset(27% 0 round 3px); }
 .calendarAdmin [data-calendar-day-symbol=bow] { clip-path: polygon(0 7%, 50% 37%, 100% 7%, 100% 93%, 50% 63%, 0 93%); }
+/* Day rules and the preview use the public grid's ink, cell and legend strengths. */
+.calendarAdmin [data-days-preview] { scroll-margin-block: 5rem; }
+.calendarAdmin [data-days-preview] .calendarAdmin-sectionHeading > div { flex: 1 1 16rem; }
+.calendarAdmin [data-days-preview] select[data-preview-language] { width: 5.5rem; }
+.calendarAdmin .calendarAdmin-previewBody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 38%); gap: var(--calendar-gap); }
+.calendarAdmin .calendarAdmin-monthNav { display: flex; align-items: center; justify-content: space-between; gap: .25rem; margin-bottom: .6rem; }
+.calendarAdmin .calendarAdmin-monthNav button { display: grid; place-items: center; padding: 0; width: 2.75rem; }
+.calendarAdmin [data-preview-month], .calendarAdmin [data-days-inspect] h3 {
+    margin: 0; font-size: 1.1rem; text-wrap: balance;
+}
+.calendarAdmin [data-preview-month]::first-letter, .calendarAdmin [data-days-inspect] h3::first-letter { text-transform: uppercase; }
+.calendarAdmin .calendarAdmin-monthGrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; text-align: center; }
+.calendarAdmin .calendarAdmin-datePicker {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem; margin-top: .8rem;
+}
+.calendarAdmin .calendarAdmin-datePicker [role=status] {
+    color: #284868; font-size: .9rem; font-weight: 600; background: none; padding: 0;
+}
+.calendarAdmin .calendarAdmin-datePicker [role=status]:empty { display: none; }
+.calendarAdmin .calendarAdmin-monthGrid[data-pickable] button {
+    user-select: none; -webkit-user-select: none; touch-action: pan-y pinch-zoom;
+}
+.calendarAdmin .calendarAdmin-monthGrid[data-picking] button { cursor: crosshair; touch-action: pinch-zoom; }
+.calendarAdmin .calendarAdmin-monthGrid button[data-in-range] {
+    color: #133764; background: #d5e7ff; border-color: #80a8df;
+}
+.calendarAdmin .calendarAdmin-monthGrid button[data-in-range=edge] {
+    background: var(--ls-webadmin-accent, #2253a3); color: white; border-color: transparent;
+}
+.calendarAdmin .calendarAdmin-monthGrid button[data-in-range] svg { visibility: hidden; }
+.calendarAdmin .calendarAdmin-monthGrid span { color: #53637a; font-size: .85rem; font-weight: 600; }
+.calendarAdmin .calendarAdmin-monthGrid button, .calendarAdmin .calendarAdmin-daySample {
+    position: relative; display: grid; place-items: center; width: 100%; min-width: 0; padding: 0; font-weight: 650;
+    background: color-mix(in srgb, var(--day-ink, #fff) 10%, white);
+    color: #152942; border: 1px solid #e0e6ee; scroll-margin-block: 5rem 9rem;
+}
+.calendarAdmin .calendarAdmin-daySample { width: 4rem; height: 2.9rem; border-radius: .5rem; }
+.calendarAdmin .calendarAdmin-monthGrid button:hover, .calendarAdmin .calendarAdmin-monthGrid button[aria-pressed=true] {
+    box-shadow: inset 0 0 0 2px var(--ls-webadmin-accent, #2253a3);
+}
+.calendarAdmin :is(.calendarAdmin-monthGrid, .calendarAdmin-daySample) .calendarAdmin-dayMark {
+    width: .62rem; height: .62rem; position: absolute; right: 7%; bottom: 10%; margin: 0;
+}
+.calendarAdmin [data-days-inspect] {
+    display: flex; flex-direction: column; align-items: start; gap: .7rem;
+    background: #f5f8fc; border-radius: .8rem; padding: clamp(1rem, 2vw, 1.65rem); overflow-wrap: anywhere;
+}
+.calendarAdmin [data-days-inspect] p { margin: 0; font-size: .94rem; }
+.calendarAdmin [data-days-inspect] a { font-size: .95rem; }
+.calendarAdmin [data-days-inspect] a + p { padding-top: .8rem; border-top: 1px solid #d7dfeb; }
+.calendarAdmin [data-days-inspect] small { font-size: .9rem; }
+.calendarAdmin .calendarAdmin-dayKey { display: flex; flex-wrap: wrap; gap: .5rem; }
+.calendarAdmin .calendarAdmin-dayKey:not(:empty) { margin-top: 1rem; }
+.calendarAdmin .calendarAdmin-dayKey > span, .calendarAdmin [data-days-inspect] strong {
+    display: inline-flex; gap: .5rem; align-items: center; border-radius: .55rem; padding: .5rem .7rem;
+    background: color-mix(in srgb, var(--day-ink, #fff) 17%, white);
+    font-size: .94rem; overflow-wrap: anywhere; max-width: 100%;
+}
+.calendarAdmin [data-days-preview] .calendarAdmin-dayMark rect { fill: oklch(from var(--day-ink) min(l, .55) c h); }
+.calendarAdmin [data-days-list] li > div:first-of-type { font-size: 1rem; overflow-wrap: anywhere; }
+.calendarAdmin [data-days-list] small { font-size: .9rem; }
+.calendarAdmin [data-days-list=types] li { background: color-mix(in srgb, var(--day-ink, #fff) 10%, white); }
+.calendarAdmin [data-days-list=ranges] li:has([data-days-date]) {
+    display: grid; grid-template-columns: minmax(13rem, 1.25fr) minmax(10rem, 1fr) minmax(9rem, 1fr) var(--priority-width, 21rem);
+    font-size: 1rem; padding: .8rem 1rem;
+}
+html:lang(eu) .calendarAdmin [data-days-list=ranges] { --priority-width: 27rem; }
+.calendarAdmin [data-days-list=ranges] li:target { outline: 2px solid var(--ls-webadmin-accent, #2253a3); }
+.calendarAdmin [data-days-list=ranges] li > div:first-of-type { display: flex; align-items: center; gap: .5rem; }
+.calendarAdmin [data-days-list=ranges] li > span { color: #40506a; }
+.calendarAdmin [data-days-list=ranges] button[data-days-date] {
+    color: var(--ls-webadmin-accent, #2253a3); font-weight: bold; text-align: start; font-size: 1.04rem;
+    border: 0; padding: 0; background: transparent; font-variant-numeric: tabular-nums;
+}
+.calendarAdmin [data-days-date]:hover { text-decoration: underline; text-underline-offset: .25em; }
+.calendarAdmin [data-days-save] [data-days-jump] { margin-left: auto; }
+@container calendarAdmin (max-width: 65rem) {
+    .calendarAdmin [data-days-list=ranges] li:has([data-days-date]) { grid-template-columns: 1.2fr 1fr 1fr; gap: .6rem; }
+    .calendarAdmin [data-days-list=ranges] .calendarAdmin-actions { grid-column: 1 / -1; margin-left: auto; }
+}
+@container calendarAdmin (max-width: 49rem) {
+    .calendarAdmin .calendarAdmin-previewBody { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .calendarAdmin [data-days-list=ranges] li:has([data-days-date]) { grid-template-columns: minmax(0,1fr); gap: .4rem; }
+    .calendarAdmin [data-days-date] { min-height: 2rem; }
+    .calendarAdmin [data-days-list=ranges] .calendarAdmin-actions { flex-wrap: wrap; margin: .35rem 0 0; }
+}
+@container calendarAdmin (max-width: 28rem) {
+    .calendarAdmin .calendarAdmin-monthGrid { gap: .15rem; }
+    .calendarAdmin .calendarAdmin-monthGrid span { font-size: .72rem; }
+    .calendarAdmin .calendarAdmin-monthGrid button { padding-bottom: .6rem; font-size: .92rem; }
+    .calendarAdmin .calendarAdmin-monthGrid .calendarAdmin-dayMark { right: calc(50% - .25rem); width: .5rem; height: .5rem; }
+    .calendarAdmin [data-days-save] { gap: .4rem; }
+    .calendarAdmin [data-days-save] [data-days-jump] { padding: .4rem; }
+}
 @container calendarAdmin (max-width: 36rem) {
     .calendarAdmin .calendarAdmin-tabs a[href$="/calendar/days"] { grid-column: 1 / -1; }
-    .calendarAdmin [data-days-save] { bottom: .25rem; }
+    .calendarAdmin [data-days-save] { position: static; }
+    .calendarAdmin [data-days-preview] .calendarAdmin-sectionHeading > div { display: contents; }
+    .calendarAdmin [data-days-preview] .calendarAdmin-sectionHeading { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    .calendarAdmin [data-days-preview] .calendarAdmin-sectionHeading p { order: 1; flex-basis: 100%; }
+    .calendarAdmin [data-days-preview] select[data-preview-language] { margin-left: auto; width: 4.7rem; }
+    .calendarAdmin .calendarAdmin-datePicker button { width: 100%; }
     .calendarAdmin [data-days-save] button { width: 100%; }
     .calendarAdmin .calendarAdmin-daysList .calendarAdmin-actions { margin: 0; }
     .calendarAdmin [data-days-scope] { width: 100%; }

@@ -274,9 +274,300 @@
         update();
     }
 
+    const dayDate = iso => new Date(iso + 'T00:00:00Z');
+    const dayIso = date => date.toISOString().slice(0, 10);
+    const dayNumber = date => date.getUTCDay() || 7;
+    const daySpan = range => [range.start, ...(range.end === range.start ? [] : [range.end])]
+        .map(date => date.split('-').reverse().join('/')).join(' – ');
+    const dayHours = type => type.hours.map(pair => pair.join('–')).join(' · ');
+    const blankLabel = () => word('Sin color', 'Kolorerik gabe');
+
+    function firstMatchingDay(range) {
+        const date = dayDate(range.start);
+        const offset = Math.min(...range.weekdays.map(day => (day - dayNumber(date) + 7) % 7));
+        date.setUTCDate(date.getUTCDate() + offset);
+        return dayIso(date);
+    }
+
+    function weekdaysText(item) {
+        if (item.start !== item.end) {
+            if (item.weekdays.length === 7) return word('Todos los días', 'Egunero');
+            if (item.weekdays.join() === '1,2,3,4,5') return word('De lunes a viernes', 'Astelehenetik ostiralera');
+            if (item.weekdays.join() === '6,7') return word('Sábado y domingo', 'Larunbata eta igandea');
+        }
+        const names = basque ? ['Astelehena', 'Asteartea', 'Asteazkena', 'Osteguna', 'Ostirala', 'Larunbata', 'Igandea']
+            : ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+        const days = item.start === item.end ? [dayNumber(dayDate(item.start))] : item.weekdays;
+        return days.map(day => names[day - 1]).join(' · ');
+    }
+
+    function dayMark(svg, type) {
+        const color = type && /^#[0-9a-f]{6}$/i.test(type.color) ? type.color : 'none';
+        svg.dataset.calendarDaySymbol = type ? type.symbol : '';
+        svg.querySelector('rect').setAttribute('fill', color);
+        if (svg.parentElement) svg.parentElement.style.setProperty('--day-ink', color === 'none' ? '#fff' : color);
+        return svg;
+    }
+
+    // Mirrors CalendarDayPlan::project on the unsaved draft, including blank overrides.
+    // A drag and two discrete presses share the same range editor and draft.
+    function datePicker(panel, grid, assign, options) {
+        const toggle = panel.querySelector('[data-pick-dates]');
+        const status = panel.querySelector('[data-pick-status]');
+        const idle = toggle.textContent;
+        const range = (a, b) => a < b ? {start:a, end:b} : {start:b, end:a};
+        let anchor = null; // null: inspect, empty: waiting for the first day
+        let drag = null;
+
+        function paint() {
+            const span = drag ? range(drag.first, drag.last) : anchor && range(anchor, anchor);
+            for (const cell of grid.querySelectorAll('button[data-day]')) {
+                const day = cell.dataset.day;
+                if (!span || day < span.start || day > span.end) cell.removeAttribute('data-in-range');
+                else cell.dataset.inRange = day === span.start || day === span.end ? 'edge' : 'middle';
+            }
+            status.textContent = toggle.disabled ? word('Se ha alcanzado el límite de reglas.', 'Arau kopuruaren mugara iritsi zara.')
+                : drag ? daySpan(span)
+                : anchor ? daySpan(span) + word(' · Elige el último día', ' · Aukeratu azken eguna')
+                : anchor === '' ? word('Elige el primer día', 'Aukeratu lehen eguna') : '';
+        }
+        function mode(value) {
+            drag = null;
+            anchor = value;
+            grid.toggleAttribute('data-picking', value !== null);
+            toggle.setAttribute('aria-pressed', String(value !== null));
+            toggle.textContent = value === null ? idle : word('Cancelar selección', 'Utzi hautaketa');
+            paint();
+        }
+        function complete(start, end) {
+            mode(null);
+            if (!submitting && !toggle.disabled) assign(range(start, end));
+        }
+        toggle.addEventListener('click', () => {
+            mode(anchor === null ? '' : null);
+            grid.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+        }, options);
+        panel.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && (drag || anchor !== null)) {
+                event.preventDefault();
+                mode(null);
+            }
+        }, options);
+        function hit(event) {
+            const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('button[data-day]');
+            return cell && grid.contains(cell) ? cell.dataset.day : null;
+        }
+        grid.addEventListener('pointerdown', event => {
+            const cell = event.target.closest('button[data-day]');
+            if (!cell || toggle.disabled || submitting || event.button !== 0 || !event.isPrimary || drag) return;
+            cell.setPointerCapture(event.pointerId);
+            drag = {id:event.pointerId, first:cell.dataset.day, last:cell.dataset.day};
+        }, options);
+        grid.addEventListener('pointermove', event => {
+            if (drag?.id !== event.pointerId) return;
+            const day = hit(event);
+            if (day && day !== drag.last) {
+                drag.last = day;
+                paint();
+            }
+        }, options);
+        grid.addEventListener('pointerup', event => {
+            if (drag?.id !== event.pointerId) return;
+            const first = drag.first;
+            const last = hit(event);
+            drag = null;
+            if (last && last !== first) complete(first, last);
+            else paint();
+        }, options);
+        function cancelDrag(event) {
+            if (drag && (event.type === 'blur' || drag.id === event.pointerId)) {
+                drag = null;
+                paint();
+            }
+        }
+        grid.addEventListener('lostpointercapture', cancelDrag, options);
+        grid.addEventListener('pointercancel', cancelDrag, options);
+        window.addEventListener('blur', cancelDrag, options);
+        return {
+            reset: () => mode(null),
+            refresh(disabled) {
+                toggle.disabled = disabled;
+                grid.toggleAttribute('data-pickable', !disabled);
+                if (disabled) mode(null);
+                else paint();
+            },
+            press(day) {
+                if (anchor === null) return false;
+                if (anchor) complete(anchor, day);
+                else mode(day);
+                return true;
+            },
+        };
+    }
+
+    function daysPreview(root, initial, assign) {
+        const panel = root.querySelector('[data-days-preview]');
+        const grid = panel.querySelector('[data-preview-grid]');
+        const language = panel.querySelector('[data-preview-language]');
+        const detail = panel.querySelector('[data-days-inspect]');
+        const legend = panel.querySelector('[data-preview-legend]');
+        const options = {signal: runtime.signal};
+        const elem = (tag, text) => {
+            const node = document.createElement(tag);
+            if (text) node.textContent = text;
+            return node;
+        };
+        const picker = assign && datePicker(panel, grid, assign, options);
+        let plan = initial;
+        let selected = plan.ranges.length ? firstMatchingDay(plan.ranges[0]) : dayIso(new Date());
+        const focusDay = () => grid.querySelector('[aria-pressed=true]').focus();
+        const matches = iso => {
+            const day = dayNumber(dayDate(iso));
+            return plan.ranges.filter(r => r.start <= iso && r.end >= iso && r.weekdays.includes(day));
+        };
+        const typeOf = range => range && plan.types.find(t => t.id === range.type);
+        const labelLanguage = type => type.labels[language.value] ? language.value
+            : type.labels[panel.dataset.fallback] ? panel.dataset.fallback : Object.keys(type.labels)[0];
+        const name = type => type ? type.labels[labelLanguage(type)] : blankLabel();
+        function tint(node, type) {
+            if (!type) return;
+            const svg = panel.querySelector('template').content.firstElementChild.cloneNode(true);
+            node.prepend(svg);
+            dayMark(svg, type);
+            node.dataset.calendarDayKind = type.id;
+        }
+        function inspect(rules, date) {
+            detail.replaceChildren(elem('h3', date));
+            if (!rules.length) {
+                detail.append(elem('p', word('Sin jornada asignada', 'Ez dago jardunaldirik esleituta')));
+                return;
+            }
+            const winner = rules[rules.length - 1];
+            const type = typeOf(winner);
+            const title = elem('strong', name(type));
+            tint(title, type);
+            detail.append(title);
+            if (type) {
+                const note = type.notes[language.value] || type.notes[labelLanguage(type)];
+                if (type.hours.length) detail.append(elem('b', dayHours(type)));
+                if (note) detail.append(elem('p', note));
+            }
+            const link = elem('a', daySpan(winner));
+            link.href = '#calendar-rule-' + plan.ranges.indexOf(winner);
+            detail.append(link);
+            if (rules.length > 1) {
+                detail.append(elem('p', word('La última regla tiene prioridad sobre las demás.',
+                    'Azken arauak lehentasuna du gainerakoen aurretik.')));
+                for (const other of rules.slice(0, -1).reverse()) {
+                    detail.append(elem('small', name(typeOf(other)) + ' · ' + daySpan(other)));
+                }
+            }
+        }
+        function render(updated = plan) {
+            plan = updated;
+            const languageTag = (language.value || document.documentElement.lang || 'es').replaceAll('_', '-');
+            let locale;
+            try { locale = Intl.getCanonicalLocales(languageTag)[0]; } catch { locale = word('es', 'eu'); }
+            const date = dayDate(selected);
+            const selectedDay = date.getUTCDate();
+            const fmt = opts => new Intl.DateTimeFormat(locale, {...opts, timeZone: 'UTC', calendar: 'gregory'});
+            // Some browsers omit Basque from ICU. Prefer the public calendar's vocabulary.
+            const copy = language.selectedOptions[0].dataset;
+            const publicDays = copy.days.split('|');
+            const publicMonth = copy.months.split('|')[date.getUTCMonth()];
+            const eu = locale.split('-')[0] === 'eu';
+            const local = eu || locale.split('-')[0] === 'es' || !Intl.DateTimeFormat.supportedLocalesOf(locale).length;
+            const long = fmt({dateStyle: 'full'});
+            const short = fmt({weekday: 'short'});
+            const fullDate = day => eu ? publicMonth + 'k ' + day.getUTCDate() + ' · ' + day.getUTCFullYear()
+                : long.format(day);
+            panel.querySelector('[data-preview-month]').textContent = local ? publicMonth + ' · ' + date.getUTCFullYear()
+                : fmt({year: 'numeric', month: 'long'}).format(date);
+            const cells = [];
+            for (let i = 0; i < 7; i++) cells.push(elem('span', local ? publicDays[i] : short.format(Date.UTC(2024, 0, 1 + i))));
+            date.setUTCDate(1);
+            for (let i = 1; i < dayNumber(date); i++) cells.push(elem('span'));
+            const month = date.getUTCMonth();
+            const used = new Set();
+            while (date.getUTCMonth() === month) {
+                const iso = dayIso(date);
+                const rules = matches(iso);
+                const type = typeOf(rules[rules.length - 1]);
+                if (type) used.add(type.id);
+                const button = elem('button', date.getUTCDate());
+                const active = date.getUTCDate() === selectedDay;
+                button.type = 'button';
+                button.dataset.day = iso;
+                button.tabIndex = active ? 0 : -1;
+                button.setAttribute('aria-pressed', String(active));
+                button.setAttribute('aria-label', fullDate(date) + (rules.length ? ' · ' + name(type) : ''));
+                tint(button, type);
+                if (active) inspect(rules, fullDate(date));
+                cells.push(button);
+                date.setUTCDate(date.getUTCDate() + 1);
+            }
+            grid.replaceChildren(...cells);
+            picker?.refresh(plan.ranges.length >= Number(root.querySelector('[data-days-add=ranges]').dataset.max));
+            legend.replaceChildren();
+            for (const type of plan.types.filter(t => used.has(t.id))) {
+                const key = elem('span', [name(type), dayHours(type)].filter(Boolean).join(' · '));
+                tint(key, type);
+                legend.append(key);
+            }
+            panel.hidden = false;
+        }
+        function select(iso) {
+            if (!/^\d{4}-\d\d-\d\d$/.test(iso) || iso.startsWith('0000')) return;
+            selected = iso;
+            render();
+            focusDay();
+        }
+        function jump() {
+            panel.scrollIntoView({block: 'start'});
+            focusDay();
+        }
+        grid.addEventListener('keydown', event => {
+            const delta = {ArrowLeft:-1, ArrowRight:1, ArrowUp:-7, ArrowDown:7}[event.key];
+            if (!delta || !event.target.dataset.day) return;
+            event.preventDefault();
+            const date = dayDate(event.target.dataset.day);
+            date.setUTCDate(date.getUTCDate() + delta);
+            select(dayIso(date));
+        }, options);
+        panel.addEventListener('click', event => {
+            const button = event.target.closest('button');
+            if (!button) return;
+            if (button.dataset.day) {
+                if (!root.querySelector('dialog[open]') && !picker?.press(button.dataset.day)) select(button.dataset.day);
+                return;
+            }
+            if (!button.dataset.monthStep) return;
+            const date = dayDate(selected);
+            date.setUTCMonth(date.getUTCMonth() + Number(button.dataset.monthStep), 1);
+            if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) return;
+            selected = dayIso(date);
+            render();
+        }, options);
+        language.addEventListener('change', () => render(), options);
+        root.querySelector('[data-days-jump]')?.addEventListener('click', event => {
+            event.preventDefault();
+            jump();
+        }, options);
+        return {render, jump, focusDay, reset: () => picker?.reset(), show: range => { selected = firstMatchingDay(range); }};
+    }
+
     function initializeDays(root) {
         const save = root.querySelector('[data-days-save]');
-        if (!save || !window.fetch || !window.HTMLDialogElement) return;
+        if (!save) {
+            const plan = JSON.parse(root.querySelector('[data-days-preview]').dataset.readPlan);
+            daysPreview(root, plan).render();
+            root.querySelectorAll('[data-days-list=ranges] li').forEach((li, index) => {
+                li.id = 'calendar-rule-' + index;
+                li.tabIndex = -1;
+            });
+            return;
+        }
+        if (!window.fetch || !window.HTMLDialogElement) return;
         const endpoint = sameOriginUrl(save.action);
         if (!endpoint) return;
         const options = {signal: runtime.signal};
@@ -301,13 +592,11 @@
         let baseline = JSON.stringify(plan);
         let current = null;
 
+        const calendar = daysPreview(root, plan, span => {
+            if (!current && !add('ranges').disabled) open('ranges', plan.ranges.length, span);
+        });
         function name(type) {
-            return type ? Object.values(type.labels).join(' · ') : word('Sin color', 'Kolorerik gabe');
-        }
-
-        function mark(svg, type) {
-            svg.dataset.calendarDaySymbol = type ? type.symbol : '';
-            svg.querySelector('rect').setAttribute('fill', type && /^#[0-9a-f]{6}$/i.test(type.color) ? type.color : 'none');
+            return type ? type.labels[basque ? 'eu' : 'es'] || Object.values(type.labels)[0] : blankLabel();
         }
 
         function action(label, command, context) {
@@ -316,6 +605,10 @@
             button.className = 'webadminAction webadminAction--compact';
             button.textContent = label;
             button.dataset.daysAction = command;
+            if (command === 'up' || command === 'down') {
+                button.title = command === 'up' ? word('Mover una posición hacia arriba', 'Eraman leku bat gora')
+                    : word('Mover una posición hacia abajo', 'Eraman leku bat behera');
+            }
             button.setAttribute('aria-label', label + ' ' + context);
             if (command === 'edit') button.setAttribute('aria-haspopup', 'dialog');
             return button;
@@ -326,28 +619,37 @@
             const type = isType ? item : plan.types.find(t => t.id === item.type);
             const li = document.createElement('li');
             const icon = types.querySelector('svg').cloneNode(true);
-            mark(icon, type);
-            const text = document.createElement('div');
-            const title = document.createElement('strong');
-            const detail = document.createElement('small');
             const buttons = document.createElement('div');
             buttons.className = 'calendarAdmin-actions';
-            const date = value => value.split('-').reverse().join('/');
+            const title = document.createElement('strong');
+            title.textContent = name(type);
+            const text = document.createElement('div');
             if (isType) {
-                title.textContent = name(type);
-                detail.textContent = [...item.hours.map(pair => pair.join('–')), ...Object.values(item.notes)].join(' · ');
+                const detail = document.createElement('small');
+                detail.textContent = [dayHours(type), type.notes[basque ? 'eu' : 'es']].filter(Boolean).join(' · ');
+                text.append(title, detail);
+                li.append(icon, text);
             } else {
-                const end = item.end === item.start ? '' : ' – ' + date(item.end);
-                title.textContent = (index + 1) + '. ' + date(item.start) + end + ' · ' + name(type);
-                detail.textContent = !end ? word('Solo este día', 'Egun hau bakarrik') : item.weekdays.length === 7 ? word('Todos los días', 'Egunero')
-                    : item.weekdays.map(day => days[day - 1].parentNode.textContent).join(' · ');
-                const rule = word('regla ' + (index + 1), (index + 1) + '. araua');
-                if (index) buttons.append(action(word('Subir', 'Gora'), 'up', rule));
-                if (index < plan.ranges.length - 1) buttons.append(action(word('Bajar', 'Behera'), 'down', rule));
+                li.id = 'calendar-rule-' + index;
+                li.tabIndex = -1;
+                const date = document.createElement('button');
+                date.type = 'button';
+                date.dataset.daysDate = index;
+                date.textContent = daySpan(item);
+                date.setAttribute('aria-label', word('Ver en el calendario', 'Ikusi egutegian') + ' · ' + date.textContent);
+                const weekdays = document.createElement('span');
+                weekdays.textContent = weekdaysText(item);
+                text.append(icon, title);
+                li.append(date, text, weekdays);
+                const rule = word('regla ' + (index + 1), (index + 1) + '. araua') + ' · ' + date.textContent;
+                const lower = word('Menos prioridad', 'Lehentasun txikiagoa');
+                const higher = word('Más prioridad', 'Lehentasun handiagoa');
+                if (index) buttons.append(action(lower, 'up', rule));
+                if (index < plan.ranges.length - 1) buttons.append(action(higher, 'down', rule));
             }
-            buttons.append(action(word('Editar', 'Editatu'), 'edit', title.textContent));
-            text.append(title, detail);
-            li.append(icon, text, buttons);
+            dayMark(icon, type);
+            buttons.append(action(word('Editar', 'Editatu'), 'edit', (isType ? '' : daySpan(item) + ' · ') + name(type)));
+            li.append(buttons);
             return li;
         }
 
@@ -361,6 +663,7 @@
                 root.querySelector('[data-days-empty="' + kind + '"]').hidden = Boolean(count);
                 list(kind).replaceChildren(...plan[kind].map((item, index) => row(kind, item, index)));
             }
+            calendar.render(plan);
             dirty = JSON.stringify(plan) !== baseline;
             submit.disabled = !canSave();
             status.toggleAttribute('data-error', !compare.hidden);
@@ -378,21 +681,22 @@
         }
 
         function preview() {
-            mark(types.querySelector('svg'), {symbol: inputs.symbol.value, color: inputs.color.value});
+            dayMark(types.querySelector('svg'), {symbol: inputs.symbol.value, color: inputs.color.value});
         }
 
         function snapshot() {
             return JSON.stringify(Array.from(new FormData(current.form)));
         }
 
-        function open(kind, index) {
+        function open(kind, index, span) {
+            calendar.reset();
             const dialog = editor(kind);
             const item = plan[kind][index];
             const form = dialog.querySelector('form');
             form.reset();
             clearInvalid(dialog);
             form.querySelector('[data-days-remove]').hidden = !item;
-            current = {kind, index, item, dialog, form};
+            current = {kind, index, item, dialog, form, span};
             if (kind === 'types') {
                 hours.replaceChildren();
                 addHour.disabled = false;
@@ -409,6 +713,11 @@
                 preview();
             } else {
                 dates.type.replaceChildren(...plan.types.map(t => new Option(name(t), t.id)), new Option(word('Sin color (excepción)', 'Kolorerik gabe (salbuespena)'), ''));
+                form.querySelector('[data-range-hint]').hidden = Boolean(item);
+                if (span) {
+                    dates.start.value = span.start;
+                    dates.end.value = span.end === span.start ? '' : span.end;
+                }
                 if (item) {
                     dates.type.value = item.type;
                     dates.start.value = item.start;
@@ -421,11 +730,12 @@
         }
 
         function close(discard) {
-            const {kind, index, dialog} = current;
+            const {kind, index, dialog, span} = current;
             if (discard && snapshot() !== current.before && !window.confirm(word('¿Descartar los cambios de esta ficha?', 'Fitxa honetako aldaketak baztertu nahi dituzu?'))) return;
             closeDialog(dialog);
             current = null;
             refresh();
+            if (span) return calendar.focusDay();
             const entry = list(kind).children[index];
             (entry ? entry.querySelector('[data-days-action=edit]') : add(kind)).focus();
         }
@@ -500,6 +810,11 @@
             if (button.dataset.daysAdd) {
                 const kind = button.dataset.daysAdd;
                 open(kind, plan[kind].length);
+            } else if (button.hasAttribute('data-days-date')) {
+                calendar.reset();
+                calendar.show(plan.ranges[Number(button.dataset.daysDate)]);
+                calendar.render();
+                calendar.jump();
             } else if (button.dataset.daysAction) {
                 const parent = button.closest('[data-days-list]');
                 const kind = parent.dataset.daysList;
@@ -544,6 +859,7 @@
                 const entry = dialog === types ? readType() : readRange();
                 if (!entry) return;
                 plan[current.kind][current.index] = entry;
+                if (dialog === ranges) calendar.show(entry);
                 close(false);
             }, options);
         }
@@ -551,6 +867,7 @@
         save.addEventListener('submit', async event => {
             event.preventDefault();
             if (submitting || current || !canSave()) return;
+            calendar.reset();
             const controller = new AbortController();
             requests.add(controller);
             submitting = true;

@@ -7,6 +7,9 @@ use App\Core\Modules\WebAdmin\WebAdminMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarMigrationProvider;
 use App\Core\Modules\WebAdmin\WebAdminCalendarDayMigrationProvider;
 use App\Core\WebAdmin\Calendar\Public\CalendarPublicCollectionRegistry;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicConfig;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicPageBuilder;
+use App\Core\WebAdmin\Calendar\Public\CalendarPublicPdoReader;
 use App\Core\Modules\WebAdmin\WebAdminCalendarEndMigrationProvider;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
@@ -49,12 +52,17 @@ final class CalendarAdminHttpTest extends TestCase
         $scope=MigrationScope::forTablePrefix('webadmin','wa_'); $migrations=[];
         foreach ([WebAdminMigrationProvider::migrations(),WebAdminCalendarMigrationProvider::migrations(),WebAdminCalendarDayMigrationProvider::migrations()] as $group) foreach ($group as $migration) $migrations[$migration->id()]=$migration;
         ksort($migrations); foreach ($migrations as $migration) foreach ($migration->statementsFor('sqlite',$scope) as $sql) $this->pdo->exec($sql);
-        $key=SecurityKey::fromRawBytes(str_repeat('K',32));
-        $this->sid=rtrim(strtr(base64_encode(str_repeat('A',32)),'+/','-_'),'='); $this->csrf=$key->deriveToken('csrf.session',$this->sid);
+        $this->configureCalendar(['es', 'eu']);
         $this->pdo->exec("INSERT INTO wa_users(public_id,email_canonical,status,auth_version,activated_at) VALUES('10000000-0000-4000-8000-000000000001','calendar@example.test','active',1,'2030-01-01 00:00:00.000000')");
         $this->pdo->prepare("INSERT INTO wa_credentials(user_id,password_hash,password_set_at) VALUES(1,?,'2030-01-01 00:00:00.000000')")->execute([PasswordHasher::productive()->verificationDummyHash()]);
         $this->pdo->exec("INSERT INTO wa_user_roles(user_id,role_id,source) SELECT 1,id,'manual' FROM wa_roles WHERE code='site_admin'");
         $this->pdo->prepare("INSERT INTO wa_sessions(public_id,user_id,session_type,token_hash,csrf_token_hash,auth_version,created_at,last_seen_at,idle_expires_at,absolute_expires_at) VALUES('20000000-0000-4000-8000-000000000002',1,'authenticated',?,?,1,'2030-01-01 00:00:00.000000','2030-01-01 00:05:00.000000','2030-01-01 00:20:00.000000','2030-01-01 01:00:00.000000')")->execute([hash('sha256',$this->sid),hash('sha256',$this->csrf)]);
+    }
+
+    private function configureCalendar(array $languages): void
+    {
+        $key=SecurityKey::fromRawBytes(str_repeat('K',32));
+        $this->sid=rtrim(strtr(base64_encode(str_repeat('A',32)),'+/','-_'),'='); $this->csrf=$key->deriveToken('csrf.session',$this->sid);
         $clock=new class implements ClockInterface { public function now():DateTimeImmutable{return new DateTimeImmutable('2030-01-01T00:10:00Z');} };
         $tables=WebAdminTableNames::fromPdo($this->pdo,'wa_'); $config=WebAdminConfig::defaults();
         $this->repository=new PdoCalendarRepository($this->pdo,$tables);
@@ -63,8 +71,8 @@ final class CalendarAdminHttpTest extends TestCase
             'category_slugs' => ['example'],
             'copy_keys' => ['heading'=>'heading', 'intro'=>'intro', 'upcoming'=>'upcoming', 'empty'=>'empty'],
         ]]);
-        $this->service=new CalendarService($this->repository,new WebAdminMutationActorGate($this->pdo,$tables,$config,$key,$clock),$clock,collections: $collections, dayLocales: ['es','eu']);
-        $this->runtime=new CalendarHttpRuntime($config,new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($this->pdo,$tables),$config,$key,$clock,new RandomUuidV4Generator()),new WebAdminAuthorizationService($this->pdo,$tables,$clock),$this->repository,$this->service,new WebAdminNavigationCatalog([new WebAdminNavigationItem('webadmin','Calendario','/calendar','webadmin.calendar.view')]),['es','eu'],mediaCatalog:new PdoMediaRepository($this->pdo,$tables,true),daysReady: true);
+        $this->service=new CalendarService($this->repository,new WebAdminMutationActorGate($this->pdo,$tables,$config,$key,$clock),$clock,collections: $collections, dayLocales: $languages);
+        $this->runtime=new CalendarHttpRuntime($config,new WebAdminAuthenticationService(new WebAdminAuthenticationRepository($this->pdo,$tables),$config,$key,$clock,new RandomUuidV4Generator()),new WebAdminAuthorizationService($this->pdo,$tables,$clock),$this->repository,$this->service,new WebAdminNavigationCatalog([new WebAdminNavigationItem('webadmin','Calendario','/calendar','webadmin.calendar.view')]),$languages,mediaCatalog:new PdoMediaRepository($this->pdo,$tables,true),daysReady: true);
         $this->controller=new CalendarHttpController($this->runtime);
     }
     private function request(string $method,string $uri,array $form=[],array $query=[],array $headers=[]):Request
@@ -121,6 +129,75 @@ final class CalendarAdminHttpTest extends TestCase
         self::assertSame(2, $this->repository->dayPlans()->find('section-a')['lock_version']);
         $this->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id=(SELECT id FROM wa_capabilities WHERE code='webadmin.calendar.view')");
         self::assertSame(403, $read('section-a')->status());
+    }
+
+    public function testThirdDayPlanLocaleAndOverlappingRulesRoundTripFromEditorToPublicAgenda(): void
+    {
+        $languages = ['es', 'eu', 'fr'];
+        $this->configureCalendar($languages);
+        $path = '/admin/calendar/days';
+        $post = fn(array $plan) => $this->controller->saveDays($this->request('POST', $path, [
+            'csrf' => $this->csrf, 'plan' => json_encode($plan, JSON_THROW_ON_ERROR),
+        ]));
+        $plan = CalendarDayPlan::blank('');
+        $plan['types'] = [
+            ['id'=>'regular', 'color'=>'#087654', 'symbol'=>'circle', 'hours'=>[['09:30','13:00']],
+                'labels'=>['es'=>'Ordinaria', 'eu'=>'Ohikoa', 'fr'=>'Journée ordinaire'],
+                'notes'=>['es'=>'Entrada principal', 'eu'=>'Sarrera nagusia', 'fr'=>'Entrée principale']],
+            ['id'=>'break', 'color'=>'#684F85', 'symbol'=>'bar',
+                'labels'=>['eu'=>'Oporrak', 'es'=>'Vacaciones'], 'notes'=>['es'=>'Centro cerrado']],
+            ['id'=>'holiday', 'color'=>'#AB2233', 'symbol'=>'star',
+                'labels'=>['es'=>'Festivo', 'eu'=>'Jaieguna', 'fr'=>'Jour férié']],
+        ];
+        $plan['ranges'] = [
+            ['start'=>'2030-01-01', 'end'=>'2030-01-31', 'weekdays'=>[1,2,3,4,5], 'type'=>'regular'],
+            ['start'=>'2030-01-08', 'end'=>'2030-01-10', 'weekdays'=>[2,3,4], 'type'=>'break'],
+            ['start'=>'2030-01-09', 'end'=>'2030-01-09', 'weekdays'=>[3], 'type'=>'holiday'],
+        ];
+        $saved = $post($plan);
+        self::assertSame(200, $saved->status(), $saved->body());
+        $view = $this->controller->days($this->request('GET', $path));
+        self::assertSame(200, $view->status());
+        $dom = new DOMDocument();
+        $dom->loadHTML('<?xml encoding="UTF-8">'.$view->body(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($dom);
+        $paths = [];
+        foreach ($languages as $locale) {
+            $paths[$locale] = ['index'=>"/$locale/agenda/", 'event'=>"/$locale/event/{slug}/"];
+            foreach (['labels', 'notes'] as $field) {
+                self::assertSame(1, $xpath->query('//*[@name="'.$field.'['.$locale.']"]')->length);
+            }
+        }
+        $edit = json_decode($xpath->evaluate('string(//*[@name="plan"]/@value)'), true, 12, JSON_THROW_ON_ERROR);
+        self::assertSame($plan['types'][0]['notes'], $edit['types'][0]['notes']);
+
+        $config = new CalendarPublicConfig(true, $paths, defaultLocale:'es', contentFallbackLocale:'es');
+        $builder = new CalendarPublicPageBuilder(
+            new CalendarPublicPdoReader($this->repository, $config->contentFallbackLocale()), $config,
+            dayPlanResolver: $this->repository->dayPlans()->find(...),
+        );
+        $days = fn(string $locale) => $builder->index($locale, ['view'=>'month', 'date'=>'2030-01-01'])->data['day_plan'];
+        foreach ($languages as $locale) {
+            $agenda = $days($locale);
+            self::assertSame($plan['types'][0]['labels'][$locale], $agenda['2030-01-07']['label']);
+            self::assertSame($plan['types'][0]['notes'][$locale], $agenda['2030-01-07']['note']);
+            self::assertSame('09:30–13:00', $agenda['2030-01-07']['hours']);
+            self::assertSame('break', $agenda['2030-01-08']['id']);
+            self::assertSame($plan['types'][2]['labels'][$locale], $agenda['2030-01-09']['label']);
+            self::assertSame('break', $agenda['2030-01-10']['id']);
+            self::assertSame('regular', $agenda['2030-01-11']['id']);
+        }
+        self::assertSame('Vacaciones', $days('fr')['2030-01-08']['label']);
+        self::assertSame('Centro cerrado', $days('fr')['2030-01-08']['note']);
+
+        // A later matching range wins even when the previous rule is more specific.
+        [$regular, $break, $holiday] = $edit['ranges'];
+        $edit['ranges'] = [$regular, $holiday, $break];
+        $edit['types'][1]['labels']['fr'] = 'Vacances';
+        self::assertSame(200, $post($edit)->status());
+        self::assertSame('Vacances', $days('fr')['2030-01-09']['label']);
+        self::assertSame('Oporrak', $days('eu')['2030-01-09']['label']);
+        self::assertSame('Vacaciones', $days('es')['2030-01-09']['label']);
     }
 
     public function testInitialPlanRequiresExplicitPublicationAndDoesNotReappearAfterClear(): void
