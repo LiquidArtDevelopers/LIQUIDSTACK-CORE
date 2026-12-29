@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 namespace LiquidStack\Core\Tests\WebAdmin\Calendar;
 
+use App\Core\Http\{Request,Response};
 use App\Core\WebAdmin\Calendar\Http\CalendarHtmlRenderer;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
@@ -18,6 +20,43 @@ final class CalendarAdminWorkspacePresentationTest extends TestCase
             new WebAdminShellContext('/admin', 'fixture-token', '/calendar'), $errors,
             $errors === [] ? '' : 'Revisa los campos indicados.');
         return $this->xpath($html);
+    }
+
+    public function testCalendarPanelUsesSelectedLanguageWithoutChangingEventStatusValues(): void
+    {
+        $root = sys_get_temp_dir() . '/calendar-panel-' . bin2hex(random_bytes(6));
+        $file = $root . '/App/config/webadmin-brand.php';
+        self::assertTrue(mkdir(dirname($file), 0700, true));
+        try {
+            file_put_contents($file, "<?php return ['panel_languages' => ['es', 'eu']];");
+            $middleware = WebAdminUi::forProject($root, '/admin', []);
+        } finally {
+            unlink($file);
+            rmdir(dirname($file));
+            rmdir($root . '/App');
+            rmdir($root);
+        }
+        self::assertNotNull($middleware);
+        $request = Request::fromInput(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>'/admin/calendar','HTTPS'=>'on'],
+            cookies: ['ls_wa_lang'=>'eu']);
+        $middleware($request, function (): Response {
+            $event = [
+                'public_id'=>'11111111-1111-4111-8111-111111111111', 'status'=>'published', 'lock_version'=>2,
+                'starts_local'=>'2026-03-05T10:00', 'exceptions'=>[],
+                'localizations'=>['es'=>['title'=>'Salida'], 'eu'=>['title'=>'Irteera']],
+            ];
+            $html = (new CalendarHtmlRenderer())->index('/admin', 'fixture-token', [$event], [], 'events', '', 1, false,
+                true, new WebAdminShellContext('/admin', 'fixture-token', '/calendar'), daysReady: true);
+            foreach (['Egutegia nola erabili', 'Ekitaldiak', 'Kategoriak', 'Antolatzaileak', 'Lekuak',
+                'Jardunaldiak', 'Irteera', 'Argitaratuta'] as $label) {
+                self::assertStringContainsString($label, $html);
+            }
+            $editor = $this->event($event, ['starts_local'=>'invalid']);
+            self::assertSame('Argitaratuta', $editor->query('//select[@name="status"]/option[@value="published"]')->item(0)->textContent);
+            self::assertStringContainsString('Gorde gabe · Argitaratuta', $editor->evaluate('string(//span[contains(@class,"calendarAdmin-badge")])'));
+            return new Response(200, '');
+        });
+        self::assertSame('es', WebAdminUi::language());
     }
 
     public function testNewWorkspaceKeepsOneNativeFormAndItsCompleteFieldContract(): void
@@ -152,7 +191,7 @@ final class CalendarAdminWorkspacePresentationTest extends TestCase
             self::assertSame(1,$edit->query('//*[@id="calendar-directory-editor"]/form[@data-calendar-directory-mode="edit"]')->length);
             $errors = $this->xpath($renderer->index('/admin','fixture-token',[],$rows,$kind,'',1,false,true,$context,null,['name'=>'invalid']));
             self::assertSame(1,$errors->query('//*[@id="calendar-directory-editor"]/form[@data-calendar-directory-mode="create"]')->length);
-            self::assertSame(0,$errors->query('//details[@data-webadmin-dialog]')->length);
+            self::assertSame(0,$errors->query('//details[@data-webadmin-dialog]//form[@data-calendar-directory-form]')->length);
         }
     }
 

@@ -18,15 +18,20 @@ final class ModuleRouteCollection
     /** @var array<string, ModuleRoute> */
     private array $routes = [];
 
+    /** @var array<string, Closure(Request, callable): Response> */
+    private array $scopes = [];
+
     /**
      * @param callable(Request): Response $notFound
      * @param callable(Request, list<string>): Response $methodNotAllowed
+     * @param (callable(Request, callable): Response)|null $scope Shared request context for this prefix and declared children.
      */
     public function claimPrefix(
         string $module,
         string $prefix,
         callable $notFound,
-        callable $methodNotAllowed
+        callable $methodNotAllowed,
+        ?callable $scope = null
     ): void {
         $this->assertModule($module);
         $prefix = $this->validatePath($prefix, true);
@@ -44,6 +49,9 @@ final class ModuleRouteCollection
             'not_found' => Closure::fromCallable($notFound),
             'method_not_allowed' => Closure::fromCallable($methodNotAllowed),
         ];
+        if ($scope !== null) {
+            $this->scopes[$prefix] = Closure::fromCallable($scope);
+        }
     }
 
     /**
@@ -94,7 +102,8 @@ final class ModuleRouteCollection
             $module,
             $childPrefix,
             $notFound,
-            $methodNotAllowed
+            $methodNotAllowed,
+            $this->scopes[$declaredParent['prefix']] ?? null
         );
     }
 
@@ -159,7 +168,10 @@ final class ModuleRouteCollection
         $route = $this->routes[$lookupMethod . ' ' . $request->path()] ?? null;
 
         if ($route !== null && $route->module() === $claim['module']) {
-            $response = $route->handle($request);
+            $scope = $this->scopes[$claimed['prefix']] ?? null;
+            $response = $scope === null
+                ? $route->handle($request)
+                : $scope($request, $route->handle(...));
 
             return $method === 'HEAD' ? $response->withoutBody() : $response;
         }

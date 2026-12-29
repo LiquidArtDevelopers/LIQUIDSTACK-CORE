@@ -17,6 +17,7 @@ use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationBadge;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
@@ -46,7 +47,7 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
 
     public function webAdminNavigationItem(): WebAdminNavigationItem
     {
-        return new WebAdminNavigationItem('webadmin', 'Periódico escolar', '/schoolpress', 'webadmin.access');
+        return new WebAdminNavigationItem('webadmin', WebAdminUi::text('Periódico escolar', 'Eskolako egunkaria'), '/schoolpress', 'webadmin.access');
     }
 
     public function webAdminNavigationBadge(ModuleRuntimeContext $context): ?WebAdminNavigationBadge
@@ -58,10 +59,10 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
         $stories = $pending['stories'];
         $issues = $pending['issues'];
         $parts = [];
-        if ($stories > 0) $parts[] = $stories === 1 ? '1 texto' : $stories . ' textos';
-        if ($issues > 0) $parts[] = $issues === 1 ? '1 número' : $issues . ' números';
+        if ($stories > 0) $parts[] = WebAdminUi::text($stories === 1 ? '1 texto' : $stories . ' textos', $stories === 1 ? 'Testu bat' : $stories . ' testu');
+        if ($issues > 0) $parts[] = WebAdminUi::text($issues === 1 ? '1 número' : $issues . ' números', $issues === 1 ? 'zenbaki bat' : $issues . ' zenbaki');
         return $parts === [] ? null : new WebAdminNavigationBadge(
-            $stories + $issues, implode(' y ', $parts) . ' por revisar'
+            $stories + $issues, ucfirst(implode(WebAdminUi::text(' y ', ' eta '), $parts)) . WebAdminUi::text(' por revisar', ' berrikusteko')
         );
     }
 

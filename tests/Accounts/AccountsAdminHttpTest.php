@@ -16,6 +16,7 @@ use App\Core\Modules\Migrations\MigrationScope;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Routing\ModuleRouteCollection;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Http\{WebAdminPageAssets,WebAdminShellContext};
 use PDO;
 use PHPUnit\Framework\TestCase;
@@ -69,6 +70,69 @@ final class AccountsAdminHttpTest extends TestCase
     {
         return Request::fromInput(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $path, 'HTTP_HOST' => 'portal.example.invalid', 'HTTPS' => 'on', 'REMOTE_ADDR' => '127.0.0.1'], $query, $form, $cookies ?? ['LS_WEBADMIN_SID' => $this->access->sid], $headers + ($method === 'POST' ? ['content-type' => 'application/x-www-form-urlencoded', 'origin' => 'https://portal.example.invalid'] : []), $method === 'POST' ? http_build_query($form) : '');
     }
+    public function testPanelLanguageChangesOnlyAccountsLabelsAndPreservesInvitationLocaleAndUserData(): void
+    {
+        $dir = sys_get_temp_dir() . '/account-panel-' . bin2hex(random_bytes(6));
+        $file = $dir . '/App/config/webadmin-brand.php';
+        self::assertTrue(mkdir(dirname($file), 0700, true));
+        try {
+            file_put_contents($file, "<?php return ['panel_languages' => ['es', 'eu']];");
+            $middleware = WebAdminUi::forProject($dir, '/admin', []);
+        } finally {
+            unlink($file);
+            rmdir(dirname($file));
+            rmdir($dir . '/App');
+            rmdir($dir);
+        }
+        self::assertNotNull($middleware);
+        $paths = [];
+        foreach (AccountsConfig::PUBLIC_PATH_NAMES as $name) $paths['es'][$name] = "/es/portal/$name/";
+        $copy = ['prefix'=>'Acepto las', 'terms_label'=>'condiciones', 'terms_url'=>'/uso/', 'between'=>'y he leído la',
+            'privacy_label'=>'información de privacidad', 'privacy_url'=>'/privacidad/', 'suffix'=>'.'];
+        $config = new AccountsConfig(publicPaths:$paths, registrationMode:'invitation', acceptanceVersion:'v3', acceptance:['es'=>$copy]);
+        $catalog = new AccountsAccessCatalog($this->runtime->catalog->entries(), ['portal']);
+        $controller = new AccountsAdminController(new AccountsAdminRuntime(WebAdminConfig::defaults(),
+            $config, $this->roles, $this->access, $catalog, static fn() => throw new \LogicException('Unexpected mail operation'),
+            $this->runtime->categories));
+        $this->roles->createRole('socios', 'Usuarios web', ['portal']);
+        $this->roles->setAdminAlias($this->id, 'Cuentas', 1);
+        $cookies = ['LS_WEBADMIN_SID' => $this->access->sid, 'ls_wa_lang' => 'eu'];
+        $get = function (string $operation, string $suffix = '', array $query = []) use ($controller, $middleware, $cookies): string {
+            $request = $this->request('GET', '/admin/accounts' . $suffix, query:$query, cookies:$cookies);
+            $response = $middleware($request, fn(Request $r) => $controller->handle($operation, $r));
+            self::assertSame(200, $response->status());
+            return $response->body();
+        };
+        $directory = $get('index');
+        self::assertStringContainsString('Webguneko erabiltzaileak', $directory);
+        self::assertStringContainsString('Gonbidapen berria', $directory);
+        self::assertStringContainsString('Mezuaren hizkuntza', $directory);
+        self::assertStringContainsString('value="es">Gaztelania', $directory);
+        self::assertStringContainsString('Ezizena · Cuentas', $directory);
+        self::assertStringContainsString('Member &lt;script&gt;', $directory);
+        self::assertStringContainsString('Kategoria guztiak', $directory);
+        $user = $get('user', '/user', ['id' => $this->id, 'alias_saved' => '1']);
+        self::assertStringContainsString('Barneko ezizena gorde da.', $user);
+        self::assertStringContainsString('Banaketa-kategoriak', $user);
+        self::assertStringContainsString('Kategoriak gorde', $user);
+        self::assertStringContainsString('Gonbidapena berriro bidali', $user);
+        self::assertStringContainsString('Grupo A', $user);
+        $roles = $get('roles', '/roles', ['role' => 'socios']);
+        self::assertStringContainsString('Rolak eta sarbideak', $roles);
+        self::assertStringContainsString('>Usuarios web</strong>', $roles);
+        self::assertStringContainsString('value="portal"', $roles);
+        self::assertStringContainsString('>Rola gorde</button>', $roles);
+        $post = $this->request('POST', '/admin/accounts/users/alias', [
+            'id' => $this->id, 'version' => '1', 'admin_alias' => 'Test', 'csrf' => str_repeat('c', 43),
+        ], cookies:$cookies);
+        $failed = $middleware($post, fn(Request $r) => $controller->handle('alias', $r));
+        self::assertSame(403, $failed->status());
+        self::assertStringContainsString('Inprimakia iraungi da.', $failed->body());
+        self::assertSame(0, $this->access->mutations);
+        self::assertSame('Cuentas', $this->roles->account($this->id)['admin_alias']);
+        self::assertSame('es', WebAdminUi::language());
+    }
+
     public function testCampaignAcceptsEarlierRecordedActivationsAndStillRequiresAccess(): void
     {
         $paths = [];

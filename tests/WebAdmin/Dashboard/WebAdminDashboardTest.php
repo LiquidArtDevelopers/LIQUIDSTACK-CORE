@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+use App\Core\Http\Request;
+use App\Core\Http\Response;
 use App\Core\Modules\Migrations\MigrationScope;
 use App\Core\WebAdmin\Dashboard\CallbackDashboardProvider;
 use App\Core\WebAdmin\Dashboard\DashboardPeriod;
@@ -8,8 +10,11 @@ use App\Core\WebAdmin\Dashboard\WebAdminDashboardService;
 use App\Core\WebAdmin\Calendar\PdoCalendarDashboardProvider;
 use App\Core\Blog\Dashboard\PdoBlogDashboardProvider;
 use App\Core\WebAdmin\Http\WebAdminDashboardHtmlRenderer;
+use App\Core\WebAdmin\Http\WebAdminUi;
+use App\Core\WebAdmin\Media\PdoMediaRepository;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class WebAdminDashboardTest extends TestCase
 {
@@ -100,7 +105,8 @@ final class WebAdminDashboardTest extends TestCase
         self::assertSame(2, substr_count($html, '<h2 '));
         self::assertStringContainsString('href="/gestor/blog"', $html);
         self::assertStringContainsString('href="/gestor/calendar"', $html);
-        foreach (['/new', '/profile', '/commerce', '<figure', '<details', 'webadminDashboard-panels', 'webadminDashboard-count'] as $absent) {
+        self::assertSame(2, substr_count($html, '<details class="webadminHelp" data-webadmin-dialog>'));
+        foreach (['/new', '/profile', '/commerce', '<figure', 'webadminDashboard-breakdown', 'webadminDashboard-panels', 'webadminDashboard-count'] as $absent) {
             self::assertStringNotContainsString($absent, $html);
         }
         $missingMedia = $service->summary(static fn ($cap) => $cap !== 'webadmin.media.view', $this->now(), $this->zone());
@@ -118,5 +124,118 @@ final class WebAdminDashboardTest extends TestCase
         self::assertStringContainsString('webadminAction--compact" href="/gestor/calendar"', $html);
         self::assertStringContainsString('Primer borrador', $html);
         self::assertStringNotContainsString('<figure', $html);
+    }
+
+    private function withImages(): PDO
+    {
+        $pdo = $this->pdo();
+        $pdo->exec(<<<'SQL'
+            PRAGMA foreign_keys = ON;
+            CREATE TABLE wa_media_assets(id INTEGER PRIMARY KEY, public_id TEXT, label TEXT);
+            CREATE TABLE wa_media_variants(asset_id INTEGER, width INTEGER, mime TEXT);
+            CREATE TABLE wa_media_quarantines(asset_id INTEGER);
+            INSERT INTO wa_media_assets VALUES
+                (1,'10000000-0000-4000-8000-000000000001','Body image'),
+                (2,'10000000-0000-4000-8000-000000000002','Private cover'),
+                (3,'10000000-0000-4000-8000-000000000003','Event image'),
+                (4,'10000000-0000-4000-8000-000000000004','Quarantined');
+            INSERT INTO wa_media_variants VALUES
+                (1,320,'image/avif'),(2,960,'image/avif'),(2,320,'image/avif'),
+                (3,480,'image/avif'),(4,240,'image/avif');
+            INSERT INTO wa_media_quarantines VALUES(4);
+            CREATE TABLE wa_calendar_events(public_id TEXT,status TEXT,updated_at TEXT,featured_media_id TEXT);
+            CREATE TABLE wa_calendar_locales(event_public_id TEXT,locale TEXT,title TEXT);
+            INSERT INTO wa_calendar_events VALUES
+                ('one','published','2026-11-20','10000000-0000-4000-8000-000000000003'),
+                ('two','cancelled','2026-11-19','10000000-0000-4000-8000-000000000004'),
+                ('three','archived','2026-11-18',NULL);
+            INSERT INTO wa_calendar_locales VALUES('one','eu','Jaiak'),('two','eu','Txangoa'),('three','eu','Batzarra');
+            CREATE TABLE bl_posts(id INTEGER PRIMARY KEY,public_id TEXT);
+            CREATE TABLE bl_post_localizations(id INTEGER,public_id TEXT,post_id INTEGER,locale TEXT,h1 TEXT,status TEXT,published_at TEXT,updated_at TEXT);
+            CREATE TABLE bl_content_docs(id INTEGER,localization_id INTEGER);
+            CREATE TABLE bl_content_media(document_id INTEGER,role TEXT,media_asset_public_id TEXT,created_at TEXT,block_public_id TEXT);
+            INSERT INTO bl_posts VALUES(1,'first'),(2,'second');
+            INSERT INTO bl_post_localizations VALUES
+                (1,'20000000-0000-4000-8000-000000000001',1,'eu','Egun berria','published','2026-11-14','2026-11-20'),
+                (2,'20000000-0000-4000-8000-000000000002',1,'es','Otro título','published','2026-11-15','2026-11-15'),
+                (3,'20000000-0000-4000-8000-000000000003',2,'es','Calendario','draft',NULL,'2026-11-16');
+            INSERT INTO bl_content_docs VALUES(1,1),(2,2);
+            INSERT INTO bl_content_media VALUES
+                (1,'image','10000000-0000-4000-8000-000000000001','2026-11-01','a'),
+                (1,'cover','10000000-0000-4000-8000-000000000002','2026-11-02','b'),
+                (2,'cover','10000000-0000-4000-8000-000000000001','2026-11-03','c');
+            SQL);
+        return $pdo;
+    }
+
+    public function testRecentRowsUseTheRightPrivateVariantOnlyWhenAuthorized(): void
+    {
+        $pdo = $this->withImages();
+        $tables = WebAdminTableNames::fromPdo($pdo, 'wa_');
+        $blog = new PdoBlogDashboardProvider($pdo, MigrationScope::forTablePrefix('blog', 'bl_'));
+        $reads = 0;
+        $service = new WebAdminDashboardService([
+            new CallbackDashboardProvider($blog->definition(), $blog->snapshot(...)),
+            new PdoCalendarDashboardProvider($pdo, $tables),
+        ], static function () use ($pdo, $tables, &$reads): PdoMediaRepository {
+            $reads++;
+            return new PdoMediaRepository($pdo, $tables, true);
+        });
+        $render = fn (callable $can): string => (new WebAdminDashboardHtmlRenderer())->render(
+            '/gestor', $service->summary($can, $this->now(), $this->zone()), false, null, 'UTC'
+        );
+        $without = $render(static fn ($cap) => $cap !== 'webadmin.media.view');
+        self::assertSame(0, $reads);
+        self::assertStringNotContainsString('/media/file', $without);
+        self::assertStringContainsString('Jaiak', $without);
+        self::assertStringContainsString('Egun berria', $without);
+        self::assertStringNotContainsString('Otro título', $without);
+        $html = $render(static fn () => true);
+        self::assertSame(1, $reads);
+        self::assertSame(2, substr_count($html, '<img src="/gestor/media/file?asset='));
+        self::assertStringContainsString('10000000-0000-4000-8000-000000000002&amp;width=320', $html);
+        self::assertStringContainsString('10000000-0000-4000-8000-000000000003&amp;width=480', $html);
+        self::assertStringNotContainsString('10000000-0000-4000-8000-000000000004', $html);
+        self::assertStringNotContainsString('Private cover', $html);
+        self::assertSame(5, substr_count($html, 'class="webadminDashboard-thumb"'));
+        self::assertSame(2, substr_count($html, 'webadminDashboard-status--live'));
+        self::assertSame(3, substr_count($html, 'webadminDashboard-status--attention'));
+        self::assertSame(4, substr_count($html, 'data-webadmin-dialog-body'));
+        $pdo->exec('DROP TABLE wa_media_quarantines');
+        $offline = $render(static fn () => true);
+        self::assertStringNotContainsString('/media/file', $offline);
+        self::assertStringNotContainsString('Resumen no disponible', $offline);
+        self::assertStringContainsString('Jaiak', $offline);
+        self::assertStringContainsString('Egun berria', $offline);
+    }
+
+    public function testBasqueDashboardLocalizesLabelsMonthlyChartsAndHelpButPreservesTitles(): void
+    {
+        $project = sys_get_temp_dir() . '/dashboard-ui-' . bin2hex(random_bytes(6));
+        $fs = new Filesystem();
+        try {
+            $fs->dumpFile($project . '/App/config/webadmin-brand.php', "<?php return ['panel_languages'=>['eu','es']];");
+            $ui = WebAdminUi::forProject($project, '/panel', []);
+            $pdo = $this->withImages();
+            $request = Request::fromInput(['REQUEST_METHOD'=>'GET', 'REQUEST_URI'=>'/panel']);
+            $response = $ui($request, function () use ($pdo): Response {
+                $service = new WebAdminDashboardService([
+                    new PdoBlogDashboardProvider($pdo, MigrationScope::forTablePrefix('blog', 'bl_')),
+                    new PdoCalendarDashboardProvider($pdo, WebAdminTableNames::fromPdo($pdo, 'wa_')),
+                ]);
+                $summary = $service->summary(static fn () => true, $this->now(), $this->zone());
+                return new Response(200, (new WebAdminDashboardHtmlRenderer())->render('/panel', $summary, true, 'Ane', 'UTC'));
+            });
+            $html = $response->body();
+            foreach (['Laburpena', 'Nire profila', 'Editatutako azken artikuluak', 'Sortu ekitaldia', '2026 aza',
+                'Zirriborroa', 'Bertan behera', 'Nola zenbatzen dira artikuluak?', '>Calendario</span>'] as $label) {
+                self::assertStringContainsString($label, $html);
+            }
+            foreach (['>Borrador<', 'Gráfico', 'Crear artículo', 'Estado de los eventos', 'Zona horaria'] as $label) {
+                self::assertStringNotContainsString($label, $html);
+            }
+        } finally {
+            $fs->remove($project);
+        }
     }
 }

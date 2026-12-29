@@ -2,6 +2,8 @@
     'use strict';
 
     if (window.__liquidStackCalendarAdmin) window.__liquidStackCalendarAdmin.destroy();
+    var basque = document.documentElement && document.documentElement.lang === 'eu';
+    function word(es, eu) { return basque ? eu : es; }
     var runtime = new AbortController();
     var requests = new Set();
     var roots = Array.from(document.querySelectorAll('[data-calendar-admin]'));
@@ -129,7 +131,7 @@
                 });
                 if (!options.length) {
                     var empty = document.createElement('p');
-                    empty.className = 'calendarAdmin-help'; empty.textContent = 'Aún no hay categorías. Puedes añadir una desde aquí.';
+                    empty.className = 'calendarAdmin-help'; empty.textContent = word('Aún no hay categorías. Puedes añadir una desde aquí.', 'Oraindik ez dago kategoriarik. Hemen bat gehi dezakezu.');
                     choices.appendChild(empty);
                 }
                 identity = nextIdentity;
@@ -182,7 +184,7 @@
         var schedule = form.querySelector('.calendarAdmin-schedule');
         duration.className = 'calendarAdmin-help';
         duration.hidden = true;
-        duration.textContent = 'Para un solo día basta con elegir la fecha de inicio. Si dura varios días, indica el último día incluido.';
+        duration.textContent = word('Para un solo día basta con elegir la fecha de inicio. Si dura varios días, indica el último día incluido.', 'Egun bakarra bada, aukeratu hasiera-data. Hainbat egun badira, adierazi azken eguna ere.');
         if (help && help.after) help.after(duration);
         else if (schedule) schedule.append(duration);
         function changeType(input, type, value, caption) {
@@ -202,9 +204,9 @@
                 var first = start.value.slice(0, 10);
                 var last = end.value.slice(0, 10);
                 if (end.value && end.value.slice(11) === '00:00' && last > first) last = civilDay(last, -1);
-                changeType(start, 'date', first, 'Primer día');
-                changeType(end, 'date', before.mode === 'unknown' || !last || last < first ? first : last, 'Último día incluido');
-                if (original) changeType(original, 'date', original.value.slice(0, 10), 'Fecha original');
+                changeType(start, 'date', first, word('Primer día', 'Lehen eguna'));
+                changeType(end, 'date', before.mode === 'unknown' || !last || last < first ? first : last, word('Último día incluido', 'Azken eguna, barne'));
+                if (original) changeType(original, 'date', original.value.slice(0, 10), word('Fecha original', 'Jatorrizko data'));
             } else {
                 var oldStart = before.start.slice(0, 10);
                 var oldEnd = before.end.slice(0, 10);
@@ -212,9 +214,9 @@
                 var startText = start.value ? start.value + (before.start.slice(10) || 'T00:00') : '';
                 var endText = end.value ? (exclusive ? civilDay(end.value, 1) : end.value) + (before.end.slice(10) || 'T00:00') : '';
                 if (startText === before.start && !before.end && end.value === oldStart) endText = '';
-                changeType(start, 'datetime-local', startText, 'Primer día');
-                changeType(end, 'datetime-local', endText, 'Último día incluido');
-                if (original) changeType(original, 'datetime-local', original.value ? original.value + 'T00:00' : '', 'Fecha original');
+                changeType(start, 'datetime-local', startText, word('Primer día', 'Lehen eguna'));
+                changeType(end, 'datetime-local', endText, word('Último día incluido', 'Azken eguna, barne'));
+                if (original) changeType(original, 'datetime-local', original.value ? original.value + 'T00:00' : '', word('Fecha original', 'Jatorrizko data'));
                 mode.value = previousMode;
             }
         }
@@ -222,7 +224,7 @@
             if (dateOnly && document.activeElement === start && (!end.value || end.value === previousStart)) end.value = start.value;
             previousStart = start.value;
             var earlier = !end.disabled && start.value && end.value && end.value < start.value;
-            end.setCustomValidity(earlier ? 'El final no puede ser anterior al inicio.' : '');
+            end.setCustomValidity(earlier ? word('El final no puede ser anterior al inicio.', 'Amaiera ezin da hasiera baino lehenagokoa izan.') : '');
         }
         function update() {
             var moving = !action || action.value === 'move';
@@ -300,7 +302,7 @@
         let current = null;
 
         function name(type) {
-            return type ? Object.values(type.labels).join(' · ') : 'Sin color';
+            return type ? Object.values(type.labels).join(' · ') : word('Sin color', 'Kolorerik gabe');
         }
 
         function mark(svg, type) {
@@ -337,12 +339,12 @@
             } else {
                 const end = item.end === item.start ? '' : ' – ' + date(item.end);
                 title.textContent = (index + 1) + '. ' + date(item.start) + end + ' · ' + name(type);
-                detail.textContent = !end ? 'Solo este día' : item.weekdays.length === 7 ? 'Todos los días'
+                detail.textContent = !end ? word('Solo este día', 'Egun hau bakarrik') : item.weekdays.length === 7 ? word('Todos los días', 'Egunero')
                     : item.weekdays.map(day => days[day - 1].parentNode.textContent).join(' · ');
-                if (index) buttons.append(action('Subir', 'up', 'regla ' + (index + 1)));
-                if (index < plan.ranges.length - 1) buttons.append(action('Bajar', 'down', 'regla ' + (index + 1)));
+                if (index) buttons.append(action(word('Subir', 'Gora'), 'up', 'regla ' + (index + 1)));
+                if (index < plan.ranges.length - 1) buttons.append(action(word('Bajar', 'Behera'), 'down', 'regla ' + (index + 1)));
             }
-            buttons.append(action('Editar', 'edit', title.textContent));
+            buttons.append(action(word('Editar', 'Editatu'), 'edit', title.textContent));
             text.append(title, detail);
             li.append(icon, text, buttons);
             return li;
@@ -354,15 +356,15 @@
                 const count = plan[kind].length;
                 button.hidden = false;
                 button.disabled = count >= Number(button.dataset.max);
-                button.title = button.disabled ? 'Máximo de ' + count + ' elementos' : '';
+                button.title = button.disabled ? word('Máximo de ', 'Gehienez ') + count + word(' elementos', ' elementu') : '';
                 root.querySelector('[data-days-empty="' + kind + '"]').hidden = Boolean(count);
                 list(kind).replaceChildren(...plan[kind].map((item, index) => row(kind, item, index)));
             }
             dirty = JSON.stringify(plan) !== baseline;
             submit.disabled = !canSave();
             status.toggleAttribute('data-error', !compare.hidden);
-            announce(status, message || (!compare.hidden ? 'Hay una versión más reciente. Revisa los cambios.'
-                : dirty ? 'Cambios sin guardar' : pendingTemplate() ? 'Plantilla pendiente de revisión' : 'Sin cambios pendientes'));
+            announce(status, message || (!compare.hidden ? word('Hay una versión más reciente. Revisa los cambios.', 'Bertsio berriagoa dago. Berrikusi aldaketak.')
+                : dirty ? word('Cambios sin guardar', 'Gorde gabeko aldaketak') : pendingTemplate() ? word('Plantilla pendiente de revisión', 'Txantiloia berrikusteko zain') : word('Sin cambios pendientes', 'Ez dago gorde gabeko aldaketarik')));
         }
 
         function appendHour(pair) {
@@ -405,7 +407,7 @@
                 }
                 preview();
             } else {
-                dates.type.replaceChildren(...plan.types.map(t => new Option(name(t), t.id)), new Option('Sin color (excepción)', ''));
+                dates.type.replaceChildren(...plan.types.map(t => new Option(name(t), t.id)), new Option(word('Sin color (excepción)', 'Kolorerik gabe (salbuespena)'), ''));
                 if (item) {
                     dates.type.value = item.type;
                     dates.start.value = item.start;
@@ -419,7 +421,7 @@
 
         function close(discard) {
             const {kind, index, dialog} = current;
-            if (discard && snapshot() !== current.before && !window.confirm('¿Descartar los cambios de esta ficha?')) return;
+            if (discard && snapshot() !== current.before && !window.confirm(word('¿Descartar los cambios de esta ficha?', 'Fitxa honetako aldaketak baztertu nahi dituzu?'))) return;
             closeDialog(dialog);
             current = null;
             refresh();
@@ -465,12 +467,12 @@
                 if (note) notes[locale] = note;
             }
             const first = Object.values(values)[0];
-            if (!first) return invalid('Escribe el nombre en al menos un idioma.', labels[0]);
+            if (!first) return invalid(word('Escribe el nombre en al menos un idioma.', 'Idatzi izena gutxienez hizkuntza batean.'), labels[0]);
             for (const block of hours.children) {
                 const [from, until] = block.querySelectorAll('input');
-                if (from.value >= until.value) return invalid('La hora de fin debe ser posterior al inicio.', until);
+                if (from.value >= until.value) return invalid(word('La hora de fin debe ser posterior al inicio.', 'Amaiera-orduak hasiera-ordua baino geroagokoa izan behar du.'), until);
                 if (slots.length && from.value < slots[slots.length - 1][1]) {
-                    return invalid('Ordena las franjas de más temprano a más tarde, sin solaparlas.', from);
+                    return invalid(word('Ordena las franjas de más temprano a más tarde, sin solaparlas.', 'Ordenatu ordu-tarteak goiztiarrenetik berantiarrenera, gainjarri gabe.'), from);
                 }
                 slots.push([from.value, until.value]);
             }
@@ -480,13 +482,13 @@
 
         function readRange() {
             const start = dates.start.value, end = dates.end.value || start;
-            if (end < start) return invalid('El final no puede ser anterior al inicio.', dates.end);
+            if (end < start) return invalid(word('El final no puede ser anterior al inicio.', 'Amaiera ezin da hasiera baino lehenagokoa izan.'), dates.end);
             const weekdays = days.filter(day => day.checked).map(day => Number(day.value));
-            if (!weekdays.length) return invalid('Selecciona al menos un día de la semana.', days[0]);
+            if (!weekdays.length) return invalid(word('Selecciona al menos un día de la semana.', 'Hautatu asteko egun bat gutxienez.'), days[0]);
             const day = new Date(start + 'T00:00:00Z').getUTCDay() || 7;
             const span = (Date.parse(end) - Date.parse(start)) / 86400000;
             if (!weekdays.some(value => (value - day + 7) % 7 <= span)) {
-                return invalid('Los días marcados no coinciden con las fechas elegidas.', days[day-1]);
+                return invalid(word('Los días marcados no coinciden con las fechas elegidas.', 'Markatutako egunak ez datoz bat hautatutako datekin.'), days[day-1]);
             }
             return {start, end, weekdays, type: dates.type.value};
         }
@@ -520,9 +522,9 @@
                 close(true);
             } else if (button.hasAttribute('data-days-remove')) {
                 if (current.kind === 'types' && plan.ranges.some(rule => rule.type === current.item.id)) {
-                    return invalid('Hay fechas con este tipo. Cambia o elimina primero esas reglas.');
+                    return invalid(word('Hay fechas con este tipo. Cambia o elimina primero esas reglas.', 'Mota hau duten datak daude. Aldatu edo ezabatu arau horiek lehenik.'));
                 }
-                if (!window.confirm(current.kind === 'types' ? '¿Eliminar este tipo de jornada?' : '¿Eliminar esta regla de fechas?')) return;
+                if (!window.confirm(current.kind === 'types' ? word('¿Eliminar este tipo de jornada?', 'Jardunaldi mota hau ezabatu nahi duzu?') : word('¿Eliminar esta regla de fechas?', 'Daten arau hau ezabatu nahi duzu?'))) return;
                 plan[current.kind].splice(current.index, 1);
                 close(false);
             }
@@ -557,7 +559,7 @@
             const controls = Array.from(root.querySelectorAll('button:enabled, select:enabled')).filter(n => !n.closest('dialog'));
             controls.forEach(n => { n.disabled = true; });
             status.removeAttribute('data-error');
-            announce(status, 'Guardando jornadas…');
+            announce(status, word('Guardando jornadas…', 'Jardunaldiak gordetzen…'));
             try {
                 const body = new URLSearchParams({csrf: save.elements.csrf.value, plan: JSON.stringify(plan)});
                 const response = await fetch(endpoint.href, {method: 'POST', credentials: 'same-origin',
@@ -567,16 +569,16 @@
                 if (runtime.signal.aborted) return;
                 if (response.status === 409) {
                     compare.hidden = false;
-                    announce(status, 'Otra persona ha guardado cambios. Compara las versiones antes de recargar. Tus cambios siguen aquí.');
+                    announce(status, word('Otra persona ha guardado cambios. Compara las versiones antes de recargar. Tus cambios siguen aquí.', 'Beste norbaitek aldaketak gorde ditu. Konparatu bertsioak berriro kargatu aurretik. Zure aldaketak hemen daude oraindik.'));
                     return;
                 }
                 if (!response.ok || payload.ok !== true) {
                     const key = Object.keys(payload.field_errors || {})[0] || '';
                     const match = /^(types|ranges)\.(\d+)/.exec(key);
-                    const hint = match ? (match[1] === 'types' ? 'Tipo ' : 'Regla ') + (Number(match[2]) + 1) + '. ' : '';
+                    const hint = match ? (match[1] === 'types' ? word('Tipo ', 'Mota ') : word('Regla ', 'Araua ')) + (Number(match[2]) + 1) + '. ' : '';
                     const message = response.status === 401 || response.status === 403
-                        ? 'Revisa tu sesión y tus permisos. Los cambios siguen aquí.'
-                        : 'No se pudo confirmar el guardado. Conservamos los cambios para que puedas reintentarlo.';
+                        ? word('Revisa tu sesión y tus permisos. Los cambios siguen aquí.', 'Egiaztatu saioa eta baimenak. Aldaketak hemen daude oraindik.')
+                        : word('No se pudo confirmar el guardado. Conservamos los cambios para que puedas reintentarlo.', 'Ezin izan da gordetzea baieztatu. Aldaketak mantendu ditugu berriro saia zaitezen.');
                     announce(status, hint + (payload.message || message));
                     return;
                 }
@@ -588,11 +590,11 @@
                 plan = saved;
                 baseline = save.elements.plan.value = JSON.stringify(saved);
                 if (template) template.hidden = true;
-                refresh(payload.message || 'Jornadas guardadas.');
+                refresh(payload.message || word('Jornadas guardadas.', 'Jardunaldiak gorde dira.'));
             } catch (error) {
                 if (!runtime.signal.aborted) announce(status, error.name === 'AbortError'
-                    ? 'La petición ha tardado demasiado. Conservamos los cambios para que puedas reintentarlo.'
-                    : 'No se pudo confirmar el guardado. Revisa la conexión y vuelve a intentarlo.');
+                    ? word('La petición ha tardado demasiado. Conservamos los cambios para que puedas reintentarlo.', 'Eskaerak denbora gehiegi behar izan du. Aldaketak mantendu ditugu berriro saia zaitezen.')
+                    : word('No se pudo confirmar el guardado. Revisa la conexión y vuelve a intentarlo.', 'Ezin izan da gordetzea baieztatu. Egiaztatu konexioa eta saiatu berriro.'));
             } finally {
                 window.clearTimeout(timeout);
                 requests.delete(controller);
@@ -625,7 +627,7 @@
             var duplicate = document.createElement('p');
             duplicate.setAttribute('role', 'status');
             duplicate.hidden = true;
-            duplicate.textContent = 'Ya existe una excepción para esa fecha. Puedes editarla en la lista anterior.';
+            duplicate.textContent = word('Ya existe una excepción para esa fecha. Puedes editarla en la lista anterior.', 'Data horretarako salbuespen bat dago jada. Aurreko zerrendan edita dezakezu.');
             newDate.closest('.calendarAdmin-field').append(duplicate);
             function existingRow() {
                 if (!newDate.value) return null;
@@ -681,15 +683,15 @@
                 if (weekdays) weekdays.hidden = !weekly;
                 if (until && count) {
                     until.setCustomValidity(!active ? '' : until.value && count.value
-                        ? 'Elige una fecha límite o un número de repeticiones. Deja el otro campo vacío.'
+                        ? word('Elige una fecha límite o un número de repeticiones. Deja el otro campo vacío.', 'Aukeratu amaiera-data edo errepikapen kopurua. Utzi beste eremua hutsik.')
                         : until.value && starts && until.value < starts.value.slice(0, 10)
-                            ? 'La fecha límite no puede ser anterior al inicio.' : '');
+                            ? word('La fecha límite no puede ser anterior al inicio.', 'Amaiera-data ezin da hasiera baino lehenagokoa izan.') : '');
                 }
-                var unit = {daily:'días',weekly:'semanas',monthly:'meses',yearly:'años'}[frequency.value];
-                if (unit && interval && interval.labels.length) interval.labels[0].textContent = 'Intervalo en ' + unit;
+                var unit = {daily:word('días', 'egunetan'),weekly:word('semanas', 'asteetan'),monthly:word('meses', 'hilabeteetan'),yearly:word('años', 'urteetan')}[frequency.value];
+                if (unit && interval && interval.labels.length) interval.labels[0].textContent = word('Intervalo en ', 'Tartea ') + unit;
                 var summary = eventForm.querySelector('.calendarAdmin-recurrencePanel summary small');
-                announce(summary, active ? 'Frecuencia ' + frequency.selectedOptions[0].textContent.toLowerCase()
-                    : 'Evento puntual. Abre esta opción si se repite.');
+                announce(summary, active ? word('Frecuencia ', 'Maiztasuna · ') + frequency.selectedOptions[0].textContent.toLowerCase()
+                    : word('Evento puntual. Abre esta opción si se repite.', 'Ekitaldi bakarra. Ireki aukera hau errepikatzen bada.'));
             }
             if (frequency) frequency.addEventListener('change', recurrenceVisibility, {signal:runtime.signal});
             [until, count, starts].forEach(function (field) {
@@ -708,9 +710,9 @@
                         panel.querySelector('input[name$="[slug]"]').value.trim();
                     var empty = !title.value.trim();
                     title.setCustomValidity(empty && (hasCopy || (!hasTitle && index === 0))
-                        ? 'Escribe un título para este idioma o deja la traducción en blanco. Hace falta un título en al menos un idioma.' : '');
+                        ? word('Escribe un título para este idioma o deja la traducción en blanco. Hace falta un título en al menos un idioma.', 'Idatzi izenburua hizkuntza honetan edo utzi itzulpena hutsik. Gutxienez hizkuntza batean behar da izenburua.') : '');
                     announce(panel.querySelector('summary small'), !empty ? title.value.trim()
-                        : hasCopy ? 'Falta el título' : 'Sin contenido todavía');
+                        : hasCopy ? word('Falta el título', 'Izenburua falta da') : word('Sin contenido todavía', 'Oraindik edukirik gabe'));
                 });
             }
             panels.forEach(function (panel) { panel.addEventListener('input', contentSummary, {signal:runtime.signal}); });
@@ -745,7 +747,7 @@
             var initialValues = window.FormData ? eventValues() : null;
             function markDirty() {
                 dirty = initialValues === null || eventValues() !== initialValues;
-                announce(dirtyLabel, dirty ? 'Cambios sin guardar' : cleanLabel);
+                announce(dirtyLabel, dirty ? word('Cambios sin guardar', 'Gorde gabeko aldaketak') : cleanLabel);
             }
             eventForm.addEventListener('input', markDirty, {signal: runtime.signal});
             eventForm.addEventListener('change', markDirty, {signal: runtime.signal});
@@ -771,8 +773,8 @@
                     eventForm.prepend(status);
                 }
                 status.setAttribute('role', 'status');
-                announce(status, 'Guardando evento…');
-                announce(eventForm.querySelector('[data-calendar-dirty-status]'), 'Guardando evento…');
+                announce(status, word('Guardando evento…', 'Ekitaldia gordetzen…'));
+                announce(eventForm.querySelector('[data-calendar-dirty-status]'), word('Guardando evento…', 'Ekitaldia gordetzen…'));
                 eventForm.querySelectorAll('[aria-invalid="true"]').forEach(function (input) { input.removeAttribute('aria-invalid'); });
                 var data = new FormData(eventForm);
                 var editor = eventForm.querySelector(':scope > fieldset');
@@ -793,14 +795,14 @@
                     if (editor) editor.inert = false;
                     if (response.status === 401 || response.status === 403 || response.redirected) {
                         status.setAttribute('role', 'alert');
-                        announce(status, 'Revisa tu sesión y permisos. Conservamos los datos en esta pestaña; no se ha confirmado el guardado.');
+                        announce(status, word('Revisa tu sesión y permisos. Conservamos los datos en esta pestaña; no se ha confirmado el guardado.', 'Egiaztatu saioa eta baimenak. Datuak fitxa honetan mantendu ditugu. Ezin izan da gordetzea baieztatu.'));
                         status.focus(); return;
                     }
                     if ((response.headers.get('content-type') || '').indexOf('application/json') === -1) throw new Error('unexpected_response');
                     var payload = await response.json();
                     if (!response.ok || payload.ok !== true) {
                         status.setAttribute('role', 'alert');
-                        announce(status, typeof payload.message === 'string' ? payload.message : 'No se pudo guardar. Conservamos los datos; revisa los campos.');
+                        announce(status, typeof payload.message === 'string' ? payload.message : word('No se pudo guardar. Conservamos los datos; revisa los campos.', 'Ezin izan da gorde. Datuak mantendu ditugu. Berrikusi eremuak.'));
                         markFieldErrors(eventForm, payload.field_errors, status);
                         var invalid = eventForm.querySelector('[aria-invalid="true"]:not([hidden]):not([type=hidden])');
                         (invalid || status).focus();
@@ -814,8 +816,8 @@
                 } catch (error) {
                     status.setAttribute('role', 'alert');
                     announce(status, error.name === 'AbortError'
-                        ? 'El guardado ha tardado demasiado. Conservamos los datos; puedes reintentar.'
-                        : 'No se pudo confirmar el guardado. Conservamos los datos; revisa la conexión y reintenta.');
+                        ? word('El guardado ha tardado demasiado. Conservamos los datos; puedes reintentar.', 'Denbora gehiegi behar izan da gordetzeko. Datuak mantendu ditugu. Saiatu berriro.')
+                        : word('No se pudo confirmar el guardado. Conservamos los datos; revisa la conexión y reintenta.', 'Ezin izan da gordetzea baieztatu. Datuak mantendu ditugu. Egiaztatu konexioa eta saiatu berriro.'));
                     status.focus();
                 } finally {
                     window.clearTimeout(timeout);
@@ -870,7 +872,7 @@
             if (owningDialog) owningDialog.addEventListener('cancel', function (event) {
                 if (activeRequest) {
                     event.preventDefault();
-                    announce(form.querySelector('[data-calendar-directory-status]'), 'Estamos guardando. Espera a la confirmación.');
+                    announce(form.querySelector('[data-calendar-directory-status]'), word('Estamos guardando. Espera a la confirmación.', 'Gordetzen ari gara. Itxaron berrespena jaso arte.'));
                 }
             }, {signal: runtime.signal});
             form.addEventListener('submit', async function (event) {
@@ -879,7 +881,7 @@
                 if (activeRequest || !form.reportValidity()) return;
                 var endpoint = sameOriginUrl(form.action);
                 var status = form.querySelector('[data-calendar-directory-status]');
-                if (!endpoint) { announce(status, 'No se puede guardar desde esta dirección.'); return; }
+                if (!endpoint) { announce(status, word('No se puede guardar desde esta dirección.', 'Ezin da helbide honetatik gorde.')); return; }
                 var controller = new AbortController();
                 activeRequest = controller;
                 requests.add(controller);
@@ -888,7 +890,7 @@
                 var wasDisabled = buttons.map(function (button) { return button.disabled; });
                 buttons.forEach(function (button) { button.disabled = true; });
                 form.setAttribute('aria-busy', 'true');
-                announce(status, 'Guardando…');
+                announce(status, word('Guardando…', 'Gordetzen…'));
                 form.querySelectorAll('[aria-invalid="true"]').forEach(function (node) { node.removeAttribute('aria-invalid'); });
                 try {
                     var response = await fetch(endpoint.href, {
@@ -902,7 +904,7 @@
                     if (contentType.indexOf('application/json') === -1) throw new Error('unexpected_response');
                     var payload = await response.json();
                     if (!response.ok || payload.ok !== true) {
-                        announce(status, typeof payload.message === 'string' ? payload.message : 'No se ha podido guardar. Revisa los datos.');
+                        announce(status, typeof payload.message === 'string' ? payload.message : word('No se ha podido guardar. Revisa los datos.', 'Ezin izan da gorde. Berrikusi datuak.'));
                         markFieldErrors(form, payload.field_errors, status);
                         var invalid = form.querySelector('[aria-invalid="true"]');
                         if (invalid) invalid.focus();
@@ -914,7 +916,7 @@
                         !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(item.public_id || '') ||
                         typeof item.name !== 'string' || item.name.length > 255) throw new Error('invalid_directory');
                     setDirectorySelection(eventForm, kind, item);
-                    announce(status, 'Guardado y seleccionado.');
+                    announce(status, word('Guardado y seleccionado.', 'Gorde eta hautatu da.'));
                     closeDialog(form.closest('dialog'));
                     // Confirmed directory values stay selected on the event. The
                     // next opening creates another directory, rather than editing
@@ -937,8 +939,8 @@
                     }
                 } catch (error) {
                     announce(status, error.name === 'AbortError'
-                        ? 'La petición ha tardado demasiado. Conservamos los datos; puedes reintentar.'
-                        : 'No se pudo confirmar el guardado. Conservamos los datos; revisa la conexión y reintenta.');
+                        ? word('La petición ha tardado demasiado. Conservamos los datos; puedes reintentar.', 'Eskaerak denbora gehiegi behar izan du. Datuak mantendu ditugu. Saiatu berriro.')
+                        : word('No se pudo confirmar el guardado. Conservamos los datos; revisa la conexión y reintenta.', 'Ezin izan da gordetzea baieztatu. Datuak mantendu ditugu. Egiaztatu konexioa eta saiatu berriro.'));
                 } finally {
                     window.clearTimeout(timeout);
                     requests.delete(controller);

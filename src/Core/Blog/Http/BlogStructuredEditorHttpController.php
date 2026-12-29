@@ -355,13 +355,26 @@ final class BlogStructuredEditorHttpController
             $document = $this->projectLayoutDocument($document);
             $assets = $this->previewAssets();
             $styleNonce = base64_encode(random_bytes(18));
+            $previewContext = [];
+            if ($request->method() !== 'HEAD'
+                && $this->runtime instanceof BlogStructuredPreviewHttpRuntimeInterface) {
+                try {
+                    $previewContext = $this->runtime->previewContext(
+                        $state->variant(),
+                        $context['session']
+                    );
+                } catch (Throwable) {
+                    // A missing optional projection must not hide a valid draft.
+                }
+            }
             $html = $this->privateRenderer->preview(
                 $this->basePath(),
                 $state->variant(),
                 $document,
                 $working?->compatibilityDraft(),
                 $assets,
-                $styleNonce
+                $styleNonce,
+                previewContext: $previewContext
             );
 
             return $this->responses->previewHtml(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\Blog\Admin\BlogArticleThumbnails;
 use App\Core\Blog\Audit\WebAdminBlogMutationAuditAdapter;
 use App\Core\Blog\Analytics\PdoBlogAnalyticsRepository;
 use App\Core\Blog\BlogService;
@@ -16,6 +17,9 @@ use App\Core\Blog\EditorPreferences\BlogEditorPreferencesService;
 use App\Core\Blog\EditorialWorkflow\Persistence\PdoBlogEditorialWorkspaceRepository;
 use App\Core\Blog\EditorPreferences\Persistence\PdoBlogEditorPreferencesRepository;
 use App\Core\Blog\Persistence\PdoBlogRepository;
+use App\Core\Blog\PublicFeed\BlogPublicFeed;
+use App\Core\Blog\PublicFeed\PdoBlogPublicCardMediaRepository;
+use App\Core\Blog\PublicFeed\PdoBlogPublicCatalogRepository;
 use App\Core\Blog\Sitemap\BlogSitemapPublicationCoordinatorFactory;
 use App\Core\Blog\Sitemap\Cache\BlogSitemapCacheException;
 use App\Core\Blog\Seo\BlogSeoAnalysisService;
@@ -489,18 +493,13 @@ final class BlogAdminHttpRuntimeFactory implements
                 urlHistory: $urlHistory,
                 tagRepository: $tagRepository
             );
-            $editorMediaCatalog = new WebAdminMediaCatalogAdapter(
-                new PdoMediaRepository(
-                    $pdo,
-                    $tables,
-                    $this->webAdminMediaSchemaGate
-                        ->supportsQuarantineDeletion(
-                            $pdo,
-                            $registry,
-                            $webAdminScope
-                        )
-                )
+            $mediaRepository = new PdoMediaRepository(
+                $pdo,
+                $tables,
+                $this->webAdminMediaSchemaGate
+                    ->supportsQuarantineDeletion($pdo, $registry, $webAdminScope)
             );
+            $editorMediaCatalog = new WebAdminMediaCatalogAdapter($mediaRepository);
             $editorCategoryCatalog = $categoryAdministrationReady
                 ? new BlogCategoryEditorCatalogAdapter(
                     new BlogCategoryService(
@@ -576,7 +575,24 @@ final class BlogAdminHttpRuntimeFactory implements
                 $privateDraftPublicationReady,
                 $profileRepository,
                 $tagService,
-                $seoCatalog
+                $seoCatalog,
+                new BlogArticleThumbnails($pdo, $blogScope, $mediaRepository),
+                previewFeed: !$categoryAdministrationReady ? null : static function () use (
+                    $pdo, $blogScope, $webAdminScope, $tagsPublicReady, $blogConfig, $service
+                ): BlogPublicFeed {
+                    $catalog = new PdoBlogPublicCatalogRepository($pdo, $blogScope, $tagsPublicReady);
+                    return new BlogPublicFeed(
+                        $blogConfig,
+                        $service,
+                        catalogRepository: $catalog,
+                        discoveryRepository: $catalog,
+                        mediaRepository: new PdoBlogPublicCardMediaRepository(
+                            $pdo,
+                            $blogScope,
+                            $webAdminScope
+                        )
+                    );
+                }
             );
         } catch (BlogAdminHttpRuntimeException $exception) {
             throw $exception;

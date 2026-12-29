@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\WebAdmin\Http\WebAdminUi;
 use InvalidArgumentException;
 
 /** Server-rendered language controls shared by articles and categories. */
@@ -87,7 +88,7 @@ final class BlogLocaleHtmlRenderer
         bool $checked,
         bool $filter
     ): string {
-        $label = $locale === '' ? 'Todos' : BlogLocalePresentation::label($locale);
+        $label = $locale === '' ? WebAdminUi::text('Todos', 'Guztiak') : BlogLocalePresentation::label($locale);
         $description = $path === '' ? $label : $label . ' — ' . $path;
 
         return '<label class="blogLocalePicker__choice" title="' . self::escape($label) . '">'
@@ -95,7 +96,7 @@ final class BlogLocaleHtmlRenderer
             . self::escape($locale) . '"' . ($checked ? ' checked' : '')
             . ($filter ? ' data-blog-locale-filter aria-controls="blog-admin-results"' : ' required')
             . ' aria-label="' . self::escape($description) . '">'
-            . ($locale === '' ? 'Todos' : self::badge($locale))
+            . ($locale === '' ? self::escape($label) : self::badge($locale))
             . ($path === '' ? '' : '<code>' . self::escape($path) . '</code>')
             . '</label>';
     }

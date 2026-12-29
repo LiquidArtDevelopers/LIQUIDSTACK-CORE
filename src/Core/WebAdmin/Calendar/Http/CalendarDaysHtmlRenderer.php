@@ -3,16 +3,24 @@ declare(strict_types=1);
 
 namespace App\Core\WebAdmin\Calendar\Http;
 
+use App\Core\WebAdmin\Http\WebAdminUi;
+
 use App\Core\WebAdmin\Calendar\CalendarDayPlan;
 
 /** The published legend and date rules remain readable without the editor script. */
 final class CalendarDaysHtmlRenderer
 {
-    private const SYMBOLS = [
-        'circle'=>'Círculo', 'diamond'=>'Rombo', 'triangle'=>'Triángulo', 'star'=>'Estrella',
-        'cross'=>'Cruz', 'bridge'=>'Puente', 'bar'=>'Barra', 'bow'=>'Lazo',
+    private static function symbols(): array
+    {
+        return [
+        'circle'=>WebAdminUi::text('Círculo', 'Zirkulua'), 'diamond'=>WebAdminUi::text('Rombo', 'Erronboa'), 'triangle'=>WebAdminUi::text('Triángulo', 'Triangelua'), 'star'=>WebAdminUi::text('Estrella', 'Izarra'),
+        'cross'=>WebAdminUi::text('Cruz', 'Gurutzea'), 'bridge'=>WebAdminUi::text('Puente', 'Zubia'), 'bar'=>'Barra', 'bow'=>WebAdminUi::text('Lazo', 'Begizta'),
     ];
-    private const DAYS = [1=>'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+    }
+    private static function days(): array
+    {
+        return [1=>WebAdminUi::text('Lun', 'Al.'), WebAdminUi::text('Mar', 'Ar.'), WebAdminUi::text('Mié', 'Az.'), WebAdminUi::text('Jue', 'Og.'), WebAdminUi::text('Vie', 'Or.'), WebAdminUi::text('Sáb', 'Lr.'), WebAdminUi::text('Dom', 'Ig.')];
+    }
 
     public function render(string $base, string $csrf, array $workspace, array $languages): string
     {
@@ -21,44 +29,44 @@ final class CalendarDaysHtmlRenderer
         $edit = $workspace['can_edit'];
         $scopes = $workspace['scopes'];
         $html = '<div class="calendarAdmin-editorMain" data-calendar-days>'
-            . '<div class="calendarAdmin-toolbar"><div><h2>Jornadas · '.$this->e($scopes[$plan['scope']]).'</h2>'
-            . '<p class="calendarAdmin-help">Cada agenda tiene su propia leyenda. Los eventos se gestionan por separado.</p></div>';
+            . '<div class="calendarAdmin-toolbar"><div><h2>' . WebAdminUi::text('Jornadas · ', 'Jardunaldiak · ').$this->e($scopes[$plan['scope']]).'</h2>'
+            . '<p class="calendarAdmin-help">' . WebAdminUi::text('Cada agenda tiene su propia leyenda. Los eventos se gestionan por separado.', 'Agenda bakoitzak bere legenda du. Ekitaldiak bereiz kudeatzen dira.') . '</p></div>';
         if (count($scopes) > 1) {
             $html .= '<form method="get" action="'.$url.'" data-days-scope><label>Agenda<select name="scope">';
             foreach ($scopes as $scope => $label) {
                 $html .= '<option value="'.$this->e((string)$scope).'"'.((string)$scope === $plan['scope'] ? ' selected' : '').'>'.$this->e($label).'</option>';
             }
-            $html .= '</select></label><button class="webadminAction" type="submit">Abrir</button></form>';
+            $html .= '</select></label><button class="webadminAction" type="submit">' . WebAdminUi::text('Abrir', 'Ireki') . '</button></form>';
         }
         $html .= '</div>';
         if (!empty($workspace['template']) && $plan['lock_version'] === 0) {
-            $html .= '<p class="calendarAdmin-readOnly" data-days-template>Esta plantilla aún no está publicada.'
-                . ($edit ? ' Revisa los tipos y las fechas. Al guardar las jornadas se publicarán en esta agenda.' : '').'</p>';
+            $html .= '<p class="calendarAdmin-readOnly" data-days-template>' . WebAdminUi::text('Esta plantilla aún no está publicada.', 'Txantiloi hau oraindik ez da argitaratu.')
+                . ($edit ? WebAdminUi::text(' Revisa los tipos y las fechas. Al guardar las jornadas se publicarán en esta agenda.', ' Berrikusi motak eta datak. Jardunaldiak gordetzean agenda honetan argitaratuko dira.') : '').'</p>';
         }
         if (!$edit) {
-            $html .= '<p class="calendarAdmin-readOnly">Solo lectura. Para cambiar las jornadas necesitas permisos de edición y publicación.</p>';
+            $html .= '<p class="calendarAdmin-readOnly">' . WebAdminUi::text('Solo lectura. Para cambiar las jornadas necesitas permisos de edición y publicación.', 'Irakurtzeko soilik. Jardunaldiak aldatzeko, editatzeko eta argitaratzeko baimenak behar dituzu.') . '</p>';
         } else {
-            $html .= '<p class="calendarAdmin-readOnly" data-days-fallback>Activa JavaScript para editar las jornadas.</p>';
+            $html .= '<p class="calendarAdmin-readOnly" data-days-fallback>' . WebAdminUi::text('Activa JavaScript para editar las jornadas.', 'Gaitu JavaScript jardunaldiak editatzeko.') . '</p>';
         }
         $types = array_column($plan['types'], null, 'id');
-        foreach (['types'=>'Tipos de jornada', 'ranges'=>'Fechas'] as $kind => $heading) {
+        foreach (['types'=>WebAdminUi::text('Tipos de jornada', 'Jardunaldi motak'), 'ranges'=>WebAdminUi::text('Fechas', 'Datak')] as $kind => $heading) {
             $isType = $kind === 'types';
             $html .= '<section class="calendarAdmin-panel" aria-labelledby="calendar-days-'.$kind.'">'
                 . '<div class="calendarAdmin-sectionHeading"><div><h2 id="calendar-days-'.$kind.'">'.$heading.'</h2>'
                 . '<p class="calendarAdmin-help">'.($isType
-                    ? 'Elige un color y un símbolo para cada tipo. Puedes añadir horarios y notas.'
-                    : 'Si coinciden varias reglas, se aplica la última de la lista. Ambas fechas están incluidas.').'</p></div>';
+                    ? WebAdminUi::text('Elige un color y un símbolo para cada tipo. Puedes añadir horarios y notas.', 'Aukeratu kolore eta ikur bana mota bakoitzerako. Ordutegiak eta oharrak gehi ditzakezu.')
+                    : WebAdminUi::text('Si coinciden varias reglas, se aplica la última de la lista. Ambas fechas están incluidas.', 'Hainbat arau bat badatoz, zerrendako azkena aplikatuko da. Bi datak barne hartzen dira.')).'</p></div>';
             if ($edit) {
                 $limit = $isType ? CalendarDayPlan::MAX_TYPES : CalendarDayPlan::MAX_RANGES;
                 $html .= '<button type="button" class="webadminAction webadminAction--primary" aria-haspopup="dialog" data-days-add="'.$kind.'" data-max="'.$limit.'" hidden>'
-                    . ($isType ? 'Añadir tipo' : 'Añadir fechas').'</button>';
+                    . ($isType ? WebAdminUi::text('Añadir tipo', 'Mota gehitu') : WebAdminUi::text('Añadir fechas', 'Datak gehitu')).'</button>';
             }
             $html .= '</div><p class="calendarAdmin-help" data-days-empty="'.$kind.'"'.($plan[$kind] ? ' hidden' : '').'>'
-                . ($isType ? 'Aún no hay tipos de jornada.' : 'Aún no hay fechas asignadas.').'</p>'
+                . ($isType ? WebAdminUi::text('Aún no hay tipos de jornada.', 'Oraindik ez dago jardunaldi motarik.') : WebAdminUi::text('Aún no hay fechas asignadas.', 'Oraindik ez dago datarik esleituta.')).'</p>'
                 . '<ol class="calendarAdmin-daysList" data-days-list="'.$kind.'">';
             foreach ($plan[$kind] as $i => $item) {
                 $type = $isType ? $item : ($types[$item['type']] ?? null);
-                $title = $type ? implode(' · ', array_filter($type['labels'], 'strlen')) : 'Sin color';
+                $title = $type ? implode(' · ', array_filter($type['labels'], 'strlen')) : WebAdminUi::text('Sin color', 'Kolorerik gabe');
                 if ($isType) {
                     $detail = implode(' · ', array_map(static fn(array $pair): string => implode('–', $pair), $item['hours']));
                     $detail = implode(' · ', array_filter([$detail, ...array_values($type['notes'])], 'strlen'));
@@ -66,8 +74,8 @@ final class CalendarDaysHtmlRenderer
                     $from = implode('/', array_reverse(explode('-', $item['start'])));
                     $to = implode('/', array_reverse(explode('-', $item['end'])));
                     $title = ($i+1).'. '.$from.($from === $to ? '' : ' – '.$to).' · '.$title;
-                    $detail = $from === $to ? 'Solo este día' : (count($item['weekdays']) === 7 ? 'Todos los días'
-                        : implode(' · ', array_map(static fn(int $day): string => self::DAYS[$day], $item['weekdays'])));
+                    $detail = $from === $to ? WebAdminUi::text('Solo este día', 'Egun hau bakarrik') : (count($item['weekdays']) === 7 ? WebAdminUi::text('Todos los días', 'Egunero')
+                        : implode(' · ', array_map(static fn(int $day): string => self::days()[$day], $item['weekdays'])));
                 }
                 $html .= '<li>'.$this->marker($type).'<div><strong>'.$this->e($title).'</strong><small>'.$this->e($detail).'</small></div></li>';
             }
@@ -77,10 +85,10 @@ final class CalendarDaysHtmlRenderer
             $html .= '<form method="post" action="'.$url.'" class="calendarAdmin-saveBar" data-days-save hidden>'
                 . '<input type="hidden" name="csrf" value="'.$this->e($csrf).'">'
                 . '<input type="hidden" name="plan" value="'.$this->e(json_encode($plan, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)).'">'
-                . '<div><strong role="status" tabindex="-1">Sin cambios pendientes</strong>'
-                . '<p>Se publicarán los cambios en '.$this->e($scopes[$plan['scope']]).'.</p>'
-                . '<a target="_blank" rel="noopener" data-days-compare hidden href="'.$url.'?scope='.rawurlencode($plan['scope']).'">Ver la versión actual en otra pestaña</a></div>'
-                . '<button type="submit" class="webadminAction webadminAction--primary" disabled>Guardar jornadas</button></form>'
+                . '<div><strong role="status" tabindex="-1">' . WebAdminUi::text('Sin cambios pendientes', 'Ez dago gorde gabeko aldaketarik') . '</strong>'
+                . '<p>' . WebAdminUi::text('Se publicarán los cambios en ', 'Aldaketak agenda honetan argitaratuko dira · ').$this->e($scopes[$plan['scope']]).'.</p>'
+                . '<a target="_blank" rel="noopener" data-days-compare hidden href="'.$url.'?scope='.rawurlencode($plan['scope']).'">' . WebAdminUi::text('Ver la versión actual en otra pestaña', 'Uneko bertsioa beste fitxa batean ikusi') . '</a></div>'
+                . '<button type="submit" class="webadminAction webadminAction--primary" disabled>' . WebAdminUi::text('Guardar jornadas', 'Jardunaldiak gorde') . '</button></form>'
                 . $this->dialogs($languages);
         }
         return $html.'</div>';
@@ -96,34 +104,34 @@ final class CalendarDaysHtmlRenderer
     private function dialogs(array $languages): string
     {
         $html = '<dialog data-days-editor="types" aria-labelledby="days-type-title"><form method="dialog">'
-            . '<h2 id="days-type-title">Tipo de jornada</h2><p class="calendarAdmin-help">Escribe el nombre en al menos un idioma.</p>'
+            . '<h2 id="days-type-title">' . WebAdminUi::text('Tipo de jornada', 'Jardunaldi mota') . '</h2><p class="calendarAdmin-help">' . WebAdminUi::text('Escribe el nombre en al menos un idioma.', 'Idatzi izena gutxienez hizkuntza batean.') . '</p>'
             . '<div class="calendarAdmin-editorGrid">';
         foreach ($languages as $locale) {
             $lang = $this->e($locale);
-            $html .= '<div class="calendarAdmin-field"><label>Nombre ('.strtoupper($lang).')'
+            $html .= '<div class="calendarAdmin-field"><label>' . WebAdminUi::text('Nombre (', 'Izena (').strtoupper($lang).')'
                 . '<input name="labels['.$lang.']" data-days-label="'.$lang.'" maxlength="100" lang="'.$lang.'"></label>'
-                . '<label>Nota opcional ('.strtoupper($lang).')<input name="notes['.$lang.']" maxlength="300" lang="'.$lang.'"></label></div>';
+                . '<label>' . WebAdminUi::text('Nota opcional (', 'Aukerako oharra (').strtoupper($lang).')<input name="notes['.$lang.']" maxlength="300" lang="'.$lang.'"></label></div>';
         }
-        $html .= '</div><div class="calendarAdmin-dayStyle"><label>Color<input type="color" name="color" value="#28754f"></label>'
-            . '<label>Símbolo<select name="symbol">';
-        foreach (self::SYMBOLS as $value => $name) {
+        $html .= '</div><div class="calendarAdmin-dayStyle"><label>' . WebAdminUi::text('Color', 'Kolorea') . '<input type="color" name="color" value="#28754f"></label>'
+            . '<label>' . WebAdminUi::text('Símbolo', 'Ikurra') . '<select name="symbol">';
+        foreach (self::symbols() as $value => $name) {
             $html .= '<option value="'.$value.'">'.$name.'</option>';
         }
         $html .= '</select></label>'.$this->marker(null).'</div>'
-            . '<fieldset><legend>Horario opcional</legend><div data-days-hours></div>'
-            . '<button type="button" class="webadminAction webadminAction--compact" data-days-hour-add data-max="'.CalendarDayPlan::MAX_HOURS.'">Añadir franja</button></fieldset>'
-            . '<template data-days-hour><div class="calendarAdmin-dayHour"><label>Desde<input type="time" name="from" required></label>'
-            . '<label>Hasta<input type="time" name="until" required></label>'
-            . '<button class="webadminAction webadminAction--compact" type="button" data-days-hour-remove>Quitar franja</button></div></template>'
+            . '<fieldset><legend>' . WebAdminUi::text('Horario opcional', 'Aukerako ordutegia') . '</legend><div data-days-hours></div>'
+            . '<button type="button" class="webadminAction webadminAction--compact" data-days-hour-add data-max="'.CalendarDayPlan::MAX_HOURS.'">' . WebAdminUi::text('Añadir franja', 'Ordu-tartea gehitu') . '</button></fieldset>'
+            . '<template data-days-hour><div class="calendarAdmin-dayHour"><label>' . WebAdminUi::text('Desde', 'Noiztik') . '<input type="time" name="from" required></label>'
+            . '<label>' . WebAdminUi::text('Hasta', 'Noiz arte') . '<input type="time" name="until" required></label>'
+            . '<button class="webadminAction webadminAction--compact" type="button" data-days-hour-remove>' . WebAdminUi::text('Quitar franja', 'Ordu-tartea kendu') . '</button></div></template>'
             . $this->dialogActions()
             . '<dialog data-days-editor="ranges" aria-labelledby="days-range-title"><form method="dialog">'
-            . '<h2 id="days-range-title">Fechas de la jornada</h2>'
-            . '<label>Tipo de jornada<select name="type"></select></label>'
-            . '<div class="calendarAdmin-editorGrid"><label>Desde<input type="date" name="start" max="9999-12-31" required></label>'
-            . '<label>Hasta, incluido<input type="date" name="end" max="9999-12-31"></label></div>'
-            . '<p class="calendarAdmin-help">Para un solo día basta con indicar la fecha de inicio.</p>'
-            . '<fieldset><legend>Días de la semana</legend><div data-calendar-weekdays>';
-        foreach (self::DAYS as $day => $name) {
+            . '<h2 id="days-range-title">' . WebAdminUi::text('Fechas de la jornada', 'Jardunaldiaren datak') . '</h2>'
+            . '<label>' . WebAdminUi::text('Tipo de jornada', 'Jardunaldi mota') . '<select name="type"></select></label>'
+            . '<div class="calendarAdmin-editorGrid"><label>' . WebAdminUi::text('Desde', 'Noiztik') . '<input type="date" name="start" max="9999-12-31" required></label>'
+            . '<label>' . WebAdminUi::text('Hasta, incluido', 'Noiz arte, egun hori barne') . '<input type="date" name="end" max="9999-12-31"></label></div>'
+            . '<p class="calendarAdmin-help">' . WebAdminUi::text('Para un solo día basta con indicar la fecha de inicio.', 'Egun bakarra bada, nahikoa da hasiera-data adieraztea.') . '</p>'
+            . '<fieldset><legend>' . WebAdminUi::text('Días de la semana', 'Asteko egunak') . '</legend><div data-calendar-weekdays>';
+        foreach (self::days() as $day => $name) {
             $html .= '<label><input type="checkbox" name="weekday" value="'.$day.'" checked>'.$name.'</label>';
         }
         return $html.'</div></fieldset>'.$this->dialogActions();
@@ -132,9 +140,9 @@ final class CalendarDaysHtmlRenderer
     private function dialogActions(): string
     {
         return '<p role="alert" tabindex="-1" hidden></p><div class="calendarAdmin-actions">'
-            . '<button type="button" class="webadminAction" data-days-remove>Eliminar</button>'
-            . '<button type="button" class="webadminAction" data-days-cancel>Cancelar</button>'
-            . '<button type="submit" class="webadminAction webadminAction--primary">Aplicar</button></div></form></dialog>';
+            . '<button type="button" class="webadminAction" data-days-remove>' . WebAdminUi::text('Eliminar', 'Ezabatu') . '</button>'
+            . '<button type="button" class="webadminAction" data-days-cancel>' . WebAdminUi::text('Cancelar', 'Utzi') . '</button>'
+            . '<button type="submit" class="webadminAction webadminAction--primary">' . WebAdminUi::text('Aplicar', 'Aplikatu') . '</button></div></form></dialog>';
     }
 
     private function e(string $text): string

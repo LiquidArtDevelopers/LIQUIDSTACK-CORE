@@ -24,7 +24,7 @@ final class WebAdminAuthHtmlRenderer
         private readonly ?WebAdminBrand $brand = null,
         private readonly ?ProjectRuntimeProfile $site = null
     ) {
-        $this->labels = new WebAdminAuthLabels($brand?->locale ?? 'es');
+        $this->labels = new WebAdminAuthLabels(WebAdminUi::language($brand?->locale ?? 'es'));
     }
 
     /** @param array<string,mixed> $environment */
@@ -388,7 +388,9 @@ final class WebAdminAuthHtmlRenderer
                 '{aside-slot}' => $credit,
                 '{form-slot}' => '<div class="webadminAccess-home"><a href="/">'
                     . $this->labels->html('website') . '</a></div>'
-                    . '<div class="webadminAccess-content">' . $identity
+                    . '<div class="webadminAccess-content">'
+                    . (in_array($prefix, ['webadmin-login', 'webadmin-forgot', 'webadmin-forgot-sent', 'webadmin-forgot-unavailable'], true)
+                        ? WebAdminUi::switcher() : '') . $identity
                     . '<h1 id="' . $prefix . '-title">' . $title . '</h1>'
                     . $content . '</div>',
             ]

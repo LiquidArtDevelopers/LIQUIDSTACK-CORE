@@ -41,7 +41,8 @@ final class BlogConfig
             $previewAssetAdapter = null,
         ?BlogPublicIndexConfig $publicIndex = null,
         private readonly PublicUrlPolicy $publicUrlPolicy = new PublicUrlPolicy([]),
-        private readonly BlogExternalArticlePaths $externalArticlePaths = new BlogExternalArticlePaths()
+        private readonly BlogExternalArticlePaths $externalArticlePaths = new BlogExternalArticlePaths(),
+        public readonly bool $latestArticles = false
     ) {
         $defaultLocale ??= array_key_first($publicPaths);
         if (
@@ -202,6 +203,7 @@ final class BlogConfig
         ];
 
         if ($this->externalArticlePaths->toArray() !== []) $safe['external_article_paths'] = $this->externalArticlePaths->toArray();
+        if ($this->latestArticles) $safe['latest_articles'] = true;
         if ($this->publicArticleView !== null) {
             $safe['public_article_view'] =
                 $this->publicArticleView->relativePath();

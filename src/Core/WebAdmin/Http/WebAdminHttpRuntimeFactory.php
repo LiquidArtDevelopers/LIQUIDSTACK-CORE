@@ -43,6 +43,8 @@ use App\Core\WebAdmin\UserManagement\UserManagementService;
 use Closure;
 use App\Core\WebAdmin\Dashboard\WebAdminDashboardService;
 use App\Core\WebAdmin\Dashboard\CallbackDashboardProvider;
+use App\Core\WebAdmin\Media\MediaCatalogRepositoryInterface;
+use App\Core\WebAdmin\Media\PdoMediaRepository;
 use App\Core\WebAdmin\Calendar\PdoCalendarDashboardProvider;
 use App\Core\Blog\Dashboard\PdoBlogDashboardProvider;
 use App\Core\Commerce\Dashboard\PdoCommerceDashboard;
@@ -251,16 +253,16 @@ final class WebAdminHttpRuntimeFactory implements
                     ...PdoCommerceDashboard::providers($pdo, $registry, $context, $config),
                     ...($registry->isEnabled('blog') ? [new CallbackDashboardProvider(
                         PdoBlogDashboardProvider::DEFINITION,
-                        static function (DateTimeImmutable $now, DateTimeZone $zone) use ($pdo, $context, $registry, $config): array {
+                        static function (DateTimeImmutable $now, DateTimeZone $zone, ?MediaCatalogRepositoryInterface $media = null) use ($pdo, $context, $registry, $config): array {
                             $blog = (new BlogConfigLoader())->load($context->projectRoot(), $context->languages(), $context->environment());
                             $dashboardScopes = MigrationScopeCollection::fromTablePrefixes(['webadmin'=>$config->tablePrefix(),'blog'=>$blog->tablePrefix()]);
                             $tombstones = (new BlogPostTombstoneSchemaGate())->isReady($pdo,$registry,$dashboardScopes)
                                 && (new MigrationFeatureGate())->isReady($pdo,$registry,$dashboardScopes,BlogMigrationRequirements::editorialActions());
-                            return (new PdoBlogDashboardProvider($pdo, MigrationScope::forTablePrefix('blog', $blog->tablePrefix()), $tombstones))->snapshot($now, $zone);
+                            return (new PdoBlogDashboardProvider($pdo, MigrationScope::forTablePrefix('blog', $blog->tablePrefix()), $tombstones))->snapshot($now, $zone, $media);
                         }
                     )] : []),
                     new PdoCalendarDashboardProvider($pdo, $tables),
-                ])
+                ], static fn () => new PdoMediaRepository($pdo, $tables, true))
             );
         } catch (WebAdminHttpRuntimeException $exception) {
             throw $exception;

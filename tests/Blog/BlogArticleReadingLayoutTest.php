@@ -157,6 +157,22 @@ final class BlogArticleReadingLayoutTest extends TestCase
         self::assertStringContainsString('href="#deep-2"', $result);
     }
 
+    public function testNarrowCenteredTextPreservesReadingColumnForWholeArticle(): void
+    {
+        foreach (['40', '60', '80', 'full'] as $width) {
+            $main = '<div class="blogDocument blogDocument--layout"><section class="blogDocument__section">'
+                . '<div class="blogDocument__module blogDocument__module--width-' . $width
+                . ' blogDocument__module--align-center blogDocument__text"><h2 id="one">Bat</h2></div>'
+                . '<div class="blogDocument__module blogDocument__module--width-full blogDocument__text">'
+                . '<p>Testua</p><h2 id="two">Bi</h2></div></section></div>';
+            $html = (new BlogArticleReadingLayout($main, 'eu'))->html();
+            self::assertStringContainsString('class="artBlogArticle01-reading"', $html);
+            self::assertStringContainsString('class="artBlogArticle01-contents" open', $html);
+            self::assertStringContainsString('Artikulu honetan', $html);
+            self::assertStringContainsString($main, $html);
+        }
+    }
+
     public function testFormattingAndColumnPairsDoNotMakeTheReadingLayoutDisappear(): void
     {
         foreach ([

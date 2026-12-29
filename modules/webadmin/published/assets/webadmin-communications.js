@@ -2,7 +2,9 @@
 (() => {
     'use strict';
 
-    const normalise = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es').trim();
+    const eu = document.documentElement.lang === 'eu';
+    const language = eu ? 'eu' : 'es';
+    const normalise = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase(language).trim();
 
     function bindList(list) {
         const filters = list.querySelector('[data-wc-filters]');
@@ -35,7 +37,7 @@
             empty.hidden = count > 0;
             if (counter) {
                 counter.hidden = false;
-                counter.textContent = Math.min(count, limit) + ' de ' + count;
+                counter.textContent = Math.min(count, limit) + (eu ? ' / ' : ' de ') + count;
             }
             if (more) more.hidden = limit >= count;
         }
@@ -75,7 +77,7 @@
         const fields = form.elements;
 
         function refreshLength() {
-            length.textContent = fields.body.value.length.toLocaleString('es') + ' / 10.000';
+            length.textContent = fields.body.value.length.toLocaleString(language) + ' / 10.000';
         }
 
         function refresh() {
@@ -94,14 +96,17 @@
             }
 
             total.hidden = false;
-            total.textContent = addresses.size + (addresses.size === 1 ? ' destinatario' : ' destinatarios');
+            total.textContent = addresses.size + (eu ? ' hartzaile' : addresses.size === 1 ? ' destinatario' : ' destinatarios');
             let problem = '';
             if (!all && (individuals > 400 || groups.size > 100)) {
-                problem = 'Puedes elegir hasta 100 categorías y 400 cuentas individuales.';
+                problem = eu ? 'Gehienez 100 kategoria eta 400 banakako kontu hauta ditzakezu.'
+                    : 'Puedes elegir hasta 100 categorías y 400 cuentas individuales.';
             } else if (addresses.size === 0) {
-                problem = 'Elige al menos una cuenta o una categoría con destinatarios.';
+                problem = eu ? 'Hautatu gutxienez kontu bat edo hartzaileak dituen kategoria bat.'
+                    : 'Elige al menos una cuenta o una categoría con destinatarios.';
             } else if (new TextEncoder().encode(fields.subject.value.trim()).length > 255) {
-                problem = 'Acorta el asunto. Algunos símbolos ocupan más espacio.';
+                problem = eu ? 'Laburtu gaia. Ikur batzuek leku gehiago hartzen dute.'
+                    : 'Acorta el asunto. Algunos símbolos ocupan más espacio.';
             }
             error.textContent = problem;
             return !problem;
@@ -127,7 +132,7 @@
     function init() {
         for (const root of document.querySelectorAll('.waComms:not([data-wc-ready])')) {
             root.dataset.wcReady = '1';
-            const local = new Intl.DateTimeFormat('es', { dateStyle: 'short', timeStyle: 'short' });
+            const local = new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' });
             for (const time of root.querySelectorAll('time[datetime]')) {
                 time.title = time.textContent;
                 time.textContent = local.format(new Date(time.dateTime));

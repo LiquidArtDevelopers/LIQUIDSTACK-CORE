@@ -6,6 +6,7 @@ namespace App\Core\Communications;
 
 use App\Core\Accounts\AccountsCategories;
 use App\Core\Http\Request;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use InvalidArgumentException;
 use SensitiveParameter;
 
@@ -61,14 +62,23 @@ final class CampaignDraft
     {
         if (!in_array($draft['scope'], ['all', 'selection'], true)
             || ($draft['scope'] === 'selection' && !$draft['categories'] && !$draft['people'])) {
-            throw new InvalidArgumentException('Elige al menos una categoría o una cuenta.');
+            throw new InvalidArgumentException(WebAdminUi::text(
+                'Elige al menos una categoría o una cuenta.',
+                'Hautatu gutxienez kategoria bat edo kontu bat.'
+            ));
         }
         if (!preg_match('/\A[^\p{C}\r\n]{1,150}\z/u', $draft['subject']) || strlen($draft['subject']) > 255) {
-            throw new InvalidArgumentException('Escribe un asunto más breve, en una sola línea.');
+            throw new InvalidArgumentException(WebAdminUi::text(
+                'Escribe un asunto más breve, en una sola línea.',
+                'Idatzi gai laburrago bat, lerro bakarrean.'
+            ));
         }
         if ($draft['body'] === '' || !mb_check_encoding($draft['body'], 'UTF-8') || mb_strlen($draft['body'], 'UTF-8') > 10000
             || preg_match('/[\x00-\x08\x0B-\x1F\x7F]/', $draft['body'])) {
-            throw new InvalidArgumentException('Escribe un mensaje de hasta 10.000 caracteres.');
+            throw new InvalidArgumentException(WebAdminUi::text(
+                'Escribe un mensaje de hasta 10.000 caracteres.',
+                'Idatzi gehienez 10.000 karaktereko mezu bat.'
+            ));
         }
     }
 

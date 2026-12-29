@@ -15,7 +15,8 @@ final class BlogEditorCategoryOption
     public function __construct(
         private readonly string $publicId,
         private readonly string $name,
-        private readonly bool $assigned
+        private readonly bool $assigned,
+        private readonly ?string $slug = null
     ) {
         if (
             preg_match(self::UUID_V4_PATTERN, $publicId) !== 1
@@ -44,5 +45,10 @@ final class BlogEditorCategoryOption
     public function assigned(): bool
     {
         return $this->assigned;
+    }
+
+    public function slug(): ?string
+    {
+        return $this->slug;
     }
 }

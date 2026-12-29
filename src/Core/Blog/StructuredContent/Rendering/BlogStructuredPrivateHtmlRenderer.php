@@ -13,6 +13,9 @@ use App\Core\Blog\StructuredContent\Document\BlogDocumentTemplateRegistry;
 use App\Core\Blog\StructuredContent\Presentation\BlogHeaderSelection;
 use App\Core\Blog\StructuredContent\Persistence\BlogStructuredRevisionRecord;
 use App\Core\Blog\Preview\BlogPreviewAssetSet;
+use App\Core\Blog\Http\BlogPublicArticleTaxonomyRenderer;
+use App\Core\Blog\Http\BlogPublicationDateFormatter;
+use App\Core\WebAdmin\Profile\WebAdminPublicProfile;
 use App\Core\WebAdmin\Http\WebAdminPageDocumentRenderer;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminShellRenderer;
@@ -40,7 +43,8 @@ final class BlogStructuredPrivateHtmlRenderer
         BlogDocument $document,
         ?BlogDraft $presentationDraft,
         BlogPreviewAssetSet $assets,
-        #[\SensitiveParameter] ?string $styleNonce = null
+        #[\SensitiveParameter] ?string $styleNonce = null,
+        array $previewContext = []
     ): string {
         $customCss = $this->documents->renderScopedCss($document);
         $reading = new BlogArticleReadingLayout(
@@ -51,12 +55,23 @@ final class BlogStructuredPrivateHtmlRenderer
         $headerMedia = $this->documents->headerMedia($document);
         $draft = $presentationDraft ?? $variant->draft();
         $selection = BlogHeaderSelection::forDocument($document);
+        $categories = $previewContext['taxonomies']['categories'] ?? [];
+        $terms = (new BlogPublicArticleTaxonomyRenderer())->renderProjection(
+            $variant->locale(), $categories, $previewContext['taxonomies']['tags'] ?? []
+        );
+        $author = $previewContext['author'] ?? null;
+        $published = $variant->publishedAt();
+        $byline = $author instanceof WebAdminPublicProfile && $author->displayName() !== null && $published
+            ? new BlogArticleHeaderAttribution($author->displayName(), $author->roleLabel(),
+                (new BlogPublicationDateFormatter())->format($published, $variant->locale(), $author), $published)
+            : null;
         $header = $this->headerRenderer->renderSelection(
             $selection,
             $draft->h1(),
             $reading->intro($selection, $draft->excerpt()),
-            $reading->eyebrow($selection, $variant->publishedAt()),
-            $headerMedia
+            $reading->eyebrow($selection, $byline ? null : $published, $categories[array_key_last($categories)]['name'] ?? null),
+            $headerMedia,
+            $byline
         );
         $modifier = BlogDocumentTemplateRegistry::hasCover(
             $document->template()
@@ -68,7 +83,8 @@ final class BlogStructuredPrivateHtmlRenderer
                 . $header
                 . '<main class="blogArticleMain blog-article '
                 . 'artBlogArticle01 artBlogArticle01--' . $modifier . '">'
-                . $reading->html() . '</main></div></div>',
+                . $terms . $reading->html() . BlogPreviewNavigation::render($variant->locale(), $previewContext)
+                . '</main></div></div>',
             true,
             $variant->locale(),
             $assets,
@@ -316,6 +332,11 @@ final class BlogStructuredPrivateHtmlRenderer
         }
         $html = '';
         foreach ($assets->stylesheets() as $url) {
+            if ($url === '/assets/modules/blog/blog-public.css') {
+                $file = dirname(__DIR__, 5) . '/modules/blog/published/assets/blog-public.css';
+                $digest = is_readable($file) ? hash_file('sha256', $file) : false;
+                if ($digest !== false) $url .= '?v=' . substr($digest, 0, 12);
+            }
             $html .= '<link rel="stylesheet" href="'
                 . $this->escape($url) . '">';
         }

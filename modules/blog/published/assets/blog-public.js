@@ -67,7 +67,6 @@
     function mountContents(reading, contents) {
         var side = contents.parentElement;
         var desktop = windowRef.matchMedia('(min-width: 62rem)');
-        var originalOpen = contents.open;
         var targets = new Map();
         var focusable = [];
         var current = null;
@@ -137,19 +136,10 @@
             }
         }
 
-        function setLayout() {
-            contents.open = desktop.matches;
-            schedule();
-        }
-
         contents.addEventListener('click', function (event) {
             var link = event.target.closest('a');
             if (!targets.has(link) || isNativeNavigation(event)) {
                 return;
-            }
-            // Collapse before measuring the destination.
-            if (!desktop.matches) {
-                contents.open = false;
             }
             var target = targets.get(link);
             if (!smooth || smooth.parentElement.id !== 'smooth-wrapper') {
@@ -181,7 +171,7 @@
                 behavior: 'instant'
             });
         }, listener);
-        desktop.addEventListener('change', setLayout, listener);
+        desktop.addEventListener('change', schedule, listener);
         windowRef.addEventListener('scroll', schedule, {
             passive: true,
             signal: controller.signal
@@ -196,7 +186,7 @@
             resize.observe(reading);
             resize.observe(side);
         }
-        setLayout();
+        schedule();
 
         readingCleanups.push(function () {
             if (observer) {
@@ -212,7 +202,6 @@
                 current.removeAttribute('aria-current');
             }
             side.style.removeProperty(shift);
-            contents.open = originalOpen;
             focusable.forEach(function (target) {
                 target.removeAttribute('tabindex');
             });

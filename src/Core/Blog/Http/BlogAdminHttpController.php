@@ -216,6 +216,18 @@ final class BlogAdminHttpController
             }
         }
 
+        $thumbnails = [];
+        if ($canViewMedia && $this->runtime instanceof BlogAdminHttpRuntime) {
+            try {
+                $thumbnails = $this->runtime->articleThumbnails?->forLocalizations(array_map(
+                    static fn (BlogPostSummary $row): string => $row->localizationPublicId(),
+                    $visibleSummaries
+                )) ?? [];
+            } catch (Throwable) {
+                // The private image projection must never take down the editorial list.
+                $thumbnails = [];
+            }
+        }
         $seoScoresByLocalization = [];
         if ($this->runtime instanceof BlogSeoCatalogHttpRuntimeInterface) {
             try {
@@ -261,7 +273,8 @@ final class BlogAdminHttpController
             canManageRobots: $canAddLocalization
                 && $this->runtime instanceof
                     BlogStructuredEditorHttpRuntimeInterface,
-            urlConfig: $this->runtime->blogConfig()
+            urlConfig: $this->runtime->blogConfig(),
+            thumbnails: $thumbnails
         ));
     }
 

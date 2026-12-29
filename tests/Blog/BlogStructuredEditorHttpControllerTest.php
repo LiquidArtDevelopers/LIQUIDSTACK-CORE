@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace Tests\Blog;
 
 use App\Core\Blog\Audit\WebAdminBlogMutationAuditAdapter;
+use App\Core\Blog\BlogDraft;
 use App\Core\Blog\BlogService;
 use App\Core\Blog\Categories\BlogCategoryService;
 use App\Core\Blog\Categories\Persistence\PdoBlogCategoryRepository;
 use App\Core\Blog\Configuration\BlogConfig;
+use App\Core\Blog\EditorialWorkflow\Persistence\PdoBlogEditorialWorkspaceRepository;
 use App\Core\Blog\Http\BlogAdminHttpController;
 use App\Core\Blog\Http\BlogAdminHttpRuntime;
 use App\Core\Blog\Http\BlogCategoryAdminHttpController;
 use App\Core\Blog\Http\BlogStructuredEditorHttpController;
 use App\Core\Blog\Http\BlogStructuredEditorHttpRuntimeInterface;
 use App\Core\Blog\Persistence\PdoBlogRepository;
+use App\Core\Blog\PublicFeed\BlogPublicFeed;
+use App\Core\Blog\PublicFeed\PdoBlogPublicCatalogRepository;
 use App\Core\Blog\StructuredContent\Document\BlogDocument;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentCodec;
 use App\Core\Blog\StructuredContent\Document\BlogDocumentTemplateRegistry;
@@ -45,6 +49,7 @@ use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Media\MediaService;
 use App\Core\WebAdmin\Media\PdoMediaRepository;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\Profile\PdoWebAdminProfileRepository;
 use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\SecureTokenGenerator;
 use App\Core\WebAdmin\Security\SecurityKey;
@@ -172,8 +177,10 @@ final class BlogStructuredEditorHttpControllerTest extends TestCase
 
     private PDO $pdo;
     private BlogAdminHttpRuntime $runtime;
+    private Closure $runtimeForConfig;
     private BlogStructuredEditorHttpController $controller;
     private BlogTagService $tagService;
+    private BlogCategoryService $categoryService;
     private string $sessionToken;
     private string $csrfToken;
     private int $actorId;
@@ -286,10 +293,15 @@ final class BlogStructuredEditorHttpControllerTest extends TestCase
             $clock,
             $audit
         );
-        $this->runtime = new BlogAdminHttpRuntime(
+        $this->categoryService = new BlogCategoryService(
+            new PdoBlogCategoryRepository($this->pdo, $blogScope),
+            workflowRepository: new PdoBlogEditorialWorkspaceRepository($this->pdo, $blogScope)
+        );
+        $catalog = new PdoBlogPublicCatalogRepository($this->pdo, $blogScope, true);
+        $this->runtimeForConfig = fn (BlogConfig $blogConfig) => new BlogAdminHttpRuntime(
             __DIR__,
-            ['es'],
-            BlogConfig::defaults(['es']),
+            array_keys($blogConfig->publicPaths()),
+            $blogConfig,
             $config,
             $blogService,
             $authentication,
@@ -313,14 +325,18 @@ final class BlogStructuredEditorHttpControllerTest extends TestCase
                 $webAdminScope,
                 '/admin'
             ),
-            editorCategoryCatalog: new BlogCategoryEditorCatalogAdapter(
-                new BlogCategoryService(
-                    new PdoBlogCategoryRepository($this->pdo, $blogScope)
-                )
-            ),
+            editorCategoryCatalog: new BlogCategoryEditorCatalogAdapter($this->categoryService),
             layoutEditorReady: true,
-            optionalTagService: $this->tagService
+            profiles: new PdoWebAdminProfileRepository($this->pdo, $tables),
+            optionalTagService: $this->tagService,
+            previewFeed: static fn () => new BlogPublicFeed(
+                $blogConfig,
+                $blogService,
+                catalogRepository: $catalog,
+                discoveryRepository: $catalog
+            )
         );
+        $this->runtime = ($this->runtimeForConfig)(BlogConfig::defaults(['es']));
         $this->controller = new BlogStructuredEditorHttpController(
             $this->runtime
         );
@@ -531,6 +547,111 @@ final class BlogStructuredEditorHttpControllerTest extends TestCase
             "default-src 'none'",
             $anonymous->headers()['Content-Security-Policy']
         );
+    }
+
+    public function testPreviewContextProjectsOnlyPermittedWorkspaceTaxonomies(): void
+    {
+        $this->categoryService->assignToVariant(
+            $this->runtime->mutationGate(
+                $this->sessionToken,
+                $this->csrfToken,
+                BlogCategoryAdminHttpController::EDIT_CAPABILITY
+            ),
+            self::POST, 'es', 1, 0, [self::AVAILABLE_CATEGORY]
+        );
+        self::assertSame([self::ASSIGNED_CATEGORY], $this->categoryService->assignedToPost(self::POST));
+        $this->addCapability(BlogTagCapabilities::VIEW);
+        $this->addCapability(BlogTagCapabilities::EDIT);
+        $this->tagService->assignToVariant(
+            $this->runtime->mutationGateAll(
+                $this->sessionToken,
+                $this->csrfToken,
+                [BlogTagCapabilities::VIEW, BlogTagCapabilities::EDIT]
+            ),
+            self::POST, 'es', 1, 0, 'Ahorro'
+        );
+        $this->removeCapability(BlogTagCapabilities::EDIT);
+        $this->removeCapability(BlogCategoryAdminHttpController::EDIT_CAPABILITY);
+        $this->pdo->exec("UPDATE ls_webadmin_users SET display_name = 'Redacción'");
+        $variant = $this->runtime->structuredEditor()->loadEditor(self::POST, 'es')->variant();
+        $preview = fn () => $this->runtime->previewContext($variant, $this->sessionToken);
+        $context = $preview();
+        self::assertSame([], $context['taxonomies']['categories']);
+        self::assertSame([
+            ['locale' => 'es', 'slug' => 'ahorro', 'name' => 'Ahorro'],
+        ], $context['taxonomies']['tags']);
+        self::assertSame('Redacción', $context['author']?->displayName());
+        self::assertFalse($context['latest']);
+        self::assertSame([], $context['related']);
+        $this->removeCapability(BlogTagCapabilities::VIEW);
+        $this->addCapability(BlogCategoryAdminHttpController::VIEW_CAPABILITY);
+        $context = $preview();
+        self::assertSame([], $context['taxonomies']['tags']);
+        self::assertSame([
+            ['locale' => 'es', 'slug' => 'fiscalidad', 'name' => 'Fiscalidad'],
+        ], $context['taxonomies']['categories']);
+        $response = $this->controller->preview($this->get(
+            '/admin/blog/editor/preview',
+            ['post' => self::POST, 'locale' => 'es']
+        ));
+        self::assertSame(200, $response->status());
+        self::assertStringContainsString('Fiscalidad', $response->body());
+        self::assertStringNotContainsString('Ahorro', $response->body());
+    }
+
+    public function testPreviewContextUsesOnlyRecentOtherPublicationsInTheSameLanguage(): void
+    {
+        $runtime = ($this->runtimeForConfig)(new BlogConfig(
+            ['es' => '/noticias', 'eu' => '/albisteak'],
+            '/sitemap-blog.xml',
+            'ls_blog_',
+            'test',
+            latestArticles: true
+        ));
+        $service = $runtime->service();
+        $gate = static fn (PDO $pdo): string => self::ACTOR;
+        foreach (['es', 'es', 'es', 'es', 'eu', 'es'] as $i => $locale) {
+            $draft = $service->createPost($gate, $locale, new BlogDraft(
+                "Titular $i", "Texto $i", "pieza-$i", "Título $i", "Descripción $i", "Entradilla $i"
+            ));
+            if ($i === 5) {
+                continue;
+            }
+            $service->publish($gate, $draft->postPublicId(), $locale, $draft->lockVersion());
+            $this->pdo->prepare(
+                'UPDATE ls_blog_post_localizations SET published_at = ? WHERE public_id = ?'
+            )->execute(["2030-01-01 09:0$i:00.000000", $draft->localizationPublicId()]);
+        }
+        $draft = $runtime->structuredEditor()->loadEditor(self::POST, 'es')->variant();
+        $context = $runtime->previewContext($draft, $this->sessionToken);
+        self::assertTrue($context['latest']);
+        self::assertSame('/noticias', $context['index']);
+        self::assertSame(['pieza-3', 'pieza-2', 'pieza-1'], array_column($context['related'], 'slug'));
+        $live = $service->publish($gate, self::POST, 'es', $draft->lockVersion());
+        $before = $this->pdo->query('SELECT total_changes()')->fetchColumn();
+        $context = $runtime->previewContext($live, $this->sessionToken);
+        self::assertSame(['pieza-3', 'pieza-2', 'pieza-1'], array_column($context['related'], 'slug'));
+        self::assertSame('/noticias/pieza-3', $context['related'][0]['url']);
+        self::assertSame($before, $this->pdo->query('SELECT total_changes()')->fetchColumn());
+        // HTTP refreshes the private WebAdmin session, never public analytics.
+        $response = (new BlogStructuredEditorHttpController($runtime))->preview($this->get(
+            '/admin/blog/editor/preview',
+            ['post' => self::POST, 'locale' => 'es']
+        ));
+        self::assertSame(200, $response->status());
+        $this->assertPrivateHtml($response, true);
+        $html = $response->body();
+        self::assertStringContainsString('Últimas noticias', $html);
+        self::assertStringContainsString('href="/noticias" rel="up"', $html);
+        self::assertSame(3, substr_count($html, 'href="/noticias/pieza-'));
+        self::assertStringContainsString('href="/noticias/pieza-3">Titular 3', $html);
+        self::assertStringNotContainsString('Titular 4', $html);
+        self::assertStringNotContainsString('Titular 5', $html);
+        self::assertStringNotContainsString('editor@example.test', $html);
+        self::assertStringNotContainsString('data-blog-analytics', $html);
+        self::assertSame(0, $this->rowCount('ls_blog_analytics_sessions'));
+        self::assertSame(0, $this->rowCount('ls_blog_analytics_views'));
+        self::assertSame(0, $this->rowCount('ls_blog_content_revisions'));
     }
 
     public function testTagPanelFollowsViewAndEditCapabilityMatrix(): void

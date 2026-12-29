@@ -2,6 +2,8 @@
 declare(strict_types=1);
 namespace App\Core\WebAdmin\Calendar\Http;
 
+use App\Core\WebAdmin\Http\WebAdminUi;
+
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\WebAdmin\Calendar\CalendarDayPlan;
@@ -37,8 +39,8 @@ final class CalendarHttpController
                 foreach ($directories[$tab] as $candidate) if ($candidate['public_id']===$request->query('id')) $directory=$candidate;
                 if ($directory===null) return $this->responses->plain(404,'Not found');
             }
-            return $this->responses->html(200,$this->renderer->index($this->base(),$context['csrf'],array_slice($events,0,50),$directories,$tab,$q,$page,count($events)>50,$this->can($context,'manage'),$this->shell($context),$directory,[], $request->query('saved')==='1'?'Cambios guardados.':'',$this->runtime->languages(),$request->query('saved')==='1', daysReady: $this->runtime->daysReady));
-        } catch (Throwable) { return $this->responses->plain(503,'El calendario no está disponible temporalmente.'); }
+            return $this->responses->html(200,$this->renderer->index($this->base(),$context['csrf'],array_slice($events,0,50),$directories,$tab,$q,$page,count($events)>50,$this->can($context,'manage'),$this->shell($context),$directory,[], $request->query('saved')==='1'?WebAdminUi::text('Cambios guardados.', 'Aldaketak gorde dira.'):'',$this->runtime->languages(),$request->query('saved')==='1', daysReady: $this->runtime->daysReady));
+        } catch (Throwable) { return $this->responses->plain(503,WebAdminUi::text('El calendario no está disponible temporalmente.', 'Egutegia ez dago erabilgarri une honetan.')); }
     }
     public function days(Request $request): Response
     {
@@ -67,33 +69,33 @@ final class CalendarHttpController
             ));
         } catch (CalendarException $error) {
             return $this->responses->plain(503, $error->errorCode() === 'calendar.invalid_template'
-                ? 'Revisa la plantilla inicial de jornadas de esta agenda en App/config/calendar-days.'
-                : 'No se han podido leer las jornadas guardadas.');
+                ? WebAdminUi::text('Revisa la plantilla inicial de jornadas de esta agenda en App/config/calendar-days.', 'Berrikusi agenda honen hasierako jardunaldi-txantiloia App/config/calendar-days karpetan.')
+                : WebAdminUi::text('No se han podido leer las jornadas guardadas.', 'Ezin izan dira gordetako jardunaldiak irakurri.'));
         } catch (Throwable) {
-            return $this->responses->plain(503, 'No se han podido cargar las jornadas del calendario.');
+            return $this->responses->plain(503, WebAdminUi::text('No se han podido cargar las jornadas del calendario.', 'Ezin izan dira egutegiko jardunaldiak kargatu.'));
         }
     }
 
     public function saveDays(Request $request): Response
     {
         if (!$this->policy->accepts('saveDays', $request)) {
-            return $this->responses->json(400, ['ok' => false, 'message' => 'Solicitud no válida.']);
+            return $this->responses->json(400, ['ok' => false, 'message' => WebAdminUi::text('Solicitud no válida.', 'Eskaera baliogabea.')]);
         }
         $context = $this->publicationGate($request, true);
         if ($context instanceof Response) return $context;
-        if (!$this->runtime->daysReady) return $this->responses->json(404, ['ok' => false, 'message' => 'Jornadas no disponibles.']);
+        if (!$this->runtime->daysReady) return $this->responses->json(404, ['ok' => false, 'message' => WebAdminUi::text('Jornadas no disponibles.', 'Jardunaldiak ez daude erabilgarri.')]);
         try {
             $input = json_decode($request->form('plan'), true, 12, JSON_THROW_ON_ERROR);
             if (!is_array($input) || array_is_list($input)) throw new \JsonException();
             $plan = $this->runtime->service()->saveDayPlan($input, $context['session'], $context['csrf']);
-            return $this->responses->json(200, ['ok' => true, 'plan' => $plan, 'message' => 'Jornadas guardadas.']);
+            return $this->responses->json(200, ['ok' => true, 'plan' => $plan, 'message' => WebAdminUi::text('Jornadas guardadas.', 'Jardunaldiak gorde dira.')]);
         } catch (\JsonException) {
-            return $this->responses->json(400, ['ok' => false, 'message' => 'Formato de jornadas no válido.']);
+            return $this->responses->json(400, ['ok' => false, 'message' => WebAdminUi::text('Formato de jornadas no válido.', 'Jardunaldien formatua baliogabea da.')]);
         } catch (CalendarException $error) {
             [$status, $message] = $this->failure($error);
             return $this->responses->json($status, ['ok' => false, 'message' => $message, 'field_errors' => $error->fieldErrors()]);
         } catch (Throwable) {
-            return $this->responses->json(503, ['ok' => false, 'message' => 'No se ha podido confirmar el guardado de las jornadas.']);
+            return $this->responses->json(503, ['ok' => false, 'message' => WebAdminUi::text('No se ha podido confirmar el guardado de las jornadas.', 'Ezin izan da baieztatu jardunaldiak gorde direnik.')]);
         }
     }
 
@@ -101,7 +103,7 @@ final class CalendarHttpController
     public function edit(Request $request): Response { return $this->editScreen($request,false); }
     public function inlineContext(Request $request): Response
     {
-        if(!$this->policy->accepts('inlineContext',$request))return $this->responses->json(400,['ok'=>false,'message'=>'Solicitud no válida.']);
+        if(!$this->policy->accepts('inlineContext',$request))return $this->responses->json(400,['ok'=>false,'message'=>WebAdminUi::text('Solicitud no válida.', 'Eskaera baliogabea.')]);
         $context=$this->publicationGate($request);if($context instanceof Response)return $context;
         if($request->method()==='HEAD')return $this->responses->json(200,[]);
         try{
@@ -111,13 +113,13 @@ final class CalendarHttpController
             $editable=in_array($event['status'],['published','cancelled'],true);
             return $this->responses->json(200,['ok'=>true,'owner'=>'admin','event_id'=>$id,'locale'=>$locale,'editable'=>$editable,'revision'=>$event['lock_version'],'hash'=>CalendarInlineCopyInput::fingerprint($event),'csrf'=>$context['csrf'],
                 'copy'=>$editable?CalendarInlineCopyInput::copy($event,$locale):null,'properties'=>$editable?$this->inlineProperties($context,$event,$locale):null,
-                'notice'=>$editable?'':'El evento ya no está publicado. Revísalo en Administración antes de editar en línea.']);
+                'notice'=>$editable?'':WebAdminUi::text('El evento ya no está publicado. Revísalo en Administración antes de editar en línea.', 'Ekitaldia ez dago jada argitaratuta. Berrikusi administrazio-panelean sarean editatu aurretik.')]);
         }catch(CalendarException $error){[$status,$message]=$this->failure($error);return $this->responses->json($status,['ok'=>false,'message'=>$message]);}
-        catch(Throwable){return $this->responses->json(503,['ok'=>false,'message'=>'No se pudo cargar el contenido del evento.']);}
+        catch(Throwable){return $this->responses->json(503,['ok'=>false,'message'=>WebAdminUi::text('No se pudo cargar el contenido del evento.', 'Ezin izan da ekitaldiaren edukia kargatu.')]);}
     }
     public function inline(Request $request): Response
     {
-        if(!$this->policy->accepts('inline',$request))return $this->responses->json(400,['ok'=>false,'message'=>'Solicitud no válida.']);
+        if(!$this->policy->accepts('inline',$request))return $this->responses->json(400,['ok'=>false,'message'=>WebAdminUi::text('Solicitud no válida.', 'Eskaera baliogabea.')]);
         $context=$this->publicationGate($request,true);if($context instanceof Response)return $context;
         try{
             $locale=(string)$request->form('locale');if(!in_array($locale,$this->runtime->languages(),true))throw new CalendarException('calendar.validation',['locale'=>'unsupported_locale']);
@@ -128,13 +130,13 @@ final class CalendarHttpController
             if($field==='description')$result['rendered_html']=CalendarPublicText::description($value,2,CalendarPublicText::labels($locale)['event_table']??'Event data table');
             return $this->responses->json(200,$result);
         }catch(CalendarException $error){[$status,$message]=$this->failure($error);return $this->responses->json($status,['ok'=>false,'message'=>$message,'field_errors'=>$error->fieldErrors()]);}
-        catch(Throwable){return $this->responses->json(503,['ok'=>false,'message'=>'No se han confirmado los cambios. Conserva el contenido y revisa la conexión.']);}
+        catch(Throwable){return $this->responses->json(503,['ok'=>false,'message'=>WebAdminUi::text('No se han confirmado los cambios. Conserva el contenido y revisa la conexión.', 'Aldaketak ez dira berretsi. Gorde edukia eta egiaztatu konexioa.')]);}
     }
     private function publicationGate(Request $request,bool $mutation=false): array|Response
     {
         $context=$this->context($request,true,$mutation);
-        if($context instanceof Response)return $this->responses->json($context->status()===303?401:$context->status(),['ok'=>false,'message'=>$context->status()===303?'Inicia sesión en Administración.':'No tienes permiso o la sesión del formulario ha caducado.']);
-        if(!$this->can($context,'publish'))return $this->responses->json(403,['ok'=>false,'message'=>'Necesitas permiso de publicación para esta acción.']);
+        if($context instanceof Response)return $this->responses->json($context->status()===303?401:$context->status(),['ok'=>false,'message'=>$context->status()===303?WebAdminUi::text('Inicia sesión en Administración.', 'Hasi saioa administrazio-panelean.'):WebAdminUi::text('No tienes permiso o la sesión del formulario ha caducado.', 'Ez duzu baimenik edo inprimakiaren saioa iraungi da.')]);
+        if(!$this->can($context,'publish'))return $this->responses->json(403,['ok'=>false,'message'=>WebAdminUi::text('Necesitas permiso de publicación para esta acción.', 'Ekintza honetarako argitaratzeko baimena behar duzu.')]);
         return $context;
     }
     /** Private field metadata; references always remain owned by Calendar/Media. */
@@ -162,8 +164,8 @@ final class CalendarHttpController
             $event=$new?[]:$this->runtime->repository()->event((string)$request->query('id'));
             if ($event===null) return $this->responses->plain(404,'Not found');
             if ($request->method()==='HEAD') return $this->responses->html(200,'');
-            return $this->eventResponse(200,$context,$event,[], $request->query('saved')==='1'?'Cambios guardados.':'');
-        } catch (Throwable) { return $this->responses->plain(503,'El calendario no está disponible temporalmente.'); }
+            return $this->eventResponse(200,$context,$event,[], $request->query('saved')==='1'?WebAdminUi::text('Cambios guardados.', 'Aldaketak gorde dira.'):'');
+        } catch (Throwable) { return $this->responses->plain(503,WebAdminUi::text('El calendario no está disponible temporalmente.', 'Egutegia ez dago erabilgarri une honetan.')); }
     }
     public function saveEvent(Request $request): Response
     {
@@ -209,7 +211,7 @@ final class CalendarHttpController
             }
             if ($stored!==null) { $viewInput['first_published_at']=$stored['first_published_at']; $viewInput['exceptions']=$stored['exceptions']; }
             return $this->eventResponse($status,$context,$viewInput,$error->fieldErrors(),$message);
-        } catch (Throwable) { return $this->responses->plain(503,'No se pudieron guardar los cambios. Inténtalo de nuevo.'); }
+        } catch (Throwable) { return $this->responses->plain(503,WebAdminUi::text('No se pudieron guardar los cambios. Inténtalo de nuevo.', 'Ezin izan dira aldaketak gorde. Saiatu berriro.')); }
     }
     public function saveDirectory(Request $request): Response
     {
@@ -227,7 +229,7 @@ final class CalendarHttpController
             if ($this->async($request)) return $this->responses->json($status,['ok'=>false,'message'=>$message,'field_errors'=>$error->fieldErrors()]);
             if ($status===403 || $status===503) return $this->responses->plain($status,$message);
             return $this->responses->html($status,$this->renderer->index($this->base(),$context['csrf'],[],$this->directories(),$kind,'',1,false,true,$this->shell($context),$input,$error->fieldErrors(),$message,$this->runtime->languages(), daysReady: $this->runtime->daysReady));
-        } catch (Throwable) { return $this->responses->plain(503,'No se pudieron guardar los cambios.'); }
+        } catch (Throwable) { return $this->responses->plain(503,WebAdminUi::text('No se pudieron guardar los cambios.', 'Ezin izan dira aldaketak gorde.')); }
     }
     public function saveException(Request $request): Response
     {
@@ -245,7 +247,7 @@ final class CalendarHttpController
             $event=$this->runtime->repository()->event((string)($input['event_public_id']??''));
             if (is_string($request->form('end_mode'))) $input['end_mode']=$request->form('end_mode');
             return $event===null ? $this->responses->plain(404,'Not found') : $this->eventResponse($status,$context,$event,$error->fieldErrors(),$message,$input);
-        } catch (Throwable) { return $this->responses->plain(503,'No se pudo guardar la excepción.'); }
+        } catch (Throwable) { return $this->responses->plain(503,WebAdminUi::text('No se pudo guardar la excepción.', 'Ezin izan da salbuespena gorde.')); }
     }
     private function context(Request $request, bool $manage=false, bool $mutation=false): array|Response
     {
@@ -253,13 +255,13 @@ final class CalendarHttpController
         if (!is_string($sid)) return $this->responses->redirect($this->base().'/login');
         $auth=$this->runtime->authorization();
         if (!$auth->mayAccessWebAdmin($sid)) return $this->responses->redirect($this->base().'/login');
-        if (!$auth->hasCapability($sid,'webadmin.calendar.view') || $manage && !$auth->hasCapability($sid,'webadmin.calendar.manage')) return $this->responses->plain(403,'No tienes permiso para esta acción.');
+        if (!$auth->hasCapability($sid,'webadmin.calendar.view') || $manage && !$auth->hasCapability($sid,'webadmin.calendar.manage')) return $this->responses->plain(403,WebAdminUi::text('No tienes permiso para esta acción.', 'Ez duzu ekintza hau egiteko baimenik.'));
         // HEAD is a read gate: no session refresh, CSRF creation or content mutation.
         if ($request->method()==='HEAD') return ['session'=>$sid,'csrf'=>''];
         if ($this->runtime->authentication()->resolveAuthenticatedSession($sid)===null) return $this->responses->redirect($this->base().'/login');
         $csrf=$this->runtime->authentication()->authenticatedCsrfToken($sid)?->csrfToken();
         if (!is_string($csrf)) return $this->responses->redirect($this->base().'/login');
-        if ($mutation && !ConstantTime::equals($csrf,(string)$request->form('csrf'))) return $this->responses->plain(403,'La sesión del formulario ha caducado. Recarga la página.');
+        if ($mutation && !ConstantTime::equals($csrf,(string)$request->form('csrf'))) return $this->responses->plain(403,WebAdminUi::text('La sesión del formulario ha caducado. Recarga la página.', 'Inprimakiaren saioa iraungi da. Kargatu orria berriro.'));
         return ['session'=>$sid,'csrf'=>$csrf];
     }
     private function eventResponse(int $status, array $context, array $event, array $errors=[], string $message='', array $exceptionInput=[]): Response
@@ -281,24 +283,24 @@ final class CalendarHttpController
     private function failure(CalendarException $error): array
     {
         if ($error->errorCode()==='calendar.validation' && ($error->fieldErrors()['all_day']??null)==='incompatible_exception') {
-            return [422,'Revisa las excepciones movidas antes de convertir la serie en un evento de día completo: necesitan final conocido, posterior al inicio y fechas a medianoche. Los datos introducidos se han conservado.'];
+            return [422,WebAdminUi::text('Revisa las excepciones movidas antes de convertir la serie en un evento de día completo: necesitan final conocido, posterior al inicio y fechas a medianoche. Los datos introducidos se han conservado.', 'Berrikusi lekuz aldatutako salbuespenak ekitaldia egun osokoa bihurtu aurretik. Hasieraren ondorengo amaiera ezaguna behar dute, gauerdian. Sartutako datuak mantendu dira.')];
         }
         if ($error->errorCode()==='calendar.validation' && ($error->fieldErrors()['ends_local']??null)==='required_end') {
-            return [422,'Indica el final conocido o selecciona que no se conoce. Los eventos de día completo necesitan una fecha final. Los datos introducidos se han conservado.'];
+            return [422,WebAdminUi::text('Indica el final conocido o selecciona que no se conoce. Los eventos de día completo necesitan una fecha final. Los datos introducidos se han conservado.', 'Adierazi amaiera edo aukeratu ezezaguna dela. Egun osoko ekitaldiek amaiera-data behar dute. Sartutako datuak mantendu dira.')];
         }
         if ($error->errorCode()==='calendar.validation' && ($error->fieldErrors()['ends_local']??null)==='invalid_interval') {
-            return [422,'El final no puede ser anterior al inicio y la duración máxima es de 367 días. Los datos introducidos se han conservado.'];
+            return [422,WebAdminUi::text('El final no puede ser anterior al inicio y la duración máxima es de 367 días. Los datos introducidos se han conservado.', 'Amaiera ezin da hasiera baino lehenagokoa izan. Gehieneko iraupena 367 egunekoa da. Sartutako datuak mantendu dira.')];
         }
         if ($error->errorCode()==='calendar.validation' && ($error->fieldErrors()['ends_local']??null)==='all_day_zero_interval') {
-            return [422,'Un evento de día completo debe terminar como mínimo al día siguiente. Los datos introducidos se han conservado.'];
+            return [422,WebAdminUi::text('Un evento de día completo debe terminar como mínimo al día siguiente. Los datos introducidos se han conservado.', 'Egun osoko ekitaldia gutxienez hurrengo egunean amaitu behar da. Sartutako datuak mantendu dira.')];
         }
         return match ($error->errorCode()) {
-            'calendar.validation'=>[422,'Revisa los campos indicados. Los datos introducidos se han conservado.'],
-            'calendar.conflict'=>[409,'Otro guardado ha cambiado este registro. Conserva tus cambios y recarga la versión guardada antes de volver a guardar.'],
-            'calendar.unauthorized'=>[403,'No tienes permiso para guardar estos cambios.'],
-            'calendar.not_found'=>[404,'El registro ya no está disponible.'],
-            'calendar.inline_unpublished'=>[409,'El evento ya no está publicado. Revísalo en Administración antes de editar en línea.'],
-            default=>[503,'El calendario no está disponible temporalmente. No se han confirmado los cambios.'],
+            'calendar.validation'=>[422,WebAdminUi::text('Revisa los campos indicados. Los datos introducidos se han conservado.', 'Berrikusi adierazitako eremuak. Sartutako datuak mantendu dira.')],
+            'calendar.conflict'=>[409,WebAdminUi::text('Otro guardado ha cambiado este registro. Conserva tus cambios y recarga la versión guardada antes de volver a guardar.', 'Erregistro hau beste saio batean aldatu da. Gorde zure aldaketak eta kargatu gordetako bertsioa berriro gorde aurretik.')],
+            'calendar.unauthorized'=>[403,WebAdminUi::text('No tienes permiso para guardar estos cambios.', 'Ez duzu aldaketa hauek gordetzeko baimenik.')],
+            'calendar.not_found'=>[404,WebAdminUi::text('El registro ya no está disponible.', 'Erregistroa ez dago jada erabilgarri.')],
+            'calendar.inline_unpublished'=>[409,WebAdminUi::text('El evento ya no está publicado. Revísalo en Administración antes de editar en línea.', 'Ekitaldia ez dago jada argitaratuta. Berrikusi administrazio-panelean sarean editatu aurretik.')],
+            default=>[503,WebAdminUi::text('El calendario no está disponible temporalmente. No se han confirmado los cambios.', 'Egutegia ez dago erabilgarri une honetan. Aldaketak ez dira berretsi.')],
         };
     }
     private function can(array $context,string $suffix): bool { return $this->runtime->authorization()->hasCapability($context['session'],'webadmin.calendar.'.$suffix); }

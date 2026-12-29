@@ -692,6 +692,9 @@
                 var action = open ? 'Cerrar' : 'Abrir';
                 var target = opensFromStart ? 'menú' : 'herramientas';
                 var text = action + ' ' + target;
+                if (document.documentElement.lang === 'eu') {
+                    text = (opensFromStart ? 'Menua' : 'Tresnak') + (open ? ' itxi' : ' ireki');
+                }
                 button.setAttribute('aria-label', text);
                 button.dataset.webadminToggleState = open ? 'open' : 'closed';
                 if (label instanceof HTMLElement) {
@@ -998,7 +1001,8 @@
         if (!count) return;
         function update() {
             var n = group.querySelectorAll('input:checked').length;
-            count.textContent = n ? n + (n === 1 ? ' permiso' : ' permisos') : '';
+            count.textContent = n ? n + (document.documentElement.lang === 'eu'
+                ? ' baimen' : (n === 1 ? ' permiso' : ' permisos')) : '';
         }
         group.addEventListener('change', update);
         update();
@@ -1015,7 +1019,7 @@
             var close = document.createElement('button');
             close.type = 'button';
             close.className = 'webadminDialog-close';
-            close.setAttribute('aria-label', 'Cerrar');
+            close.setAttribute('aria-label', document.documentElement.lang === 'eu' ? 'Itxi' : 'Cerrar');
             close.textContent = '×';
             function requestClose() {
                 if (body.dispatchEvent(new CustomEvent('webadmin:dialog-before-close', {
@@ -1222,7 +1226,9 @@
             : null;
         if (status instanceof HTMLElement) {
             status.hidden = false;
-            status.textContent = 'Zona horaria detectada. Revísala antes de guardar.';
+            status.textContent = document.documentElement.lang === 'eu'
+                ? 'Ordu-eremua hauteman dugu. Egiaztatu gorde aurretik.'
+                : 'Zona horaria detectada. Revísala antes de guardar.';
         }
     }
 

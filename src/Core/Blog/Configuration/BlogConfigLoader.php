@@ -17,6 +17,7 @@ final class BlogConfigLoader
         'sitemap_path',
         'public_article_view',
         'preview_asset_adapter',
+        'latest_articles',
         'public_index',
         'database',
         'sitemap_cache',
@@ -230,6 +231,9 @@ final class BlogConfigLoader
             foreach ($archivePrefixes as $prefix) if (rtrim($article['path'],'/') === $prefix || str_starts_with($article['path'], $prefix.'/')) throw new BlogConfigException('config.duplicate_route','external_article_paths');
         }
 
+        if (array_key_exists('latest_articles', $raw) && !is_bool($raw['latest_articles'])) {
+            throw new BlogConfigException('config.invalid_latest_articles', 'latest_articles');
+        }
         return new BlogConfig(
             $normalizedPaths,
             $sitemapPath,
@@ -243,7 +247,8 @@ final class BlogConfigLoader
             $previewAssetAdapter,
             $publicIndex,
             new PublicUrlPolicy($environment),
-            $external
+            $external,
+            $raw['latest_articles'] ?? false
         );
     }
 

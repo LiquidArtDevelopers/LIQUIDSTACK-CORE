@@ -1,10 +1,11 @@
 (() => {
   if (window.__liquidAccountsAdminInstalled) return;
   window.__liquidAccountsAdminInstalled = true;
+  const basque = document.documentElement.lang === 'eu';
   // Keep the UTC fallback accessible without JavaScript, or before the shell is ready.
   const localDates = () => {
     if (typeof Intl === 'undefined' || !Intl.DateTimeFormat) return;
-    const format = new Intl.DateTimeFormat('es-ES', {
+    const format = new Intl.DateTimeFormat(basque ? 'eu-ES' : 'es-ES', {
       year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
     });
@@ -26,7 +27,7 @@
     if (typeof reloadUrl === 'string' && reloadUrl.startsWith('/') && !reloadUrl.startsWith('//')) {
       const link = document.createElement('a');
       link.href = reloadUrl;
-      link.textContent = 'Cargar la versión guardada antes de continuar';
+      link.textContent = basque ? 'Jarraitu aurretik gordetako bertsioa kargatu' : 'Cargar la versión guardada antes de continuar';
       region.append(document.createElement('br'), link);
     }
     region.focus();
@@ -37,7 +38,9 @@
     if (!form.checkValidity()) return;
     event.preventDefault();
     if (pending) {
-      feedback(form, 'Hay un guardado en curso. Espera a que termine antes de continuar.');
+      feedback(form, basque
+        ? 'Aldaketak gordetzen ari dira. Itxaron amaitu arte jarraitzeko.'
+        : 'Hay un guardado en curso. Espera a que termine antes de continuar.');
       return;
     }
     const action = new URL(form.action, location.href);
@@ -79,9 +82,12 @@
         const input = form.elements.namedItem('csrf');
         if (input instanceof HTMLInputElement) input.value = result.csrf_token;
       }
-      feedback(form, typeof result.message === 'string' && result.message.length <= 1500 ? result.message : 'No se han confirmado los cambios.', result.reload_url);
+      const fallback = basque ? 'Aldaketak ez dira berretsi.' : 'No se han confirmado los cambios.';
+      feedback(form, typeof result.message === 'string' && result.message.length <= 1500 ? result.message : fallback, result.reload_url);
     } catch {
-      feedback(form, 'No se ha podido confirmar el guardado. Conserva tus cambios y comprueba la versión guardada antes de volver a intentar la operación.');
+      feedback(form, basque
+        ? 'Ezin izan da baieztatu aldaketak gorde direnik. Gorde zure aldaketak eta egiaztatu gordetako bertsioa berriro saiatu aurretik.'
+        : 'No se ha podido confirmar el guardado. Conserva tus cambios y comprueba la versión guardada antes de volver a intentar la operación.');
     } finally {
       clearTimeout(timeout);
       pending = false;

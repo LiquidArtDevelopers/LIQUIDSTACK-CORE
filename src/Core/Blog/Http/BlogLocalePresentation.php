@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\WebAdmin\Http\WebAdminUi;
+
 /**
  * Stable, display-only metadata for an editorial locale.
  *
@@ -36,10 +38,15 @@ final class BlogLocalePresentation
     {
         $normalized = self::normalize($locale);
         if ($normalized === null) {
-            return 'Idioma desconocido';
+            return WebAdminUi::text('Idioma desconocido', 'Hizkuntza ezezaguna');
         }
 
-        return self::KNOWN[$normalized]['label'] ?? strtoupper($normalized);
+        return match ($normalized) {
+            'es' => WebAdminUi::text(self::KNOWN['es']['label'], 'Gaztelania'),
+            'eu' => WebAdminUi::text(self::KNOWN['eu']['label'], 'Euskara'),
+            'en' => WebAdminUi::text(self::KNOWN['en']['label'], 'Ingelesa'),
+            default => strtoupper($normalized),
+        };
     }
 
     public static function flagAsset(string $locale): ?string

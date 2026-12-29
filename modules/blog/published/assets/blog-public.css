@@ -1959,6 +1959,19 @@ h6.blogDocument__module--size-xl {
 }
 
 /* Blog reading layout. Shared with blog-public.css by tools/sync-blog-reading-css.php. */
+/* Reserve space once, on the same wrapper that a site uses for its header.
+   The standalone preview and sites without this fixed menu need no offset. */
+body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
+    --ls-blog-menu-height: var(--site-navigation-height, var(--navMegamenu01-header-height, 3.25rem));
+    padding-block-start: var(--ls-blog-menu-height);
+    --ls-blog-sticky-top: calc(var(--ls-blog-menu-height) + 1rem);
+    > .blogArticleHero { margin-block-start: 0; }
+
+    @media (min-width: 800px) {
+        --ls-blog-menu-height: var(--site-navigation-height, var(--navMegamenu01-header-height, 4.25rem));
+    }
+}
+
 .blogArticleHero--hero07.blogArticleHero:has(.moduleH1Type04):has(+ main .artBlogArticle01-reading) {
     position: relative;
     isolation: isolate;
@@ -1967,7 +1980,8 @@ h6.blogDocument__module--size-xl {
     align-items: stretch;
     justify-content: flex-start;
     gap: 0;
-    width: min(100%, 106rem);
+    width: 100%;
+    max-width: none;
     height: auto;
     min-height: 0;
     margin-inline: auto;
@@ -2077,7 +2091,7 @@ h6.blogDocument__module--size-xl {
         display: grid;
         grid-template-columns: 52% 48%;
         align-content: center;
-        min-height: clamp(21rem, 27vw, 24rem);
+        min-height: clamp(21rem, 25vw, 40rem);
 
         > .hero07-media, > .blogArticleHero-media {
             position: absolute;
@@ -2344,6 +2358,10 @@ h6.blogDocument__module--size-xl {
 
         .blogDocument__section > .blogDocument__text {
             display: block;
+        }
+
+        .blogDocument__section > :is(.blogDocument__text, .blogDocument__heading, .blogDocument__paragraph, .blogDocument__list) {
+            padding-inline: 0;
         }
 
         .blogDocument__section > .blogDocument__layout {

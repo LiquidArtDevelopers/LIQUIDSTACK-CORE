@@ -178,59 +178,14 @@
 }
 
 .webadmin .blogAdminPage--create {
-    max-width: 66rem;
+    max-width: 46rem;
     gap: 1.5rem;
-}
-
-.webadmin .blogAdminPage--create > :is(header, ol, p, [role='alert']) {
-    grid-column: 1 / -1;
 }
 
 .webadmin .blogAdminPage--create > form {
     width: 100%;
     align-content: start;
     gap: 1.5rem;
-}
-
-.webadmin .blogAdminPage--create > form > button {
-    justify-self: start;
-}
-
-.webadmin .blogAdminPage__createGuide {
-    min-width: 0;
-    padding: clamp(1.25rem, 2.5vw, 1.75rem);
-    border: 1px solid var(--ls-webadmin-border);
-    border-radius: var(--ls-webadmin-radius, 1rem);
-    background: var(--ls-webadmin-surface-subtle, #f8fafc);
-    color: var(--ls-webadmin-muted);
-    font-size: 0.9rem;
-    line-height: 1.7;
-}
-
-.webadmin .blogAdminPage__createGuide h2 {
-    margin: 0;
-    color: var(--ls-webadmin-text);
-    font-size: 1.05rem;
-}
-
-.webadmin .blogAdminPage__createGuide ul {
-    padding-inline-start: 1.1rem;
-    margin-block: 1rem;
-    display: grid;
-    gap: 0.7rem;
-}
-
-.webadmin .blogAdminPage__createGuide > p:last-child {
-    margin-block-end: 0;
-    color: var(--ls-webadmin-text);
-    font-weight: 600;
-}
-
-@media (min-width: 64rem) {
-    .webadmin .blogAdminPage--create {
-        grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
-        align-items: start;
-    }
 }
 
 .webadmin .blogAdminPage__primaryAction {
@@ -542,6 +497,246 @@
     outline-offset: 0.15rem;
 }
 
+/* The catalog always reserves the same space for languages, status and actions. */
+.webadmin .blogAdminPage--index .blogAdminPage__catalogTitle {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    align-items: center;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__posts {
+    container: blog-posts / inline-size;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postMain {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 19.5rem 12.5rem;
+    gap: .8rem 1rem;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postHeading .blogAdminPage__bulkSelect {
+    min-width: 1.9rem;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postHeading .blogAdminPage__editTitle {
+    padding-inline-start: 0;
+    gap: .5rem;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postHeading h2 {
+    text-wrap: initial;
+    line-height: 1.4;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__cover {
+    display: grid;
+    place-items: center;
+    position: relative;
+    flex: 0 0 4.5rem;
+    aspect-ratio: 4 / 3;
+    border-radius: .55rem;
+    overflow: hidden;
+    background: var(--ls-webadmin-surface-subtle);
+    border: 1px solid var(--ls-webadmin-border);
+    color: var(--ls-webadmin-muted);
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__cover img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postMeta {
+    display: grid;
+    grid-template-columns: 2rem 7.25rem minmax(0, 1fr);
+    gap: .5rem;
+    font-variant-numeric: tabular-nums;
+    color: #536178;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postStatus {
+    font-weight: 650;
+    gap: .38rem;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postStatus .blogAdminPage__postStatusLed {
+    width: 1.18rem;
+    height: 1.18rem;
+    flex-basis: 1.18rem;
+    background: var(--ls-webadmin-success);
+    animation: none;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postStatusLed::after {
+    opacity: 1;
+    filter: none;
+    background: transparent;
+    border-radius: 0;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postStatus--published .blogAdminPage__postStatusLed::after {
+    box-sizing: border-box;
+    top: 20%;
+    left: 36%;
+    width: 31%;
+    height: 54%;
+    border-right: 2px solid white;
+    border-bottom: 2px solid white;
+    transform: rotate(45deg);
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postStatus--draft .blogAdminPage__postStatusLed {
+    background: #e8a213;
+    clip-path: polygon(50% 1%, 100% 95%, 0 95%);
+    border-radius: 0;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postStatus--draft .blogAdminPage__postStatusLed::after {
+    content: '!';
+    inset: 30% 0 0;
+    width: 100%;
+    height: auto;
+    color: #432b00;
+    line-height: 1;
+    text-align: center;
+    font-size: .75rem;
+    font-weight: 900;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__rowActions {
+    display: grid;
+    width: min(100%, 12.5rem);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    justify-content: end;
+    gap: .5rem;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__rowActions > * {
+    grid-row: 1;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__action--view { grid-column: 1; }
+.webadmin .blogAdminPage--index .blogAdminPage__action--url { grid-column: 2; }
+.webadmin .blogAdminPage--index .blogAdminPage__rowActions > :is(.blogAdminPage__languageFlow, .blogAdminPage__action--duplicate) {
+    grid-column: 3;
+}
+.webadmin .blogAdminPage--index :is(.blogAdminPage__inlineAction, .blogAdminPage__action--disabled) { grid-column: 4; }
+.webadmin .blogAdminPage--index .blogAdminPage__rowActions > .blogAdminPage__readOnly {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postDetails > summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1.25rem;
+    width: fit-content;
+    border-radius: .5rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postDetails > summary::-webkit-details-marker {
+    display: none;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postDetails > summary .webadminAction::after {
+    content: '';
+    width: .44rem;
+    height: .44rem;
+    transform: translateY(-.1rem) rotate(45deg);
+    border-right: 2px solid;
+    border-bottom: 2px solid;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postDetails[open] > summary .webadminAction::after {
+    transform: translateY(.1rem) rotate(225deg);
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__quickMetric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .38rem;
+    color: #536178;
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__quickMetric strong {
+    color: var(--ls-webadmin-text);
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postDetails dl {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    margin-block-start: .75rem;
+    gap: 1rem 1.25rem;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postDetails dt {
+    color: #536178;
+    font-weight: 600;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__postDetails dd {
+    font-variant-numeric: tabular-nums;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__scoreDetail {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+}
+
+.webadmin .blogAdminPage--index .blogAdminPage__scoreDetail .blogAdminPage__seoScore {
+    text-align: start;
+}
+
+@container blog-posts (max-width: 55rem) {
+    .webadmin .blogAdminPage--index .blogAdminPage__postMain {
+        grid-template-columns: minmax(0, 1fr) 12.5rem;
+    }
+    .webadmin .blogAdminPage--index .blogAdminPage__postHeading {
+        grid-column: 1 / -1;
+    }
+}
+
+@container blog-posts (max-width: 36rem) {
+    .webadmin .blogAdminPage--index .blogAdminPage__postMain {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .webadmin .blogAdminPage--index .blogAdminPage__rowActions {
+        justify-content: start;
+    }
+    .webadmin .blogAdminPage--index .blogAdminPage__postMeta {
+        grid-template-columns: 1.65rem 7rem minmax(0, 1fr);
+        font-size: .83rem;
+    }
+    .webadmin .blogAdminPage--index .blogAdminPage__postDetails dl {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: .8rem;
+    }
+}
+
+@container blog-posts (max-width: 24rem) {
+    .webadmin .blogAdminPage--index .blogAdminPage__cover { flex-basis: 3.25rem; }
+    .webadmin .blogAdminPage--index .blogAdminPage__postHeading .blogAdminPage__bulkSelect { min-width: 1.5rem; }
+    .webadmin .blogAdminPage--index .blogAdminPage__postHeading h2 { font-size: .95rem; }
+    .webadmin .blogAdminPage--index .blogAdminPage__editTitle .blogAdminPage__action--edit {
+        flex-shrink: 0;
+        min-width: 2rem;
+        width: 2rem;
+        min-height: 2rem;
+        padding: .15rem;
+    }
+}
+
 .webadmin .blogAdminPage__bulkToolbar {
     width: 100%;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
@@ -709,7 +904,7 @@
 }
 
 .webadmin .blogAdminPage > form,
-.webadmin .blogAdminPage > [aria-label='Contenido publicado'] {
+.webadmin .blogAdminPage > .blogAdminPage__publishedFields {
     width: min(100%, 58rem);
     padding: clamp(1rem, 2.5vw, 1.75rem);
     display: grid;
@@ -742,7 +937,7 @@
     background: transparent;
 }
 
-.webadmin dialog .blogAdminPage--categoryForm > h1 {
+.webadmin dialog .blogAdminPage--categoryForm > .webadminHelpHeading > h1 {
     font-size: 1.35rem;
 }
 
@@ -764,10 +959,41 @@
 
 .webadmin .blogAdminPage form > div,
 .webadmin .blogAdminPage form > fieldset,
-.webadmin .blogAdminPage [aria-label='Contenido publicado'] > div {
+.webadmin .blogAdminPage .blogAdminPage__publishedFields > div {
     min-width: 0;
     display: grid;
     gap: 0.4rem;
+}
+
+.webadmin .blogAdminPage form > .webadminActionGroup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
+}
+
+.webadmin .blogAdminPage__articleChoices {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.webadmin .blogAdminPage__articleChoices li {
+    display: grid;
+    min-width: 0;
+    gap: .25rem;
+    overflow-wrap: anywhere;
+    padding-block: .9rem;
+    border-block-end: 1px solid var(--ls-webadmin-border);
+}
+
+.webadmin .blogAdminPage__articleChoices a {
+    padding-block: .25rem;
+    font-weight: 650;
+}
+
+.webadmin .blogAdminPage__articleChoices :is(small, code) {
+    color: var(--ls-webadmin-muted);
 }
 
 .webadmin .blogAdminPage fieldset {
@@ -1390,7 +1616,7 @@
 
 @media (max-width: 52rem) {
     .webadmin .blogAdminPage > form,
-    .webadmin .blogAdminPage > [aria-label='Contenido publicado'] {
+    .webadmin .blogAdminPage > .blogAdminPage__publishedFields {
         padding: 1rem;
     }
 }
@@ -3248,6 +3474,200 @@
     gap: 1.5rem;
 }
 
+/* Reading view inside the builder. Keep the 42.5rem column and its 24px
+   editing gutters independent of both sidebars and the device width. */
+.webadmin .blogEditor__builder[data-reading] {
+    container: blog-composition / inline-size;
+    --blog-ui-gutter: 1.5rem;
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__postHeader--hero07:has(.moduleH1Type04) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    gap: 0;
+    padding: 0;
+    background: var(--ls-webadmin-surface);
+    color: var(--ls-webadmin-text);
+    align-content: center;
+    & > .blogEditor__builderModule--image {
+        position: relative;
+        width: 100%;
+        max-width: none;
+        height: clamp(12rem, 44cqw, 19rem);
+        min-height: 0;
+        &::after { display: none; }
+    }
+    & > .blogEditor__postHeaderContent {
+        width: min(100%, 45.5rem);
+        padding: 1.625rem 1.5rem;
+        margin-inline: auto;
+    }
+    & .blogEditor__postHeading--moduleH1Type04 {
+        width: 100%;
+        max-width: none;
+        padding: 0;
+        gap: .875rem;
+        background: transparent;
+        color: inherit;
+        text-shadow: none;
+        text-align: start;
+    }
+    & .blogEditor__postHeading--moduleH1Type04 .blogEditor__postTitle {
+        font-size: clamp(2rem, 1.4rem + 2cqw, 3.05rem);
+        max-width: none;
+        line-height: 1.13;
+        text-align: start;
+        color: var(--ls-webadmin-text);
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+    }
+    & .blogEditor__postHeading--moduleH1Type04 .blogEditor__postExcerpt {
+        color: inherit;
+        font-size: 1.08rem;
+        text-align: start;
+        margin: 0;
+    }
+    @container blog-composition (min-width: 62rem) {
+        grid-template-columns: 52% 48%;
+        min-height: clamp(21rem, 25cqw, 40rem);
+        & > .blogEditor__builderModule--image {
+            position: absolute;
+            inset: 0 0 0 auto;
+            width: 48%;
+            height: 100%;
+            clip-path: polygon(10% 0, 100% 0, 100% 100%, 0 100%);
+        }
+        & > .blogEditor__postHeaderContent {
+            grid-column: 1;
+            justify-self: end;
+            margin: 0;
+            width: min(100%, 39rem);
+            padding: 2.5rem 1.75rem 2.5rem 2.25rem;
+        }
+    }
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__postMain.blogEditor__builderMain {
+    max-width: calc(var(--ls-blog-editor-reading-width) + 6rem);
+    margin-inline: auto;
+    gap: 0;
+    position: relative;
+    padding-inline: var(--blog-ui-gutter);
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section {
+    --blog-builder-section-inset: 0;
+    --blog-builder-section-gap: 1.1rem;
+    --blog-builder-section-padding-block: .25rem;
+    background: transparent;
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section::before {
+    inset-inline: -1.3rem;
+    opacity: .7;
+}
+.webadmin .blogEditor__inspectorPanel .webadminHelpHeading > h2 { margin: 0; }
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderModule[data-selected='true'] {
+    --blog-builder-guide: var(--ls-webadmin-accent);
+    box-shadow: none;
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderModule .blogEditor__previewText {
+    display: block;
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderModule .blogEditor__previewText > :is(p,h2,h3,h4,h5,h6) {
+    margin: 0;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderModule[data-size='m'] .blogEditor__previewParagraph {
+    font: 400 clamp(1rem, .95rem + .24vw, 1.1rem)/1.67 var(--ls-blog-reading-font, system-ui, sans-serif);
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__previewText .blogEditor__previewParagraph + .blogEditor__previewParagraph { margin-block-start: .95em; }
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderModule[data-size='m'] h2.blogEditor__previewHeading {
+    font-size: clamp(1.625rem, 1.4rem + .77vw, 2.125rem);
+    line-height: 1.2;
+}
+.webadmin .blogEditor__builder[data-reading] .blogEditor__builderModule[data-size='m'] h3.blogEditor__previewHeading {
+    font-size: clamp(1.4rem, 1.3rem + .6vw, 1.85rem);
+    line-height: 1.2;
+}
+.webadmin .blogEditor__outline {
+    padding: .8rem 0;
+    border-block: 1px solid var(--ls-webadmin-border);
+}
+.webadmin .blogEditor__outline summary {
+    cursor: pointer;
+    font-size: .85rem;
+    text-transform: uppercase;
+    color: var(--ls-webadmin-accent-hover);
+    font-weight: 700;
+}
+.webadmin .blogEditor__outline ol { padding-inline-start: 1.6rem; list-style-type: decimal-leading-zero; }
+.webadmin .blogEditor__outline li { color: var(--ls-webadmin-muted); font-size: .8rem; }
+.webadmin .blogEditor__outline li button {
+    text-align: start;
+    font: 500 .9rem/1.45 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+    padding: .35rem;
+    border: 0;
+    color: inherit;
+    background: transparent;
+}
+.webadmin .blogEditor__outline li button:hover { color: var(--ls-webadmin-accent-hover); text-decoration: underline; }
+@container blog-composition (min-width: 67rem) {
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__postMain.blogEditor__builderMain:has(> .blogEditor__outline) {
+        max-width: 68rem;
+        padding-inline-start: 21rem;
+    }
+    .webadmin .blogEditor__outline {
+        position: absolute;
+        inset: 4.5rem auto auto 1.5rem;
+        width: 16.5rem;
+        max-height: min(70vh, 85%);
+        overflow: auto;
+        border-block: 0;
+    }
+}
+@container blog-composition (min-width: 41rem) {
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section > .blogEditor__builderModule[data-width] {
+        padding-block: 0;
+        min-height: 0;
+        border-radius: .45rem;
+    }
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section > .blogEditor__builderModule::before {
+        inset-block: -.28rem;
+        opacity: .46;
+    }
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section > .blogEditor__builderModule:is(:focus-within,:hover,[data-selected='true'])::before { opacity: 1; }
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section > .blogEditor__builderModule > .blogEditor__builderLabel {
+        clip-path: inset(50%);
+        pointer-events: none;
+    }
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section > .blogEditor__builderModule > .blogEditor__builderActions {
+        inset: auto 2.5rem 100% auto;
+        z-index: 8;
+        background: var(--ls-webadmin-surface-strong);
+        border-radius: .5rem;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section > .blogEditor__builderModule:is(:focus-within, :hover) > .blogEditor__builderActions {
+        opacity: 1;
+        pointer-events: auto;
+    }
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section > .blogEditor__insert:not(:has(.blogEditor__insertMenu:not([hidden]))) {
+        min-height: 0;
+        block-size: 1.15rem;
+        justify-items: end;
+        overflow: visible;
+        pointer-events: none;
+    }
+    .webadmin .blogEditor__builder[data-reading] .blogEditor__builderContainer--section > .blogEditor__insert > .blogEditor__insertToggle {
+        margin: 0;
+        position: absolute;
+        right: -1.375rem;
+        top: calc(50% - 1.375rem);
+        pointer-events: auto;
+        scale: .75;
+    }
+}
 .webadmin .blogEditor__builderContainer,
 .webadmin .blogEditor__builderModule,
 .webadmin .blogEditor__builderColumn {
@@ -3292,7 +3712,7 @@
                     var(--blog-builder-guide-dash)
                     + var(--blog-builder-guide-space)
                 )
-        ) top / 100% 0.25rem no-repeat,
+        ) top / 100% 2px no-repeat,
         repeating-linear-gradient(
             180deg,
             var(--blog-builder-guide) 0 var(--blog-builder-guide-dash),
@@ -3301,7 +3721,7 @@
                     var(--blog-builder-guide-dash)
                     + var(--blog-builder-guide-space)
                 )
-        ) right / 0.25rem 100% no-repeat,
+        ) right / 2px 100% no-repeat,
         repeating-linear-gradient(
             90deg,
             var(--blog-builder-guide) 0 var(--blog-builder-guide-dash),
@@ -3310,7 +3730,7 @@
                     var(--blog-builder-guide-dash)
                     + var(--blog-builder-guide-space)
                 )
-        ) bottom / 100% 0.25rem no-repeat,
+        ) bottom / 100% 2px no-repeat,
         repeating-linear-gradient(
             180deg,
             var(--blog-builder-guide) 0 var(--blog-builder-guide-dash),
@@ -3319,7 +3739,7 @@
                     var(--blog-builder-guide-dash)
                     + var(--blog-builder-guide-space)
                 )
-        ) left / 0.25rem 100% no-repeat;
+        ) left / 2px 100% no-repeat;
 }
 
 .webadmin .blogEditor__builderContainer--section {
@@ -3465,12 +3885,29 @@
     --blog-builder-section-padding-block: 1.5rem;
 }
 
+/* The guide and its controls belong to the reading column. Reserve the two
+   1.5rem editing gutters outside the text, including for partial widths. */
 .webadmin .blogEditor__builderContainer--section
     > :is(.blogEditor__builderModule--text, .blogEditor__builderModule--heading,
-        .blogEditor__builderModule--paragraph, .blogEditor__builderModule--list)[data-width='full']:not(:has(.blogEditor__advancedPreview))
-    > .blogEditor__builderContent {
-    max-width: var(--ls-blog-editor-reading-width);
+        .blogEditor__builderModule--paragraph, .blogEditor__builderModule--list)[data-width]:not(:has(.blogEditor__advancedPreview)) {
+    --blog-reading-inset: max(0px, (100% - var(--ls-blog-editor-reading-width) - 3rem) / 2);
+    width: calc(3rem + (100% - 3rem) * var(--blog-reading-fraction, 1));
+    max-width: calc(3rem + var(--ls-blog-editor-reading-width) * var(--blog-reading-fraction, 1));
+    padding-inline: 1.5rem;
+    > .blogEditor__builderContent { padding-inline: 0; }
     margin-inline: auto;
+    &[data-align='start'] { margin-inline-start: var(--blog-reading-inset); }
+    &[data-align='end'] { margin-inline-end: var(--blog-reading-inset); }
+    @media (min-width: 48rem) {
+        &[data-width='80'] { --blog-reading-fraction: .9; }
+        &[data-width='60'] { --blog-reading-fraction: .8; }
+        &[data-width='40'] { --blog-reading-fraction: .6; }
+    }
+    @media (min-width: 64rem) {
+        &[data-width='80'] { --blog-reading-fraction: .8; }
+        &[data-width='60'] { --blog-reading-fraction: .6; }
+        &[data-width='40'] { --blog-reading-fraction: .4; }
+    }
 }
 
 .webadmin .blogEditor__builderContainer--section

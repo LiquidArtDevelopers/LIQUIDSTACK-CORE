@@ -30,16 +30,17 @@ final class AccountsAdminRouteProvider implements ModuleRouteProviderInterface
             if ($path === null) return;
             if ($path !== $config->basePath()) $config = $config->withBasePath($path);
             $base = $path . '/accounts';
+            $ui = \App\Core\WebAdmin\Http\WebAdminUi::forProject($context->projectRoot(), $path, $context->environment());
             if (CommunicationsNavigationProvider::availableIn($context->projectRoot())) {
                 $mail = $path . '/communications';
-                $routes->claimPrefix('accounts', $mail, [$this, 'notFound'], [$this, 'methodNotAllowed']);
+                $routes->claimPrefix('accounts', $mail, [$this, 'notFound'], [$this, 'methodNotAllowed'], $ui);
                 foreach (['GET', 'POST'] as $method) {
                     $routes->add('accounts', $method, $mail, fn(Request $request): Response => $this->handle('communications', $request));
                 }
             }
             // This independent native claim also works when Accounts is registered
             // before WebAdmin. The longest matching owner remains explicit.
-            $routes->claimPrefix('accounts', $base, [$this, 'notFound'], [$this, 'methodNotAllowed']);
+            $routes->claimPrefix('accounts', $base, [$this, 'notFound'], [$this, 'methodNotAllowed'], $ui);
             $routes->add('accounts', 'POST', $base . '/users/invite', fn(Request $request): Response => $this->handle('invite', $request));
             $routes->add('accounts', 'POST', $base . '/users/alias', fn(Request $request): Response => $this->handle('alias', $request));
             $routes->add('accounts', 'POST', $base . '/users/categories', fn(Request $request): Response => $this->handle('categories', $request));

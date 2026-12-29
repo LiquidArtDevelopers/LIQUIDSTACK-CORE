@@ -5,6 +5,7 @@ use App\Core\Http\{Request,Response};
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
 use App\Core\WebAdmin\Authorization\{WebAdminAuthorizationService,WebAdminMutationActorGate};
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Http\{WebAdminHttpResponseFactory,WebAdminPageAssets,WebAdminShellContext,WebAdminShellContextFactory};
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
 final class WebAdminAccountsAccess implements AccountsAdminAccess
@@ -15,7 +16,8 @@ final class WebAdminAccountsAccess implements AccountsAdminAccess
         $responses = new WebAdminHttpResponseFactory($this->config);
         $token = $request->cookie($this->config->cookieName());
         if (!is_string($token) || !$this->authorization->mayAccessWebAdmin($token)) return $responses->redirect($this->config->basePath() . '/login');
-        if (!$this->authorization->hasCapability($token, self::MANAGE)) return $responses->plain(403, 'No tienes permiso para gestionar las cuentas web.');
+        if (!$this->authorization->hasCapability($token, self::MANAGE)) return $responses->plain(403,
+            WebAdminUi::text('No tienes permiso para gestionar las cuentas web.', 'Ez duzu webguneko kontuak kudeatzeko baimenik.'));
         if ($request->method() === 'HEAD') return new AccountsAdminActor($token, '');
         $person = $this->authentication->resolveAuthenticatedSession($token);
         if ($person === null) return $responses->redirect($this->config->basePath() . '/login');

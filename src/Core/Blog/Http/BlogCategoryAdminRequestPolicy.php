@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\Blog\Admin\BlogAdminCatalogQuery;
+use App\Core\Blog\BlogInput;
 use App\Core\Blog\Categories\BlogCategoryDraft;
 use App\Core\Http\Request;
 
@@ -50,6 +52,15 @@ final class BlogCategoryAdminRequestPolicy
             return false;
         }
         $query = $request->queryParams();
+        if (($query['pick'] ?? null) === '1') {
+            $page = $query['page'] ?? '1';
+            $search = $query['q'] ?? '';
+            return !array_diff(array_keys($query), ['pick', 'locale', 'page', 'q'])
+                && $this->locale($query['locale'] ?? null)
+                && is_string($page) && preg_match('/\A[1-9][0-9]{0,5}\z/', $page) === 1
+                && (int) $page <= 1 + intdiv(BlogInput::MAX_LIST_OFFSET, BlogAdminCatalogQuery::DEFAULT_PAGE_SIZE)
+                && is_string($search) && strlen($search) <= BlogAdminCatalogQuery::MAX_SEARCH_INPUT_BYTES;
+        }
         $keys = array_keys($query);
         sort($keys, SORT_STRING);
 

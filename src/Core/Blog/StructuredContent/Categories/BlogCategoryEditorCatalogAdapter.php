@@ -66,7 +66,8 @@ final class BlogCategoryEditorCatalogAdapter implements
             $result[] = new BlogEditorCategoryOption(
                 $category->categoryPublicId(),
                 $category->draft()->name(),
-                isset($assigned[$category->categoryPublicId()])
+                isset($assigned[$category->categoryPublicId()]),
+                $category->draft()->slug()
             );
         }
 

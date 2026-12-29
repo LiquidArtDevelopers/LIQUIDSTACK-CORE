@@ -1,6 +1,13 @@
 (function () {
     'use strict';
 
+    var editorBasque = typeof document !== 'undefined' && document.documentElement
+        && document.documentElement.lang === 'eu';
+
+    function editorText(es, eu) {
+        return editorBasque ? eu : es;
+    }
+
     var SCHEMA = 'liquidstack.blog.document';
     var VERSION = 2;
     var LEGACY_VERSION = 1;
@@ -33,17 +40,17 @@
         {
             key: 'moduleH1Type01',
             resource: 'moduleH1Type01',
-            label: 'Módulo H1 tipo 01'
+            label: editorText('Módulo H1 tipo 01', 'H1 modulua 01')
         },
         {
             key: 'moduleH1Type03',
             resource: 'moduleH1Type03',
-            label: 'Módulo H1 tipo 03'
+            label: editorText('Módulo H1 tipo 03', 'H1 modulua 03')
         },
         {
             key: 'moduleH1Type04',
             resource: 'moduleH1Type04',
-            label: 'Módulo H1 tipo 04'
+            label: editorText('Módulo H1 tipo 04', 'H1 modulua 04')
         }
     ];
     var HERO_KEYS = DEFAULT_HERO_CATALOG.map(function (item) {
@@ -99,7 +106,19 @@
     var INSERTABLE_BLOCK_TYPES = BLOCK_TYPES.filter(function (type) {
         return !LEGACY_TEXT_BLOCK_TYPES.includes(type) && type !== 'link';
     });
-    var BLOCK_LABELS = {
+    var BLOCK_LABELS = editorBasque ? {
+        paragraph: 'Testua',
+        heading: 'Izenburua',
+        list: 'Zerrenda',
+        callout: 'Nabarmendua',
+        quote: 'Aipua',
+        link: 'Esteka',
+        image: 'Irudia',
+        video: 'YouTubeko bideoa',
+        embed: 'HTML',
+        cta: 'Botoia',
+        separator: 'Bereizlea'
+    } : {
         paragraph: 'Texto',
         heading: 'Título',
         list: 'Lista',
@@ -113,9 +132,9 @@
         separator: 'Separador'
     };
     var CONTAINER_LABELS = {
-        section: 'Secci\u00f3n',
-        article: 'Art\u00edculo',
-        div: 'Contenedor'
+        section: editorText('Secci\u00f3n', 'Atala'),
+        article: editorText('Art\u00edculo', 'Artikulua'),
+        div: editorText('Contenedor', 'Edukiontzia')
     };
     var PRESENTATION_WIDTHS = ['full', '80', '60', '40'];
     var PRESENTATION_ALIGNS = ['start', 'center', 'end'];
@@ -149,17 +168,17 @@
     var DEFAULT_HEADING_PRESET_CATALOG = [
         {
             token: 'default',
-            label: 'Base',
+            label: editorText('Base', 'Oinarria'),
             preview_class: 'blogEditor__headingPreset--base'
         },
         {
             token: 'accent-line',
-            label: 'L\u00ednea',
+            label: editorText('L\u00ednea', 'Lerroa'),
             preview_class: 'blogEditor__headingPreset--moduleH2Type01'
         },
         {
             token: 'accent-block',
-            label: 'Degradado',
+            label: editorText('Degradado', 'Gradientea'),
             preview_class: 'blogEditor__headingPreset--moduleH2Type02'
         }
     ];
@@ -288,38 +307,38 @@
     };
     var RICH_PALETTE_OPTIONS = {
         color: [
-            { value: '', label: 'Heredado' },
-            { value: 'text-color00', label: 'Claro (00)' },
-            { value: 'text-color01', label: 'Oscuro (01)' },
-            { value: 'text-color02', label: 'Principal (02)' },
-            { value: 'text-color03', label: 'Secundario (03)' },
-            { value: 'text-color04', label: 'Color 04' },
-            { value: 'text-color05', label: 'Color 05' },
-            { value: 'text-basic-red', label: 'Rojo' },
-            { value: 'text-basic-orange', label: 'Naranja' },
-            { value: 'text-basic-yellow', label: 'Amarillo' },
-            { value: 'text-basic-green', label: 'Verde' },
-            { value: 'text-basic-blue', label: 'Azul' },
-            { value: 'text-basic-purple', label: 'Morado' },
-            { value: 'text-basic-pink', label: 'Rosa' },
-            { value: 'text-basic-gray', label: 'Gris' }
+            { value: '', label: editorText('Heredado', 'Heredatua') },
+            { value: 'text-color00', label: editorText('Claro (00)', 'Argia (00)') },
+            { value: 'text-color01', label: editorText('Oscuro (01)', 'Iluna (01)') },
+            { value: 'text-color02', label: editorText('Principal (02)', 'Nagusia (02)') },
+            { value: 'text-color03', label: editorText('Secundario (03)', 'Bigarren mailakoa (03)') },
+            { value: 'text-color04', label: editorText('Color 04', '04 kolorea') },
+            { value: 'text-color05', label: editorText('Color 05', '05 kolorea') },
+            { value: 'text-basic-red', label: editorText('Rojo', 'Gorria') },
+            { value: 'text-basic-orange', label: editorText('Naranja', 'Laranja') },
+            { value: 'text-basic-yellow', label: editorText('Amarillo', 'Horia') },
+            { value: 'text-basic-green', label: editorText('Verde', 'Berdea') },
+            { value: 'text-basic-blue', label: editorText('Azul', 'Urdina') },
+            { value: 'text-basic-purple', label: editorText('Morado', 'Morea') },
+            { value: 'text-basic-pink', label: editorText('Rosa', 'Arrosa') },
+            { value: 'text-basic-gray', label: editorText('Gris', 'Grisa') }
         ],
         background: [
-            { value: '', label: 'Sin fondo' },
-            { value: 'background-color00', label: 'Claro (00)' },
-            { value: 'background-color01', label: 'Oscuro (01)' },
-            { value: 'background-color02', label: 'Principal (02)' },
-            { value: 'background-color03', label: 'Secundario (03)' },
-            { value: 'background-color04', label: 'Color 04' },
-            { value: 'background-color05', label: 'Color 05' },
-            { value: 'background-basic-red', label: 'Rojo suave' },
-            { value: 'background-basic-orange', label: 'Naranja suave' },
-            { value: 'background-basic-yellow', label: 'Amarillo suave' },
-            { value: 'background-basic-green', label: 'Verde suave' },
-            { value: 'background-basic-blue', label: 'Azul suave' },
-            { value: 'background-basic-purple', label: 'Morado suave' },
-            { value: 'background-basic-pink', label: 'Rosa suave' },
-            { value: 'background-basic-gray', label: 'Gris suave' }
+            { value: '', label: editorText('Sin fondo', 'Atzeko planorik gabe') },
+            { value: 'background-color00', label: editorText('Claro (00)', 'Argia (00)') },
+            { value: 'background-color01', label: editorText('Oscuro (01)', 'Iluna (01)') },
+            { value: 'background-color02', label: editorText('Principal (02)', 'Nagusia (02)') },
+            { value: 'background-color03', label: editorText('Secundario (03)', 'Bigarren mailakoa (03)') },
+            { value: 'background-color04', label: editorText('Color 04', '04 kolorea') },
+            { value: 'background-color05', label: editorText('Color 05', '05 kolorea') },
+            { value: 'background-basic-red', label: editorText('Rojo suave', 'Gorri argia') },
+            { value: 'background-basic-orange', label: editorText('Naranja suave', 'Laranja argia') },
+            { value: 'background-basic-yellow', label: editorText('Amarillo suave', 'Hori argia') },
+            { value: 'background-basic-green', label: editorText('Verde suave', 'Berde argia') },
+            { value: 'background-basic-blue', label: editorText('Azul suave', 'Urdin argia') },
+            { value: 'background-basic-purple', label: editorText('Morado suave', 'More argia') },
+            { value: 'background-basic-pink', label: editorText('Rosa suave', 'Arrosa argia') },
+            { value: 'background-basic-gray', label: editorText('Gris suave', 'Gris argia') }
         ]
     };
     var RICH_TEXT_BLOCK_TYPES = [
@@ -371,103 +390,103 @@
     var RICH_SOURCE_TAG_DEFINITIONS = [
         {
             tag: 'p',
-            label: 'Párrafo',
+            label: editorText('Párrafo', 'Paragrafoa'),
             scope: 'flow',
             snippet: '<p>|</p>'
         },
         {
             tag: 'br',
-            label: 'Salto de línea',
+            label: editorText('Salto de línea', 'Lerro-jauzia'),
             scope: 'inline',
             snippet: '<br>'
         },
         {
             tag: 'ul',
-            label: 'Lista sin ordenar',
+            label: editorText('Lista sin ordenar', 'Ordenatu gabeko zerrenda'),
             scope: 'flow',
             snippet: '<ul>\n    <li>|</li>\n</ul>'
         },
         {
             tag: 'ol',
-            label: 'Lista ordenada',
+            label: editorText('Lista ordenada', 'Zerrenda ordenatua'),
             scope: 'flow',
             snippet: '<ol>\n    <li>|</li>\n</ol>'
         },
         {
             tag: 'li',
-            label: 'Elemento de lista',
+            label: editorText('Elemento de lista', 'Zerrendako elementua'),
             scope: 'list-item',
             snippet: '<li>|</li>'
         },
         {
             tag: 'h2',
-            label: 'Título de sección H2',
+            label: editorText('Título de sección H2', 'Atalaren H2 izenburua'),
             scope: 'heading',
             snippet: '<h2>|</h2>'
         },
         {
             tag: 'h3',
-            label: 'Título de artículo H3',
+            label: editorText('Título de artículo H3', 'Artikuluaren H3 izenburua'),
             scope: 'heading',
             snippet: '<h3>|</h3>'
         },
         {
             tag: 'h4',
-            label: 'Título H4',
+            label: editorText('Título H4', 'H4 izenburua'),
             scope: 'heading',
             snippet: '<h4>|</h4>'
         },
         {
             tag: 'h5',
-            label: 'Título H5',
+            label: editorText('Título H5', 'H5 izenburua'),
             scope: 'heading',
             snippet: '<h5>|</h5>'
         },
         {
             tag: 'h6',
-            label: 'Título H6',
+            label: editorText('Título H6', 'H6 izenburua'),
             scope: 'heading',
             snippet: '<h6>|</h6>'
         },
         {
             tag: 'blockquote',
-            label: 'Cita',
+            label: editorText('Cita', 'Aipua'),
             scope: 'flow-quote',
             snippet: '<blockquote>|</blockquote>'
         },
         {
             tag: 'aside',
-            label: 'Texto destacado',
+            label: editorText('Texto destacado', 'Testu nabarmendua'),
             scope: 'flow-callout',
             snippet: '<aside data-content-callout="true" role="note">|</aside>'
         },
         {
             tag: 'a',
-            label: 'Enlace relativo seguro',
+            label: editorText('Enlace relativo seguro', 'Esteka erlatibo segurua'),
             scope: 'inline',
             snippet: '<a href="/">|</a>'
         },
         {
             tag: 'strong',
-            label: 'Negrita semántica',
+            label: editorText('Negrita semántica', 'Letra lodi semantikoa'),
             scope: 'inline',
             snippet: '<strong>|</strong>'
         },
         {
             tag: 'em',
-            label: 'Énfasis',
+            label: editorText('Énfasis', 'Enfasia'),
             scope: 'inline',
             snippet: '<em>|</em>'
         },
         {
             tag: 'u',
-            label: 'Subrayado',
+            label: editorText('Subrayado', 'Azpimarra'),
             scope: 'inline',
             snippet: '<u>|</u>'
         },
         {
             tag: 'span',
-            label: 'Fragmento de texto',
+            label: editorText('Fragmento de texto', 'Testu zatia'),
             scope: 'inline',
             snippet: '<span>|</span>'
         }
@@ -475,43 +494,43 @@
     var RICH_ADVANCED_SOURCE_TAG_DEFINITIONS = [
         {
             tag: 'div',
-            label: 'Contenedor genérico',
+            label: editorText('Contenedor genérico', 'Edukiontzi orokorra'),
             scope: 'advanced-flow',
             snippet: '<div>|</div>'
         },
         {
             tag: 'small',
-            label: 'Texto secundario',
+            label: editorText('Texto secundario', 'Bigarren mailako testua'),
             scope: 'inline',
             snippet: '<small>|</small>'
         },
         {
             tag: 'mark',
-            label: 'Texto marcado',
+            label: editorText('Texto marcado', 'Markatutako testua'),
             scope: 'inline',
             snippet: '<mark>|</mark>'
         },
         {
             tag: 'sup',
-            label: 'Superíndice',
+            label: editorText('Superíndice', 'Goi-indizea'),
             scope: 'inline',
             snippet: '<sup>|</sup>'
         },
         {
             tag: 'sub',
-            label: 'Subíndice',
+            label: editorText('Subíndice', 'Azpiindizea'),
             scope: 'inline',
             snippet: '<sub>|</sub>'
         },
         {
             tag: 'code',
-            label: 'Código en línea',
+            label: editorText('Código en línea', 'Lerro barruko kodea'),
             scope: 'inline',
             snippet: '<code>|</code>'
         },
         {
             tag: 'iframe',
-            label: 'Iframe externo permitido',
+            label: editorText('Iframe externo permitido', 'Baimendutako kanpoko iframea'),
             scope: 'advanced-flow',
             snippet: '<iframe src="https://www.youtube-nocookie.com/embed/|" title="Contenido incrustado" loading="lazy"></iframe>'
         }
@@ -519,43 +538,43 @@
     var RICH_EMBED_SOURCE_TAG_DEFINITIONS = [
         {
             tag: 'figure',
-            label: 'Figura',
+            label: editorText('Figura', 'Irudia'),
             scope: 'advanced-flow',
             snippet: '<figure>\n    |\n</figure>'
         },
         {
             tag: 'figcaption',
-            label: 'Pie de figura',
+            label: editorText('Pie de figura', 'Irudi-oina'),
             scope: 'advanced-flow',
             snippet: '<figcaption>|</figcaption>'
         },
         {
             tag: 'img',
-            label: 'Imagen local',
+            label: editorText('Imagen local', 'Tokiko irudia'),
             scope: 'advanced-flow',
             snippet: '<img src="/|" alt="">'
         },
         {
             tag: 'pre',
-            label: 'Texto preformateado',
+            label: editorText('Texto preformateado', 'Aurrez formateatutako testua'),
             scope: 'advanced-flow',
             snippet: '<pre>|</pre>'
         },
         {
             tag: 'b',
-            label: 'Negrita visual',
+            label: editorText('Negrita visual', 'Letra lodia'),
             scope: 'inline',
             snippet: '<b>|</b>'
         },
         {
             tag: 'i',
-            label: 'Cursiva visual',
+            label: editorText('Cursiva visual', 'Letra etzana'),
             scope: 'inline',
             snippet: '<i>|</i>'
         },
         {
             tag: 'cite',
-            label: 'Título de una obra',
+            label: editorText('Título de una obra', 'Lan baten izenburua'),
             scope: 'inline',
             snippet: '<cite>|</cite>'
         }
@@ -922,17 +941,17 @@
         var count = characters(control.value);
         var byteCount = bytes(control.value);
         var issue = forcedIssue || entryTechnicalIssue(context, control);
-        var message = count + ' caracteres.';
+        var message = count + editorText(' caracteres.', ' karaktere.');
         if (
             Number.isInteger(definition.editorial_min_characters)
             && Number.isInteger(definition.editorial_max_characters)
         ) {
-            message += ' Recomendaci\u00f3n SEO orientativa: '
+            message += editorText(' Recomendaci\u00f3n SEO orientativa: ', ' SEO gomendioa: ')
                 + definition.editorial_min_characters + '\u2013'
-                + definition.editorial_max_characters + ' caracteres.';
+                + definition.editorial_max_characters + editorText(' caracteres.', ' karaktere.');
         } else if (Number.isInteger(definition.editorial_max_characters)) {
-            message += ' Recomendaci\u00f3n SEO orientativa: hasta '
-                + definition.editorial_max_characters + ' caracteres.';
+            message += editorText(' Recomendaci\u00f3n SEO orientativa: hasta ', ' SEO gomendioa: gehienez ')
+                + definition.editorial_max_characters + editorText(' caracteres.', ' karaktere.');
         }
         var editorial = control.value !== '' && (
             (
@@ -946,16 +965,16 @@
         );
         if (issue) {
             if (issue.code === 'bytes_exceeded') {
-                message += ' Tama\u00f1o: ' + byteCount + ' de '
-                    + definition.bytes + ' bytes.';
+                message += editorText(' Tama\u00f1o: ', ' Tamaina: ') + byteCount + editorText(' de ', ' / ')
+                    + definition.bytes + editorText(' bytes.', ' byte.');
             }
             message += issue.code === 'bytes_exceeded'
-                ? ' Supera el l\u00edmite t\u00e9cnico; reduce el contenido para guardar.'
-                : ' Corrige este valor para guardar.';
+                ? editorText(' Supera el l\u00edmite t\u00e9cnico; reduce el contenido para guardar.', ' Muga teknikoa gainditu duzu. Laburtu edukia gordetzeko.')
+                : editorText(' Corrige este valor para guardar.', ' Zuzendu balio hau gordetzeko.');
             feedback.dataset.state = 'error';
             control.setAttribute('aria-invalid', 'true');
         } else if (editorial) {
-            message += ' No cumple esa recomendaci\u00f3n; el borrador se puede guardar.';
+            message += editorText(' No cumple esa recomendaci\u00f3n; el borrador se puede guardar.', ' Ez du gomendioa betetzen. Zirriborroa gorde dezakezu.');
             feedback.dataset.state = 'advisory';
             control.setAttribute('aria-invalid', 'false');
         } else {
@@ -1214,16 +1233,16 @@
 
     function validationIssueMessage(issue) {
         if (issue.code === 'bytes_exceeded' && issue.limit) {
-            return 'Supera el límite técnico de ' + issue.limit
-                + ' bytes. El contenido sigue en el editor.';
+            return editorText('Supera el límite técnico de ', 'Muga teknikoa gainditu duzu. Gehienez ') + issue.limit
+                + editorText(' bytes. El contenido sigue en el editor.', ' byte. Edukia editorean dago oraindik.');
         }
         if (issue.code === 'required') {
-            return 'Completa este campo para guardar.';
+            return editorText('Completa este campo para guardar.', 'Bete eremu hau gordetzeko.');
         }
         if (issue.code === 'incomplete') {
-            return 'Completa los datos necesarios antes de publicar. El borrador se conserva.';
+            return editorText('Completa los datos necesarios antes de publicar. El borrador se conserva.', 'Bete beharrezko datuak argitaratu aurretik. Zirriborroa ez da galdu.');
         }
-        return 'Revisa este contenido técnico antes de guardar.';
+        return editorText('Revisa este contenido técnico antes de guardar.', 'Berrikusi eduki tekniko hau gorde aurretik.');
     }
 
     function v2ApplyValidationIssue(context, rawIssue) {
@@ -4199,13 +4218,13 @@
         var cancelButton = element(
             'button',
             'blogEditor__confirmDialogCancel',
-            'Cancelar'
+            editorText('Cancelar', 'Utzi')
         );
         cancelButton.type = 'button';
         var confirmButton = element(
             'button',
             'blogEditor__confirmDialogConfirm',
-            'Confirmar'
+            editorText('Confirmar', 'Berretsi')
         );
         confirmButton.type = 'button';
         actions.append(cancelButton, confirmButton);
@@ -4279,10 +4298,10 @@
                         dialog.removeAttribute('open');
                     }
                 }
-                title.textContent = settings.title || 'Confirmar acci\u00f3n';
+                title.textContent = settings.title || editorText('Confirmar acci\u00f3n', 'Berretsi ekintza');
                 message.textContent = settings.message || '';
-                confirmButton.textContent = settings.confirmLabel || 'Confirmar';
-                cancelButton.textContent = settings.cancelLabel || 'Cancelar';
+                confirmButton.textContent = settings.confirmLabel || editorText('Confirmar', 'Berretsi');
+                cancelButton.textContent = settings.cancelLabel || editorText('Cancelar', 'Utzi');
                 cancelButton.hidden = settings.notice === true;
                 confirmButton.dataset.variant = settings.danger
                     ? 'danger'
@@ -4327,33 +4346,33 @@
         var title = element(
             'h2',
             'blogEditor__confirmDialogTitle',
-            'Hay cambios sin guardar'
+            editorText('Hay cambios sin guardar', 'Gorde gabeko aldaketak daude')
         );
         title.id = titleId;
         var message = element(
             'p',
             'blogEditor__confirmDialogMessage',
-            'Elige si quieres guardar el borrador antes de salir.'
+            editorText('Elige si quieres guardar el borrador antes de salir.', 'Aukeratu irten aurretik zirriborroa gorde nahi duzun.')
         );
         message.id = messageId;
         var actions = element('div', 'blogEditor__confirmDialogActions');
         var stayButton = element(
             'button',
             'blogEditor__confirmDialogCancel',
-            'Seguir editando'
+            editorText('Seguir editando', 'Jarraitu editatzen')
         );
         stayButton.type = 'button';
         var discardButton = element(
             'button',
             'blogEditor__confirmDialogConfirm',
-            'Salir sin guardar el contenido'
+            editorText('Salir sin guardar el contenido', 'Irten edukia gorde gabe')
         );
         discardButton.type = 'button';
         discardButton.dataset.variant = 'danger';
         var saveButton = element(
             'button',
             'blogEditor__confirmDialogConfirm',
-            'Guardar y salir'
+            editorText('Guardar y salir', 'Gorde eta irten')
         );
         saveButton.type = 'button';
         actions.append(stayButton, discardButton, saveButton);
@@ -4429,8 +4448,8 @@
                 }
                 saveButton.hidden = !canSave;
                 message.textContent = canSave
-                    ? 'Elige si quieres guardar el contenido antes de salir. Las categor\u00edas y etiquetas confirmadas se guardan aparte en el borrador privado.'
-                    : 'El guardado autom\u00e1tico del contenido no est\u00e1 disponible. Puedes seguir editando o salir sin guardar el contenido. Las categor\u00edas y etiquetas confirmadas se guardan aparte en el borrador privado.';
+                    ? editorText('Elige si quieres guardar el contenido antes de salir. Las categor\u00edas y etiquetas confirmadas se guardan aparte en el borrador privado.', 'Aukeratu irten aurretik edukia gorde nahi duzun. Berretsitako kategoriak eta etiketak bereiz gordetzen dira zirriborro pribatuan.')
+                    : editorText('El guardado autom\u00e1tico del contenido no est\u00e1 disponible. Puedes seguir editando o salir sin guardar el contenido. Las categor\u00edas y etiquetas confirmadas se guardan aparte en el borrador privado.', 'Ezin da edukia automatikoki gorde. Editatzen jarraitu edo gorde gabe irten zaitezke. Berretsitako kategoriak eta etiketak bereiz gordetzen dira zirriborro pribatuan.');
                 var promise = new Promise(function (resolve) {
                     pending = {
                         promise: null,
@@ -4515,7 +4534,10 @@
                 event.preventDefault();
                 announce(
                     context,
-                    'No se pudo comprobar el borrador. Sigues en el editor.',
+                    editorText(
+                        'No se pudo comprobar el borrador. Sigues en el editor.',
+                        'Ezin izan da zirriborroa egiaztatu. Editorean zaude oraindik.'
+                    ),
                     true
                 );
                 return;
@@ -4550,7 +4572,10 @@
                                 context.navigationPending = false;
                                 announce(
                                     context,
-                                    'No se complet\u00f3 el guardado pendiente de categor\u00edas o etiquetas. La sesi\u00f3n sigue abierta para reintentarlo.',
+                                    editorText(
+                                        'No se complet\u00f3 el guardado pendiente de categor\u00edas o etiquetas. La sesi\u00f3n sigue abierta para reintentarlo.',
+                                        'Ezin izan dira falta ziren kategoriak edo etiketak gorde. Saioa irekita dago berriro saia zaitezen.'
+                                    ),
                                     true
                                 );
                                 return;
@@ -4583,7 +4608,7 @@
                 context.navigationPending = false;
                 announce(
                     context,
-                    'No se pudo cerrar la sesión. Sigues en el editor.',
+                    editorText('No se pudo cerrar la sesión. Sigues en el editor.', 'Ezin izan da saioa itxi. Editorean zaude oraindik.'),
                     true
                 );
             });
@@ -4600,9 +4625,9 @@
             return;
         }
         confirmEditorAction(context, {
-            title: 'No se pudo completar la acci\u00f3n',
+            title: editorText('No se pudo completar la acci\u00f3n', 'Ezin izan da ekintza burutu'),
             message: message,
-            confirmLabel: 'Entendido',
+            confirmLabel: editorText('Entendido', 'Ados'),
             notice: true
         }, trigger);
     }
@@ -4708,7 +4733,7 @@
                 ordered: false,
                 items: [{
                     id: uniqueUuid(context, new Set([id])),
-                    content: [textNode('Nuevo elemento')]
+                    content: [textNode(editorText('Nuevo elemento', 'Elementu berria'))]
                 }]
             };
         }
@@ -4717,14 +4742,14 @@
                 id: id,
                 type: type,
                 tone: 'neutral',
-                content: [textNode('Contenido destacado')]
+                content: [textNode(editorText('Contenido destacado', 'Eduki nabarmendua'))]
             };
         }
         if (type === 'quote') {
             return {
                 id: id,
                 type: type,
-                content: [textNode('Nueva cita')],
+                content: [textNode(editorText('Nueva cita', 'Aipu berria'))],
                 author: null,
                 source: null,
                 preset: 'default'
@@ -4734,7 +4759,7 @@
             return {
                 id: id,
                 type: type,
-                label: 'Nuevo enlace',
+                label: editorText('Nuevo enlace', 'Esteka berria'),
                 href: '/',
                 title: null,
                 target: 'same'
@@ -4748,7 +4773,7 @@
                 id: id,
                 type: type,
                 media_asset_public_id: context.media[0].publicId,
-                alt: 'Descripción de la imagen',
+                alt: editorText('Descripción de la imagen', 'Irudiaren deskribapena'),
                 title: null,
                 caption: null,
                 decorative: false,
@@ -4761,7 +4786,7 @@
                 type: type,
                 provider: 'youtube',
                 video_id: 'vKQi3bBA1y8',
-                title: 'Vídeo de YouTube',
+                title: editorText('Vídeo de YouTube', 'YouTubeko bideoa'),
                 start_seconds: 0
             };
         }
@@ -4787,7 +4812,7 @@
             return {
                 id: id,
                 type: type,
-                label: 'Nuevo botón',
+                label: editorText('Nuevo botón', 'Botoi berria'),
                 href: '/',
                 title: null,
                 target: 'same',
@@ -4994,10 +5019,13 @@
             });
         }
         return decoded.map(function (item) {
+            var translated = editorBasque && fallback.find(function (definition) {
+                return definition.key === item.key && definition.resource === item.resource;
+            });
             return {
                 key: item.key,
                 resource: item.resource,
-                label: item.label
+                label: translated ? translated.label : item.label
             };
         });
     }
@@ -5040,9 +5068,12 @@
             return DEFAULT_HEADING_PRESET_CATALOG.slice();
         }
         return decoded.map(function (preset) {
+            var translated = editorBasque && DEFAULT_HEADING_PRESET_CATALOG.find(function (definition) {
+                return definition.token === preset.token && definition.preview_class === preset.preview_class;
+            });
             return {
                 token: preset.token,
-                label: preset.label,
+                label: translated ? translated.label : preset.label,
                 preview_class: preset.preview_class
             };
         });
@@ -5450,7 +5481,10 @@
             if (notify) {
                 announce(
                     context,
-                    'La plantilla con portada necesita una imagen como primer bloque.',
+                    editorText(
+                        'La plantilla con portada necesita una imagen como primer bloque.',
+                        'Azala duen txantiloiak irudi bat behar du lehen blokean.'
+                    ),
                     true
                 );
             }
@@ -5540,7 +5574,7 @@
             var label = document.createElement('label');
             label.htmlFor = checkbox.id;
             label.append(checkbox, document.createTextNode(
-                mark === 'strong' ? 'Negrita' : 'Énfasis'
+                mark === 'strong' ? editorText('Negrita', 'Lodia') : editorText('Énfasis', 'Enfasia')
             ));
             wrapper.append(label);
         });
@@ -5551,11 +5585,11 @@
         var editor = element('div', 'blogEditor__inlineEditor');
         editor.append(element('h4', '', title));
         var list = element('ol', 'blogEditor__inlineList');
-        var placeholder = title.includes('párrafo')
-            ? 'Escribe el párrafo'
+        var placeholder = title.includes(editorText('párrafo', 'paragrafoa'))
+            ? editorText('Escribe el párrafo', 'Idatzi paragrafoa')
             : (
-                title.includes('encabezado') || title.includes('Título H2')
-                    ? 'Escribe el título'
+                title.includes('encabezado') || title.includes(editorText('Título H2', 'H2 izenburua'))
+                    ? editorText('Escribe el título', 'Idatzi izenburua')
                     : ''
             );
 
@@ -5568,14 +5602,14 @@
             fieldset.append(element(
                 'legend',
                 '',
-                'Nodo ' + (index + 1)
+                editorText('Nodo ', 'Nodoa ') + (index + 1)
             ));
             var typeOptions = [
-                { value: 'text', label: 'Texto' },
-                { value: 'link', label: 'Enlace' }
+                { value: 'text', label: editorText('Texto', 'Testua') },
+                { value: 'link', label: editorText('Enlace', 'Esteka') }
             ];
             if (allowBreak) {
-                typeOptions.push({ value: 'break', label: 'Salto de línea' });
+                typeOptions.push({ value: 'break', label: editorText('Salto de línea', 'Lerro-jauzia') });
             }
             var type = selectControl(
                 context,
@@ -5588,7 +5622,7 @@
                     } else {
                         var next = {
                             type: nextType,
-                            text: node.text || 'Nuevo texto',
+                            text: node.text || editorText('Nuevo texto', 'Testu berria'),
                             marks: Array.isArray(node.marks) ? node.marks : []
                         };
                         if (nextType === 'link') {
@@ -5606,11 +5640,11 @@
                     });
                 }
             );
-            fieldset.append(field('Tipo de nodo', type));
+            fieldset.append(field(editorText('Tipo de nodo', 'Nodo mota'), type));
 
             if (node.type !== 'break') {
                 fieldset.append(field(
-                    'Texto',
+                    editorText('Texto', 'Testua'),
                     inputControl(
                         context,
                         'inline-text',
@@ -5638,7 +5672,7 @@
                     )
                 ));
                 fieldset.append(field(
-                    'Title opcional',
+                    editorText('Title opcional', 'Aukerako izenburua'),
                     inputControl(
                         context,
                         'inline-title',
@@ -5648,14 +5682,14 @@
                     )
                 ));
                 fieldset.append(field(
-                    'Destino',
+                    editorText('Destino', 'Helburua'),
                     selectControl(
                         context,
                         'inline-target',
                         node.target,
                         [
-                            { value: 'same', label: 'Misma ventana' },
-                            { value: 'new', label: 'Nueva ventana' }
+                            { value: 'same', label: editorText('Misma ventana', 'Leiho berean') },
+                            { value: 'new', label: editorText('Nueva ventana', 'Beste leiho batean') }
                         ],
                         function (value) { node.target = value; }
                     )
@@ -5666,7 +5700,7 @@
             actions.append(
                 actionButton(
                     context,
-                    'Subir nodo',
+                    editorText('Subir nodo', 'Igo nodoa'),
                     'data-blog-inline-action',
                     'up',
                     function () {
@@ -5682,7 +5716,7 @@
                 ),
                 actionButton(
                     context,
-                    'Bajar nodo',
+                    editorText('Bajar nodo', 'Jaitsi nodoa'),
                     'data-blog-inline-action',
                     'down',
                     function () {
@@ -5698,7 +5732,7 @@
                 ),
                 actionButton(
                     context,
-                    'Eliminar nodo',
+                    editorText('Eliminar nodo', 'Ezabatu nodoa'),
                     'data-blog-inline-action',
                     'remove',
                     function () {
@@ -5720,9 +5754,9 @@
 
         var toolbar = element('div', 'blogEditor__inlineToolbar');
         [
-            ['text', 'Añadir texto'],
-            ['link', 'Añadir enlace']
-        ].concat(allowBreak ? [['break', 'Añadir salto']] : [])
+            ['text', editorText('Añadir texto', 'Gehitu testua')],
+            ['link', editorText('Añadir enlace', 'Gehitu esteka')]
+        ].concat(allowBreak ? [['break', editorText('Añadir salto', 'Gehitu lerro-jauzia')]] : [])
             .forEach(function (definition) {
                 toolbar.append(actionButton(
                     context,
@@ -5731,7 +5765,7 @@
                     definition[0],
                     function () {
                         if (content.length >= MAX_INLINE_NODES) {
-                            announce(context, 'Se alcanzó el máximo de nodos.', true);
+                            announce(context, editorText('Se alcanzó el máximo de nodos.', 'Nodo kopuru handienera iritsi zara.'), true);
                             return;
                         }
                         if (definition[0] === 'break') {
@@ -5739,14 +5773,14 @@
                         } else if (definition[0] === 'link') {
                             content.push({
                                 type: 'link',
-                                text: 'Nuevo enlace',
+                                text: editorText('Nuevo enlace', 'Esteka berria'),
                                 marks: [],
                                 href: '/',
                                 title: null,
                                 target: 'same'
                             });
                         } else {
-                            content.push(textNode('Nuevo texto'));
+                            content.push(textNode(editorText('Nuevo texto', 'Testu berria')));
                         }
                         render(context);
                         focusAfterRender(context, {
@@ -5775,7 +5809,7 @@
         var fragment = document.createDocumentFragment();
         fragment.append(
             field(
-                'Texto del enlace',
+                editorText('Texto del enlace', 'Estekaren testua'),
                 inputControl(
                     context,
                     'link-label',
@@ -5795,7 +5829,7 @@
                 )
             ),
             field(
-                'Title opcional',
+                editorText('Title opcional', 'Aukerako izenburua'),
                 inputControl(
                     context,
                     'link-title',
@@ -5805,14 +5839,14 @@
                 )
             ),
             field(
-                'Destino',
+                editorText('Destino', 'Helburua'),
                 selectControl(
                     context,
                     'link-target',
                     value.target,
                     [
-                        { value: 'same', label: 'Misma ventana' },
-                        { value: 'new', label: 'Nueva ventana' }
+                        { value: 'same', label: editorText('Misma ventana', 'Leiho berean') },
+                        { value: 'new', label: editorText('Nueva ventana', 'Beste leiho batean') }
                     ],
                     function (next) { value.target = next; }
                 )
@@ -5868,7 +5902,7 @@
     function renderListEditor(context, block) {
         var editor = element('div', 'blogEditor__listEditor');
         editor.append(field(
-            'Lista ordenada',
+            editorText('Lista ordenada', 'Zerrenda ordenatua'),
             checkboxControl(
                 context,
                 'list-ordered',
@@ -5886,16 +5920,16 @@
             {
                 multiline: true,
                 rows: 10,
-                placeholder: 'Un elemento por línea'
+                placeholder: editorText('Un elemento por línea', 'Elementu bat lerroko')
             }
         );
         textarea.className = 'blogEditor__listTextarea';
         editor.append(
-            field('Elementos de la lista', textarea),
+            field(editorText('Elementos de la lista', 'Zerrendako elementuak'), textarea),
             element(
                 'p',
                 'blogEditor__fieldHelp',
-                'Cada línea no vacía se convierte en un elemento.'
+                editorText('Cada línea no vacía se convierte en un elemento.', 'Hutsik ez dagoen lerro bakoitza elementu bat bihurtzen da.')
             )
         );
         return editor;
@@ -5911,11 +5945,11 @@
         })) {
             mediaOptions.unshift({
                 value: block.media_asset_public_id,
-                label: 'Imagen actual'
+                label: editorText('Imagen actual', 'Uneko irudia')
             });
         }
         var mediaField = field(
-            'Imagen de la biblioteca',
+            editorText('Imagen de la biblioteca', 'Liburutegiko irudia'),
             selectControl(
                 context,
                 'image-media',
@@ -5928,7 +5962,7 @@
             var chooseMedia = element(
                 'button',
                 'blogEditor__mediaChooseButton',
-                'Elegir o subir imagen'
+                editorText('Elegir o subir imagen', 'Aukeratu edo igo irudia')
             );
             chooseMedia.type = 'button';
             chooseMedia.addEventListener('click', function () {
@@ -5938,7 +5972,7 @@
                     function (media) {
                         block.media_asset_public_id = media.publicId;
                         render(context);
-                        announce(context, 'Imagen del bloque actualizada.', false);
+                        announce(context, editorText('Imagen del bloque actualizada.', 'Blokeko irudia eguneratu da.'), false);
                     }
                 );
             });
@@ -5954,15 +5988,15 @@
                 if (checked) {
                     block.alt = '';
                 } else if (block.alt === '') {
-                    block.alt = 'Descripción de la imagen';
+                    block.alt = editorText('Descripción de la imagen', 'Irudiaren deskribapena');
                 }
                 render(context);
                 focusAfterRender(context, { kind: 'block', id: block.id });
             }
         );
-        fragment.append(field('Imagen decorativa', decorative));
+        fragment.append(field(editorText('Imagen decorativa', 'Apaingarrizko irudia'), decorative));
         fragment.append(field(
-            'Texto alternativo',
+            editorText('Texto alternativo', 'Ordezko testua'),
             inputControl(
                 context,
                 'image-alt',
@@ -5972,7 +6006,7 @@
             )
         ));
         fragment.append(field(
-            'Title opcional',
+            editorText('Title opcional', 'Aukerako izenburua'),
             inputControl(
                 context,
                 'image-title',
@@ -5982,7 +6016,7 @@
             )
         ));
         fragment.append(field(
-            'Pie opcional',
+            editorText('Pie opcional', 'Aukerako irudi-oina'),
             inputControl(
                 context,
                 'image-caption',
@@ -5994,13 +6028,13 @@
         var isCover = templateHasCover(context.documentValue.template)
             && blockIndex === 0;
         var displayOptions = isCover
-            ? [{ value: 'cover', label: 'Portada' }]
+            ? [{ value: 'cover', label: editorText('Portada', 'Azala') }]
             : [
-                { value: 'content', label: 'Contenido' },
-                { value: 'wide', label: 'Ancha' }
+                { value: 'content', label: editorText('Contenido', 'Edukia') },
+                { value: 'wide', label: editorText('Ancha', 'Zabala') }
             ];
         fragment.append(field(
-            'Presentación',
+            editorText('Presentación', 'Aurkezpena'),
             selectControl(
                 context,
                 'image-display',
@@ -6020,12 +6054,12 @@
                 context,
                 block.content,
                 true,
-                'Contenido del párrafo',
+                editorText('Contenido del párrafo', 'Paragrafoaren edukia'),
                 block.id
             ));
         } else if (block.type === 'heading') {
             fragment.append(field(
-                'Nivel del encabezado',
+                editorText('Nivel del encabezado', 'Izenburuaren maila'),
                 selectControl(
                     context,
                     'heading-level',
@@ -6055,22 +6089,22 @@
                 context,
                 block.content,
                 false,
-                'Texto del encabezado',
+                editorText('Texto del encabezado', 'Izenburuaren testua'),
                 block.id
             ));
         } else if (block.type === 'list') {
             fragment.append(renderListEditor(context, block));
         } else if (block.type === 'callout') {
             fragment.append(field(
-                'Tono',
+                editorText('Tono', 'Tonua'),
                 selectControl(
                     context,
                     'callout-tone',
                     block.tone,
                     [
-                        { value: 'neutral', label: 'Neutral' },
-                        { value: 'info', label: 'Información' },
-                        { value: 'warning', label: 'Aviso' }
+                        { value: 'neutral', label: editorText('Neutral', 'Neutroa') },
+                        { value: 'info', label: editorText('Información', 'Informazioa') },
+                        { value: 'warning', label: editorText('Aviso', 'Oharra') }
                     ],
                     function (value) { block.tone = value; }
                 )
@@ -6079,7 +6113,7 @@
                 context,
                 block.content,
                 true,
-                'Contenido destacado',
+                editorText('Contenido destacado', 'Eduki nabarmendua'),
                 block.id
             ));
         } else if (block.type === 'quote') {
@@ -6087,12 +6121,12 @@
                 context,
                 block.content,
                 true,
-                'Texto de la cita',
+                editorText('Texto de la cita', 'Aipuaren testua'),
                 block.id
             ));
             fragment.append(
                 field(
-                    'Autor opcional',
+                    editorText('Autor opcional', 'Egilea (aukerakoa)'),
                     inputControl(
                         context,
                         'quote-author',
@@ -6102,7 +6136,7 @@
                     )
                 ),
                 field(
-                    'Fuente opcional',
+                    editorText('Fuente opcional', 'Iturria (aukerakoa)'),
                     inputControl(
                         context,
                         'quote-source',
@@ -6119,7 +6153,7 @@
         } else if (block.type === 'video') {
             fragment.append(
                 field(
-                    'ID de YouTube',
+                    editorText('ID de YouTube', 'YouTubeko IDa'),
                     inputControl(
                         context,
                         'video-id',
@@ -6129,7 +6163,7 @@
                     )
                 ),
                 field(
-                    'Título accesible',
+                    editorText('Título accesible', 'Izenburu irisgarria'),
                     inputControl(
                         context,
                         'video-title',
@@ -6139,7 +6173,7 @@
                     )
                 ),
                 field(
-                    'Segundo de inicio',
+                    editorText('Segundo de inicio', 'Hasierako segundoa'),
                     inputControl(
                         context,
                         'video-start',
@@ -6157,7 +6191,7 @@
         } else if (block.type === 'embed') {
             fragment.append(
                 field(
-                    'Descripción opcional',
+                    editorText('Descripción opcional', 'Deskribapena (aukerakoa)'),
                     inputControl(
                         context,
                         'embed-caption',
@@ -6170,14 +6204,14 @@
         } else if (block.type === 'cta') {
             fragment.append(renderLinkFields(context, block));
             fragment.append(field(
-                'Variante',
+                editorText('Variante', 'Aldaera'),
                 selectControl(
                     context,
                     'cta-variant',
                     block.variant,
                     [
-                        { value: 'primary', label: 'Principal' },
-                        { value: 'secondary', label: 'Secundaria' }
+                        { value: 'primary', label: editorText('Principal', 'Nagusia') },
+                        { value: 'secondary', label: editorText('Secundaria', 'Bigarren mailakoa') }
                     ],
                     function (value) { block.variant = value; }
                 )
@@ -7100,14 +7134,17 @@
         if (state.advancedMode && state.advancedVisualStructureLocked) {
             richStatus(
                 state,
-                'Edita la estructura de este bloque desde HTML para conservar sus clases y atributos.',
+                editorText(
+                    'Edita la estructura de este bloque desde HTML para conservar sus clases y atributos.',
+                    'Editatu bloke honen egitura HTML bidez, klaseak eta atributuak gordetzeko.'
+                ),
                 true
             );
             return false;
         }
         var remove = marker === 'remove';
         if (!remove && !richFlowListMarkerAllowed(ordered, marker)) {
-            richStatus(state, 'El estilo de lista elegido no está permitido.', true);
+            richStatus(state, editorText('El estilo de lista elegido no está permitido.', 'Hautatutako zerrenda-estiloa ez dago baimenduta.'), true);
             return false;
         }
         var selectedIndexes = pendingIndexes.length > 0
@@ -7120,7 +7157,10 @@
         )) {
             richStatus(
                 state,
-                'El primer bloque de una sección debe seguir siendo un encabezado H2-H6.',
+                editorText(
+                    'El primer bloque de una sección debe seguir siendo un encabezado H2-H6.',
+                    'Atal baten lehen blokeak H2-H6 mailako izenburua izan behar du.'
+                ),
                 true
             );
             return false;
@@ -7128,7 +7168,10 @@
         if (selectedIndexes.length === 0 || !richSyncVisual(state)) {
             richStatus(
                 state,
-                'Sitúa el cursor o selecciona los párrafos que quieres convertir.',
+                editorText(
+                    'Sitúa el cursor o selecciona los párrafos que quieres convertir.',
+                    'Jarri kurtsorea edo hautatu bihurtu nahi dituzun paragrafoak.'
+                ),
                 true
             );
             return false;
@@ -7141,7 +7184,10 @@
         })) {
             richStatus(
                 state,
-                'Convierte primero el encabezado, la cita o el destacado en párrafo.',
+                editorText(
+                    'Convierte primero el encabezado, la cita o el destacado en párrafo.',
+                    'Bihurtu lehenik izenburua, aipua edo nabarmendua paragrafo.'
+                ),
                 true
             );
             return false;
@@ -7169,9 +7215,9 @@
                 richUpdateDirty(state);
                 richUpdateLimitFeedback(state);
                 richRefreshToolbar(state);
-                richStatus(state, 'Marcador de la lista actualizado.', false);
+                richStatus(state, editorText('Marcador de la lista actualizado.', 'Zerrendako marka eguneratu da.'), false);
             } else {
-                richStatus(state, 'La lista ya usa ese marcador.', false);
+                richStatus(state, editorText('La lista ya usa ese marcador.', 'Zerrendak marka hori erabiltzen du dagoeneko.'), false);
             }
             if (trigger instanceof HTMLElement) {
                 trigger.focus();
@@ -7219,17 +7265,20 @@
         if (state.legacyListMode && !richFlowCanStayLegacyList(next)) {
             richStatus(
                 state,
-                'Al aplicar, esta lista se convertirá en Texto para conservar el nuevo flujo. La revisión anterior no se modifica.',
+                editorText(
+                    'Al aplicar, esta lista se convertirá en Texto para conservar el nuevo flujo. La revisión anterior no se modifica.',
+                    'Aplikatzean zerrenda Testu bihurtuko da, antolaketa berria mantentzeko. Aurreko berrikuspena ez da aldatuko.'
+                ),
                 false
             );
         } else {
             richStatus(
                 state,
                 remove
-                    ? 'Lista convertida en párrafos.'
+                    ? editorText('Lista convertida en párrafos.', 'Zerrenda paragrafo bihurtu da.')
                     : (ordered
-                        ? 'Lista numerada y marcador actualizados.'
-                        : 'Lista con viñetas y marcador actualizados.'),
+                        ? editorText('Lista numerada y marcador actualizados.', 'Zenbakidun zerrenda eta marka eguneratu dira.')
+                        : editorText('Lista con viñetas y marcador actualizados.', 'Buletdun zerrenda eta marka eguneratu dira.')),
                 false
             );
         }
@@ -7263,7 +7312,10 @@
         if (indexes === null) {
             richStatus(
                 state,
-                'Sitúa el cursor o selecciona bloques de texto; las listas se transforman con sus propios controles.',
+                editorText(
+                    'Sitúa el cursor o selecciona bloques de texto; las listas se transforman con sus propios controles.',
+                    'Jarri kurtsorea edo hautatu testu-blokeak. Zerrendek beren kontrolak dituzte.'
+                ),
                 true
             );
             return false;
@@ -7279,7 +7331,10 @@
         )) {
             richStatus(
                 state,
-                'El primer bloque de una sección debe seguir siendo un encabezado H2-H6.',
+                editorText(
+                    'El primer bloque de una sección debe seguir siendo un encabezado H2-H6.',
+                    'Atal baten lehen blokeak H2-H6 mailako izenburua izan behar du.'
+                ),
                 true
             );
             return false;
@@ -7324,8 +7379,8 @@
         richStatus(
             state,
             headingMatch === null
-                ? 'Bloque convertido en párrafo.'
-                : 'Bloque convertido en encabezado ' + requestedType.toUpperCase() + '.',
+                ? editorText('Bloque convertido en párrafo.', 'Blokea paragrafo bihurtu da.')
+                : editorText('Bloque convertido en encabezado ', 'Blokea izenburu bihurtu da: ') + requestedType.toUpperCase() + '.',
             false
         );
         state.visual.focus();
@@ -7374,7 +7429,10 @@
         if (indexes === null) {
             richStatus(
                 state,
-                'Selecciona párrafos, encabezados, citas o destacados; una lista conserva su estructura.',
+                editorText(
+                    'Selecciona párrafos, encabezados, citas o destacados; una lista conserva su estructura.',
+                    'Hautatu paragrafoak, izenburuak, aipuak edo nabarmenduak. Zerrendak bere egitura mantentzen du.'
+                ),
                 true
             );
             return false;
@@ -7386,7 +7444,10 @@
         )) {
             richStatus(
                 state,
-                'El primer bloque de una sección debe seguir siendo un encabezado H2-H6.',
+                editorText(
+                    'El primer bloque de una sección debe seguir siendo un encabezado H2-H6.',
+                    'Atal baten lehen blokeak H2-H6 mailako izenburua izan behar du.'
+                ),
                 true
             );
             return false;
@@ -7421,10 +7482,10 @@
         richStatus(
             state,
             unwrap
-                ? 'Bloque restaurado como párrafo.'
+                ? editorText('Bloque restaurado como párrafo.', 'Blokea berriro paragrafo bihurtu da.')
                 : (requestedType === 'quote'
-                    ? 'Bloque convertido en cita.'
-                    : 'Bloque convertido en destacado.'),
+                    ? editorText('Bloque convertido en cita.', 'Blokea aipu bihurtu da.')
+                    : editorText('Bloque convertido en destacado.', 'Blokea nabarmendu bihurtu da.')),
             false
         );
         state.visual.focus();
@@ -7767,7 +7828,7 @@
                 });
                 return known || {
                     tag: tag,
-                    label: 'Etiqueta HTML permitida',
+                    label: editorText('Etiqueta HTML permitida', 'Baimendutako HTML etiketa'),
                     scope: 'advanced-flow',
                     snippet: '<' + tag + '>|</' + tag + '>'
                 };
@@ -9048,7 +9109,7 @@
             );
             state.headingLevel = heading.level;
             state.draft = heading.content;
-            state.title.textContent = 'Editar encabezado H' + heading.level;
+            state.title.textContent = editorText('Editar encabezado H', 'Editatu izenburua: H') + heading.level;
             return;
         }
         state.draft = richParseHtml(source, state.allowBreak);
@@ -10662,7 +10723,7 @@
         );
         frame.setAttribute('sandbox', '');
         frame.setAttribute('referrerpolicy', 'no-referrer');
-        frame.setAttribute('title', 'Vista previa aislada del módulo');
+        frame.setAttribute('title', editorText('Vista previa aislada del módulo', 'Moduluaren aurrebista isolatua'));
         frame.srcdoc = richAdvancedPreviewDocument(
             blockId,
             html,
@@ -11657,8 +11718,8 @@
         richStatus(
             state,
             source === 'css'
-                ? 'El CSS contiene sintaxis o valores no permitidos.'
-                : 'El HTML contiene etiquetas, atributos o valores no permitidos.',
+                ? editorText('El CSS contiene sintaxis o valores no permitidos.', 'CSSak baimendu gabeko sintaxia edo balioak ditu.')
+                : editorText('El HTML contiene etiquetas, atributos o valores no permitidos.', 'HTMLak baimendu gabeko etiketak, atributuak edo balioak ditu.'),
             true,
             source
         );
@@ -11765,7 +11826,7 @@
         select.setAttribute('aria-label', labelText);
         var mixed = document.createElement('option');
         mixed.value = '__mixed';
-        mixed.textContent = 'Varios formatos';
+        mixed.textContent = editorText('Varios formatos', 'Hainbat formatu');
         mixed.disabled = true;
         select.append(mixed);
         options.forEach(function (definition) {
@@ -11783,7 +11844,7 @@
         root.hidden = true;
 
         var trigger = richToolbarButton(
-            'Tipo de bloque',
+            editorText('Tipo de bloque', 'Bloke mota'),
             'toggle-block-type',
             ''
         );
@@ -11801,13 +11862,13 @@
             triggerValue,
             richSvgIcon('chevron')
         );
-        tooltip(trigger, 'Tipo de bloque');
+        tooltip(trigger, editorText('Tipo de bloque', 'Bloke mota'));
 
         var menu = element('div', 'blogEditor__richBlockTypeMenu');
         menu.id = 'blog-rich-block-type-' + context.instance;
         menu.hidden = true;
         menu.setAttribute('role', 'listbox');
-        menu.setAttribute('aria-label', 'Tipo de bloque');
+        menu.setAttribute('aria-label', editorText('Tipo de bloque', 'Bloke mota'));
         trigger.setAttribute('aria-controls', menu.id);
 
         var options = {};
@@ -11885,9 +11946,9 @@
         alpha.value = '1';
         alpha.setAttribute('aria-label', labelText + ': opacidad');
         var apply = richToolbarButton(
-            'Aplicar ' + labelText.toLowerCase() + ' RGBA a la selecci\u00f3n',
+            editorText('Aplicar ', 'Aplikatu ') + labelText.toLowerCase() + editorText(' RGBA a la selecci\u00f3n', ' RGBA hautapenari'),
             'apply-rgba',
-            'Aplicar RGBA'
+            editorText('Aplicar RGBA', 'Aplikatu RGBA')
         );
         apply.dataset.blogRichPalette = group;
         apply.dataset.blogRichRequiresSelection = 'true';
@@ -11911,7 +11972,7 @@
         ));
 
         var trigger = richToolbarButton(
-            'Elegir ' + labelText.toLowerCase(),
+            editorText('Elegir ', 'Hautatu ') + labelText.toLowerCase(),
             'toggle-palette',
             ''
         );
@@ -11934,7 +11995,7 @@
             triggerValue,
             richSvgIcon('chevron')
         );
-        tooltip(trigger, 'Elegir ' + labelText.toLowerCase());
+        tooltip(trigger, editorText('Elegir ', 'Hautatu ') + labelText.toLowerCase());
 
         var menu = element('div', 'blogEditor__richPaletteMenu');
         menu.id = 'blog-rich-palette-' + group + '-' + context.instance;
@@ -12218,11 +12279,11 @@
 
     function richSourceUpdatePosition(state) {
         var position = richSourceLinePosition(state.source);
-        var message = 'Línea ' + position.line + ', columna '
+        var message = editorText('Línea ', 'Lerroa ') + position.line + editorText(', columna ', ', zutabea: ')
             + position.column + '.';
         if (!state.sourceSuggestions.hidden) {
             message += ' ' + state.sourceSuggestionResult.items.length
-                + ' sugerencias disponibles.';
+                + editorText(' sugerencias disponibles.', ' iradokizun erabilgarri.');
         }
         state.sourcePosition.textContent = message;
     }
@@ -12529,8 +12590,8 @@
                     'span',
                     '',
                     definition.kind === 'property'
-                        ? 'Propiedad permitida'
-                        : 'Valor permitido para ' + definition.property
+                        ? editorText('Propiedad permitida', 'Baimendutako propietatea')
+                        : editorText('Valor permitido para ', 'Baimendutako balioa: ') + definition.property
                 )
             );
             state.cssSuggestionList.append(option);
@@ -12548,11 +12609,11 @@
             richCssRefreshSuggestions(state, false);
         }
         var position = richSourceLinePosition(state.cssSource);
-        var message = 'Línea ' + position.line
-            + ', columna ' + position.column + '.';
+        var message = editorText('Línea ', 'Lerroa ') + position.line
+            + editorText(', columna ', ', zutabea: ') + position.column + '.';
         if (!state.cssSuggestions.hidden) {
             message += ' ' + state.cssSuggestionResult.items.length
-                + ' sugerencias disponibles.';
+                + editorText(' sugerencias disponibles.', ' iradokizun erabilgarri.');
         }
         state.cssPosition.textContent = message;
     }
@@ -12885,22 +12946,25 @@
         var shell = element('div', 'blogEditor__richModal');
         var header = element('header', 'blogEditor__richHeader');
         var headingGroup = element('div', 'blogEditor__richHeading');
-        var title = element('h2', '', 'Editar texto');
+        var title = element('h2', '', editorText('Editar texto', 'Editatu testua'));
         title.id = titleId;
         headingGroup.append(
             title,
             element(
                 'p',
                 '',
-                'Selecciona el texto y aplica s\u00f3lo el formato necesario.'
+                editorText(
+                    'Selecciona el texto y aplica s\u00f3lo el formato necesario.',
+                    'Hautatu testua eta aplikatu beharrezko formatua soilik.'
+                )
             )
         );
-        var close = richToolbarButton('Cerrar sin aplicar', 'cancel', '\u00d7');
+        var close = richToolbarButton(editorText('Cerrar sin aplicar', 'Itxi aplikatu gabe'), 'cancel', '\u00d7');
         close.className = 'blogEditor__richClose';
         var expand = richToolbarButton(
-            'Ampliar el editor hasta el alto disponible',
+            editorText('Ampliar el editor hasta el alto disponible', 'Handitu editorea erabilgarri dagoen altuerara'),
             'toggle-size',
-            'Ampliar'
+            editorText('Ampliar', 'Handitu')
         );
         expand.setAttribute('aria-pressed', 'false');
         var headerActions = element('div', 'blogEditor__richHeaderActions');
@@ -12909,19 +12973,19 @@
 
         var modeTabs = element('div', 'blogEditor__richTabs');
         modeTabs.setAttribute('role', 'tablist');
-        modeTabs.setAttribute('aria-label', 'Modo de edici\u00f3n');
+        modeTabs.setAttribute('aria-label', editorText('Modo de edici\u00f3n', 'Edizio modua'));
         var visualTab = richToolbarButton(
-            'Edici\u00f3n visual',
+            editorText('Edici\u00f3n visual', 'Ikusizko edizioa'),
             'mode-visual',
-            'Visual'
+            editorText('Visual', 'Ikusizkoa')
         );
         var sourceTab = richToolbarButton(
-            'Edici\u00f3n HTML permitida',
+            editorText('Edici\u00f3n HTML permitida', 'Baimendutako HTMLaren edizioa'),
             'mode-source',
             'HTML'
         );
         var cssTab = richToolbarButton(
-            'CSS exclusivo de este bloque',
+            editorText('CSS exclusivo de este bloque', 'Bloke honetarako CSSa'),
             'mode-css',
             'CSS'
         );
@@ -12940,11 +13004,11 @@
         visualTab.setAttribute('aria-controls', visualPanel.id);
         var toolbar = element('div', 'blogEditor__richToolbar');
         toolbar.setAttribute('role', 'toolbar');
-        toolbar.setAttribute('aria-label', 'Formato del texto seleccionado');
-        var strong = richToolbarIconButton('Negrita', 'strong', 'bold');
-        var emphasis = richToolbarIconButton('Cursiva', 'em', 'italic');
+        toolbar.setAttribute('aria-label', editorText('Formato del texto seleccionado', 'Hautatutako testuaren formatua'));
+        var strong = richToolbarIconButton(editorText('Negrita', 'Lodia'), 'strong', 'bold');
+        var emphasis = richToolbarIconButton(editorText('Cursiva', 'Etzana'), 'em', 'italic');
         var underline = richToolbarIconButton(
-            'Subrayado',
+            editorText('Subrayado', 'Azpimarra'),
             'underline',
             'underline'
         );
@@ -12955,32 +13019,32 @@
         emphasis.setAttribute('aria-pressed', 'false');
         underline.setAttribute('aria-pressed', 'false');
 
-        var size = richToolbarSelect(context, 'Tama\u00f1o', 'size', [
-            { value: '', label: 'Normal' },
-            { value: 'size-small', label: 'Peque\u00f1o' },
-            { value: 'size-large', label: 'Grande' },
-            { value: 'size-xlarge', label: 'Muy grande' }
+        var size = richToolbarSelect(context, editorText('Tama\u00f1o', 'Tamaina'), 'size', [
+            { value: '', label: editorText('Normal', 'Arrunta') },
+            { value: 'size-small', label: editorText('Peque\u00f1o', 'Txikia') },
+            { value: 'size-large', label: editorText('Grande', 'Handia') },
+            { value: 'size-xlarge', label: editorText('Muy grande', 'Oso handia') }
         ], 'format-size');
         var color = richToolbarPalette(
             context,
-            'Color',
+            editorText('Color', 'Kolorea'),
             'color',
             RICH_PALETTE_OPTIONS.color
         );
         var background = richToolbarPalette(
             context,
-            'Fondo',
+            editorText('Fondo', 'Atzeko planoa'),
             'background',
             RICH_PALETTE_OPTIONS.background
         );
         var textRgba = richRgbaControl(
             context,
-            'Color de texto',
+            editorText('Color de texto', 'Testuaren kolorea'),
             'color'
         );
         var backgroundRgba = richRgbaControl(
             context,
-            'Fondo de texto',
+            editorText('Fondo de texto', 'Testuaren atzeko planoa'),
             'background'
         );
         [
@@ -12988,7 +13052,7 @@
             { palette: background, control: backgroundRgba, group: 'background' }
         ].forEach(function (definition) {
             var custom = richToolbarIconButton(
-                'Elegir un color RGBA personalizado',
+                editorText('Elegir un color RGBA personalizado', 'Aukeratu RGBA kolore pertsonalizatua'),
                 'toggle-rgba',
                 'palette'
             );
@@ -12998,17 +13062,17 @@
             definition.palette.menu.append(custom, definition.control.root);
         });
         var linkButton = richToolbarIconButton(
-            'A\u00f1adir o editar enlace',
+            editorText('A\u00f1adir o editar enlace', 'Gehitu edo editatu esteka'),
             'link',
             'link'
         );
         var unlinkButton = richToolbarIconButton(
-            'Quitar enlace',
+            editorText('Quitar enlace', 'Kendu esteka'),
             'unlink',
             'unlink'
         );
         var clearButton = richToolbarIconButton(
-            'Limpiar formato',
+            editorText('Limpiar formato', 'Garbitu formatua'),
             'clear',
             'clear'
         );
@@ -13017,25 +13081,25 @@
         });
         var unorderedListStyle = richToolbarSelect(
             context,
-            'Tipo de lista con viñetas',
+            editorText('Tipo de lista con viñetas', 'Buletdun zerrenda mota'),
             'list-unordered-style',
             [
-                { value: 'disc', label: 'Punto' },
-                { value: 'circle', label: 'Círculo' },
-                { value: 'square', label: 'Cuadrado' },
-                { value: 'remove', label: 'Quitar lista' }
+                { value: 'disc', label: editorText('Punto', 'Puntua') },
+                { value: 'circle', label: editorText('Círculo', 'Zirkulua') },
+                { value: 'square', label: editorText('Cuadrado', 'Karratua') },
+                { value: 'remove', label: editorText('Quitar lista', 'Kendu zerrenda') }
             ],
             'unordered'
         );
         var orderedListStyle = richToolbarSelect(
             context,
-            'Tipo de lista numerada',
+            editorText('Tipo de lista numerada', 'Zenbakidun zerrenda mota'),
             'list-ordered-style',
             [
                 { value: 'decimal', label: '1, 2, 3' },
                 { value: 'lower-alpha', label: 'a, b, c' },
                 { value: 'upper-alpha', label: 'A, B, C' },
-                { value: 'remove', label: 'Quitar lista' }
+                { value: 'remove', label: editorText('Quitar lista', 'Kendu zerrenda') }
             ],
             'ordered'
         );
@@ -13048,7 +13112,7 @@
             delete listStyle.select.dataset.blogRichFormat;
             delete listStyle.select.dataset.blogRichRequiresSelection;
             listStyle.select.dataset.blogRichListStyle = listType;
-            listStyle.select.options[0].textContent = 'Elegir estilo';
+            listStyle.select.options[0].textContent = editorText('Elegir estilo', 'Aukeratu estiloa');
             listStyle.label.classList.add('blogEditor__richListStyle');
             listStyle.label.dataset.blogRichListStyleType = listType;
             listStyle.label.hidden = true;
@@ -13057,21 +13121,21 @@
             {
                 value: 'paragraph',
                 shortLabel: 'P',
-                label: 'Párrafo'
+                label: editorText('Párrafo', 'Paragrafoa')
             },
-            { value: 'h2', shortLabel: 'H2', label: 'Encabezado 2' },
-            { value: 'h3', shortLabel: 'H3', label: 'Encabezado 3' },
-            { value: 'h4', shortLabel: 'H4', label: 'Encabezado 4' },
-            { value: 'h5', shortLabel: 'H5', label: 'Encabezado 5' },
-            { value: 'h6', shortLabel: 'H6', label: 'Encabezado 6' }
+            { value: 'h2', shortLabel: 'H2', label: editorText('Encabezado 2', '2. mailako izenburua') },
+            { value: 'h3', shortLabel: 'H3', label: editorText('Encabezado 3', '3. mailako izenburua') },
+            { value: 'h4', shortLabel: 'H4', label: editorText('Encabezado 4', '4. mailako izenburua') },
+            { value: 'h5', shortLabel: 'H5', label: editorText('Encabezado 5', '5. mailako izenburua') },
+            { value: 'h6', shortLabel: 'H6', label: editorText('Encabezado 6', '6. mailako izenburua') }
         ]);
         var quoteButton = richToolbarIconButton(
-            'Convertir bloque en cita',
+            editorText('Convertir bloque en cita', 'Bihurtu blokea aipu'),
             'block-quote',
             'quote'
         );
         var calloutButton = richToolbarIconButton(
-            'Convertir bloque en destacado',
+            editorText('Convertir bloque en destacado', 'Nabarmendu blokea'),
             'block-callout',
             'callout'
         );
@@ -13087,7 +13151,7 @@
         var flowMetadataTitle = element(
             'h3',
             '',
-            'Formato del bloque'
+            editorText('Formato del bloque', 'Blokearen formatua')
         );
         flowMetadataTitle.id = 'blog-rich-flow-metadata-title-'
             + context.instance;
@@ -13106,25 +13170,25 @@
             'blogEditor__richFlowMetadataFields'
         );
         quoteMetadataGroup.hidden = true;
-        quoteMetadataGroup.append(element('legend', 'webadmin-srOnly', 'Cita'));
+        quoteMetadataGroup.append(element('legend', 'webadmin-srOnly', editorText('Cita', 'Aipua')));
         var flowQuoteAuthor = document.createElement('input');
         flowQuoteAuthor.type = 'text';
         flowQuoteAuthor.maxLength = 255;
-        flowQuoteAuthor.title = 'Máximo de 255 bytes';
+        flowQuoteAuthor.title = editorText('Máximo de 255 bytes', 'Gehienez 255 byte');
         flowQuoteAuthor.autocomplete = 'off';
         flowQuoteAuthor.dataset.blogRichFlowMetadata = 'author';
         var flowQuoteSource = document.createElement('input');
         flowQuoteSource.type = 'text';
         flowQuoteSource.maxLength = 500;
-        flowQuoteSource.title = 'Máximo de 500 bytes';
+        flowQuoteSource.title = editorText('Máximo de 500 bytes', 'Gehienez 500 byte');
         flowQuoteSource.autocomplete = 'off';
         flowQuoteSource.dataset.blogRichFlowMetadata = 'source';
         var flowQuotePreset = document.createElement('select');
         flowQuotePreset.dataset.blogRichFlowMetadata = 'preset';
         [
-            { value: 'default', label: 'Base' },
-            { value: 'accent', label: 'Acento' },
-            { value: 'minimal', label: 'Mínimo' }
+            { value: 'default', label: editorText('Base', 'Oinarria') },
+            { value: 'accent', label: editorText('Acento', 'Azentua') },
+            { value: 'minimal', label: editorText('Mínimo', 'Minimoa') }
         ].forEach(function (definition) {
             var option = document.createElement('option');
             option.value = definition.value;
@@ -13133,14 +13197,14 @@
         });
         quoteMetadataGroup.append(
             richLabeledControl(
-                'Autor opcional',
+                editorText('Autor opcional', 'Egilea (aukerakoa)'),
                 flowQuoteAuthor
             ),
             richLabeledControl(
-                'Fuente opcional',
+                editorText('Fuente opcional', 'Iturria (aukerakoa)'),
                 flowQuoteSource
             ),
-            richLabeledControl('Estilo de la cita', flowQuotePreset)
+            richLabeledControl(editorText('Estilo de la cita', 'Aipuaren estiloa'), flowQuotePreset)
         );
 
         var calloutMetadataGroup = element(
@@ -13151,14 +13215,14 @@
         calloutMetadataGroup.append(element(
             'legend',
             'webadmin-srOnly',
-            'Destacado'
+            editorText('Destacado', 'Nabarmendua')
         ));
         var flowCalloutTone = document.createElement('select');
         flowCalloutTone.dataset.blogRichFlowMetadata = 'tone';
         [
-            { value: 'neutral', label: 'Neutral' },
-            { value: 'info', label: 'Informativo' },
-            { value: 'warning', label: 'Aviso' }
+            { value: 'neutral', label: editorText('Neutral', 'Neutroa') },
+            { value: 'info', label: editorText('Informativo', 'Informatiboa') },
+            { value: 'warning', label: editorText('Aviso', 'Oharra') }
         ].forEach(function (definition) {
             var option = document.createElement('option');
             option.value = definition.value;
@@ -13166,7 +13230,7 @@
             flowCalloutTone.append(option);
         });
         calloutMetadataGroup.append(richLabeledControl(
-            'Estilo del destacado',
+            editorText('Estilo del destacado', 'Nabarmenduaren estiloa'),
             flowCalloutTone
         ));
         flowMetadataPanel.append(
@@ -13179,7 +13243,7 @@
         alignment.append(element(
             'span',
             'blogEditor__richAlignmentLabel webadmin-srOnly',
-            'Alineaci\u00f3n'
+            editorText('Alineaci\u00f3n', 'Lerrokatzea')
         ));
         var alignmentButtons = {};
         var alignmentButtonsRoot = element(
@@ -13187,13 +13251,13 @@
             'blogEditor__richAlignmentButtons'
         );
         [
-            { value: 'start', label: 'Izquierda' },
-            { value: 'center', label: 'Centro' },
-            { value: 'end', label: 'Derecha' },
-            { value: 'justify', label: 'Justificar' }
+            { value: 'start', label: editorText('Izquierda', 'Ezkerrean') },
+            { value: 'center', label: editorText('Centro', 'Erdian') },
+            { value: 'end', label: editorText('Derecha', 'Eskuinean') },
+            { value: 'justify', label: editorText('Justificar', 'Justifikatu') }
         ].forEach(function (definition) {
             var button = richToolbarIconButton(
-                'Alinear texto: ' + definition.label,
+                editorText('Alinear texto: ', 'Lerrokatu testua: ') + definition.label,
                 'text-align-' + definition.value,
                 'align-' + definition.value
             );
@@ -13221,18 +13285,21 @@
 
         var listPanel = element('section', 'blogEditor__richListPanel');
         listPanel.hidden = true;
-        listPanel.append(element('h3', '', 'Elementos de la lista'));
+        listPanel.append(element('h3', '', editorText('Elementos de la lista', 'Zerrendako elementuak')));
         var listTextarea = document.createElement('textarea');
         listTextarea.className = 'blogEditor__listTextarea';
         listTextarea.rows = 12;
-        listTextarea.placeholder = 'Un elemento por l\u00ednea';
-        listTextarea.setAttribute('aria-label', 'Elementos de la lista');
+        listTextarea.placeholder = editorText('Un elemento por l\u00ednea', 'Elementu bat lerroko');
+        listTextarea.setAttribute('aria-label', editorText('Elementos de la lista', 'Zerrendako elementuak'));
         listPanel.append(
             listTextarea,
             element(
                 'p',
                 'blogEditor__fieldHelp',
-                'Cada l\u00ednea no vac\u00eda se convierte en un elemento. El tipo y el marcador se configuran desde los iconos de lista.'
+                editorText(
+                    'Cada l\u00ednea no vac\u00eda se convierte en un elemento. El tipo y el marcador se configuran desde los iconos de lista.',
+                    'Hutsik ez dagoen lerro bakoitza elementu bihurtuko da. Zerrenda mota eta marka ikonoen bidez konfiguratzen dira.'
+                )
             )
         );
 
@@ -13242,7 +13309,7 @@
         linkHref.id = 'blog-rich-link-href-' + context.instance;
         linkHref.type = 'url';
         linkHref.maxLength = 2048;
-        linkHref.placeholder = 'https://example.com o /ruta';
+        linkHref.placeholder = editorText('https://example.com o /ruta', 'https://example.com edo /bidea');
         var linkTitle = document.createElement('input');
         linkTitle.id = 'blog-rich-link-title-' + context.instance;
         linkTitle.type = 'text';
@@ -13250,8 +13317,8 @@
         var linkTarget = document.createElement('select');
         linkTarget.id = 'blog-rich-link-target-' + context.instance;
         [
-            { value: 'same', label: 'Misma ventana' },
-            { value: 'new', label: 'Nueva ventana' }
+            { value: 'same', label: editorText('Misma ventana', 'Leiho berean') },
+            { value: 'new', label: editorText('Nueva ventana', 'Beste leiho batean') }
         ].forEach(function (definition) {
             var option = document.createElement('option');
             option.value = definition.value;
@@ -13260,13 +13327,13 @@
         });
         var linkActions = element('div', 'blogEditor__richLinkActions');
         linkActions.append(
-            richToolbarButton('Aplicar enlace', 'apply-link', 'Aplicar'),
-            richToolbarButton('Cancelar enlace', 'cancel-link', 'Cancelar')
+            richToolbarButton(editorText('Aplicar enlace', 'Aplikatu esteka'), 'apply-link', editorText('Aplicar', 'Aplikatu')),
+            richToolbarButton(editorText('Cancelar enlace', 'Utzi esteka'), 'cancel-link', editorText('Cancelar', 'Utzi'))
         );
         linkPanel.append(
             richLabeledControl('URL', linkHref),
-            richLabeledControl('Título opcional', linkTitle),
-            richLabeledControl('Destino', linkTarget),
+            richLabeledControl(editorText('Título opcional', 'Izenburua (aukerakoa)'), linkTitle),
+            richLabeledControl(editorText('Destino', 'Helburua'), linkTarget),
             linkActions
         );
 
@@ -13275,7 +13342,7 @@
         visual.spellcheck = true;
         visual.setAttribute('role', 'textbox');
         visual.setAttribute('aria-multiline', 'true');
-        visual.setAttribute('aria-label', 'Contenido del bloque');
+        visual.setAttribute('aria-label', editorText('Contenido del bloque', 'Blokearen edukia'));
         visualPanel.append(
             listPanel,
             toolbar,
@@ -13293,7 +13360,10 @@
         var sourceHelp = element(
             'p',
             'blogEditor__richHelp',
-            'HTML permitido: strong, em, u, a, br y span con tokens LiquidStack.'
+            editorText(
+                'HTML permitido: strong, em, u, a, br y span con tokens LiquidStack.',
+                'Baimendutako HTMLa: strong, em, u, a, br eta LiquidStack balioak dituzten span etiketak.'
+            )
         );
         sourceHelp.id = 'blog-rich-source-help-' + context.instance;
         var source = document.createElement('textarea');
@@ -13305,7 +13375,7 @@
         source.autocomplete = 'off';
         source.setAttribute('autocapitalize', 'off');
         source.setAttribute('autocorrect', 'off');
-        source.setAttribute('aria-label', 'HTML permitido del bloque');
+        source.setAttribute('aria-label', editorText('HTML permitido del bloque', 'Blokearen HTML baimendua'));
         source.setAttribute('aria-autocomplete', 'list');
         source.setAttribute('aria-expanded', 'false');
 
@@ -13314,8 +13384,8 @@
         var sourceBar = element('div', 'blogEditor__richSourceBar');
         sourceBar.append(
             element('code', 'blogEditor__richSourceIcon', '</>'),
-            element('strong', '', 'Fuente segura'),
-            element('span', '', 'Modelo LiquidStack')
+            element('strong', '', editorText('Fuente segura', 'Iturri segurua')),
+            element('span', '', editorText('Modelo LiquidStack', 'LiquidStack eredua'))
         );
         var sourceGutter = element('div', 'blogEditor__richSourceGutter');
         sourceGutter.setAttribute('aria-hidden', 'true');
@@ -13350,7 +13420,7 @@
         sourceSuggestionList.setAttribute('role', 'listbox');
         sourceSuggestionList.setAttribute(
             'aria-label',
-            'Etiquetas HTML permitidas'
+            editorText('Etiquetas HTML permitidas', 'Baimendutako HTML etiketak')
         );
         sourceSuggestions.append(sourceSuggestionList);
         source.setAttribute('aria-controls', sourceSuggestionList.id);
@@ -13366,17 +13436,20 @@
         var sourceInstructions = element(
             'p',
             '',
-            'Tab y Mayús+Tab ajustan la sangría. Enter conserva el nivel. '
-                + 'Ctrl+Enter crea una línea hermana tras un par HTML vacío. '
-                + 'Escribe una etiqueta o pulsa Ctrl+Espacio para sugerencias. '
-                + 'Pulsa Esc y después Tab para salir; Esc dos veces cierra.'
+            editorText(
+                'Tab y Mayús+Tab ajustan la sangría. Enter conserva el nivel. ',
+                'Tab eta Maius+Tab bidez koska doitzen da. Sartu teklak maila mantentzen du. '
+            )
+                + editorText('Ctrl+Enter crea una línea hermana tras un par HTML vacío. ', 'Ktrl+Sartu sakatuta, maila bereko lerro bat sortzen da HTML etiketa pare huts baten ondoren. ')
+                + editorText('Escribe una etiqueta o pulsa Ctrl+Espacio para sugerencias. ', 'Idatzi etiketa bat edo sakatu Ktrl+Zuriunea iradokizunak ikusteko. ')
+                + editorText('Pulsa Esc y después Tab para salir; Esc dos veces cierra.', 'Sakatu Ihes eta ondoren Tab irteteko. Bi aldiz Ihes sakatuta itxiko da.')
         );
         sourceInstructions.id = 'blog-rich-source-instructions-'
             + context.instance;
         var sourcePosition = element(
             'p',
             'blogEditor__richSourcePosition',
-            'Línea 1, columna 1.'
+            editorText('Línea 1, columna 1.', '1. lerroa, 1. zutabea.')
         );
         sourcePosition.id = 'blog-rich-source-position-' + context.instance;
         sourcePosition.setAttribute('role', 'status');
@@ -13393,7 +13466,10 @@
         var cssHelp = element(
             'p',
             'blogEditor__richHelp',
-            'CSS exclusivo de este m\u00f3dulo. Admite nesting y @media/@supports; no admite recursos externos.'
+            editorText(
+                'CSS exclusivo de este m\u00f3dulo. Admite nesting y @media/@supports; no admite recursos externos.',
+                'Modulu honetarako CSSa. Habiaratzea eta @media/@supports onartzen dira. Kanpoko baliabideak ez.'
+            )
         );
         cssHelp.id = 'blog-rich-css-help-' + context.instance;
         var cssSource = document.createElement('textarea');
@@ -13404,7 +13480,7 @@
         cssSource.autocomplete = 'off';
         cssSource.setAttribute('autocapitalize', 'off');
         cssSource.setAttribute('autocorrect', 'off');
-        cssSource.setAttribute('aria-label', 'CSS exclusivo del bloque');
+        cssSource.setAttribute('aria-label', editorText('CSS exclusivo del bloque', 'Blokearen CSSa'));
         cssSource.setAttribute('aria-autocomplete', 'list');
         cssSource.setAttribute('aria-expanded', 'false');
         var cssEditor = element(
@@ -13415,8 +13491,8 @@
         var cssBar = element('div', 'blogEditor__richSourceBar');
         cssBar.append(
             element('code', 'blogEditor__richSourceIcon', '{}'),
-            element('strong', '', 'CSS del m\u00f3dulo'),
-            element('span', '', 'Scope aislado')
+            element('strong', '', editorText('CSS del m\u00f3dulo', 'Moduluaren CSSa')),
+            element('span', '', editorText('Scope aislado', 'Eremu isolatua'))
         );
         var cssGutter = element('div', 'blogEditor__richSourceGutter');
         cssGutter.setAttribute('aria-hidden', 'true');
@@ -13451,7 +13527,7 @@
         cssSuggestionList.setAttribute('role', 'listbox');
         cssSuggestionList.setAttribute(
             'aria-label',
-            'Propiedades y valores CSS permitidos'
+            editorText('Propiedades y valores CSS permitidos', 'Baimendutako CSS propietateak eta balioak')
         );
         cssSuggestions.append(cssSuggestionList);
         cssSource.setAttribute('aria-controls', cssSuggestionList.id);
@@ -13466,13 +13542,16 @@
         var cssInstructions = element(
             'p',
             '',
-            'Tab y May\u00fas+Tab ajustan la sangr\u00eda. Escribe una propiedad o un valor, o pulsa Ctrl+Espacio, para ver sugerencias permitidas.'
+            editorText(
+                'Tab y May\u00fas+Tab ajustan la sangr\u00eda. Escribe una propiedad o un valor, o pulsa Ctrl+Espacio, para ver sugerencias permitidas.',
+                'Tab eta Maius+Tab bidez koska doitzen da. Idatzi propietate edo balio bat, edo sakatu Ktrl+Zuriunea iradokizunak ikusteko.'
+            )
         );
         cssInstructions.id = 'blog-rich-css-instructions-' + context.instance;
         var cssPosition = element(
             'p',
             'blogEditor__richSourcePosition',
-            'L\u00ednea 1, columna 1.'
+            editorText('L\u00ednea 1, columna 1.', '1. lerroa, 1. zutabea.')
         );
         cssPosition.id = 'blog-rich-css-position-' + context.instance;
         cssPosition.setAttribute('role', 'status');
@@ -13505,8 +13584,8 @@
         modalStatus.setAttribute('aria-live', 'polite');
         var footer = element('footer', 'blogEditor__richFooter');
         footer.append(
-            richToolbarButton('Cancelar cambios', 'cancel', 'Cancelar'),
-            richToolbarButton('Aplicar cambios', 'apply', 'Aplicar cambios')
+            richToolbarButton(editorText('Cancelar cambios', 'Utzi aldaketak'), 'cancel', editorText('Cancelar', 'Utzi')),
+            richToolbarButton(editorText('Aplicar cambios', 'Aplikatu aldaketak'), 'apply', editorText('Aplicar cambios', 'Aplikatu aldaketak'))
         );
         shell.append(
             header,
@@ -13957,7 +14036,7 @@
                     state.sourceTabExitArmed = true;
                     richStatus(
                         state,
-                        'Tab liberado. Púlsalo ahora para salir del editor.',
+                        editorText('Tab liberado. Púlsalo ahora para salir del editor.', 'Tab askatu da. Sakatu orain editoretik irteteko.'),
                         false
                     );
                 }
@@ -14226,7 +14305,7 @@
                 state.cssTabExitArmed = true;
                 richStatus(
                     state,
-                    'Tab liberado. P\u00falsalo ahora para salir del editor.',
+                    editorText('Tab liberado. P\u00falsalo ahora para salir del editor.', 'Tab askatu da. Sakatu orain editoretik irteteko.'),
                     false
                 );
                 return;
@@ -14381,7 +14460,10 @@
             ) {
                 richStatus(
                     state,
-                    'Edita esta lista estructurada desde HTML para conservar sus atributos.',
+                    editorText(
+                        'Edita esta lista estructurada desde HTML para conservar sus atributos.',
+                        'Editatu zerrenda egituratu hau HTML bidez atributuak gordetzeko.'
+                    ),
                     true
                 );
                 return;
@@ -14452,7 +14534,10 @@
                 ) {
                     richStatus(
                         state,
-                        'Edita esta estructura desde HTML para conservar sus atributos; Ctrl+Enter añade un salto dentro del bloque.',
+                        editorText(
+                            'Edita esta estructura desde HTML para conservar sus atributos; Ctrl+Enter añade un salto dentro del bloque.',
+                            'Editatu egitura hau HTML bidez atributuak gordetzeko. Ktrl+Sartu sakatuta, lerro-jauzia gehituko da blokean.'
+                        ),
                         true
                     );
                     return;
@@ -14621,13 +14706,16 @@
         var byteCount = bytes(value);
         var invalid = byteCount > limit;
         var length = characters(value);
-        var feedback = length + (length === 1 ? ' carácter' : ' caracteres');
+        var feedback = length + (length === 1 ? editorText(' carácter', ' karaktere') : editorText(' caracteres', ' karaktere'));
         if (state.mode !== 'visual' || byteCount >= limit * 0.8) {
-            feedback += ' \u00b7 ' + byteCount + ' de ' + limit + ' bytes.';
+            feedback += ' \u00b7 ' + byteCount + editorText(' de ', ' / ') + limit + editorText(' bytes.', ' byte.');
         }
         if (invalid) {
             feedback +=
-                ' Supera el límite. El contenido se conserva en este editor.';
+                editorText(
+                    ' Supera el límite. El contenido se conserva en este editor.',
+                    ' Muga gainditu duzu. Edukia editorean mantenduko da.'
+                );
         }
         richSetTextContent(state.richFeedback, feedback);
         richSetDatasetValue(
@@ -15192,7 +15280,10 @@
         } catch (error) {
             richStatus(
                 state,
-                'Revisa el contenido: contiene una estructura no permitida.',
+                editorText(
+                    'Revisa el contenido: contiene una estructura no permitida.',
+                    'Berrikusi edukia. Baimendu gabeko egitura bat dauka.'
+                ),
                 true
             );
             return false;
@@ -15369,8 +15460,8 @@
             type
         );
         richSetTextContent(metadata.context, {
-            quote: 'Cita seleccionada',
-            callout: 'Destacado seleccionado'
+            quote: editorText('Cita seleccionada', 'Hautatutako aipua'),
+            callout: editorText('Destacado seleccionado', 'Hautatutako nabarmendua')
         }[type]);
         Object.keys(metadata.groups).forEach(function (groupType) {
             richSetDomProperty(
@@ -15458,10 +15549,10 @@
             richStatus(
                 state,
                 key === 'author'
-                    ? 'El autor admite hasta 255 bytes y debe ocupar una sola línea.'
+                    ? editorText('El autor admite hasta 255 bytes y debe ocupar una sola línea.', 'Egilearen izenak 255 byte izan ditzake gehienez eta lerro bakarrean egon behar du.')
                     : (key === 'source'
-                        ? 'La fuente admite hasta 500 bytes y debe ocupar una sola línea.'
-                        : 'El ajuste elegido no está permitido.'),
+                        ? editorText('La fuente admite hasta 500 bytes y debe ocupar una sola línea.', 'Iturriak 500 byte izan ditzake gehienez eta lerro bakarrean egon behar du.')
+                        : editorText('El ajuste elegido no está permitido.', 'Aukeratutako doikuntza ez dago baimenduta.')),
                 true
             );
             return false;
@@ -15475,7 +15566,7 @@
         state.visualTouched = true;
         richUpdateDirty(state);
         richUpdateLimitFeedback(state);
-        richStatus(state, 'Ajuste del elemento actualizado.', false);
+        richStatus(state, editorText('Ajuste del elemento actualizado.', 'Elementuaren ezarpena eguneratu da.'), false);
         return true;
     }
 
@@ -15580,7 +15671,7 @@
             );
             richSetTextContent(palette.triggerValue, definition
                 ? definition.label
-                : (dynamic ? 'RGBA personalizado' : 'Varios colores'));
+                : (dynamic ? editorText('RGBA personalizado', 'RGBA pertsonalizatua') : editorText('Varios colores', 'Hainbat kolore')));
             if (dynamic && state.rgbaControls[groupName]) {
                 var rgba = rgbaControls(
                     dynamic.slice(dynamic.indexOf(':') + 1)
@@ -15704,9 +15795,9 @@
         richSetAttributeValue(
             state.blockType.trigger,
             'aria-label',
-            'Tipo de bloque: ' + (selectedBlockDefinition
+            editorText('Tipo de bloque: ', 'Bloke mota: ') + (selectedBlockDefinition
                 ? selectedBlockDefinition.label
-                : 'varios bloques')
+                : editorText('varios bloques', 'hainbat bloke'))
         );
         if (state.blockType.root.hidden || blockTypeDisabled) {
             richCloseBlockTypePicker(state, false);
@@ -15812,7 +15903,7 @@
         }
         richStatus(
             state,
-            'Selecciona el texto al que quieres aplicar el formato.',
+            editorText('Selecciona el texto al que quieres aplicar el formato.', 'Hautatu formatua aplikatu nahi diozun testua.'),
             true
         );
         return false;
@@ -15831,12 +15922,15 @@
             )) {
                 richStatus(
                     state,
-                    'Aplica el formato dentro de un bloque o de una misma lista.',
+                    editorText(
+                        'Aplica el formato dentro de un bloque o de una misma lista.',
+                        'Aplikatu formatua bloke beraren edo zerrenda beraren barruan.'
+                    ),
                     true
                 );
                 return;
             }
-            richStatus(state, 'Formato aplicado a la selección.', false);
+            richStatus(state, editorText('Formato aplicado a la selección.', 'Formatua hautapenari aplikatu zaio.'), false);
             return;
         }
         state.draft = richApplyMark(
@@ -15847,7 +15941,7 @@
             null
         );
         richRenderDraft(state, selection);
-        richStatus(state, 'Formato aplicado a la selecci\u00f3n.', false);
+        richStatus(state, editorText('Formato aplicado a la selecci\u00f3n.', 'Formatua hautapenari aplikatu zaio.'), false);
     }
 
     function richApplyGroup(state, groupName, mark) {
@@ -15869,12 +15963,15 @@
             )) {
                 richStatus(
                     state,
-                    'Aplica el formato dentro de un bloque o de una misma lista.',
+                    editorText(
+                        'Aplica el formato dentro de un bloque o de una misma lista.',
+                        'Aplikatu formatua bloke beraren edo zerrenda beraren barruan.'
+                    ),
                     true
                 );
                 return;
             }
-            richStatus(state, 'Formato aplicado a la selección.', false);
+            richStatus(state, editorText('Formato aplicado a la selección.', 'Formatua hautapenari aplikatu zaio.'), false);
             return;
         }
         state.draft = richApplyMark(
@@ -15885,7 +15982,7 @@
             groupName
         );
         richRenderDraft(state, selection);
-        richStatus(state, 'Formato aplicado a la selecci\u00f3n.', false);
+        richStatus(state, editorText('Formato aplicado a la selecci\u00f3n.', 'Formatua hautapenari aplikatu zaio.'), false);
     }
 
     function richOpenLinkPanel(state) {
@@ -15924,7 +16021,7 @@
         ) {
             richStatus(
                 state,
-                'Revisa la URL, el title y el destino del enlace.',
+                editorText('Revisa la URL, el title y el destino del enlace.', 'Berrikusi estekaren URLa, izenburua eta helburua.'),
                 true
             );
             return;
@@ -15940,13 +16037,16 @@
             })) {
                 richStatus(
                     state,
-                    'El enlace debe quedar dentro de un mismo párrafo o elemento de lista.',
+                    editorText(
+                        'El enlace debe quedar dentro de un mismo párrafo o elemento de lista.',
+                        'Estekak paragrafo edo zerrendako elementu beraren barruan egon behar du.'
+                    ),
                     true
                 );
                 return;
             }
             state.linkPanel.hidden = true;
-            richStatus(state, 'Enlace aplicado a la selección.', false);
+            richStatus(state, editorText('Enlace aplicado a la selección.', 'Esteka hautapenari aplikatu zaio.'), false);
             return;
         }
         state.draft = richApplyLink(
@@ -15961,7 +16061,7 @@
         );
         state.linkPanel.hidden = true;
         richRenderDraft(state, selection);
-        richStatus(state, 'Enlace aplicado a la selecci\u00f3n.', false);
+        richStatus(state, editorText('Enlace aplicado a la selecci\u00f3n.', 'Esteka hautapenari aplikatu zaio.'), false);
     }
 
     function richSetMode(state, mode) {
@@ -16089,10 +16189,10 @@
             state.expand.setAttribute(
                 'aria-label',
                 expanded
-                    ? 'Restaurar el alto del editor'
-                    : 'Ampliar el editor hasta el alto disponible'
+                    ? editorText('Restaurar el alto del editor', 'Leheneratu editorearen altuera')
+                    : editorText('Ampliar el editor hasta el alto disponible', 'Handitu editorea erabilgarri dagoen altuerara')
             );
-            state.expand.textContent = expanded ? 'Restaurar' : 'Ampliar';
+            state.expand.textContent = expanded ? editorText('Restaurar', 'Leheneratu') : editorText('Ampliar', 'Handitu');
             // The button exposes its state. Keep validation messages intact and
             // avoid taking a line away from the newly expanded writing area.
             return;
@@ -16149,7 +16249,7 @@
                 rgbaValue === null
                 || !['color', 'background'].includes(rgbaGroup)
             ) {
-                richStatus(state, 'El color RGBA no es v\u00e1lido.', true);
+                richStatus(state, editorText('El color RGBA no es v\u00e1lido.', 'RGBA kolorea ez da baliozkoa.'), true);
                 return;
             }
             richApplyGroup(
@@ -16175,7 +16275,7 @@
                 state.textAlign = textAlign;
                 richUpdateDirty(state);
                 richRefreshToolbar(state);
-                richStatus(state, 'Alineaci\u00f3n del texto actualizada.', false);
+                richStatus(state, editorText('Alineaci\u00f3n del texto actualizada.', 'Testuaren lerrokatzea eguneratu da.'), false);
             }
             return;
         }
@@ -16205,12 +16305,15 @@
                 )) {
                     richStatus(
                         state,
-                        'Limpia el formato dentro de un bloque o de una misma lista.',
+                        editorText(
+                            'Limpia el formato dentro de un bloque o de una misma lista.',
+                            'Garbitu formatua bloke beraren edo zerrenda beraren barruan.'
+                        ),
                         true
                     );
                     return;
                 }
-                richStatus(state, 'Formato eliminado de la selección.', false);
+                richStatus(state, editorText('Formato eliminado de la selección.', 'Hautapenaren formatua kendu da.'), false);
                 return;
             }
             state.draft = richClearMarks(
@@ -16219,7 +16322,7 @@
                 clearSelection.end
             );
             richRenderDraft(state, clearSelection);
-            richStatus(state, 'Formato eliminado de la selecci\u00f3n.', false);
+            richStatus(state, editorText('Formato eliminado de la selecci\u00f3n.', 'Hautapenaren formatua kendu da.'), false);
             return;
         }
         if (action === 'link') {
@@ -16237,12 +16340,15 @@
                 })) {
                     richStatus(
                         state,
-                        'Quita el enlace dentro de un mismo párrafo o elemento de lista.',
+                        editorText(
+                            'Quita el enlace dentro de un mismo párrafo o elemento de lista.',
+                            'Kendu esteka paragrafo beraren edo zerrendako elementu beraren barruan.'
+                        ),
                         true
                     );
                     return;
                 }
-                richStatus(state, 'Enlace eliminado de la selección.', false);
+                richStatus(state, editorText('Enlace eliminado de la selección.', 'Hautapenaren esteka kendu da.'), false);
                 return;
             }
             state.draft = richRemoveLink(
@@ -16251,7 +16357,7 @@
                 unlinkSelection.end
             );
             richRenderDraft(state, unlinkSelection);
-            richStatus(state, 'Enlace eliminado de la selecci\u00f3n.', false);
+            richStatus(state, editorText('Enlace eliminado de la selecci\u00f3n.', 'Hautapenaren esteka kendu da.'), false);
             return;
         }
         if (action === 'apply-link') {
@@ -16343,7 +16449,10 @@
         if (!richUpdateLimitFeedback(state)) {
             richStatus(
                 state,
-                'Reduce el contenido hasta el l\u00edmite t\u00e9cnico antes de aplicarlo.',
+                editorText(
+                    'Reduce el contenido hasta el l\u00edmite t\u00e9cnico antes de aplicarlo.',
+                    'Laburtu edukia muga teknikora iritsi arte, aplikatu aurretik.'
+                ),
                 true
             );
             return;
@@ -16358,7 +16467,10 @@
         )) {
             richStatus(
                 state,
-                'Reduce el HTML o el CSS hasta sus límites técnicos antes de aplicarlo.',
+                editorText(
+                    'Reduce el HTML o el CSS hasta sus límites técnicos antes de aplicarlo.',
+                    'Laburtu HTMLa edo CSSa muga teknikoetara iritsi arte, aplikatu aurretik.'
+                ),
                 true
             );
             return;
@@ -16366,13 +16478,16 @@
         if (!richDraftKeepsLeadingHeading(state)) {
             richStatus(
                 state,
-                'El Texto inicial de la sección debe comenzar con un encabezado H2-H6.',
+                editorText(
+                    'El Texto inicial de la sección debe comenzar con un encabezado H2-H6.',
+                    'Atalaren hasierako testuak H2-H6 mailako izenburu batekin hasi behar du.'
+                ),
                 true
             );
             return;
         }
         if (!state.block) {
-            richStatus(state, 'El bloque necesita contenido v\u00e1lido.', true);
+            richStatus(state, editorText('El bloque necesita contenido v\u00e1lido.', 'Blokeak baliozko edukia behar du.'), true);
             return;
         }
 
@@ -16380,7 +16495,7 @@
         var candidate = richClone(state.context.documentValue);
         var location = v2Location(candidate, nodeId);
         if (!location || !RICH_MODAL_BLOCK_TYPES.includes(location.node.type)) {
-            richStatus(state, 'No se pudo localizar el bloque editado.', true);
+            richStatus(state, editorText('No se pudo localizar el bloque editado.', 'Ezin izan da editatutako blokea aurkitu.'), true);
             return;
         }
         if (state.sourceOnlyMode) {
@@ -16389,7 +16504,7 @@
             if (!validV2DraftDocument(candidate)) {
                 richStatus(
                     state,
-                    'Revisa el HTML y el CSS antes de aplicar los cambios.',
+                    editorText('Revisa el HTML y el CSS antes de aplicar los cambios.', 'Berrikusi HTMLa eta CSSa aldaketak aplikatu aurretik.'),
                     true
                 );
                 return;
@@ -16398,7 +16513,7 @@
             state.returnFocus = null;
             state.dialog.close();
             renderV2(state.context);
-            announce(state.context, 'Contenido HTML actualizado.', false);
+            announce(state.context, editorText('Contenido HTML actualizado.', 'HTML edukia eguneratu da.'), false);
             return;
         }
         var legacyListEditMode = richLegacyListEditMode(state);
@@ -16406,7 +16521,10 @@
             state.dialog.close();
             announce(
                 state.context,
-                'Sin cambios: la lista conserva su tipo e identificadores.',
+                editorText(
+                    'Sin cambios: la lista conserva su tipo e identificadores.',
+                    'Ez dago aldaketarik. Zerrendak mota eta identifikatzaileak mantentzen ditu.'
+                ),
                 false
             );
             return;
@@ -16420,7 +16538,10 @@
             state.dialog.close();
             announce(
                 state.context,
-                'Sin cambios: el módulo conserva su contenido original.',
+                editorText(
+                    'Sin cambios: el módulo conserva su contenido original.',
+                    'Ez dago aldaketarik. Moduluak jatorrizko edukia mantentzen du.'
+                ),
                 false
             );
             return;
@@ -16477,7 +16598,7 @@
         if (!validV2DraftDocument(candidate)) {
             richStatus(
                 state,
-                'Revisa el contenido antes de aplicar los cambios.',
+                editorText('Revisa el contenido antes de aplicar los cambios.', 'Berrikusi edukia aldaketak aplikatu aurretik.'),
                 true
             );
             return;
@@ -16495,40 +16616,40 @@
         announce(
             state.context,
             convertedLegacyList
-                ? 'Lista convertida en Texto para conservar el flujo enriquecido. Las revisiones anteriores permanecen intactas.'
-                : 'Contenido del bloque actualizado.',
+                ? editorText('Lista convertida en Texto para conservar el flujo enriquecido. Las revisiones anteriores permanecen intactas.', 'Zerrenda testu bihurtu da, antolaketa mantentzeko. Aurreko berrikuspenak ez dira aldatu.')
+                : editorText('Contenido del bloque actualizado.', 'Blokearen edukia eguneratu da.'),
             false
         );
     }
 
     function richBlockTitle(block) {
         if (block.type === 'heading') {
-            return 'Editar encabezado H' + block.level;
+            return editorText('Editar encabezado H', 'Editatu izenburua: H') + block.level;
         }
         if (block.type === 'callout') {
-            return 'Editar texto destacado';
+            return editorText('Editar texto destacado', 'Editatu testu nabarmendua');
         }
         if (block.type === 'quote') {
-            return 'Editar cita';
+            return editorText('Editar cita', 'Editatu aipua');
         }
         if (block.type === 'list') {
-            return 'Editar lista';
+            return editorText('Editar lista', 'Editatu zerrenda');
         }
         if (block.type === 'paragraph') {
-            return 'Editar texto';
+            return editorText('Editar texto', 'Editatu testua');
         }
         if (block.type === 'embed') {
-            return 'Editar HTML';
+            return editorText('Editar HTML', 'Editatu HTMLa');
         }
-        return 'Editar m\u00f3dulo de texto';
+        return editorText('Editar m\u00f3dulo de texto', 'Editatu testu-modulua');
     }
 
     function richBlockPlaceholder(block) {
         if (block.type === 'heading') {
-            return 'Escribe el t\u00edtulo';
+            return editorText('Escribe el t\u00edtulo', 'Idatzi izenburua');
         }
         if (block.type === 'paragraph') {
-            return 'Escribe el texto';
+            return editorText('Escribe el texto', 'Idatzi testua');
         }
         return '';
     }
@@ -16660,21 +16781,21 @@
         state.flowMetadata.panel.hidden = true;
         state.textAlign = block.presentation.text_align || 'start';
         state.sourceHelp.textContent = sourceOnly
-            ? 'HTML seguro. Admite las etiquetas permitidas e iframes HTTPS de proveedores autorizados; rechaza scripts, eventos y atributos inseguros.'
+            ? editorText('HTML seguro. Admite las etiquetas permitidas e iframes HTTPS de proveedores autorizados; rechaza scripts, eventos y atributos inseguros.', 'HTML segurua. Baimendutako etiketak eta hornitzaileen HTTPS iframeak onartzen ditu. Scriptak, gertaerak eta atributu arriskutsuak baztertzen ditu.')
             : (block.type === 'paragraph'
             ? 'HTML permitido: div, p, h2-h6, ul, ol, li, blockquote, aside, span, strong, em, u, a, br, small, mark, sup, sub, code e iframe seguro. Admite class, id, title, lang, dir, role, ARIA seguros (label, hidden, labelledby y describedby), data-content-* y atributos seguros de enlace o iframe.'
             : (state.headingMode
-            ? 'HTML permitido: un \u00fanico encabezado estructural ('
+            ? editorText('HTML permitido: un \u00fanico encabezado estructural (', 'Baimendutako HTMLa: egiturazko izenburu bakarra (')
                 + state.allowedHeadingLevels.map(function (level) {
                     return 'h' + level;
                 }).join(', ')
-                + ') con strong, em, u, a y span en su interior.'
+                + editorText(') con strong, em, u, a y span en su interior.', '), barruan strong, em, u, a eta span etiketak dituela.')
             : (state.textFlowMode
-                ? 'HTML permitido: p, ul, ol y li; dentro puedes usar strong, em, u, a, br y span con tama\u00f1o, color o fondo LiquidStack.'
+                ? editorText('HTML permitido: p, ul, ol y li; dentro puedes usar strong, em, u, a, br y span con tama\u00f1o, color o fondo LiquidStack.', 'Baimendutako HTMLa: p, ul, ol eta li. Barruan strong, em, u, a, br eta LiquidStack tamaina, kolorea edo atzeko planoa dituzten span etiketak erabil ditzakezu.')
                 : (
                 state.allowBreak
-                    ? 'HTML permitido: strong, em, u, a, br y span con tama\u00f1o, color o fondo LiquidStack.'
-                    : 'HTML permitido: strong, em, u, a y span con tama\u00f1o, color o fondo LiquidStack.'
+                    ? editorText('HTML permitido: strong, em, u, a, br y span con tama\u00f1o, color o fondo LiquidStack.', 'Baimendutako HTMLa: strong, em, u, a, br eta LiquidStack tamaina, kolorea edo atzeko planoa dituzten span etiketak.')
+                    : editorText('HTML permitido: strong, em, u, a y span con tama\u00f1o, color o fondo LiquidStack.', 'Baimendutako HTMLa: strong, em, u, a eta LiquidStack tamaina, kolorea edo atzeko planoa dituzten span etiketak.')
                 ))));
         state.visual.setAttribute(
             'aria-multiline',
@@ -16682,7 +16803,7 @@
         );
         state.visual.setAttribute(
             'aria-label',
-            'Contenido del bloque'
+            editorText('Contenido del bloque', 'Blokearen edukia')
         );
         state.draft = state.textFlowMode
             ? []
@@ -16718,9 +16839,9 @@
         state.expand.setAttribute('aria-pressed', 'false');
         state.expand.setAttribute(
             'aria-label',
-            'Ampliar el editor hasta el alto disponible'
+            editorText('Ampliar el editor hasta el alto disponible', 'Handitu editorea erabilgarri dagoen altuerara')
         );
-        state.expand.textContent = 'Ampliar';
+        state.expand.textContent = editorText('Ampliar', 'Handitu');
         state.title.textContent = richBlockTitle(block);
         state.modeTabs.hidden = false;
         state.visualTab.hidden = sourceOnly;
@@ -16758,7 +16879,10 @@
         if (state.legacyListMode) {
             richStatus(
                 state,
-                'Lista existente abierta como Texto enriquecido. Si mantienes una \u00fanica lista, conservar\u00e1 su identidad e identificadores.',
+                editorText(
+                    'Lista existente abierta como Texto enriquecido. Si mantienes una \u00fanica lista, conservar\u00e1 su identidad e identificadores.',
+                    'Zerrenda testu aberastu gisa ireki da. Zerrenda bakarra mantentzen baduzu, bere identitatea eta identifikatzaileak gordeko ditu.'
+                ),
                 false
             );
         }
@@ -16982,7 +17106,7 @@
                 preview.append(element(
                     'div',
                     'blogEditor__mediaPlaceholder',
-                    media ? media.label : 'Imagen de la biblioteca'
+                    media ? media.label : editorText('Imagen de la biblioteca', 'Liburutegiko irudia')
                 ));
             }
             if (block.caption) {
@@ -17035,18 +17159,18 @@
             return preview;
         }
 
-        return element('p', '', BLOCK_LABELS[block.type] || 'Bloque');
+        return element('p', '', BLOCK_LABELS[block.type] || editorText('Bloque', 'Blokea'));
     }
 
     function semanticBlockLabel(block) {
         if (block.type === 'heading' && block.level === 2) {
-            return 'sección';
+            return editorText('sección', 'atala');
         }
         if (block.type === 'heading' && block.level === 3) {
-            return 'artículo';
+            return editorText('artículo', 'artikulua');
         }
         if (block.type === 'heading') {
-            return 'apartado H' + block.level;
+            return editorText('apartado H', 'azpiatala H') + block.level;
         }
         return 'bloque';
     }
@@ -17249,11 +17373,11 @@
         var positionLabel = label + ' ' + (blockIndex + 1);
         var actions = element('div', 'blogEditor__visualActions');
         actions.setAttribute('role', 'group');
-        actions.setAttribute('aria-label', 'Acciones de ' + positionLabel);
+        actions.setAttribute('aria-label', editorText('Acciones de ', 'Ekintzak: ') + positionLabel);
         actions.append(
             actionButton(
                 context,
-                'Editar ' + positionLabel,
+                editorText('Editar ', 'Editatu ') + positionLabel,
                 'data-blog-action',
                 'edit',
                 function () {
@@ -17264,7 +17388,7 @@
             ),
             actionButton(
                 context,
-                'Subir ' + positionLabel,
+                editorText('Subir ', 'Igo ') + positionLabel,
                 'data-blog-action',
                 'up',
                 function () {
@@ -17278,7 +17402,7 @@
             ),
             actionButton(
                 context,
-                'Bajar ' + positionLabel,
+                editorText('Bajar ', 'Jaitsi ') + positionLabel,
                 'data-blog-action',
                 'down',
                 function () {
@@ -17292,15 +17416,15 @@
             ),
             actionButton(
                 context,
-                'Eliminar ' + positionLabel,
+                editorText('Eliminar ', 'Ezabatu ') + positionLabel,
                 'data-blog-action',
                 'remove',
                 function () {
                     confirmEditorAction(context, {
-                        title: 'Eliminar contenido',
-                        message: '¿Eliminar este ' + label
-                            + ' y su contenido?',
-                        confirmLabel: 'Eliminar',
+                        title: editorText('Eliminar contenido', 'Ezabatu edukia'),
+                        message: editorText('¿Eliminar este ', 'Ezabatu ') + label
+                            + editorText(' y su contenido?', ' eta haren edukia?'),
+                        confirmLabel: editorText('Eliminar', 'Ezabatu'),
                         danger: true
                     }, document.activeElement).then(function (confirmed) {
                         if (!confirmed) {
@@ -17325,7 +17449,8 @@
                                 { kind: 'block', id: adjacent.id }
                             );
                         }
-                        announce(context, 'Contenido eliminado.', false);
+                        if (editorBasque) announce(context, 'Edukia ezabatu da.', false);
+                        else announce(context, 'Contenido eliminado.', false);
                     });
                 },
                 false
@@ -17741,9 +17866,9 @@
             { value: '2-60-40', label: '2 columnas, 60/40' },
             { value: '2-30-70', label: '2 columnas, 30/70' },
             { value: '2-70-30', label: '2 columnas, 70/30' },
-            { value: '3', label: '3 columnas iguales' },
-            { value: '4', label: '4 columnas iguales' },
-            { value: '5', label: '5 columnas iguales' }
+            { value: '3', label: editorText('3 columnas iguales', '3 zutabe berdin') },
+            { value: '4', label: editorText('4 columnas iguales', '4 zutabe berdin') },
+            { value: '5', label: editorText('5 columnas iguales', '5 zutabe berdin') }
         ];
     }
 
@@ -17765,7 +17890,7 @@
         var proportion = v2ColumnProportions(container.layout.preset)[
             columnIndex
         ] || '';
-        return 'Columna ' + (columnIndex + 1)
+        return editorText('Columna ', 'Zutabea ') + (columnIndex + 1)
             + (proportion === '' ? '' : ' \u00b7 ' + proportion);
     }
 
@@ -17849,12 +17974,12 @@
         summary.dataset.blogV2Node = container.id;
         summary.setAttribute(
             'aria-label',
-            'Distribuci\u00f3n de columnas de '
+            editorText('Distribuci\u00f3n de columnas de ', 'Zutabeen banaketa: ')
                 + CONTAINER_LABELS[container.type].toLowerCase()
                 + ': ' + current.label
         );
         summary.append(
-            element('span', 'blogEditor__layoutPickerTitle', 'Distribuci\u00f3n'),
+            element('span', 'blogEditor__layoutPickerTitle', editorText('Distribuci\u00f3n', 'Banaketa')),
             v2ColumnPresetDiagram(current, 'current')
         );
 
@@ -17863,7 +17988,7 @@
         fieldset.append(element(
             'legend',
             'webadmin-srOnly',
-            'Elegir distribuci\u00f3n de columnas'
+            editorText('Elegir distribuci\u00f3n de columnas', 'Aukeratu zutabeen banaketa')
         ));
         var groupName = controlId(
             context,
@@ -18217,14 +18342,14 @@
         actions.setAttribute('role', 'group');
         actions.setAttribute(
             'aria-label',
-            'Acciones de ' + (
+            editorText('Acciones de ', 'Ekintzak: ') + (
                 BLOCK_LABELS[node.type] || CONTAINER_LABELS[node.type]
             )
         );
         var location = v2Location(context.documentValue, node.id);
         var dragLabel = context.keyboardDragNodeId === node.id
-            ? 'Cancelar movimiento'
-            : 'Mover: arrastra o pulsa para elegir destino';
+            ? editorText('Cancelar movimiento', 'Utzi mugimendua')
+            : editorText('Mover: arrastra o pulsa para elegir destino', 'Mugitu: arrastatu edo sakatu helburua aukeratzeko');
         var dragHandle = v2IconActionButton(
             dragLabel,
             'drag-handle',
@@ -18241,8 +18366,8 @@
             dragHandle,
             v2IconActionButton(
             BLOCK_TYPES.includes(node.type) && node.type !== 'separator'
-                ? 'Editar'
-                : 'Configurar',
+                ? editorText('Editar', 'Editatu')
+                : editorText('Configurar', 'Konfiguratu'),
             'edit',
             node.id,
             context.readOnly
@@ -18250,7 +18375,7 @@
         );
         if (v2CanDelete(location)) {
             actions.append(v2IconActionButton(
-                'Eliminar',
+                editorText('Eliminar', 'Ezabatu'),
                 'delete',
                 node.id,
                 context.readOnly,
@@ -18264,7 +18389,7 @@
         if (target.ownerType === 'root') {
             return [{
                 type: 'section',
-                label: 'Secci\u00f3n',
+                label: editorText('Secci\u00f3n', 'Atala'),
                 group: 'structure'
             }];
         }
@@ -18281,14 +18406,14 @@
         if (target.ownerType === 'section') {
             options.push({
                 type: 'article',
-                label: 'Art\u00edculo',
+                label: editorText('Art\u00edculo', 'Artikulua'),
                 group: 'structure'
             });
         }
         if (target.divDepth < MAX_DIV_DEPTH) {
             options.push({
                 type: 'div',
-                label: 'Contenedor',
+                label: editorText('Contenedor', 'Edukiontzia'),
                 group: 'structure'
             });
         }
@@ -18312,34 +18437,37 @@
     function v2TargetContextLabel(target) {
         var columnNumber = v2TargetColumnNumber(target);
         if (columnNumber !== null) {
-            return 'la columna ' + columnNumber + ' de '
+            return editorText('la columna ', 'zutabea ') + columnNumber + editorText(' de ', ' / ')
                 + (CONTAINER_LABELS[target.ownerType] || 'contenedor')
                     .toLowerCase();
         }
         if (target && target.ownerType === 'section') {
-            return 'la secci\u00f3n';
+            return editorText('la secci\u00f3n', 'atala');
         }
         if (target && target.ownerType === 'root') {
-            return 'el documento';
+            return editorText('el documento', 'dokumentua');
         }
-        return 'esta posici\u00f3n';
+        return editorText('esta posici\u00f3n', 'kokapen hau');
     }
 
     function v2SetInsertExpanded(toggle, menu, expanded) {
         var isExpanded = Boolean(expanded);
         var targetLabel = toggle.dataset.blogInsertContext
-            || 'esta posici\u00f3n';
+            || editorText('esta posici\u00f3n', 'kokapen hau');
         menu.hidden = !isExpanded;
         toggle.setAttribute('aria-expanded', isExpanded ? 'true' : 'false');
         toggle.setAttribute(
             'aria-label',
             isExpanded
-                ? 'Cerrar opciones de inserci\u00f3n en ' + targetLabel
-                : 'A\u00f1adir contenido en ' + targetLabel
+                ? editorText('Cerrar opciones de inserci\u00f3n en ', 'Itxi txertatzeko aukerak: ') + targetLabel
+                : editorText('A\u00f1adir contenido en ', 'Gehitu edukia hemen: ') + targetLabel
         );
         tooltip(
             toggle,
-            isExpanded ? 'Cerrar opciones' : 'A\u00f1adir contenido'
+            editorText(
+                isExpanded ? 'Cerrar opciones' : 'A\u00f1adir contenido',
+                isExpanded ? 'Itxi aukerak' : 'Gehitu edukia'
+            )
         );
     }
 
@@ -18374,12 +18502,12 @@
             keyboardDrop.setAttribute(
                 'aria-label',
                 keyboardPlan
-                    ? 'Mover el elemento a ' + targetLabel
-                    : 'No se puede mover el elemento a ' + targetLabel
+                    ? editorText('Mover el elemento a ' + targetLabel, 'Mugitu elementua hona: ' + targetLabel)
+                    : editorText('No se puede mover el elemento a ' + targetLabel, 'Ezin da elementua hona mugitu: ' + targetLabel)
             );
             tooltip(
                 keyboardDrop,
-                keyboardPlan ? 'Mover aquí' : 'Posición no válida'
+                keyboardPlan ? editorText('Mover aquí', 'Mugitu hona') : editorText('Posición no válida', 'Kokapen baliogabea')
             );
             insertion.dataset.blogV2KeyboardDrop = keyboardPlan
                 ? 'available'
@@ -18405,7 +18533,7 @@
         menu.hidden = true;
         menu.setAttribute(
             'aria-label',
-            'Elementos disponibles para ' + targetLabel
+            editorText('Elementos disponibles para ', 'Erabilgarri dauden elementuak: ') + targetLabel
         );
         toggle.setAttribute('aria-controls', menuId);
         v2SetInsertExpanded(toggle, menu, false);
@@ -18421,7 +18549,7 @@
             var groupTitle = element(
                 'p',
                 'blogEditor__insertGroupTitle',
-                groupName === 'content' ? 'Contenido' : 'Estructura'
+                groupName === 'content' ? editorText('Contenido', 'Edukia') : editorText('Estructura', 'Egitura')
             );
             groupTitle.id = controlId(context, 'v2-insert-group');
             var optionList = element('div', 'blogEditor__insertOptions');
@@ -18536,7 +18664,7 @@
         item.setAttribute('role', 'group');
         item.setAttribute(
             'aria-label',
-            'Configurar ' + (
+            editorText('Configurar ', 'Konfiguratu ') + (
                 block.type === 'image' && block.display === 'cover'
                     ? 'HERO'
                     : BLOCK_LABELS[block.type]
@@ -18603,13 +18731,13 @@
             block.type === 'image' && block.display === 'cover'
                 ? 'HERO'
                 : (block.type === 'heading'
-                    ? 'H' + block.level + ' \u00b7 T\u00edtulo'
+                    ? 'H' + block.level + editorText(' \u00b7 T\u00edtulo', ' · Izenburua')
                     : BLOCK_LABELS[block.type])
         );
         var content = element('div', 'blogEditor__builderContent');
         var placeholderText = block.type === 'heading'
-            ? 'Escribe el t\u00edtulo H' + block.level
-            : (block.type === 'paragraph' ? 'Escribe el texto' : '');
+            ? editorText('Escribe el t\u00edtulo H', 'Idatzi izenburua: H') + block.level
+            : (block.type === 'paragraph' ? editorText('Escribe el texto', 'Idatzi testua') : '');
         var emptyTextBlock = placeholderText !== ''
             && richTextBlockEmpty(block);
         if (emptyTextBlock) {
@@ -18666,7 +18794,7 @@
         wrapper.setAttribute('role', 'group');
         wrapper.setAttribute(
             'aria-label',
-            'Configurar ' + CONTAINER_LABELS[container.type]
+            editorText('Configurar ', 'Konfiguratu ') + CONTAINER_LABELS[container.type]
         );
         wrapper.dataset.selected = context.selectedNodeId === container.id
             ? 'true'
@@ -18758,7 +18886,7 @@
         grid.setAttribute('role', 'group');
         grid.setAttribute(
             'aria-label',
-            'Distribuci\u00f3n: ' + v2PresetLabel(container.layout.preset)
+            editorText('Distribuci\u00f3n: ', 'Banaketa: ') + v2PresetLabel(container.layout.preset)
         );
         container.layout.columns.forEach(function (column, columnIndex) {
             var columnElement = element('div', 'blogEditor__builderColumn');
@@ -18769,7 +18897,7 @@
             columnElement.setAttribute(
                 'aria-label',
                 columnLabel + (column.children.length === 0
-                    ? ', vac\u00eda'
+                    ? editorText(', vac\u00eda', ', hutsik')
                     : ', ' + column.children.length + ' elementos')
             );
             var guideLabel = element(
@@ -18849,7 +18977,7 @@
             definition.title + ' blogEditor__postTitle',
             context.h1Input && context.h1Input.value.trim() !== ''
                 ? context.h1Input.value
-                : 'T\u00edtulo del art\u00edculo'
+                : editorText('T\u00edtulo del art\u00edculo', 'Artikuluaren izenburua')
         );
         module.append(h1);
         var excerpt = context.excerptInput
@@ -18865,6 +18993,41 @@
         }
         wrapper.append(module);
         return wrapper;
+    }
+
+    // Keep controls out of the article flow. An outline is a view of existing
+    // headings, never a new editable block or part of the serialized document.
+    function v2ReadingCanvas(context, post, main) {
+        if (!main.querySelector || !main.querySelectorAll
+            || main.querySelector('.blogEditor__advancedPreview, .blogEditor__builderColumn, '
+                + '.blogEditor__builderContainer:not([data-background="none"]), '
+                + '.blogEditor__builderContainer:is([data-padding="s"],[data-padding="m"],[data-padding="l"]), '
+                + '.blogEditor__builderModule--embed, .blogEditor__builderModule--image[data-width]:not([data-width="full"])')) return;
+        post.dataset.reading = 'true';
+        var headings = Array.from(main.querySelectorAll(
+            '.blogEditor__previewHeading:is([data-semantic-tag="h2"],[data-semantic-tag="h3"])'
+        )).filter(function (heading) { return heading.textContent.trim() !== ''; });
+        if (headings.length < 2) return;
+        var outline = element('details', 'blogEditor__outline');
+        outline.open = context.outlineOpen !== false;
+        outline.append(element('summary', '', document.documentElement.lang === 'eu'
+            ? 'Artikulu honetan' : 'En este artículo'));
+        outline.addEventListener('toggle', function () { context.outlineOpen = outline.open; });
+        var list = element('ol');
+        headings.forEach(function (heading) {
+            var item = element('li');
+            var link = element('button', '', heading.textContent.trim());
+            link.type = 'button';
+            link.addEventListener('click', function () {
+                var block = heading.closest('[data-blog-v2-selectable]');
+                block.scrollIntoView({ block: 'center' });
+                block.focus({ preventScroll: true });
+            });
+            item.append(link);
+            list.append(item);
+        });
+        outline.append(list);
+        main.prepend(outline);
     }
 
     function refreshV2Canvas(context) {
@@ -18913,6 +19076,7 @@
             ));
             main.append(v2InsertPoint(context, rootTarget, index + 1));
         }
+        v2ReadingCanvas(context, post, main);
         post.append(main);
         context.blockList.append(post);
     }
@@ -18979,7 +19143,7 @@
             main.append(element(
                 'p',
                 'blogEditor__empty',
-                'Añade una sección H2 o contenido para empezar a construir.'
+                editorText('Añade una sección H2 o contenido para empezar a construir.', 'Gehitu H2 atal bat edo edukia hasteko.')
             ));
         }
         post.append(main);
@@ -19300,7 +19464,7 @@
     function v2HeadingFields(context, block, location) {
         var fragment = document.createDocumentFragment();
         fragment.append(field(
-            'Nivel del encabezado',
+            editorText('Nivel del encabezado', 'Izenburuaren maila'),
             selectControl(
                 context,
                 'heading-level',
@@ -19318,8 +19482,8 @@
             block.content,
             false,
             v2ProtectedHeading(location)
-                ? 'T\u00edtulo de la secci\u00f3n'
-                : 'Texto del encabezado',
+                ? editorText('T\u00edtulo de la secci\u00f3n', 'Atalaren izenburua')
+                : editorText('Texto del encabezado', 'Izenburuaren testua'),
             block.id
         ));
         return fragment;
@@ -19363,13 +19527,13 @@
         if (resetValue) {
             definitions.push({
                 value: resetValue,
-                label: resetLabel || 'Sin color'
+                label: resetLabel || editorText('Sin color', 'Kolorerik gabe')
             });
         }
         [0, 1, 2, 3, 4, 5].forEach(function (index) {
             definitions.push({
                 value: 'color0' + index,
-                label: 'Color 0' + index
+                label: editorText('Color 0', 'Kolorea 0') + index
             });
         });
         var wrapper = v2ConfigButtonGroup(
@@ -19385,7 +19549,7 @@
         var custom = element(
             'button',
             'blogEditor__customColorToggle',
-            'Color personalizado'
+            editorText('Color personalizado', 'Kolore pertsonalizatua')
         );
         custom.type = 'button';
         custom.dataset.blogV2Action = 'toggle-custom-color';
@@ -19399,7 +19563,7 @@
         panel.hidden = true;
         panel.dataset.blogColorPanel = configKey;
         var colorLabel = document.createElement('label');
-        colorLabel.textContent = 'Color';
+        colorLabel.textContent = editorText('Color', 'Kolorea');
         var color = document.createElement('input');
         color.type = 'color';
         color.value = rgba.color;
@@ -19407,7 +19571,7 @@
         color.disabled = context.readOnly;
         colorLabel.append(color);
         var alphaLabel = document.createElement('label');
-        alphaLabel.textContent = 'Opacidad';
+        alphaLabel.textContent = editorText('Opacidad', 'Opakutasuna');
         var alpha = document.createElement('input');
         alpha.type = 'number';
         alpha.min = '0';
@@ -19417,7 +19581,7 @@
         alpha.dataset.blogColorAlpha = configKey;
         alpha.disabled = context.readOnly;
         alphaLabel.append(alpha);
-        var apply = element('button', '', 'Aplicar color');
+        var apply = element('button', '', editorText('Aplicar color', 'Aplikatu kolorea'));
         apply.type = 'button';
         apply.dataset.blogV2Action = 'apply-custom-color';
         apply.dataset.blogV2Node = nodeId;
@@ -19433,10 +19597,10 @@
         var options = [
             v2ConfigButtonGroup(
                 context,
-                'Grosor',
+                editorText('Grosor', 'Lodiera'),
                 presentation.font_weight || 'default',
                 [
-                    { value: 'default', label: 'Auto' },
+                    { value: 'default', label: editorText('Auto', 'Automatikoa') },
                     { value: 'regular', label: '400' },
                     { value: 'medium', label: '500' },
                     { value: 'semibold', label: '600' },
@@ -19448,12 +19612,12 @@
             ),
             v2ColorControl(
                 context,
-                'Color',
+                editorText('Color', 'Kolorea'),
                 presentation.text_color || 'default',
                 node.id,
                 'text-color',
                 'default',
-                'Heredado'
+                editorText('Heredado', 'Heredatua')
             )
         ];
         return options;
@@ -19462,7 +19626,7 @@
     function v2ModuleSizeOptions(context, node) {
         return v2ConfigButtonGroup(
             context,
-            'Tama\u00f1o del m\u00f3dulo',
+            editorText('Tama\u00f1o del m\u00f3dulo', 'Moduluaren tamaina'),
             canonicalPresentationSize(
                 node.presentation.size || node.presentation.font_size
             ) || 'm',
@@ -19490,7 +19654,7 @@
         return [
             v2ConfigButtonGroup(
                 context,
-                'Espacio anterior',
+                editorText('Espacio anterior', 'Aurreko tartea'),
                 presentation.spacing_before || 'none',
                 choices,
                 node.id,
@@ -19499,7 +19663,7 @@
             ),
             v2ConfigButtonGroup(
                 context,
-                'Espacio posterior',
+                editorText('Espacio posterior', 'Ondorengo tartea'),
                 presentation.spacing_after || 'none',
                 choices,
                 node.id,
@@ -19514,25 +19678,25 @@
         return [
             v2ColorControl(
                 context,
-                'Fondo del contenedor',
+                editorText('Fondo del contenedor', 'Edukiontziaren atzeko planoa'),
                 presentation.background || 'none',
                 node.id,
                 'container-background',
                 'none',
-                'Sin fondo'
+                editorText('Sin fondo', 'Atzeko planorik gabe')
             ),
             v2ColorControl(
                 context,
-                'Color del texto',
+                editorText('Color del texto', 'Testuaren kolorea'),
                 presentation.text_color || 'auto',
                 node.id,
                 'container-text-color',
                 'auto',
-                'Automático'
+                editorText('Automático', 'Automatikoa')
             ),
             v2ConfigButtonGroup(
                 context,
-                'Relleno',
+                editorText('Relleno', 'Barneko tartea'),
                 presentation.padding || 'default',
                 [
                     { value: 'none', label: '0' },
@@ -19550,13 +19714,13 @@
     function v2TextAlignmentOptions(context, node) {
         return v2ConfigButtonGroup(
             context,
-            'Alineaci\u00f3n del texto',
+            editorText('Alineaci\u00f3n del texto', 'Testuaren lerrokatzea'),
             node.presentation.text_align || 'start',
             [
-                { value: 'start', label: 'Izquierda' },
-                { value: 'center', label: 'Centro' },
-                { value: 'end', label: 'Derecha' },
-                { value: 'justify', label: 'Justificado' }
+                { value: 'start', label: editorText('Izquierda', 'Ezkerrean') },
+                { value: 'center', label: editorText('Centro', 'Erdian') },
+                { value: 'end', label: editorText('Derecha', 'Eskuinean') },
+                { value: 'justify', label: editorText('Justificado', 'Justifikatuta') }
             ],
             node.id,
             'text-align',
@@ -19567,9 +19731,13 @@
     function v2ButtonAlignmentOptions(context, node) {
         return v2ConfigButtonGroup(
             context,
-            'Alineaci\u00f3n del bot\u00f3n',
+            editorText('Alineaci\u00f3n del bot\u00f3n', 'Botoiaren lerrokatzea'),
             node.presentation.text_align || 'start',
-            [
+            editorBasque ? [
+                { value: 'start', label: 'Ezkerrean' },
+                { value: 'center', label: 'Erdian' },
+                { value: 'end', label: 'Eskuinean' }
+            ] : [
                 { value: 'start', label: 'Izquierda' },
                 { value: 'center', label: 'Centro' },
                 { value: 'end', label: 'Derecha' }
@@ -19584,7 +19752,7 @@
         var content = [];
         content.push(v2ConfigSelect(
             context,
-            'Nivel sem\u00e1ntico',
+            editorText('Nivel sem\u00e1ntico', 'Maila semantikoa'),
             String(node.level),
             headingPolicyForContext(context).allowed_levels.map(function (level) {
                 return { value: String(level), label: 'H' + level };
@@ -19596,12 +19764,15 @@
             content.push(element(
                 'p',
                 'blogEditor__inspectorHint',
-                'Este t\u00edtulo identifica la secci\u00f3n; puedes elegir H2-H6.'
+                editorText(
+                    'Este t\u00edtulo identifica la secci\u00f3n; puedes elegir H2-H6.',
+                    'Izenburu honek atala identifikatzen du. H2-H6 mailak aukeratu ditzakezu.'
+                )
             ));
         }
         content.push(v2ConfigButtonGroup(
             context,
-            'Estilo visual',
+            editorText('Estilo visual', 'Ikusizko estiloa'),
             node.preset || 'default',
             context.headingPresetCatalog.map(function (preset) {
                 return {
@@ -19614,7 +19785,7 @@
             'preset'
         ));
         var apply = v2ActionButton(
-            'Aplicar este estilo a todos los H' + node.level,
+            editorText('Aplicar este estilo a todos los H', 'Aplikatu estilo hau maila honetako izenburu guztiei: H') + node.level,
             'apply-heading-level',
             node.id,
             context.readOnly
@@ -19629,7 +19800,7 @@
     function v2UnifiedTextHeadingConfig(context, node, location, heading) {
         var content = [v2ConfigSelect(
             context,
-            'Nivel semántico del encabezado inicial',
+            editorText('Nivel semántico del encabezado inicial', 'Hasierako izenburuaren maila semantikoa'),
             String(heading.level),
             headingPolicyForContext(context).allowed_levels.map(
                 function (level) {
@@ -19643,12 +19814,15 @@
             content.push(element(
                 'p',
                 'blogEditor__inspectorHint',
-                'Este encabezado identifica la sección; puedes elegir H2-H6.'
+                editorText(
+                    'Este encabezado identifica la sección; puedes elegir H2-H6.',
+                    'Izenburu honek atala identifikatzen du. H2-H6 mailak aukeratu ditzakezu.'
+                )
             ));
         }
         content.push(v2ConfigButtonGroup(
             context,
-            'Estilo visual del encabezado inicial',
+            editorText('Estilo visual del encabezado inicial', 'Hasierako izenburuaren ikusizko estiloa'),
             heading.preset || 'default',
             context.headingPresetCatalog.map(function (preset) {
                 return { value: preset.token, label: preset.label };
@@ -19658,7 +19832,7 @@
             'preset'
         ));
         var apply = v2ActionButton(
-            'Aplicar este estilo a todos los H' + heading.level,
+            editorText('Aplicar este estilo a todos los H', 'Aplikatu estilo hau maila honetako izenburu guztiei: H') + heading.level,
             'apply-heading-level',
             node.id,
             context.readOnly
@@ -19678,18 +19852,18 @@
                 { value: 'upper-alpha', label: 'A, B, C' }
             ]
             : [
-                { value: 'disc', label: 'Punto' },
-                { value: 'circle', label: 'C\u00edrculo' },
-                { value: 'square', label: 'Cuadrado' }
+                { value: 'disc', label: editorText('Punto', 'Puntua') },
+                { value: 'circle', label: editorText('C\u00edrculo', 'Zirkulua') },
+                { value: 'square', label: editorText('Cuadrado', 'Karratua') }
             ];
         return [
             v2ConfigButtonGroup(
                 context,
-                'Tipo de lista',
+                editorText('Tipo de lista', 'Zerrenda mota'),
                 ordered ? 'ordered' : 'unordered',
                 [
-                    { value: 'unordered', label: 'Vi\u00f1etas' },
-                    { value: 'ordered', label: 'Numerada' }
+                    { value: 'unordered', label: editorText('Vi\u00f1etas', 'Buletak') },
+                    { value: 'ordered', label: editorText('Numerada', 'Zenbakiduna') }
                 ],
                 node.id,
                 'list-type',
@@ -19697,7 +19871,7 @@
             ),
             v2ConfigButtonGroup(
                 context,
-                'Marcador',
+                editorText('Marcador', 'Marka'),
                 currentMarker,
                 markers,
                 node.id,
@@ -19706,12 +19880,12 @@
             ),
             v2ColorControl(
                 context,
-                'Color',
+                editorText('Color', 'Kolorea'),
                 node.presentation.text_color || 'default',
                 node.id,
                 'text-color',
                 'default',
-                'Heredado'
+                editorText('Heredado', 'Heredatua')
             ),
             v2TextAlignmentOptions(context, node)
         ];
@@ -19740,18 +19914,18 @@
         overlayCheckbox.dataset.blogV2Node = node.id;
         overlayToggle.append(
             overlayCheckbox,
-            document.createTextNode('Superposici\u00f3n de color')
+            document.createTextNode(editorText('Superposici\u00f3n de color', 'Kolore-geruza'))
         );
         var overlayMode = v2ConfigSelect(
             context,
-            'Modo de mezcla',
+            editorText('Modo de mezcla', 'Nahaste modua'),
             overlayActive ? presentation.overlay_mode : policy.overlay.modes[0],
             policy.overlay.modes.map(function (value) {
                 return {
                     value: value,
                     label: {
-                        normal: 'Normal', multiply: 'Multiplicar',
-                        screen: 'Trama', overlay: 'Superponer'
+                        normal: editorText('Normal', 'Arrunta'), multiply: editorText('Multiplicar', 'Biderkatu'),
+                        screen: editorText('Trama', 'Bilbea'), overlay: editorText('Superponer', 'Gainjarri')
                     }[value]
                 };
             }),
@@ -19760,7 +19934,7 @@
         );
         var overlayColor = v2ColorControl(
             context,
-            'Color corporativo o libre',
+            editorText('Color corporativo o libre', 'Kolore korporatiboa edo librea'),
             overlayActive
                 ? presentation.overlay_color
                 : policy.overlay.colors[0],
@@ -19769,7 +19943,7 @@
         );
         var overlayOpacity = v2ImageRangeControl(
             context,
-            'Opacidad de la superposici\u00f3n',
+            editorText('Opacidad de la superposici\u00f3n', 'Geruzaren opakutasuna'),
             overlayActive ? presentation.overlay_opacity : 40,
             node.id,
             'image-overlay-opacity',
@@ -19788,18 +19962,18 @@
         });
         return [
             v2ImageRangeControl(
-                context, 'Altura de la imagen', presentation.height_dvh,
+                context, editorText('Altura de la imagen', 'Irudiaren altuera'), presentation.height_dvh,
                 node.id, 'image-height-dvh', policy.height_dvh,
-                'Autom\u00e1tica', 'dvh'
+                editorText('Autom\u00e1tica', 'Automatikoa'), 'dvh'
             ),
             v2ConfigButtonGroup(
                 context,
-                'Ajuste de la imagen',
+                editorText('Ajuste de la imagen', 'Irudiaren doikuntza'),
                 presentation.object_fit || policy.object_fit.default,
                 policy.object_fit.values.map(function (value) {
                     return {
                         value: value,
-                        label: value === 'cover' ? 'Cubrir' : 'Contener'
+                        label: value === 'cover' ? editorText('Cubrir', 'Estali') : editorText('Contener', 'Egokitu')
                     };
                 }),
                 node.id,
@@ -19807,14 +19981,14 @@
             ),
             v2ConfigButtonGroup(
                 context,
-                'Posici\u00f3n vertical',
+                editorText('Posici\u00f3n vertical', 'Kokapen bertikala'),
                 presentation.object_position_y
                     || policy.object_position_y.default,
                 policy.object_position_y.values.map(function (value) {
                     return {
                         value: value,
                         label: {
-                            top: 'Arriba', center: 'Centro', bottom: 'Abajo'
+                            top: editorText('Arriba', 'Goian'), center: editorText('Centro', 'Erdian'), bottom: editorText('Abajo', 'Behean')
                         }[value]
                     };
                 }),
@@ -19823,11 +19997,11 @@
                 'object-position-y'
             ),
             v2ImageRangeControl(
-                context, 'Radio de las esquinas',
+                context, editorText('Radio de las esquinas', 'Ertzen erradioa'),
                 presentation.radius_percent, node.id,
                 'image-radius-percent', policy.radius_percent,
                 Object.prototype.hasOwnProperty.call(presentation, 'radius')
-                    ? 'Estilo heredado' : 'Autom\u00e1tico',
+                    ? editorText('Estilo heredado', 'Heredatutako estiloa') : editorText('Autom\u00e1tico', 'Automatikoa'),
                 '%'
             ),
             overlayToggle,
@@ -19869,12 +20043,12 @@
             return [
                 v2ConfigButtonGroup(
                     context,
-                    'Estilo del destacado',
+                    editorText('Estilo del destacado', 'Nabarmenduaren estiloa'),
                     node.tone,
                     [
-                        { value: 'neutral', label: 'Neutral' },
-                        { value: 'info', label: 'Informativo' },
-                        { value: 'warning', label: 'Aviso' }
+                        { value: 'neutral', label: editorText('Neutral', 'Neutroa') },
+                        { value: 'info', label: editorText('Informativo', 'Informatiboa') },
+                        { value: 'warning', label: editorText('Aviso', 'Oharra') }
                     ],
                     node.id,
                     'callout-tone',
@@ -19887,12 +20061,12 @@
             return [
                 v2ConfigButtonGroup(
                     context,
-                    'Estilo de la cita',
+                    editorText('Estilo de la cita', 'Aipuaren estiloa'),
                     node.preset,
                     [
-                        { value: 'default', label: 'Base' },
-                        { value: 'accent', label: 'Acento' },
-                        { value: 'minimal', label: 'M\u00ednimo' }
+                        { value: 'default', label: editorText('Base', 'Oinarria') },
+                        { value: 'accent', label: editorText('Acento', 'Azentua') },
+                        { value: 'minimal', label: editorText('M\u00ednimo', 'Minimoa') }
                     ],
                     node.id,
                     'quote-preset',
@@ -19900,7 +20074,7 @@
                 ),
                 v2ConfigInput(
                     context,
-                    'Autor opcional',
+                    editorText('Autor opcional', 'Egilea (aukerakoa)'),
                     node.author || '',
                     node.id,
                     'quote-author',
@@ -19908,7 +20082,7 @@
                 ),
                 v2ConfigInput(
                     context,
-                    'Fuente opcional',
+                    editorText('Fuente opcional', 'Iturria (aukerakoa)'),
                     node.source || '',
                     node.id,
                     'quote-source',
@@ -19921,13 +20095,13 @@
             return [
                 v2ConfigButtonGroup(
                     context,
-                    'Estilo del bot\u00f3n',
+                    editorText('Estilo del bot\u00f3n', 'Botoiaren estiloa'),
                     node.variant,
                     [
-                        { value: 'primary', label: 'S\u00f3lido' },
-                        { value: 'secondary', label: 'Contorno' },
-                        { value: 'type03', label: 'Animado' },
-                        { value: 'type04', label: 'Cl\u00e1sico' }
+                        { value: 'primary', label: editorText('S\u00f3lido', 'Betegarria') },
+                        { value: 'secondary', label: editorText('Contorno', 'Ingerada') },
+                        { value: 'type03', label: editorText('Animado', 'Animatua') },
+                        { value: 'type04', label: editorText('Cl\u00e1sico', 'Klasikoa') }
                     ],
                     node.id,
                     'button-preset',
@@ -19943,13 +20117,13 @@
             return [
                 v2ConfigButtonGroup(
                     context,
-                    'Tipo de línea',
+                    editorText('Tipo de línea', 'Lerro mota'),
                     node.line_style,
                     [
-                        { value: 'solid', label: 'Continua' },
-                        { value: 'dashed', label: 'Discontinua' },
-                        { value: 'dotted', label: 'Puntos' },
-                        { value: 'double', label: 'Doble' }
+                        { value: 'solid', label: editorText('Continua', 'Jarraia') },
+                        { value: 'dashed', label: editorText('Discontinua', 'Etenduna') },
+                        { value: 'dotted', label: editorText('Puntos', 'Puntuak') },
+                        { value: 'double', label: editorText('Doble', 'Bikoitza') }
                     ],
                     node.id,
                     'separator-style',
@@ -19957,12 +20131,12 @@
                 ),
                 v2ConfigButtonGroup(
                     context,
-                    'Grosor',
+                    editorText('Grosor', 'Lodiera'),
                     node.thickness,
                     [
-                        { value: 'thin', label: 'Fino' },
-                        { value: 'medium', label: 'Medio' },
-                        { value: 'thick', label: 'Grueso' }
+                        { value: 'thin', label: editorText('Fino', 'Mehea') },
+                        { value: 'medium', label: editorText('Medio', 'Ertaina') },
+                        { value: 'thick', label: editorText('Grueso', 'Lodia') }
                     ],
                     node.id,
                     'separator-thickness',
@@ -19970,12 +20144,12 @@
                 ),
                 v2ColorControl(
                     context,
-                    'Color de la línea',
+                    editorText('Color de la línea', 'Lerroaren kolorea'),
                     node.color,
                     node.id,
                     'separator-color',
                     'color01',
-                    'Color base'
+                    editorText('Color base', 'Oinarrizko kolorea')
                 )
             ];
         }
@@ -19985,32 +20159,32 @@
     function v2CommonActions(context, location) {
         var actions = element('div', 'blogEditor__builderInspectorActions');
         actions.setAttribute('role', 'group');
-        actions.setAttribute('aria-label', 'Acciones del bloque');
+        actions.setAttribute('aria-label', editorText('Acciones del bloque', 'Blokearen ekintzak'));
         var structuralLocked = v2ProtectedHeading(location)
             || (location.topLevel && location.node.type !== 'section');
         actions.append(
             v2InspectorIconButton(
-                'Subir bloque',
+                editorText('Subir bloque', 'Igo blokea'),
                 'move-up',
                 location.node.id,
                 context.readOnly || !v2CanMove(location, -1),
                 'up'
             ),
             v2InspectorIconButton(
-                'Bajar bloque',
+                editorText('Bajar bloque', 'Jaitsi blokea'),
                 'move-down',
                 location.node.id,
                 context.readOnly || !v2CanMove(location, 1),
                 'down'
             ),
             v2ActionButton(
-                'Duplicar',
+                editorText('Duplicar', 'Bikoiztu'),
                 'duplicate',
                 location.node.id,
                 context.readOnly || !v2CanDuplicate(context, location)
             ),
             v2ActionButton(
-                'Eliminar',
+                editorText('Eliminar', 'Ezabatu'),
                 'delete',
                 location.node.id,
                 context.readOnly || structuralLocked
@@ -20032,7 +20206,7 @@
             context.blockInspector.append(element(
                 'p',
                 'blogEditor__inspectorEmpty',
-                'Selecciona una caja del lienzo para configurarla.'
+                editorText('Selecciona una caja del lienzo para configurarla.', 'Hautatu eremu bat editorean hura konfiguratzeko.')
             ));
             return;
         }
@@ -20060,7 +20234,7 @@
                 ));
             }
             context.blockInspector.append(v2InspectorSection(
-                'Contenido de ' + BLOCK_LABELS[node.type],
+                editorText('Contenido de ', 'Edukia: ') + BLOCK_LABELS[node.type],
                 fieldset,
                 'content'
             ));
@@ -20074,7 +20248,7 @@
                 v2ModuleSizeOptions(context, node),
                 v2ConfigButtonGroup(
                     context,
-                    'Anchura',
+                    editorText('Anchura', 'Zabalera'),
                     node.presentation.width,
                     [
                         { value: 'full', label: '100%' },
@@ -20088,12 +20262,12 @@
                 ),
                 v2ConfigButtonGroup(
                     context,
-                    'Posici\u00f3n del bloque',
+                    editorText('Posici\u00f3n del bloque', 'Blokearen kokapena'),
                     node.presentation.align,
                     [
-                        { value: 'start', label: 'Izquierda' },
-                        { value: 'center', label: 'Centro' },
-                        { value: 'end', label: 'Derecha' }
+                        { value: 'start', label: editorText('Izquierda', 'Ezkerrean') },
+                        { value: 'center', label: editorText('Centro', 'Erdian') },
+                        { value: 'end', label: editorText('Derecha', 'Eskuinean') }
                     ],
                     node.id,
                     'align',
@@ -20113,7 +20287,7 @@
             blockOptions.push(element(
                 'p',
                 'blogEditor__inspectorHint',
-                'La imagen de portada ocupa siempre todo el hero.'
+                editorText('La imagen de portada ocupa siempre todo el hero.', 'Azaleko irudiak beti betetzen du goiburu osoa.')
             ));
         } else if (['article', 'div'].includes(node.type)) {
             var containerPresentation = node.presentation || {};
@@ -20121,7 +20295,7 @@
                 v2ColumnPresetControl(context, node, 'inspector'),
                 v2ConfigButtonGroup(
                     context,
-                    'Anchura',
+                    editorText('Anchura', 'Zabalera'),
                     PRESENTATION_WIDTHS.includes(containerPresentation.width)
                         ? containerPresentation.width
                         : 'full',
@@ -20137,14 +20311,14 @@
                 ),
                 v2ConfigButtonGroup(
                     context,
-                    'Posici\u00f3n del bloque',
+                    editorText('Posici\u00f3n del bloque', 'Blokearen kokapena'),
                     PRESENTATION_ALIGNS.includes(containerPresentation.align)
                         ? containerPresentation.align
                         : 'start',
                     [
-                        { value: 'start', label: 'Izquierda' },
-                        { value: 'center', label: 'Centro' },
-                        { value: 'end', label: 'Derecha' }
+                        { value: 'start', label: editorText('Izquierda', 'Ezkerrean') },
+                        { value: 'center', label: editorText('Centro', 'Erdian') },
+                        { value: 'end', label: editorText('Derecha', 'Eskuinean') }
                     ],
                     node.id,
                     'align',
@@ -20160,13 +20334,13 @@
         }
         blockOptions.push(v2CommonActions(context, location));
         context.blockInspector.append(v2InspectorSection(
-            'Opciones del bloque',
+            editorText('Opciones del bloque', 'Blokearen aukerak'),
             blockOptions,
             'block'
         ));
         if (contentOptions.length > 0) {
             context.blockInspector.append(v2InspectorSection(
-                'Opciones del contenido',
+                editorText('Opciones del contenido', 'Edukiaren aukerak'),
                 contentOptions,
                 'content'
             ));
@@ -20204,7 +20378,7 @@
             context.blockInspector.append(element(
                 'p',
                 'blogEditor__inspectorEmpty',
-                'Selecciona Editar en un bloque de la vista para cambiarlo.'
+                editorText('Selecciona Editar en un bloque de la vista para cambiarlo.', 'Sakatu «Editatu» aldatu nahi duzun blokean.')
             ));
             return;
         }
@@ -20212,7 +20386,7 @@
         var heading = element(
             'h3',
             'blogEditor__inspectorTitle',
-            'Editar ' + semanticBlockLabel(block)
+            editorText('Editar ', 'Editatu ') + semanticBlockLabel(block)
         );
         heading.id = 'blog-editor-selected-block-' + context.instance;
         var fieldset = document.createElement('fieldset');
@@ -20256,7 +20430,7 @@
             seen.add(publicId);
             media.push({
                 publicId: publicId,
-                label: String(option.textContent || 'Imagen'),
+                label: String(option.textContent || editorText('Imagen', 'Irudia')),
                 thumbnailUrl: safeRootRelativeUrl(
                     option.dataset.thumbnailUrl || ''
                 ) ? option.dataset.thumbnailUrl : null
@@ -20383,11 +20557,11 @@
     function renderSeoAnalysis(results, analysis) {
         var fragment = document.createDocumentFragment();
         var summary = seoElement('div', 'blogEditor__seoSummary');
-        summary.setAttribute('aria-label', 'Resumen SEO');
+        summary.setAttribute('aria-label', editorText('Resumen SEO', 'SEO laburpena'));
         [
-            ['good', 'Bien'],
-            ['review', 'Revisar'],
-            ['pending', 'Pendiente']
+            ['good', editorText('Bien', 'Ongi')],
+            ['review', editorText('Revisar', 'Berrikusteko')],
+            ['pending', editorText('Pendiente', 'Egiteko')]
         ].forEach(function (definition) {
             var item = seoElement(
                 'span',
@@ -20405,7 +20579,7 @@
         var previewTitle = seoElement(
             'h3',
             '',
-            'Vista previa SERP ('
+            editorText('Vista previa SERP (', 'Bilaketa-emaitzaren aurrebista (')
                 + String(analysis.serp_preview.locale || '') + ')'
         );
         preview.append(
@@ -20451,7 +20625,7 @@
 
         if (analysis.competing_pages.length > 0) {
             var details = seoElement('details', 'blogEditor__seoCompetition');
-            details.append(seoElement('summary', '', 'URLs a revisar'));
+            details.append(seoElement('summary', '', editorText('URLs a revisar', 'Berrikusi beharreko URLak')));
             var list = seoElement('ul');
             analysis.competing_pages.slice(0, 5).forEach(function (page) {
                 if (!page || typeof page !== 'object') {
@@ -20463,8 +20637,8 @@
                     document.createTextNode(
                         ' — ' + String(page.h1 || '') + ' ('
                         + (page.match === 'complete'
-                            ? 'coincidencia completa'
-                            : 'coincidencia parcial') + ')'
+                            ? editorText('coincidencia completa', 'bat-etortze osoa')
+                            : editorText('coincidencia parcial', 'bat-etortze partziala')) + ')'
                     )
                 );
                 list.append(item);
@@ -20509,7 +20683,7 @@
                 ? new AbortController()
                 : null;
             var body = editorFormBody(context.form);
-            live.textContent = 'Analizando cambios…';
+            live.textContent = editorText('Analizando cambios…', 'Aldaketak aztertzen…');
 
             fetch(endpoint, {
                 method: 'POST',
@@ -20532,13 +20706,13 @@
                     throw new Error('analysis-unavailable');
                 }
                 renderSeoAnalysis(results, result.payload);
-                live.textContent = 'Análisis actualizado. Los avisos no bloquean.';
+                live.textContent = editorText('Análisis actualizado. Los avisos no bloquean.', 'Azterketa eguneratu da. Oharrek ez dute gordetzea eragozten.');
             }).catch(function (error) {
                 if (error && error.name === 'AbortError') {
                     return;
                 }
                 if (version === requestVersion) {
-                    live.textContent = 'No se pudo actualizar el análisis. Puedes guardar igualmente.';
+                    live.textContent = editorText('No se pudo actualizar el análisis. Puedes guardar igualmente.', 'Ezin izan da azterketa eguneratu. Dena den, gorde dezakezu.');
                 }
             });
         }
@@ -20550,7 +20724,7 @@
                 activeController.abort();
                 activeController = null;
             }
-            live.textContent = 'Cambios pendientes de analizar…';
+            live.textContent = editorText('Cambios pendientes de analizar…', 'Aldaketak aztertzeke…');
             timer = window.setTimeout(run, 650);
         }
         function scheduleFromAction(event) {
@@ -20774,16 +20948,16 @@
             return '';
         }
         if (error && error.message === 'category_in_use') {
-            return 'No se puede borrar: la categoría está asignada a contenido.';
+            return editorText('No se puede borrar: la categoría está asignada a contenido.', 'Ezin da ezabatu. Kategoria edukiari esleituta dago.');
         }
         if (error && error.status === 409) {
-            return 'La categoría cambió en otra sesión. Actualiza el gestor y vuelve a intentarlo.';
+            return editorText('La categoría cambió en otra sesión. Actualiza el gestor y vuelve a intentarlo.', 'Kategoria beste saio batean aldatu da. Eguneratu kudeatzailea eta saiatu berriro.');
         }
         if (error && error.status === 403) {
-            return 'La sesión o el permiso ya no son válidos. El borrador del artículo se conserva.';
+            return editorText('La sesión o el permiso ya no son válidos. El borrador del artículo se conserva.', 'Saioa edo baimena ez da baliozkoa. Artikuluaren zirriborroa ez da galdu.');
         }
-        return 'No se pudo ' + action
-            + '. El borrador del artículo se conserva.';
+        return editorText('No se pudo ', 'Ezin izan da ') + action
+            + editorText('. El borrador del artículo se conserva.', '. Artikuluaren zirriborroa ez da galdu.');
     }
 
     function categorySelectedIds(form) {
@@ -20806,7 +20980,7 @@
             !== state.cleanFingerprint;
         if (state.dirty && !state.assignmentPending) {
             state.assignmentStatus.textContent =
-                'Hay cambios de categorías pendientes de guardar.';
+                editorText('Hay cambios de categorías pendientes de guardar.', 'Kategorietan gorde gabeko aldaketak daude.');
             state.assignmentStatus.dataset.state = 'pending';
         }
     }
@@ -20844,7 +21018,7 @@
             var empty = element(
                 'p',
                 '',
-                'No hay categorías disponibles en este idioma.'
+                editorText('No hay categorías disponibles en este idioma.', 'Ez dago kategoriarik hizkuntza honetan.')
             );
             empty.dataset.blogCategoryEmpty = 'true';
             choices.append(empty);
@@ -20877,7 +21051,7 @@
             state.managerList.append(element(
                 'p',
                 'blogEditor__categoryManagerEmpty',
-                'No hay categorías en este idioma.'
+                editorText('No hay categorías en este idioma.', 'Ez dago kategoriarik hizkuntza honetan.')
             ));
             return;
         }
@@ -20886,7 +21060,7 @@
             var title = element(
                 'summary',
                 'webadminAction webadminAction--secondary',
-                'Editar ' + category.name
+                editorBasque ? 'Editatu ' + category.name : 'Editar ' + category.name
             );
             var form = document.createElement('form');
             form.method = 'post';
@@ -20904,7 +21078,7 @@
                 input.value = field[1];
                 form.append(input);
             });
-            var nameLabel = element('label', '', 'Nombre');
+            var nameLabel = element('label', '', editorText('Nombre', 'Izena'));
             var name = document.createElement('input');
             name.name = 'name';
             name.required = true;
@@ -20920,13 +21094,15 @@
             var save = element(
                 'button',
                 'webadminAction webadminAction--primary',
-                'Guardar cambios'
+                editorText('Guardar cambios', 'Gorde aldaketak')
             );
             save.type = 'submit';
             form.append(nameLabel, slugLabel, save);
-            var remove = element('button', 'webadminAction webadminAction--danger', 'Borrar');
+            var remove = editorBasque
+                ? element('button', 'webadminAction webadminAction--danger', 'Ezabatu')
+                : element('button', 'webadminAction webadminAction--danger', 'Borrar');
             remove.type = 'button';
-            remove.setAttribute('aria-label', 'Borrar ' + category.name);
+            remove.setAttribute('aria-label', editorText('Borrar ', 'Ezabatu ') + category.name);
             remove.dataset.blogCategoryManagerDelete = category.category_public_id;
             remove.dataset.blogCategoryLockVersion = String(
                 category.lock_version
@@ -20937,7 +21113,7 @@
     }
 
     function loadCategoryCatalog(state, focusAfter) {
-        state.managerStatus.textContent = 'Cargando categorías…';
+        state.managerStatus.textContent = editorText('Cargando categorías…', 'Kategoriak kargatzen…');
         state.managerStatus.dataset.state = 'pending';
         return categoryRequest(
             state,
@@ -20957,8 +21133,8 @@
             renderCategoryChoices(state, state.catalog, null);
             state.managerStatus.textContent = state.catalog.length
                 + (state.catalog.length === 1
-                    ? ' categoría disponible.'
-                    : ' categorías disponibles.');
+                    ? editorText(' categoría disponible.', ' kategoria erabilgarri.')
+                    : editorText(' categorías disponibles.', ' kategoria erabilgarri.'));
             state.managerStatus.dataset.state = 'ok';
             if (focusAfter) {
                 focusCategoryManager(state);
@@ -20967,7 +21143,7 @@
         }).catch(function (error) {
             var message = categoryErrorMessage(
                 error,
-                'cargar las categorías'
+                editorText('cargar las categorías', 'kategoriak kargatu')
             );
             if (message !== '') {
                 state.managerStatus.textContent = message;
@@ -21033,8 +21209,8 @@
             );
             focusCategoryManager(state, payload.category.category_public_id);
             state.managerStatus.textContent = found < 0
-                ? 'Categoría creada y seleccionada. Guarda la asignación para confirmar el borrador privado.'
-                : 'Categoría actualizada.';
+                ? editorText('Categoría creada y seleccionada. Guarda la asignación para confirmar el borrador privado.', 'Kategoria sortu eta hautatu da. Gorde esleipena zirriborro pribatua berresteko.')
+                : editorText('Categoría actualizada.', 'Kategoria eguneratu da.');
             state.managerStatus.dataset.state = 'ok';
             return payload.category;
         }).catch(function (error) {
@@ -21076,7 +21252,7 @@
             if (submit instanceof HTMLButtonElement) {
                 submit.disabled = true;
             }
-            quickStatus.textContent = 'Creando categoría…';
+            quickStatus.textContent = editorText('Creando categoría…', 'Kategoria sortzen…');
             quickStatus.dataset.state = 'pending';
             categoryRequest(state, quickForm.action, {
                 method: 'POST',
@@ -21107,10 +21283,10 @@
                 );
                 renderCategoryManager(state);
                 quickForm.reset();
-                quickStatus.textContent = 'Categoría creada y seleccionada. Guarda las categorías para confirmar el borrador privado.';
+                quickStatus.textContent = editorText('Categoría creada y seleccionada. Guarda las categorías para confirmar el borrador privado.', 'Kategoria sortu eta hautatu da. Gorde kategoriak zirriborro pribatua berresteko.');
                 quickStatus.dataset.state = 'ok';
             }).catch(function (error) {
-                var message = categoryErrorMessage(error, 'crear la categoría');
+                var message = categoryErrorMessage(error, editorText('crear la categoría', 'kategoria sortu'));
                 if (message !== '') {
                     quickStatus.textContent = message;
                     quickStatus.dataset.state = 'error';
@@ -21151,7 +21327,7 @@
             categoryMutation(
                 state,
                 createForm,
-                'Creando categoría',
+                editorText('Creando categoría', 'Kategoria sortzen'),
                 event.submitter
             ).then(function () {
                 createForm.reset();
@@ -21168,7 +21344,7 @@
             categoryMutation(
                 state,
                 editForm,
-                'Guardando categoría',
+                editorText('Guardando categoría', 'Kategoria gordetzen'),
                 event.submitter
             ).catch(function () {});
         });
@@ -21185,9 +21361,9 @@
                 return;
             }
             confirmEditorAction(state.context, {
-                title: 'Borrar categoría',
-                message: 'La traducción se borrará solo si la categoría no está asignada a contenido.',
-                confirmLabel: 'Borrar',
+                title: editorText('Borrar categoría', 'Ezabatu kategoria'),
+                message: editorText('La traducción se borrará solo si la categoría no está asignada a contenido.', 'Kategoria edukiari esleituta ez badago soilik ezabatuko da itzulpena.'),
+                confirmLabel: editorText('Borrar', 'Ezabatu'),
                 danger: true
             }, trigger).then(function (confirmed) {
                 if (!confirmed) {
@@ -21199,7 +21375,7 @@
                     locale: state.locale,
                     lock_version: lockVersion
                 });
-                state.managerStatus.textContent = 'Borrando categoría…';
+                state.managerStatus.textContent = editorText('Borrando categoría…', 'Kategoria ezabatzen…');
                 state.managerStatus.dataset.state = 'pending';
                 return categoryRequest(state, state.endpoint + '/delete', {
                     method: 'POST',
@@ -21221,12 +21397,12 @@
                     renderCategoryManager(state);
                     renderCategoryChoices(state, state.catalog, null);
                     focusCategoryManager(state);
-                    state.managerStatus.textContent = 'Categoría borrada.';
+                    state.managerStatus.textContent = editorText('Categoría borrada.', 'Kategoria ezabatu da.');
                     state.managerStatus.dataset.state = 'ok';
                 }).catch(function (error) {
                     var message = categoryErrorMessage(
                         error,
-                        'borrar la categoría'
+                        editorText('borrar la categoría', 'kategoria ezabatu')
                     );
                     if (message !== '') {
                         state.managerStatus.textContent = message;
@@ -21328,7 +21504,7 @@
             state.assignmentSubmit.disabled = true;
         }
         state.assignmentStatus.textContent =
-            'Guardando categorías en el borrador…';
+            editorText('Guardando categorías en el borrador…', 'Kategoriak zirriborroan gordetzen…');
         state.assignmentStatus.dataset.state = 'pending';
         sync(state.context);
 
@@ -21361,8 +21537,8 @@
             state.cleanFingerprint = submittedFingerprint;
             categoryMarkDirty(state);
             state.assignmentStatus.textContent = state.dirty
-                ? 'Se guardó la selección enviada. Guardando cambios posteriores…'
-                : 'Categorías guardadas en el borrador privado. Se aplicarán al publicar.';
+                ? editorText('Se guardó la selección enviada. Guardando cambios posteriores…', 'Bidalitako hautaketa gorde da. Ondorengo aldaketak gordetzen…')
+                : editorText('Categorías guardadas en el borrador privado. Se aplicarán al publicar.', 'Kategoriak zirriborro pribatuan gorde dira. Argitaratzean aplikatuko dira.');
             state.assignmentStatus.dataset.state = state.dirty
                 ? 'pending'
                 : 'ok';
@@ -21371,11 +21547,11 @@
             state.dirty = true;
             var message = categoryErrorMessage(
                 error,
-                'guardar las categorías'
+                editorText('guardar las categorías', 'kategoriak gorde')
             );
             if (message !== '') {
                 state.assignmentStatus.textContent = message
-                    + ' La selección sigue disponible para reintentar.';
+                    + editorText(' La selección sigue disponible para reintentar.', ' Hautaketa erabilgarri dago berriro saiatzeko.');
                 state.assignmentStatus.dataset.state = 'error';
             }
             return false;
@@ -21600,15 +21776,15 @@
 
     function tagAssignmentErrorMessage(error) {
         if (error && error.status === 409) {
-            return 'Las etiquetas cambiaron en otra sesión. La selección local sigue disponible para revisarla.';
+            return editorText('Las etiquetas cambiaron en otra sesión. La selección local sigue disponible para revisarla.', 'Etiketak beste saio batean aldatu dira. Tokiko hautaketa erabilgarri dago berrikusteko.');
         }
         if (error && error.status === 422) {
-            return 'Revisa las etiquetas: alguna no cumple el formato o los límites permitidos.';
+            return editorText('Revisa las etiquetas: alguna no cumple el formato o los límites permitidos.', 'Berrikusi etiketak. Baten batek ez du baimendutako formatua edo muga betetzen.');
         }
         if (error && error.status === 403) {
-            return 'La sesión o el permiso ya no son válidos. Las etiquetas locales se conservan.';
+            return editorText('La sesión o el permiso ya no son válidos. Las etiquetas locales se conservan.', 'Saioa edo baimena ez da baliozkoa. Tokiko etiketak ez dira galdu.');
         }
-        return 'No se pudieron guardar las etiquetas. La selección local se conserva para reintentar.';
+        return editorText('No se pudieron guardar las etiquetas. La selección local se conserva para reintentar.', 'Ezin izan dira etiketak gorde. Tokiko hautaketa mantendu da berriro saiatzeko.');
     }
 
     function renderTagAssignment(state) {
@@ -21617,7 +21793,7 @@
             var empty = element(
                 'li',
                 { 'data-blog-tag-empty': '' },
-                'No hay etiquetas asignadas.'
+                editorText('No hay etiquetas asignadas.', 'Ez dago esleitutako etiketarik.')
             );
             state.list.append(empty);
             return;
@@ -21636,7 +21812,7 @@
             remove.dataset.blogTagRemove = String(index);
             remove.setAttribute(
                 'aria-label',
-                'Quitar etiqueta ' + tag.name
+                editorText('Quitar etiqueta ', 'Kendu etiketa: ') + tag.name
             );
             remove.textContent = '×';
             item.append(name, remove);
@@ -21665,7 +21841,7 @@
             state.composer.value.trim() !== ''
             && !state.assignmentPending
         ) {
-            state.status.textContent = 'Pulsa Intro o escribe una coma para confirmar la etiqueta.';
+            state.status.textContent = editorText('Pulsa Intro o escribe una coma para confirmar la etiqueta.', 'Sakatu Sartu edo idatzi koma bat etiketa berresteko.');
             state.status.dataset.state = 'pending';
         }
     }
@@ -21684,7 +21860,7 @@
             return normalizedTagName(candidate);
         });
         if (candidates.some(function (candidate) { return candidate === null; })) {
-            state.status.textContent = 'Cada etiqueta debe tener entre 1 y 64 caracteres, sin comas ni caracteres de control.';
+            state.status.textContent = editorText('Cada etiqueta debe tener entre 1 y 64 caracteres, sin comas ni caracteres de control.', 'Etiketa bakoitzak 1 eta 64 karaktere artean izan behar ditu, komarik eta kontrol-karaktererik gabe.');
             state.status.dataset.state = 'error';
             state.composer.setAttribute('aria-invalid', 'true');
             return false;
@@ -21706,7 +21882,7 @@
             next.length > MAX_TAGS_PER_VARIANT
             || bytes(csv) > MAX_TAG_CSV_BYTES
         ) {
-            state.status.textContent = 'Puedes asignar hasta 30 etiquetas y 4096 bytes en total.';
+            state.status.textContent = editorText('Puedes asignar hasta 30 etiquetas y 4096 bytes en total.', 'Gehienez 30 etiketa eta 4096 byte esleitu ditzakezu guztira.');
             state.status.dataset.state = 'error';
             state.composer.setAttribute('aria-invalid', 'true');
             return false;
@@ -21718,8 +21894,8 @@
         state.revision += 1;
         syncTagAssignmentDraft(state);
         state.status.textContent = state.dirty
-            ? 'Hay etiquetas pendientes de guardar.'
-            : 'Las etiquetas ya estaban asignadas.';
+            ? editorText('Hay etiquetas pendientes de guardar.', 'Etiketak gordetzeke daude.')
+            : editorText('Las etiquetas ya estaban asignadas.', 'Etiketak dagoeneko esleituta zeuden.');
         state.status.dataset.state = state.dirty ? 'pending' : 'ok';
         return true;
     }
@@ -21802,7 +21978,7 @@
         state.assignmentPending = true;
         state.form.setAttribute('aria-busy', 'true');
         state.submit.disabled = true;
-        state.status.textContent = 'Guardando etiquetas…';
+        state.status.textContent = editorText('Guardando etiquetas…', 'Etiketak gordetzen…');
         state.status.dataset.state = 'pending';
         sync(state.context);
 
@@ -21836,8 +22012,8 @@
                     state.dirty = true;
                 }
                 state.status.textContent = state.dirty
-                    ? 'Se guardaron las etiquetas enviadas. Guardando cambios posteriores…'
-                    : 'Etiquetas guardadas en el borrador privado.';
+                    ? editorText('Se guardaron las etiquetas enviadas. Guardando cambios posteriores…', 'Bidalitako etiketak gorde dira. Ondorengo aldaketak gordetzen…')
+                    : editorText('Etiquetas guardadas en el borrador privado.', 'Etiketak zirriborro pribatuan gorde dira.');
                 state.status.dataset.state = state.dirty ? 'pending' : 'ok';
                 return true;
             }
@@ -22036,8 +22212,8 @@
             state.tags.splice(index, 1);
             state.revision += 1;
             syncTagAssignmentDraft(state);
-            state.status.textContent = 'Etiqueta ' + removed
-                + ' quitada. Guardando cambios…';
+            state.status.textContent = editorText('Etiqueta ', 'Etiketa: ') + removed
+                + editorText(' quitada. Guardando cambios…', ' kendu da. Aldaketak gordetzen…');
             state.status.dataset.state = 'pending';
             composer.focus();
             scheduleTagAssignment(state);
@@ -22162,7 +22338,7 @@
             context.keyboardDragNodeId = null;
             renderV2(context);
             v2FocusDragHandle(context, cancelledNodeId);
-            announce(context, 'Movimiento cancelado.', false);
+            announce(context, editorText('Movimiento cancelado.', 'Mugimendua bertan behera utzi da.'), false);
             return;
         }
         if (
@@ -22273,7 +22449,7 @@
         }
         var movedLabel = BLOCK_LABELS[plan.source.node.type]
             || CONTAINER_LABELS[plan.source.node.type]
-            || 'Elemento';
+            || editorText('Elemento', 'Elementua');
         var sourceLabel = v2TargetContextLabel(plan.source);
         var targetLabel = v2TargetContextLabel(plan.target);
         if (!v2MoveToTarget(
@@ -22292,10 +22468,12 @@
         v2FocusDragHandle(context, nodeId);
         announce(
             context,
-            movedLabel + ' movido de ' + sourceLabel
-                + ', posici\u00f3n ' + (plan.source.index + 1)
-                + ', a ' + targetLabel + ', posici\u00f3n '
-                + (plan.index + 1) + '.',
+            editorText(
+                movedLabel + ' movido de ' + sourceLabel + ', posici\u00f3n ' + (plan.source.index + 1)
+                    + ', a ' + targetLabel + ', posici\u00f3n ' + (plan.index + 1) + '.',
+                movedLabel + ' mugitu da. Jatorria: ' + sourceLabel + ', ' + (plan.source.index + 1)
+                    + '. kokapena. Helburua: ' + targetLabel + ', ' + (plan.index + 1) + '. kokapena.'
+            ),
             false
         );
         return true;
@@ -22310,7 +22488,7 @@
             context.keyboardDragNodeId = null;
             renderV2(context);
             v2FocusDragHandle(context, nodeId);
-            announce(context, 'Movimiento cancelado.', false);
+            announce(context, editorText('Movimiento cancelado.', 'Mugimendua bertan behera utzi da.'), false);
             return true;
         }
         context.keyboardDragNodeId = nodeId;
@@ -22319,12 +22497,13 @@
         v2FocusDragHandle(context, nodeId);
         var nodeLabel = BLOCK_LABELS[location.node.type]
             || CONTAINER_LABELS[location.node.type]
-            || 'Elemento';
+            || editorText('Elemento', 'Elementua');
         announce(
             context,
-            'Modo mover activado para ' + nodeLabel + ' en '
+            editorText('Modo mover activado para ' + nodeLabel + ' en ', 'Mugitzeko modua aktibatu da: ' + nodeLabel + '. Kokapena: ')
                 + v2TargetContextLabel(location)
-                + '. Recorre las posiciones disponibles y pulsa Mover aqu\u00ed.',
+                + editorText('. Recorre las posiciones disponibles y pulsa Mover aqu\u00ed.',
+                    '. Begiratu kokapen erabilgarriak eta sakatu «Mugitu hona».'),
             false
         );
         return true;
@@ -22401,12 +22580,12 @@
             }
             announce(
                 context,
-                'Arrastra '
+                editorText('Arrastra ', 'Arrastatu ')
                     + (BLOCK_LABELS[location.node.type]
                         || CONTAINER_LABELS[location.node.type]
-                        || 'el elemento')
-                    + ' desde ' + v2TargetContextLabel(location)
-                    + ' hasta una posici\u00f3n v\u00e1lida.',
+                        || editorText('el elemento', 'elementua'))
+                    + editorText(' desde ' + v2TargetContextLabel(location), ' (' + v2TargetContextLabel(location) + ')')
+                    + editorText(' hasta una posici\u00f3n v\u00e1lida.', ' baliozko kokapen batera.'),
                 false
             );
         }, options);
@@ -22942,8 +23121,8 @@
                             presentation,
                             'radius'
                         )
-                        ? 'Estilo heredado'
-                        : 'Autom\u00e1tica'
+                        ? editorText('Estilo heredado', 'Heredatutako estiloa')
+                        : editorText('Autom\u00e1tica', 'Automatikoa')
                 );
             } else {
                 var current = Number(range.value);
@@ -23161,7 +23340,7 @@
             ) {
                 return;
             }
-            announce(context, 'Esa posición no admite el elemento.', true);
+            announce(context, editorText('Esa posición no admite el elemento.', 'Kokapen horrek ez du elementua onartzen.'), true);
             return;
         }
         if (action === 'toggle-custom-color') {
@@ -23248,7 +23427,7 @@
             context.inspectorMode = 'config';
             renderV2(context);
             v2OpenSelectedInspector(context);
-            announce(context, 'Color personalizado aplicado.', false);
+            announce(context, editorText('Color personalizado aplicado.', 'Kolore pertsonalizatua aplikatu da.'), false);
             return;
         }
         if (action === 'set-config') {
@@ -23334,7 +23513,7 @@
                 sync(context);
                 announce(
                     context,
-                    'Posición vertical del hero actualizada.',
+                    editorText('Posición vertical del hero actualizada.', 'Goiburuaren kokapen bertikala eguneratu da.'),
                     false
                 );
                 return;
@@ -23349,7 +23528,7 @@
                     + '[data-blog-v2-config="' + configKey + '"]'
                     + '[data-blog-v2-value="' + configValue + '"]'
             );
-            announce(context, 'Presentaci\u00f3n del elemento actualizada.', false);
+            announce(context, editorText('Presentaci\u00f3n del elemento actualizada.', 'Elementuaren aurkezpena eguneratu da.'), false);
             return;
         }
         if (action === 'apply-heading-level') {
@@ -23369,8 +23548,8 @@
             renderV2(context);
             announce(
                 context,
-                'Estilo aplicado a los t\u00edtulos H'
-                    + sourceHeading.level + ' del art\u00edculo.',
+                editorText('Estilo aplicado a los t\u00edtulos H', 'Estiloa maila honetako izenburuei aplikatu zaie: H')
+                    + sourceHeading.level + editorText(' del art\u00edculo.', ' artikulu osoan.'),
                 false
             );
             return;
@@ -23395,7 +23574,7 @@
                         + context.selectedNodeId + '"]'
                 );
                 v2OpenSelectedEditor(context, addedEditTrigger);
-                announce(context, 'Elemento a\u00f1adido.', false);
+                announce(context, editorText('Elemento a\u00f1adido.', 'Elementua gehitu da.'), false);
             }
             return;
         }
@@ -23428,10 +23607,10 @@
                 || CONTAINER_LABELS[deleteLocation.node.type]
                 || 'elemento';
             confirmEditorAction(context, {
-                title: 'Eliminar ' + deleteLabel.toLowerCase(),
-                message: '\u00bfEliminar este ' + deleteLabel.toLowerCase()
-                    + ' y todo su contenido?',
-                confirmLabel: 'Eliminar',
+                title: editorText('Eliminar ', 'Ezabatu ') + deleteLabel.toLowerCase(),
+                message: editorText('\u00bfEliminar este ', 'Ezabatu ') + deleteLabel.toLowerCase()
+                    + editorText(' y todo su contenido?', ' eta eduki osoa?'),
+                confirmLabel: editorText('Eliminar', 'Ezabatu'),
                 danger: true
             }, trigger).then(function (confirmed) {
                 if (!confirmed) {
@@ -23439,14 +23618,14 @@
                 }
                 if (v2MutateAction(context, 'delete', nodeId)) {
                     renderV2(context);
-                    announce(context, 'Contenido eliminado.', false);
+                    announce(context, editorText('Contenido eliminado.', 'Edukia ezabatu da.'), false);
                 }
             });
             return;
         }
         if (v2MutateAction(context, action, nodeId)) {
             renderV2(context);
-            announce(context, 'Estructura actualizada.', false);
+            announce(context, editorText('Estructura actualizada.', 'Egitura eguneratu da.'), false);
         }
     }
 
@@ -23609,10 +23788,10 @@
             var nextCount = COLUMN_PRESETS[control.value] || 0;
             announce(
                 context,
-                'Distribuci\u00f3n actualizada: '
+                editorText('Distribuci\u00f3n actualizada: ', 'Banaketa eguneratu da: ')
                     + v2PresetLabel(control.value) + '.'
                     + (previousCount > nextCount
-                        ? ' Todo el contenido se ha mantenido en orden en la columna 1, sin perder elementos.'
+                        ? editorText(' Todo el contenido se ha mantenido en orden en la columna 1, sin perder elementos.', ' Eduki guztia 1. zutabean mantendu da, ordena berean eta elementurik galdu gabe.')
                         : ''),
                 false
             );
@@ -23623,7 +23802,7 @@
             );
             return;
         }
-        announce(context, 'Configuraci\u00f3n actualizada.', false);
+        announce(context, editorText('Configuraci\u00f3n actualizada.', 'Konfigurazioa eguneratu da.'), false);
     }
 
     function v2HandleInput(context, event) {
@@ -23767,7 +23946,7 @@
                     if (context.media.length === 0) {
                         announce(
                             context,
-                            'No hay imágenes disponibles para el hero.',
+                            editorText('No hay imágenes disponibles para el hero.', 'Ez dago goibururako irudirik.'),
                             true
                         );
                         return;
@@ -23810,7 +23989,7 @@
                     next.focus();
                 }
             });
-            announce(context, 'Cabecera del artículo actualizada.', false);
+            announce(context, editorText('Cabecera del artículo actualizada.', 'Artikuluaren goiburua eguneratu da.'), false);
         });
         return button;
     }
@@ -23825,7 +24004,7 @@
             ? mediaOption(context, cover.media_asset_public_id)
             : null;
         var fragment = document.createDocumentFragment();
-        var heading = element('h3', '', 'Cabecera del artículo');
+        var heading = element('h3', '', editorText('Cabecera del artículo', 'Artikuluaren goiburua'));
         var live = element('p', 'blogEditor__headerStatus');
         live.dataset.blogHeaderStatus = 'true';
         live.setAttribute('role', 'status');
@@ -23837,15 +24016,15 @@
             context.h1ModuleCatalog,
             selection.h1_module
         );
-        live.textContent = (hero ? hero.label : 'Sin hero (compatible)')
+        live.textContent = (hero ? hero.label : editorText('Sin hero (compatible)', 'Hero atalik gabe (bateragarria)'))
             + ' · '
             + (h1Module ? h1Module.label : selection.h1_module)
             + ' · '
-            + (selectedMedia ? selectedMedia.label : 'Sin imagen destacada');
+            + (selectedMedia ? selectedMedia.label : editorText('Sin imagen destacada', 'Irudi nabarmenik gabe'));
 
         var heroGroup = element('fieldset', 'blogEditor__headerGroup');
         heroGroup.disabled = context.readOnly;
-        heroGroup.append(element('legend', '', 'Diseño del hero'));
+        heroGroup.append(element('legend', '', editorText('Diseño del hero', 'Goiburuaren diseinua')));
         var heroChoices = element('div', 'blogEditor__headerChoices');
         context.heroCatalog.forEach(function (definition) {
             heroChoices.append(v2HeaderChoice(
@@ -23860,7 +24039,7 @@
 
         var moduleGroup = element('fieldset', 'blogEditor__headerGroup');
         moduleGroup.disabled = context.readOnly;
-        moduleGroup.append(element('legend', '', 'Composición del H1'));
+        moduleGroup.append(element('legend', '', editorText('Composición del H1', 'H1aren osaera')));
         var moduleChoices = element('div', 'blogEditor__headerChoices');
         context.h1ModuleCatalog.forEach(function (definition) {
             moduleChoices.append(v2HeaderChoice(
@@ -23874,7 +24053,7 @@
         moduleGroup.append(moduleChoices);
 
         var mediaGroup = element('div', 'blogEditor__headerMedia');
-        mediaGroup.append(element('h4', '', 'Imagen destacada activa'));
+        mediaGroup.append(element('h4', '', editorText('Imagen destacada activa', 'Uneko irudi nabarmena')));
         var mediaPreview = element('figure', 'blogEditor__headerMediaPreview');
         if (selectedMedia && selectedMedia.thumbnailUrl) {
             var previewImage = document.createElement('img');
@@ -23891,20 +24070,20 @@
             mediaPreview.append(element(
                 'div',
                 'blogEditor__headerMediaPlaceholder',
-                selectedMedia ? selectedMedia.label : 'Sin imagen disponible'
+                selectedMedia ? selectedMedia.label : editorText('Sin imagen disponible', 'Ez dago irudirik')
             ));
         }
         mediaPreview.append(element(
             'figcaption',
             '',
-            selectedMedia ? selectedMedia.label : 'Sin imagen destacada'
+            selectedMedia ? selectedMedia.label : editorText('Sin imagen destacada', 'Irudi nabarmenik gabe')
         ));
         mediaGroup.append(mediaPreview);
         if (context.mediaDialog && !context.readOnly) {
             var chooseHeaderMedia = element(
                 'button',
                 'blogEditor__mediaChooseButton',
-                'Elegir o subir imagen'
+                editorText('Elegir o subir imagen', 'Aukeratu edo igo irudia')
             );
             chooseHeaderMedia.type = 'button';
             chooseHeaderMedia.addEventListener('click', function () {
@@ -23917,7 +24096,10 @@
                             renderV2(context);
                             announce(
                                 context,
-                                'Imagen subida a la biblioteca. Ya puedes elegir un hero.',
+                                editorText(
+                                    'Imagen subida a la biblioteca. Ya puedes elegir un hero.',
+                                    'Irudia liburutegira igo da. Orain goiburua aukeratu dezakezu.'
+                                ),
                                 false
                             );
                             return;
@@ -23926,7 +24108,7 @@
                         renderV2(context);
                         announce(
                             context,
-                            'Imagen destacada actualizada.',
+                            editorText('Imagen destacada actualizada.', 'Irudi nabarmena eguneratu da.'),
                             false
                         );
                     }
@@ -23937,12 +24119,12 @@
         if (cover) {
             mediaGroup.append(v2ConfigButtonGroup(
                 context,
-                'Posici\u00f3n vertical de la imagen',
+                editorText('Posici\u00f3n vertical de la imagen', 'Irudiaren kokapen bertikala'),
                 cover.presentation.object_position_y || 'center',
                 [
-                    { value: 'top', label: 'Arriba' },
-                    { value: 'center', label: 'Centro' },
-                    { value: 'bottom', label: 'Abajo' }
+                    { value: 'top', label: editorText('Arriba', 'Goian') },
+                    { value: 'center', label: editorText('Centro', 'Erdian') },
+                    { value: 'bottom', label: editorText('Abajo', 'Behean') }
                 ],
                 cover.id,
                 'image-object-position-y',
@@ -23977,14 +24159,14 @@
                     context.templateSelect.value = context.documentValue.template;
                     announce(
                         context,
-                        'El documento alcanz\u00f3 el m\u00e1ximo de elementos.',
+                        editorText('El documento alcanz\u00f3 el m\u00e1ximo de elementos.', 'Dokumentuak elementuen gehieneko kopurua gainditu du.'),
                         true
                     );
                     return;
                 }
                 if (context.media.length === 0) {
                     context.templateSelect.value = context.documentValue.template;
-                    announce(context, 'No hay im\u00e1genes disponibles para la portada.', true);
+                    announce(context, editorText('No hay im\u00e1genes disponibles para la portada.', 'Ez dago azalerako irudirik.'), true);
                     return;
                 }
                 var cover = makeBlock(context, 'image');
@@ -24006,7 +24188,7 @@
                     context.templateSelect.value = context.documentValue.template;
                     announce(
                         context,
-                        'A\u00f1ade una secci\u00f3n antes de retirar la portada.',
+                        editorText('A\u00f1ade una secci\u00f3n antes de retirar la portada.', 'Gehitu atal bat azala kendu aurretik.'),
                         true
                     );
                     return;
@@ -24037,7 +24219,7 @@
                 context.documentValue.template = previous;
                 announce(
                     context,
-                    'No se pudo aplicar la cabecera seleccionada.',
+                    editorText('No se pudo aplicar la cabecera seleccionada.', 'Ezin izan da hautatutako goiburua aplikatu.'),
                     true
                 );
                 return;
@@ -24269,51 +24451,99 @@
     function v2SaveFailureMessage(error) {
         return {
             session_expired:
-                'La sesi\u00f3n ha caducado. Tus cambios siguen en el editor. Inicia sesi\u00f3n en otra pesta\u00f1a y vuelve a guardar.',
+                editorText(
+                    'La sesi\u00f3n ha caducado. Tus cambios siguen en el editor. Inicia sesi\u00f3n en otra pesta\u00f1a y vuelve a guardar.',
+                    'Saioa iraungi da. Aldaketak editorean daude oraindik. Hasi saioa beste fitxa batean eta gorde berriro.'
+                ),
             csrf_stale:
-                'La sesi\u00f3n cambi\u00f3 y no se pudo renovar. Tus cambios siguen en el editor.',
+                editorText(
+                    'La sesi\u00f3n cambi\u00f3 y no se pudo renovar. Tus cambios siguen en el editor.',
+                    'Saioa aldatu da eta ezin izan da berritu. Aldaketak editorean daude oraindik.'
+                ),
             forbidden:
-                'No tienes permiso para guardar este art\u00edculo. Tus cambios siguen en el editor.',
+                editorText(
+                    'No tienes permiso para guardar este art\u00edculo. Tus cambios siguen en el editor.',
+                    'Ez duzu artikulu hau gordetzeko baimenik. Aldaketak editorean daude oraindik.'
+                ),
             lock_conflict:
-                'El art\u00edculo cambi\u00f3 en otra pesta\u00f1a. Tus cambios siguen aqu\u00ed; revisa la versi\u00f3n guardada antes de continuar.',
+                editorText(
+                    'El art\u00edculo cambi\u00f3 en otra pesta\u00f1a. Tus cambios siguen aqu\u00ed; revisa la versi\u00f3n guardada antes de continuar.',
+                    'Artikulua beste fitxa batean aldatu da. Aldaketak hemen daude. Berrikusi gordetako bertsioa jarraitu aurretik.'
+                ),
             invalid_draft:
-                'El borrador contiene un dato t\u00e9cnico no v\u00e1lido. Tus cambios siguen en el editor.',
+                editorText(
+                    'El borrador contiene un dato t\u00e9cnico no v\u00e1lido. Tus cambios siguen en el editor.',
+                    'Zirriborroak balio ez duen datu tekniko bat du. Aldaketak editorean daude oraindik.'
+                ),
             conflict:
-                'El borrador entra en conflicto con el estado guardado. Tus cambios siguen en el editor.',
+                editorText(
+                    'El borrador entra en conflicto con el estado guardado. Tus cambios siguen en el editor.',
+                    'Zirriborroa eta gordetako egoera ez datoz bat. Aldaketak editorean daude oraindik.'
+                ),
             not_found:
-                'El art\u00edculo ya no est\u00e1 disponible. Tus cambios siguen en el editor.',
+                editorText(
+                    'El art\u00edculo ya no est\u00e1 disponible. Tus cambios siguen en el editor.',
+                    'Artikulua ez dago eskuragarri. Aldaketak editorean daude oraindik.'
+                ),
             unavailable:
-                'El guardado no est\u00e1 disponible temporalmente. Tus cambios siguen en el editor.'
+                editorText(
+                    'El guardado no est\u00e1 disponible temporalmente. Tus cambios siguen en el editor.',
+                    'Une honetan ezin da gorde. Aldaketak editorean daude oraindik.'
+                )
         }[v2SaveErrorCode(error)]
-            || 'No se pudo guardar ahora. Tus cambios siguen en el editor.';
+            || editorText('No se pudo guardar ahora. Tus cambios siguen en el editor.', 'Ezin izan da orain gorde. Aldaketak editorean daude oraindik.');
     }
 
     function v2PublishFailureMessage(error) {
         return {
             session_expired:
-                'La sesi\u00f3n ha caducado. El borrador sigue en el editor. Inicia sesi\u00f3n en otra pesta\u00f1a y vuelve a publicar.',
+                editorText(
+                    'La sesi\u00f3n ha caducado. El borrador sigue en el editor. Inicia sesi\u00f3n en otra pesta\u00f1a y vuelve a publicar.',
+                    'Saioa iraungi da. Zirriborroa editorean dago oraindik. Hasi saioa beste fitxa batean eta argitaratu berriro.'
+                ),
             csrf_stale:
-                'La sesi\u00f3n cambi\u00f3 y no se pudo renovar. El borrador sigue en el editor.',
+                editorText(
+                    'La sesi\u00f3n cambi\u00f3 y no se pudo renovar. El borrador sigue en el editor.',
+                    'Saioa aldatu da eta ezin izan da berritu. Zirriborroa editorean dago oraindik.'
+                ),
             forbidden:
-                'No tienes permiso para publicar este art\u00edculo. El borrador se conserva.',
+                editorText(
+                    'No tienes permiso para publicar este art\u00edculo. El borrador se conserva.',
+                    'Ez duzu artikulu hau argitaratzeko baimenik. Zirriborroa ez da galdu.'
+                ),
             lock_conflict:
-                'El art\u00edculo cambi\u00f3 en otra pesta\u00f1a. El borrador se conserva; revisa la versi\u00f3n guardada antes de publicar.',
+                editorText(
+                    'El art\u00edculo cambi\u00f3 en otra pesta\u00f1a. El borrador se conserva; revisa la versi\u00f3n guardada antes de publicar.',
+                    'Artikulua beste fitxa batean aldatu da. Zirriborroa ez da galdu. Berrikusi gordetako bertsioa argitaratu aurretik.'
+                ),
             invalid_draft:
-                'El borrador guardado a\u00fan no re\u00fane los datos necesarios para publicarse. Puedes seguir edit\u00e1ndolo.',
+                editorText(
+                    'El borrador guardado a\u00fan no re\u00fane los datos necesarios para publicarse. Puedes seguir edit\u00e1ndolo.',
+                    'Gordetako zirriborroari argitaratzeko beharrezko datuak falta zaizkio. Editatzen jarrai dezakezu.'
+                ),
             conflict:
-                'El borrador entra en conflicto con el estado publicado. Se conserva sin publicar.',
+                editorText(
+                    'El borrador entra en conflicto con el estado publicado. Se conserva sin publicar.',
+                    'Zirriborroa eta argitaratutako egoera ez datoz bat. Zirriborroa argitaratu gabe mantenduko da.'
+                ),
             not_found:
-                'El art\u00edculo ya no est\u00e1 disponible. El borrador sigue en el editor.',
+                editorText(
+                    'El art\u00edculo ya no est\u00e1 disponible. El borrador sigue en el editor.',
+                    'Artikulua ez dago eskuragarri. Zirriborroa editorean dago oraindik.'
+                ),
             unavailable:
-                'La publicaci\u00f3n no est\u00e1 disponible temporalmente. El borrador se conserva.'
+                editorText(
+                    'La publicaci\u00f3n no est\u00e1 disponible temporalmente. El borrador se conserva.',
+                    'Une honetan ezin da argitaratu. Zirriborroa ez da galdu.'
+                )
         }[v2SaveErrorCode(error)]
-            || 'No se pudo publicar ahora. El borrador se conserva.';
+            || editorText('No se pudo publicar ahora. El borrador se conserva.', 'Ezin izan da orain argitaratu. Zirriborroa ez da galdu.');
     }
 
     function v2SetPublicationStatus(context, status) {
         var labels = {
-            draft: 'Borrador',
-            published: 'Publicado'
+            draft: editorText('Borrador', 'Zirriborroa'),
+            published: editorText('Publicado', 'Argitaratuta')
         };
         var label = labels[status];
         if (
@@ -24331,7 +24561,7 @@
             if (target.hasAttribute('aria-label')) {
                 target.setAttribute(
                     'aria-label',
-                    'Estado del art\u00edculo: ' + label
+                    editorText('Estado del art\u00edculo: ', 'Artikuluaren egoera: ') + label
                 );
             }
         });
@@ -24341,7 +24571,10 @@
         if (!v2DocumentCanBeSaved(context)) {
             announce(
                 context,
-                'Revisa la estructura o los datos técnicos antes de guardar.',
+                editorText(
+                    'Revisa la estructura o los datos técnicos antes de guardar.',
+                    'Berrikusi egitura edo datu teknikoak gorde aurretik.'
+                ),
                 true
             );
             return Promise.resolve(false);
@@ -24349,7 +24582,7 @@
         if (typeof window.fetch !== 'function') {
             announce(
                 context,
-                'El guardado as\u00edncrono no est\u00e1 disponible.',
+                editorText('El guardado as\u00edncrono no est\u00e1 disponible.', 'Gordetze asinkronoa ez dago erabilgarri.'),
                 true
             );
             return Promise.resolve(false);
@@ -24367,7 +24600,7 @@
             }
         );
         submitters.forEach(function (button) { button.disabled = true; });
-        announce(context, 'Guardando cambios\u2026', false);
+        announce(context, editorText('Guardando cambios\u2026', 'Aldaketak gordetzen…'), false);
         var submittedFingerprint = editorialFormFingerprint(context.form);
         var submittedBody = editorFormBody(context.form);
 
@@ -24437,8 +24670,8 @@
                 context.allowNavigation = false;
                 context.saveHasPendingChanges = !unchangedSinceSubmit;
                 announce(context, unchangedSinceSubmit
-                    ? 'Cambios guardados.'
-                    : 'Se guard\u00f3 la versi\u00f3n enviada. Hay cambios posteriores pendientes de guardar.',
+                    ? editorText('Cambios guardados.', 'Aldaketak gorde dira.')
+                    : editorText('Se guard\u00f3 la versi\u00f3n enviada. Hay cambios posteriores pendientes de guardar.', 'Bidalitako bertsioa gorde da. Gero egindako aldaketak gordetzeke daude.'),
                 !unchangedSinceSubmit);
                 return unchangedSinceSubmit;
             });
@@ -24472,7 +24705,10 @@
         if (typeof window.fetch !== 'function') {
             announce(
                 context,
-                'La publicaci\u00f3n as\u00edncrona no est\u00e1 disponible. El borrador se conserva.',
+                editorText(
+                    'La publicaci\u00f3n as\u00edncrona no est\u00e1 disponible. El borrador se conserva.',
+                    'Argitalpen asinkronoa ez dago erabilgarri. Zirriborroa ez da galdu.'
+                ),
                 true
             );
             return Promise.resolve(false);
@@ -24493,7 +24729,7 @@
             button.disabled = true;
             return state;
         });
-        announce(context, 'Preparando publicaci\u00f3n\u2026', false);
+        announce(context, editorText('Preparando publicaci\u00f3n\u2026', 'Argitalpena prestatzen…'), false);
 
         context.publishPromise = v2PrepareSavedPreview(context).then(
             function (ready) {
@@ -24530,7 +24766,7 @@
                     });
                 }
 
-                announce(context, 'Publicando art\u00edculo\u2026', false);
+                announce(context, editorText('Publicando art\u00edculo\u2026', 'Artikulua argitaratzen…'), false);
                 return request(0).then(function (payload) {
                     if (
                         !payload
@@ -24567,8 +24803,8 @@
                     announce(
                         context,
                         unchangedSinceSubmit
-                            ? 'Art\u00edculo publicado.'
-                            : 'Art\u00edculo publicado. Hay cambios posteriores pendientes de guardar.',
+                            ? editorText('Art\u00edculo publicado.', 'Artikulua argitaratu da.')
+                            : editorText('Art\u00edculo publicado. Hay cambios posteriores pendientes de guardar.', 'Artikulua argitaratu da. Gero egindako aldaketak gordetzeke daude.'),
                         !unchangedSinceSubmit
                     );
                     return true;
@@ -24635,7 +24871,10 @@
                 });
                 announce(
                     context,
-                    'No se pudo preparar el guardado. Tus cambios siguen en el editor.',
+                    editorText(
+                        'No se pudo preparar el guardado. Tus cambios siguen en el editor.',
+                        'Ezin izan da gordetzea prestatu. Aldaketak editorean daude oraindik.'
+                    ),
                     true
                 );
             }
@@ -24686,7 +24925,7 @@
         if (
             !(submit instanceof HTMLButtonElement)
             || submit.disabled
-            || !/^Publicar\b/u.test(submit.textContent.trim())
+            || !/^(?:Publicar|Argitaratu)\b/u.test(submit.textContent.trim())
         ) {
             return null;
         }
@@ -24713,7 +24952,10 @@
         if (richModalDirty(context.richEditor)) {
             announce(
                 context,
-                'Aplica o descarta primero los cambios del editor de texto.',
+                editorText(
+                    'Aplica o descarta primero los cambios del editor de texto.',
+                    'Aplikatu edo baztertu testu-editoreko aldaketak lehenik.'
+                ),
                 true
             );
             return Promise.resolve(false);
@@ -24796,7 +25038,7 @@
 
     function v2PreviewFailure(context, state, message) {
         v2SetPreviewPending(context, state, false);
-        state.save.textContent = 'Reintentar guardado';
+        state.save.textContent = editorText('Reintentar guardado', 'Saiatu berriro gordetzen');
         v2SetPreviewStatus(state, message, 'error');
     }
 
@@ -24810,7 +25052,10 @@
             v2PreviewFailure(
                 context,
                 state,
-                'No se pudo validar la vista previa SSR. Reintenta el guardado o vuelve al editor.'
+                editorText(
+                    'No se pudo validar la vista previa SSR. Reintenta el guardado o vuelve al editor.',
+                    'Ezin izan da aurrebista baliozkotu. Saiatu berriro gordetzen edo itzuli editorera.'
+                )
             );
             return false;
         }
@@ -24851,14 +25096,17 @@
             v2PreviewFailure(
                 context,
                 state,
-                'No se pudo validar la vista previa SSR. Reintenta el guardado o vuelve al editor.'
+                editorText(
+                    'No se pudo validar la vista previa SSR. Reintenta el guardado o vuelve al editor.',
+                    'Ezin izan da aurrebista baliozkotu. Saiatu berriro gordetzen edo itzuli editorera.'
+                )
             );
             return false;
         }
         state.loaded = true;
-        state.save.textContent = 'Guardar borrador';
+        state.save.textContent = editorText('Guardar borrador', 'Gorde zirriborroa');
         v2SetPreviewPending(context, state, false);
-        v2SetPreviewStatus(state, 'Vista previa SSR actualizada.', 'ok');
+        v2SetPreviewStatus(state, editorText('Vista previa SSR actualizada.', 'Aurrebista eguneratu da.'), 'ok');
         return true;
     }
 
@@ -24870,13 +25118,19 @@
             v2ResetPreviewFrame(state);
             announce(
                 context,
-                'Aplica o descarta primero los cambios del editor de texto.',
+                editorText(
+                    'Aplica o descarta primero los cambios del editor de texto.',
+                    'Aplikatu edo baztertu testu-editoreko aldaketak lehenik.'
+                ),
                 true
             );
             v2PreviewFailure(
                 context,
                 state,
-                'No se pudo guardar: aplica o descarta primero los cambios del editor de texto.'
+                editorText(
+                    'No se pudo guardar: aplica o descarta primero los cambios del editor de texto.',
+                    'Ezin izan da gorde. Aplikatu edo baztertu testu-editoreko aldaketak lehenik.'
+                )
             );
             return Promise.resolve(false);
         }
@@ -24889,7 +25143,10 @@
             v2PreviewFailure(
                 context,
                 state,
-                'No se pudo preparar el borrador. Vuelve al editor y reinténtalo.'
+                editorText(
+                    'No se pudo preparar el borrador. Vuelve al editor y reinténtalo.',
+                    'Ezin izan da zirriborroa prestatu. Itzuli editorera eta saiatu berriro.'
+                )
             );
             return Promise.resolve(false);
         }
@@ -24898,7 +25155,7 @@
             v2SetPreviewPending(context, state, true);
             v2SetPreviewStatus(
                 state,
-                'Cargando vista previa SSR…',
+                editorText('Cargando vista previa SSR…', 'Aurrebista kargatzen…'),
                 'pending'
             );
             v2LoadPreview(state);
@@ -24907,8 +25164,8 @@
 
         v2ResetPreviewFrame(state);
         v2SetPreviewPending(context, state, true);
-        state.save.textContent = 'Guardando…';
-        v2SetPreviewStatus(state, 'Guardando borrador…', 'pending');
+        state.save.textContent = editorText('Guardando…', 'Gordetzen…');
+        v2SetPreviewStatus(state, editorText('Guardando borrador…', 'Zirriborroa gordetzen…'), 'pending');
         state.pendingPromise = Promise.resolve().then(function () {
             return v2PrepareSavedPreview(context, forceSave);
         }).then(function (saved) {
@@ -24916,14 +25173,17 @@
                 v2PreviewFailure(
                     context,
                     state,
-                    'No se pudo completar el guardado. Tus cambios siguen en el editor; reinténtalo.'
+                    editorText(
+                        'No se pudo completar el guardado. Tus cambios siguen en el editor; reinténtalo.',
+                        'Ezin izan da gordetzea burutu. Aldaketak editorean daude oraindik. Saiatu berriro.'
+                    )
                 );
                 return false;
             }
-            state.save.textContent = 'Guardar borrador';
+            state.save.textContent = editorText('Guardar borrador', 'Gorde zirriborroa');
             v2SetPreviewStatus(
                 state,
-                'Borrador guardado. Cargando vista previa SSR…',
+                editorText('Borrador guardado. Cargando vista previa SSR…', 'Zirriborroa gorde da. Aurrebista kargatzen…'),
                 'pending'
             );
             v2LoadPreview(state);
@@ -24932,7 +25192,10 @@
             v2PreviewFailure(
                 context,
                 state,
-                'No se pudo guardar el borrador. Tus cambios siguen en el editor; reinténtalo.'
+                editorText(
+                    'No se pudo guardar el borrador. Tus cambios siguen en el editor; reinténtalo.',
+                    'Ezin izan da zirriborroa gorde. Aldaketak editorean daude oraindik. Saiatu berriro.'
+                )
             );
             return false;
         }).finally(function () {
@@ -24953,9 +25216,9 @@
             );
         });
         v2SetPreviewStatus(state, {
-            desktop: 'Vista de escritorio.',
-            tablet: 'Vista de tablet.',
-            mobile: 'Vista m\u00f3vil.'
+            desktop: editorText('Vista de escritorio.', 'Ordenagailuko ikuspegia.'),
+            tablet: editorText('Vista de tablet.', 'Tabletako ikuspegia.'),
+            mobile: editorText('Vista m\u00f3vil.', 'Mugikorreko ikuspegia.')
         }[device], 'ok');
     }
 
@@ -24975,7 +25238,7 @@
         var title = element(
             'h2',
             'blogEditor__immersivePreviewTitle',
-            'Vista previa del art\u00edculo'
+            editorText('Vista previa del art\u00edculo', 'Artikuluaren aurrebista')
         );
         title.id = dialog.getAttribute('aria-labelledby');
         var stage = element('div', 'blogEditor__immersivePreviewStage');
@@ -24983,7 +25246,11 @@
         var viewport = element('div', 'blogEditor__immersivePreviewViewport');
         var frame = document.createElement('iframe');
         frame.className = 'blogEditor__immersivePreviewFrame';
-        frame.title = 'Vista previa SSR del art\u00edculo';
+        if (editorBasque) {
+            frame.title = 'Artikuluaren aurrebista';
+        } else {
+            frame.title = 'Vista previa SSR del art\u00edculo';
+        }
         viewport.append(frame);
         stage.append(viewport);
 
@@ -24993,13 +25260,13 @@
             'blogEditor__immersivePreviewDevices'
         );
         deviceGroup.setAttribute('role', 'group');
-        deviceGroup.setAttribute('aria-label', 'Tama\u00f1o de la vista previa');
+        deviceGroup.setAttribute('aria-label', editorText('Tama\u00f1o de la vista previa', 'Aurrebistaren tamaina'));
         var deviceButtons = ['desktop', 'tablet', 'mobile'].map(
             function (device) {
                 var label = {
-                    desktop: 'Desktop',
-                    tablet: 'Tablet',
-                    mobile: 'M\u00f3vil'
+                    desktop: editorText('Desktop', 'Ordenagailua'),
+                    tablet: editorText('Tablet', 'Tableta'),
+                    mobile: editorText('M\u00f3vil', 'Mugikorra')
                 }[device];
                 var button = element('button', '', label);
                 button.type = 'button';
@@ -25015,20 +25282,20 @@
         var status = element('p', 'blogEditor__immersivePreviewStatus');
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
-        status.textContent = 'Preparando vista previa…';
+        status.textContent = editorText('Preparando vista previa…', 'Aurrebista prestatzen…');
 
         var actions = element('div', 'blogEditor__immersivePreviewActions');
-        var save = element('button', '', 'Guardar borrador');
+        var save = element('button', '', editorText('Guardar borrador', 'Gorde zirriborroa'));
         save.type = 'button';
         save.disabled = context.readOnly;
         var publishForm = v2PublishForm(context);
         var publish = null;
         if (publishForm) {
-            publish = element('button', '', 'Publicar');
+            publish = element('button', '', editorText('Publicar', 'Argitaratu'));
             publish.type = 'button';
             actions.append(publish);
         }
-        var close = element('button', '', 'Volver al editor');
+        var close = element('button', '', editorText('Volver al editor', 'Itzuli editorera'));
         close.type = 'button';
         close.dataset.blogPreviewClose = 'true';
         actions.prepend(save);
@@ -25068,7 +25335,10 @@
             v2PreviewFailure(
                 context,
                 state,
-                'No se pudo cargar la vista previa. Reintenta el guardado o vuelve al editor.'
+                editorText(
+                    'No se pudo cargar la vista previa. Reintenta el guardado o vuelve al editor.',
+                    'Ezin izan da aurrebista kargatu. Saiatu berriro gordetzen edo itzuli editorera.'
+                )
             );
         });
         deviceButtons.forEach(function (button) {
@@ -25091,7 +25361,7 @@
                 v2SetPreviewPending(context, state, true);
                 v2SetPreviewStatus(
                     state,
-                    'Preparando publicaci\u00f3n\u2026',
+                    editorText('Preparando publicaci\u00f3n\u2026', 'Argitalpena prestatzen…'),
                     'pending'
                 );
                 v2PublishSaved(context, publishForm).then(
@@ -25099,7 +25369,7 @@
                         if (published) {
                             v2SetPreviewStatus(
                                 state,
-                                'Art\u00edculo publicado. Cargando vista previa SSR\u2026',
+                                editorText('Art\u00edculo publicado. Cargando vista previa SSR\u2026', 'Artikulua argitaratu da. Aurrebista kargatzen…'),
                                 'pending'
                             );
                             v2LoadPreview(state);
@@ -25108,7 +25378,7 @@
                         v2PreviewFailure(
                             context,
                             state,
-                            'No se pudo publicar. El borrador se conserva.'
+                            editorText('No se pudo publicar. El borrador se conserva.', 'Ezin izan da argitaratu. Zirriborroa ez da galdu.')
                         );
                     }
                 );
@@ -25143,7 +25413,7 @@
         if (!(trigger instanceof HTMLAnchorElement)) {
             return;
         }
-        trigger.textContent = 'Vista previa';
+        trigger.textContent = editorText('Vista previa', 'Aurrebista');
         trigger.addEventListener('click', function (event) {
             if (
                 event.button !== 0
@@ -25233,7 +25503,10 @@
                 event.preventDefault();
                 announce(
                     context,
-                    'No se pudo comprobar el borrador. Sigues en el editor.',
+                    editorText(
+                        'No se pudo comprobar el borrador. Sigues en el editor.',
+                        'Ezin izan da zirriborroa egiaztatu. Editorean zaude oraindik.'
+                    ),
                     true
                 );
                 return;
@@ -25266,7 +25539,10 @@
                             context.navigationPending = false;
                             announce(
                                 context,
-                                'No se complet\u00f3 el guardado pendiente de categor\u00edas o etiquetas. Sigues en el editor para reintentarlo.',
+                                editorText(
+                                    'No se complet\u00f3 el guardado pendiente de categor\u00edas o etiquetas. Sigues en el editor para reintentarlo.',
+                                    'Ezin izan dira falta ziren kategoriak edo etiketak gorde. Editorean zaude berriro saiatzeko.'
+                                ),
                                 true
                             );
                             return;
@@ -25295,7 +25571,10 @@
                 context.navigationPending = false;
                 announce(
                     context,
-                    'No se pudo abrir el destino. El borrador sigue en el editor.',
+                    editorText(
+                        'No se pudo abrir el destino. El borrador sigue en el editor.',
+                        'Ezin izan da helburua ireki. Zirriborroa editorean dago oraindik.'
+                    ),
                     true
                 );
             });
@@ -25330,7 +25609,10 @@
                 event.preventDefault();
                 announce(
                     context,
-                    'No se pudo comprobar el borrador. Sigues en el editor.',
+                    editorText(
+                        'No se pudo comprobar el borrador. Sigues en el editor.',
+                        'Ezin izan da zirriborroa egiaztatu. Editorean zaude oraindik.'
+                    ),
                     true
                 );
                 return;
@@ -25362,7 +25644,10 @@
                         context.navigationPending = false;
                         announce(
                             context,
-                            'No se complet\u00f3 el guardado pendiente de categor\u00edas o etiquetas. Sigues en el editor para reintentarlo.',
+                            editorText(
+                                'No se complet\u00f3 el guardado pendiente de categor\u00edas o etiquetas. Sigues en el editor para reintentarlo.',
+                                'Ezin izan dira falta ziren kategoriak edo etiketak gorde. Editorean zaude berriro saiatzeko.'
+                            ),
                             true
                         );
                         return;
@@ -25375,7 +25660,10 @@
                 context.navigationPending = false;
                 announce(
                     context,
-                    'No se pudo abrir el destino. El borrador sigue en el editor.',
+                    editorText(
+                        'No se pudo abrir el destino. El borrador sigue en el editor.',
+                        'Ezin izan da helburua ireki. Zirriborroa editorean dago oraindik.'
+                    ),
                     true
                 );
             });
@@ -25397,7 +25685,7 @@
         if (slug && identity.dataset.blogPublicSlug === slug && identity.dataset.blogArticlePath) {
             return identity.dataset.blogArticlePath;
         }
-        if (!base) return 'Se completará al guardar un slug.';
+        if (!base) return editorText('Se completará al guardar un slug.', 'Sluga gordetzean osatuko da.');
         return base + '/' + (slug || '…') + (slug && identity.dataset.blogTrailingSlash === '1' ? '/' : '');
     }
 
@@ -25414,7 +25702,7 @@
             '.blogEditor__save button[type="submit"]'
         );
         if (saveButton instanceof HTMLButtonElement) {
-            saveButton.textContent = 'Guardar borrador';
+            saveButton.textContent = editorText('Guardar borrador', 'Gorde zirriborroa');
         }
         var toolbar = context.form.querySelector('.blogEditor__blockToolbar');
         if (toolbar instanceof HTMLElement) {
@@ -25564,7 +25852,7 @@
             disableSubmission(
                 form,
                 status,
-                'No se pudo cargar el catálogo de límites técnicos.'
+                editorText('No se pudo cargar el catálogo de límites técnicos.', 'Ezin izan da muga teknikoen katalogoa kargatu.')
             );
             return;
         }
@@ -25581,11 +25869,11 @@
         try {
             documentValue = JSON.parse(documentInput.value);
         } catch (error) {
-            disableSubmission(form, status, 'El documento guardado no se puede editar.');
+            disableSubmission(form, status, editorText('El documento guardado no se puede editar.', 'Gordetako dokumentua ezin da editatu.'));
             return;
         }
         if (!validEditorDocument(documentValue)) {
-            disableSubmission(form, status, 'El documento guardado no supera la validación.');
+            disableSubmission(form, status, editorText('El documento guardado no supera la validación.', 'Gordetako dokumentuak ez du baliozkotzea gainditu.'));
             return;
         }
         var headerSelection = readHeaderSelection(
@@ -25596,7 +25884,7 @@
             disableSubmission(
                 form,
                 status,
-                'No se pudo cargar la configuración de la cabecera.'
+                editorText('No se pudo cargar la configuración de la cabecera.', 'Ezin izan da goiburuaren konfigurazioa kargatu.')
             );
             return;
         }
@@ -25609,7 +25897,7 @@
             disableSubmission(
                 form,
                 status,
-                'La cabecera guardada no coincide con su configuración.'
+                editorText('La cabecera guardada no coincide con su configuración.', 'Gordetako goiburua eta konfigurazioa ez datoz bat.')
             );
             return;
         }
@@ -25620,7 +25908,10 @@
             disableSubmission(
                 form,
                 status,
-                'El editor visual requiere completar la migración pendiente.'
+                editorText(
+                    'El editor visual requiere completar la migración pendiente.',
+                    'Ikusizko editorea erabiltzeko falta den migrazioa egin behar da.'
+                )
             );
             return;
         }
@@ -25628,7 +25919,7 @@
             disableSubmission(
                 form,
                 status,
-                'No se pudo preparar la vista previa segura del texto.'
+                editorText('No se pudo preparar la vista previa segura del texto.', 'Ezin izan da testuaren aurrebista segurua prestatu.')
             );
             return;
         }
@@ -25821,7 +26112,10 @@
                     ) {
                         announce(
                             context,
-                            'Añade primero una sección H2. El contenido nuevo debe pertenecer a una sección.',
+                            editorText(
+                                'Añade primero una sección H2. El contenido nuevo debe pertenecer a una sección.',
+                                'Gehitu lehenik H2 atal bat. Eduki berriak atal baten barruan egon behar du.'
+                            ),
                             true
                         );
                         return;
@@ -25843,8 +26137,8 @@
                             announce(
                                 context,
                                 requestedHeadingLevel === 3
-                                    ? 'Añade primero una sección H2 para incluir un artículo H3.'
-                                    : 'Completa antes la jerarquía de encabezados hasta H'
+                                    ? editorText('Añade primero una sección H2 para incluir un artículo H3.', 'Gehitu lehenik H2 atal bat H3 artikulua sartzeko.')
+                                    : editorText('Completa antes la jerarquía de encabezados hasta H', 'Osatu lehenik izenburuen hierarkia maila honetara arte: H')
                                         + (requestedHeadingLevel - 1) + '.',
                                 true
                             );
@@ -25862,9 +26156,9 @@
                     activateInspectorTab(context, 'block');
                     openInspector(context);
                     focusSelectedInspector(context);
-                    announce(context, 'Bloque añadido.', false);
+                    announce(context, editorText('Bloque añadido.', 'Blokea gehitu da.'), false);
                 } catch (error) {
-                    announce(context, 'No se pudo añadir el bloque.', true);
+                    announce(context, editorText('No se pudo añadir el bloque.', 'Ezin izan da blokea gehitu.'), true);
                 }
             });
         });
@@ -25892,7 +26186,7 @@
                     templateSelect.value = previous;
                     announce(
                         context,
-                        'Añade una sección H2 antes de retirar la portada.',
+                        editorText('Añade una sección H2 antes de retirar la portada.', 'Gehitu H2 atal bat azala kendu aurretik.'),
                         true
                     );
                     return;
@@ -25900,7 +26194,7 @@
                 var formerCover = context.documentValue.blocks.shift();
                 if (!formerCover || formerCover.type !== 'image') {
                     templateSelect.value = previous;
-                    announce(context, 'La portada no está disponible.', true);
+                    announce(context, editorText('La portada no está disponible.', 'Azala ez dago eskuragarri.'), true);
                     return;
                 }
                 formerCover.display = 'content';
@@ -25921,7 +26215,10 @@
                     templateSelect.value = previous;
                     announce(
                         context,
-                        'Añade primero una imagen al artículo para usarla como portada.',
+                        editorText(
+                            'Añade primero una imagen al artículo para usarla como portada.',
+                            'Gehitu irudi bat artikuluari azal gisa erabiltzeko.'
+                        ),
                         true
                     );
                     return;
@@ -25936,7 +26233,7 @@
             context.documentValue.template = requested;
             normalizeContracts(context, true);
             render(context);
-            announce(context, 'Plantilla actualizada.', false);
+            announce(context, editorText('Plantilla actualizada.', 'Txantiloia eguneratu da.'), false);
         });
 
         document.addEventListener('invalid', function (event) {
@@ -25966,7 +26263,7 @@
             }
             announce(
                 context,
-                'Revisa el campo indicado antes de guardar.',
+                editorText('Revisa el campo indicado antes de guardar.', 'Berrikusi adierazitako eremua gorde aurretik.'),
                 true
             );
         }, true);
@@ -25985,7 +26282,10 @@
             } catch (error) {
                 announce(
                     context,
-                    'No se pudo preparar el guardado. Tus cambios siguen en el editor.',
+                    editorText(
+                        'No se pudo preparar el guardado. Tus cambios siguen en el editor.',
+                        'Ezin izan da gordetzea prestatu. Aldaketak editorean daude oraindik.'
+                    ),
                     true
                 );
                 return;
@@ -25997,7 +26297,7 @@
             ) {
                 announce(
                     context,
-                    'El documento contiene campos incompletos o no válidos.',
+                    editorText('El documento contiene campos incompletos o no válidos.', 'Dokumentuak osatu gabeko eremuak edo baliogabeak ditu.'),
                     true
                 );
                 return;
@@ -26012,7 +26312,7 @@
                     && control.type === 'submit';
             });
             submitters.forEach(function (button) { button.disabled = true; });
-            announce(context, 'Guardando cambios…', false);
+            announce(context, editorText('Guardando cambios…', 'Aldaketak gordetzen…'), false);
 
             window.fetch(form.action, {
                 method: 'POST',
@@ -26044,13 +26344,13 @@
                 }
                 throw new Error('save-unavailable');
             }).catch(function (error) {
-                var message = 'No se pudo guardar ahora. Tus cambios siguen en el editor.';
+                var message = editorText('No se pudo guardar ahora. Tus cambios siguen en el editor.', 'Ezin izan da orain gorde. Aldaketak editorean daude oraindik.');
                 if (error && error.message === 'save-conflict') {
-                    message = 'El artículo cambió en otra sesión. Tus cambios siguen aquí; abre otra pestaña para revisar la versión guardada.';
+                    message = editorText('El artículo cambió en otra sesión. Tus cambios siguen aquí; abre otra pestaña para revisar la versión guardada.', 'Artikulua beste saio batean aldatu da. Aldaketak hemen daude oraindik. Ireki beste fitxa bat gordetako bertsioa berrikusteko.');
                 } else if (error && error.message === 'save-invalid') {
-                    message = 'Revisa el contenido indicado. Tus cambios siguen en el editor.';
+                    message = editorText('Revisa el contenido indicado. Tus cambios siguen en el editor.', 'Berrikusi adierazitako edukia. Aldaketak editorean daude oraindik.');
                 } else if (error && error.message === 'save-forbidden') {
-                    message = 'No se pudo validar la sesión. Tus cambios siguen en el editor.';
+                    message = editorText('No se pudo validar la sesión. Tus cambios siguen en el editor.', 'Ezin izan da saioa egiaztatu. Aldaketak editorean daude oraindik.');
                 }
                 announce(context, message, true);
             }).finally(function () {

@@ -13,9 +13,11 @@ use App\Core\Blog\BlogService;
 use App\Core\Blog\Configuration\BlogConfig;
 use App\Core\Blog\Seo\BlogSeoScore;
 use App\Core\Blog\Seo\BlogUrlResolution;
+use App\Core\WebAdmin\Http\WebAdminContextHelp;
 use App\Core\WebAdmin\Http\WebAdminPageAssets;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminShellRenderer;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Profile\WebAdminPublicProfile;
 use App\Core\WebAdmin\Support\RandomUuidV4Generator;
 use App\Core\WebAdmin\Support\UuidGeneratorInterface;
@@ -47,6 +49,7 @@ final class BlogAdminHtmlRenderer
      *     $analyticsByLocalization
      * @param array<string, list<string>> $localesByPost
      * @param array<string, BlogSeoScore> $seoScoresByLocalization
+     * @param array<string,array{asset:string,width:int}> $thumbnails
      */
     public function index(
         string $basePath,
@@ -71,7 +74,8 @@ final class BlogAdminHtmlRenderer
         array $seoScoresByLocalization = [],
         bool $canBulkPublish = false,
         bool $canManageRobots = false,
-        ?BlogConfig $urlConfig = null
+        ?BlogConfig $urlConfig = null,
+        array $thumbnails = []
     ): string {
         if (
             $offset < 0
@@ -140,12 +144,12 @@ final class BlogAdminHtmlRenderer
                 $viewHref = $canonical === null
                     ? $this->publicArticlePath($publicPath, $slug)
                     : $this->escape($canonical);
-                $viewLabel = 'Vista web';
+                $viewLabel = WebAdminUi::text('Vista web', 'Ikusi webgunean');
             } else {
                 $viewHref = $preview;
                 $viewLabel = $canViewMedia
-                    ? 'Vista previa'
-                    : 'Lectura textual del contenido guardado';
+                    ? WebAdminUi::text('Vista previa', 'Aurrebista')
+                    : WebAdminUi::text('Lectura textual del contenido guardado', 'Gordetako edukia testu gisa irakurri');
             }
             $isPrivatePreview = hash_equals($preview, $viewHref);
             $isImmersivePreview = $isPrivatePreview && $canViewMedia;
@@ -178,12 +182,12 @@ final class BlogAdminHtmlRenderer
                     'locale' => $summary->locale(),
                 ]);
                 $heading = '<a class="blogAdminPage__editTitle webadminAction webadminAction--secondary" href="' . $edit
-                    . '" title="Editar">' . $heading
+                    . '" title="' . WebAdminUi::text('Editar', 'Editatu') . '">' . $heading
                     . '<span class="blogAdminPage__action blogAdminPage__action--edit">'
-                    . $this->actionIcon('edit', 'Editar') . '</span></a>';
+                    . $this->actionIcon('edit', WebAdminUi::text('Editar', 'Editatu')) . '</span></a>';
             } else {
                 $actions .= '<span class="blogAdminPage__readOnly">'
-                    . 'Solo lectura</span>';
+                    . WebAdminUi::text('Solo lectura', 'Irakurtzeko soilik') . '</span>';
             }
             if (!$isPublished && $canPublish && $slug !== null) {
                 $urlManager = $this->pathWithQuery(
@@ -196,9 +200,9 @@ final class BlogAdminHtmlRenderer
                 );
                 $actions .= '<a class="blogAdminPage__action '
                     . 'blogAdminPage__action--url webadminAction webadminAction--secondary" href="' . $urlManager
-                    . '" title="Estado URL" aria-label="Estado URL'
+                    . '" title="' . WebAdminUi::text('Estado URL', 'URLaren egoera') . '" aria-label="' . WebAdminUi::text('Estado URL', 'URLaren egoera')
                     . '" aria-describedby="' . $rowTitleId
-                    . '">' . $this->actionIcon('url', 'Estado URL') . '</a>';
+                    . '">' . $this->actionIcon('url', WebAdminUi::text('Estado URL', 'URLaren egoera')) . '</a>';
             }
             if (
                 ($canDuplicate || $canAddLocalization)
@@ -227,7 +231,7 @@ final class BlogAdminHtmlRenderer
                     '/posts/trash',
                     $csrf,
                     $summary,
-                    'Borrar',
+                    WebAdminUi::text('Borrar', 'Ezabatu'),
                     'blogAdminPage__action--delete',
                     'trash'
                 );
@@ -237,21 +241,22 @@ final class BlogAdminHtmlRenderer
                     '/posts/unpublish',
                     $csrf,
                     $summary,
-                    'Retirar',
+                    WebAdminUi::text('Retirar', 'Argitalpena kendu'),
                     'blogAdminPage__action--retire',
                     'unpublish'
                 );
             } elseif ($canDelete && $isPublished) {
                 $actions .= '<span class="blogAdminPage__action '
                     . 'blogAdminPage__action--disabled" aria-disabled="true" '
-                    . 'title="Borrar: retira primero" '
-                    . 'aria-label="Borrar: retira primero" '
+                    . 'title="' . WebAdminUi::text('Borrar: retira primero', 'Ezabatzeko, kendu lehenik argitalpena') . '" '
+                    . 'aria-label="' . WebAdminUi::text('Borrar: retira primero', 'Ezabatzeko, kendu lehenik argitalpena') . '" '
                     . 'aria-describedby="' . $rowTitleId . '">'
-                    . $this->actionIcon('delete', 'Borrar: retira primero')
+                    . $this->actionIcon('delete', WebAdminUi::text('Borrar: retira primero', 'Ezabatzeko, kendu lehenik argitalpena'))
                     . '</span>';
             }
             $actions .= '</div>';
 
+            $metric = null;
             $analyticsDetails = '';
             if ($showAnalytics) {
                 $metric = $analyticsByLocalization[
@@ -286,25 +291,36 @@ final class BlogAdminHtmlRenderer
                 $bulkCell = '<label class="blogAdminPage__bulkSelect"><input '
                     . 'type="checkbox" name="items[]" form="blog-admin-bulk-form" '
                     . 'value="' . $this->escape($bulkValue) . '" '
-                    . 'aria-label="Seleccionar ' . $this->escape($summary->h1())
+                    . 'aria-label="' . WebAdminUi::text('Seleccionar ', 'Hautatu ') . $this->escape($summary->h1())
                     . '" aria-describedby="' . $rowTitleId
                     . '" data-blog-bulk-item></label>';
             }
+            $picture = $canViewMedia ? $this->rowPicture(
+                $basePath,
+                $thumbnails[$summary->localizationPublicId()] ?? null
+            ) : '';
             $rows .= '<li class="blogAdminPage__post">'
                 . $this->postSummary(
                     $summary,
-                    $bulkCell . '<h2>' . $heading . '</h2>',
+                    $bulkCell . $picture . '<h2>' . $heading . '</h2>',
                     $actions,
                     $viewerProfile,
                     $summary->status()
                 )
                 . '<details class="blogAdminPage__postDetails">'
-                . '<summary class="webadminAction webadminAction--secondary webadminAction--compact" aria-describedby="' . $rowTitleId . '">'
-                . ($showAnalytics ? 'Detalles y m&eacute;tricas' : 'Detalles')
-                . '</summary><dl>'
-                . '<div><dt>Autor</dt><dd>' . $this->authorCell($summary) . '</dd></div>'
-                . '<div><dt>Categor&iacute;as</dt><dd>' . $this->categoryCell($summary)
-                . '</dd></div><div><dt>SEO</dt><dd>' . $this->seoScoreCell($seoScore)
+                . '<summary aria-describedby="' . $rowTitleId . '">'
+                . '<span class="blogAdminPage__quickMetric">SEO '
+                . ($seoScore === null ? '&mdash;' : '<span class="blogAdminPage__seoScore blogAdminPage__seoScore--'
+                    . $this->escape($seoScore->band()) . '">' . $seoScore->percentage() . '%</span>') . '</span>'
+                . ($showAnalytics ? '<span class="blogAdminPage__quickMetric">'
+                    . WebAdminUi::text('Vistas', 'Ikustaldiak') . ' <strong>'
+                    . ($metric?->pageViews() ?? '&mdash;') . '</strong></span>' : '')
+                . '<span class="webadminAction webadminAction--secondary webadminAction--compact">'
+                . ($showAnalytics ? WebAdminUi::text('Detalles y m&eacute;tricas', 'Xehetasunak eta metrikak') : WebAdminUi::text('Detalles', 'Xehetasunak'))
+                . '</span></summary><dl>'
+                . '<div><dt>' . WebAdminUi::text('Autor', 'Egilea') . '</dt><dd>' . $this->authorCell($summary) . '</dd></div>'
+                . '<div><dt>' . WebAdminUi::text('Categor&iacute;as', 'Kategoriak') . '</dt><dd>' . $this->categoryCell($summary)
+                . '</dd></div><div class="blogAdminPage__scoreDetail"><dt>SEO</dt><dd>' . $this->seoScoreCell($seoScore)
                 . '</dd></div><div><dt>Index / Follow</dt><dd>'
                 . $this->robotsCell($summary) . '</dd></div>'
                 . $analyticsDetails . '</dl></details></li>';
@@ -313,13 +329,13 @@ final class BlogAdminHtmlRenderer
             ? '<p class="blogAdminPage__primaryAction"><a class="'
                 . 'webadminAction webadminAction--primary" href="'
                 . $this->path($basePath, '/posts/new')
-                . '">Crear art&iacute;culo</a></p>'
+                . '">' . WebAdminUi::text('Crear art&iacute;culo', 'Sortu artikulua') . '</a></p>'
             : '';
         $trash = $canDelete
             ? '<p class="blogAdminPage__trashLink"><a '
                 . 'class="webadminAction webadminAction--secondary" href="'
                 . $this->path($basePath, '/trash')
-                . '">Ver papelera</a></p>'
+                . '">' . WebAdminUi::text('Ver papelera', 'Ikusi zakarrontzia') . '</a></p>'
             : '';
         $filter = $this->catalogFilter(
             $basePath,
@@ -343,16 +359,37 @@ final class BlogAdminHtmlRenderer
         $bulkHeader = $bulkEnabled
             ? '<label class="blogAdminPage__bulkSelect"><input '
                 . 'type="checkbox" data-blog-bulk-select-all '
-                . 'aria-label="Seleccionar todos los art&iacute;culos visibles">Todos</label>'
+                . 'aria-label="' . WebAdminUi::text(
+                    'Seleccionar todos los art&iacute;culos visibles',
+                    'Hautatu ikusgai dauden artikulu guztiak'
+                ) . '">' . WebAdminUi::text('Todos', 'Guztiak') . '</label>'
             : '';
 
         return $this->page(
-            'Art&iacute;culos del Blog',
+            WebAdminUi::text('Art&iacute;culos del Blog', 'Blogeko artikuluak'),
             '<article class="blogAdminPage blogAdminPage--index" '
             . 'aria-labelledby="blog-admin-title">'
             . '<header class="blogAdminPage__header"><div>'
-            . '<p class="blogAdminPage__eyebrow">Publicaciones</p>'
-            . '<h1 id="blog-admin-title">Art&iacute;culos del Blog</h1></div>'
+            . '<p class="blogAdminPage__eyebrow">' . WebAdminUi::text('Publicaciones', 'Argitalpenak') . '</p>'
+            . '<div class="blogAdminPage__catalogTitle"><h1 id="blog-admin-title">' . WebAdminUi::text('Art&iacute;culos del Blog', 'Blogeko artikuluak') . '</h1>'
+            . WebAdminContextHelp::steps(WebAdminUi::text('Ayuda de artículos', 'Artikuluei buruzko laguntza'), [
+                WebAdminUi::text(
+                    'Busca por título o dirección y filtra por idioma o estado. Cada fila corresponde a una versión del artículo.',
+                    'Bilatu izenburuaren edo helbidearen arabera eta iragazi hizkuntza edo egoera erabiliz. Errenkada bakoitza artikuluaren bertsio bat da.'
+                ),
+                WebAdminUi::text(
+                    'La marca verde indica que el artículo está publicado. El triángulo ámbar señala un borrador. Pulsa el ojo para leerlo.',
+                    'Marka berdeak artikulua argitaratuta dagoela adierazten du. Hiruki horiak zirriborroa dela adierazten du. Sakatu begia irakurtzeko.'
+                ),
+                WebAdminUi::text(
+                    'El porcentaje SEO resume las comprobaciones editoriales. Abre los detalles para consultar el autor, las categorías y los datos disponibles.',
+                    'SEO ehunekoak egiaztapen editorialen emaitza laburbiltzen du. Ireki xehetasunak egilea, kategoriak eta eskuragarri dauden datuak ikusteko.'
+                ),
+                WebAdminUi::text(
+                    'Para borrar un artículo publicado, retíralo primero. Solo los borradores se pueden mover a la papelera.',
+                    'Argitaratutako artikulu bat ezabatzeko, kendu lehenik argitalpena. Zirriborroak soilik eraman daitezke zakarrontzira.'
+                ),
+            ]) . '</div></div>'
             . '<div class="blogAdminPage__headerActions">' . $create
             . $trash . '</div></header>'
             . $filter
@@ -365,7 +402,7 @@ final class BlogAdminHtmlRenderer
                 : '<div class="blogAdminPage__listTools">'
                 . $bulkHeader . $bulkToolbar
                 . $this->sorting($basePath, $catalogQuery, $preservedQuery)
-                . '</div><div role="region" aria-label="Variantes editoriales" tabindex="-1">'
+                . '</div><div role="region" aria-label="' . WebAdminUi::text('Variantes editoriales', 'Artikuluen bertsioak') . '" tabindex="-1">'
                 . '<ul class="blogAdminPage__posts" role="list">' . $rows . '</ul></div>')
             . $this->pagination(
                 $basePath,
@@ -452,16 +489,19 @@ final class BlogAdminHtmlRenderer
     private function emptyCatalog(BlogAdminCatalogQuery $query, bool $canCreate): string
     {
         if ($query->hasFilters()) {
-            $heading = 'No hay art&iacute;culos que coincidan con los filtros.';
-            $hint = 'Prueba con otro t&iacute;tulo o limpia los filtros.';
+            $heading = WebAdminUi::text('No hay art&iacute;culos que coincidan con los filtros.', 'Ez dago iragazkiekin bat datorren artikulurik.');
+            $hint = WebAdminUi::text('Prueba con otro t&iacute;tulo o limpia los filtros.', 'Saiatu beste izenburu batekin edo garbitu iragazkiak.');
         } elseif ($query->offset() > 0) {
-            $heading = 'No hay art&iacute;culos en esta p&aacute;gina.';
-            $hint = 'Vuelve a la p&aacute;gina anterior.';
+            $heading = WebAdminUi::text('No hay art&iacute;culos en esta p&aacute;gina.', 'Ez dago artikulurik orrialde honetan.');
+            $hint = WebAdminUi::text('Vuelve a la p&aacute;gina anterior.', 'Itzuli aurreko orrialdera.');
         } else {
-            $heading = 'No hay art&iacute;culos.';
+            $heading = WebAdminUi::text('No hay art&iacute;culos.', 'Ez dago artikulurik.');
             $hint = $canCreate
-                ? 'Pulsa «Crear art&iacute;culo» para empezar un borrador.'
-                : 'Aqu&iacute; aparecer&aacute;n los art&iacute;culos que puedas consultar.';
+                ? WebAdminUi::text('Pulsa «Crear art&iacute;culo» para empezar un borrador.', 'Sakatu «Sortu artikulua» zirriborro bat hasteko.')
+                : WebAdminUi::text(
+                    'Aqu&iacute; aparecer&aacute;n los art&iacute;culos que puedas consultar.',
+                    'Hemen agertuko dira kontsulta ditzakezun artikuluak.'
+                );
         }
 
         return '<div class="blogAdminPage__empty" role="region" tabindex="-1" '
@@ -486,33 +526,33 @@ final class BlogAdminHtmlRenderer
                 . '</option>';
         };
         if ($canBulkPublish) {
-            $append(BlogAdminRequestPolicy::BULK_PUBLISH, 'Publicar');
+            $append(BlogAdminRequestPolicy::BULK_PUBLISH, WebAdminUi::text('Publicar', 'Argitaratu'));
         }
         if ($canPublish) {
             $append(
                 BlogAdminRequestPolicy::BULK_UNPUBLISH,
-                'Pasar a borrador'
+                WebAdminUi::text('Pasar a borrador', 'Zirriborro bihurtu')
             );
         }
         if ($canDuplicate) {
-            $append(BlogAdminRequestPolicy::BULK_DUPLICATE, 'Duplicar');
+            $append(BlogAdminRequestPolicy::BULK_DUPLICATE, WebAdminUi::text('Duplicar', 'Bikoiztu'));
         }
         if ($canAddLocalization) {
             $append(
                 BlogAdminRequestPolicy::BULK_ADD_LOCALE,
-                'A&ntilde;adir idioma'
+                WebAdminUi::text('A&ntilde;adir idioma', 'Gehitu hizkuntza')
             );
         }
         if ($canManageRobots) {
             $append(
                 BlogAdminRequestPolicy::BULK_ROBOTS,
-                'Cambiar Index / Follow'
+                WebAdminUi::text('Cambiar Index / Follow', 'Aldatu Index / Follow')
             );
         }
         if ($canDelete) {
             $append(
                 BlogAdminRequestPolicy::BULK_TRASH,
-                'Mover borradores a la papelera'
+                WebAdminUi::text('Mover borradores a la papelera', 'Eraman zirriborroak zakarrontzira')
             );
         }
 
@@ -527,38 +567,36 @@ final class BlogAdminHtmlRenderer
         array $publicPaths
     ): string {
         return '<details class="blogAdminPage__bulkActions">'
-            . '<summary class="webadminAction webadminAction--secondary webadminAction--compact">Acciones en lote <span class="blogAdminPage__bulkCount" '
+            . '<summary class="webadminAction webadminAction--secondary webadminAction--compact">' . WebAdminUi::text('Acciones en lote', 'Taldeko ekintzak') . ' <span class="blogAdminPage__bulkCount" '
             . 'role="status" aria-live="polite">(<strong data-blog-bulk-count>0</strong>'
-            . '<span class="webadmin-srOnly"> seleccionados</span>)</span></summary>'
+            . '<span class="webadmin-srOnly">' . WebAdminUi::text(' seleccionados', ' hautatuta') . '</span>)</span></summary>'
             . '<form id="blog-admin-bulk-form" '
             . 'class="blogAdminPage__bulkToolbar" method="post" action="'
             . $this->path($basePath, '/posts/bulk')
             . '" data-blog-bulk-form>'
             . $this->csrfInput($csrf)
-            . '<div><label for="blog-bulk-action">Acci&oacute;n para la '
-            . 'selecci&oacute;n</label><select id="blog-bulk-action" '
+            . '<div><label for="blog-bulk-action">' . WebAdminUi::text('Acci&oacute;n para la selecci&oacute;n', 'Hautatutakoen ekintza') . '</label><select id="blog-bulk-action" '
             . 'name="action" data-blog-bulk-action>' . $actionOptions
             . '</select></div>'
             . '<div data-blog-bulk-locale>'
             . BlogLocaleHtmlRenderer::choices(
                 $publicPaths,
                 'blog-bulk-locale',
-                'Idioma que se añadirá',
+                WebAdminUi::text('Idioma que se añadirá', 'Gehitu beharreko hizkuntza'),
                 selected: array_key_first($publicPaths),
                 name: 'destination_locale'
             ) . '</div>'
-            . '<fieldset data-blog-bulk-robots><legend>Directivas '
-            . 'robots</legend><div><label for="blog-bulk-index">'
-            . 'Indexaci&oacute;n</label><select id="blog-bulk-index" '
+            . '<fieldset data-blog-bulk-robots><legend>' . WebAdminUi::text('Directivas robots', 'Roboten jarraibideak') . '</legend><div><label for="blog-bulk-index">'
+            . WebAdminUi::text('Indexaci&oacute;n', 'Indexazioa') . '</label><select id="blog-bulk-index" '
             . 'name="robots_index"><option value="1">Index</option>'
             . '<option value="0">Noindex</option></select></div>'
-            . '<div><label for="blog-bulk-follow">Seguimiento</label>'
+            . '<div><label for="blog-bulk-follow">' . WebAdminUi::text('Seguimiento', 'Jarraipena') . '</label>'
             . '<select id="blog-bulk-follow" name="robots_follow">'
             . '<option value="1">Follow</option><option value="0">'
             . 'Nofollow</option></select></div></fieldset>'
             . '<button class="webadminAction '
             . 'webadminAction--primary" type="submit" '
-            . 'data-blog-bulk-submit>Aplicar acci&oacute;n</button>'
+            . 'data-blog-bulk-submit>' . WebAdminUi::text('Aplicar acci&oacute;n', 'Aplikatu ekintza') . '</button>'
             . '</form></details>';
     }
 
@@ -633,6 +671,23 @@ final class BlogAdminHtmlRenderer
         );
     }
 
+    /** @param array{asset:string,width:int}|null $thumbnail */
+    private function rowPicture(string $basePath, ?array $thumbnail): string
+    {
+        $image = '';
+        if ($thumbnail !== null) {
+            $url = $this->pathWithQuery($this->webAdminBasePath($basePath), '/media/file', [
+                'asset' => $thumbnail['asset'],
+                'width' => (string) $thumbnail['width'],
+            ]);
+            $image = '<img src="' . $url . '" width="72" height="54" alt="" loading="lazy" decoding="async">';
+        }
+        return '<span class="blogAdminPage__cover" aria-hidden="true">'
+            . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="23" height="23">'
+            . '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/>'
+            . '<path d="m4 18 5-4 3 2 4-5 5 5"/></svg>' . $image . '</span>';
+    }
+
     private function postSummary(
         BlogPostSummary $summary,
         string $heading,
@@ -645,7 +700,7 @@ final class BlogAdminHtmlRenderer
             . '<div class="blogAdminPage__postMeta">'
             . BlogLocaleHtmlRenderer::badge($summary->locale())
             . $this->postStatus($status)
-            . '<span><span class="webadmin-srOnly">Actualizado </span>'
+            . '<span><span class="webadmin-srOnly">' . WebAdminUi::text('Actualizado', 'Eguneratuta') . ' </span>'
             . $this->escape($this->adminDate($summary->updatedAt(), $viewerProfile))
             . '</span></div>' . $actions . '</div>';
     }
@@ -790,26 +845,34 @@ final class BlogAdminHtmlRenderer
             }
             if ($isIndependentPost) {
                 $help = $enabled
-                    ? 'Crea otro art&iacute;culo independiente y conserva las '
-                        . 'categor&iacute;as actuales.'
-                    : 'La copia independiente requiere permiso para conservar '
-                        . 'las categor&iacute;as actuales.';
-                $outcome = 'Se creará un artículo independiente en '
-                    . $label . '. La publicación actual no cambiará.';
-                $submitLabel = 'Crear artículo independiente';
+                    ? WebAdminUi::text(
+                        'Crea otro art&iacute;culo independiente y conserva las categor&iacute;as actuales.',
+                        'Beste artikulu bat sortzen du, uneko kategoriak mantenduta.'
+                    )
+                    : WebAdminUi::text(
+                        'La copia independiente requiere permiso para conservar las categor&iacute;as actuales.',
+                        'Kopia independentea egiteko, uneko kategoriak mantentzeko baimena behar da.'
+                    );
+                $outcome = WebAdminUi::text('Se creará un artículo independiente en ', 'Artikulu independente bat sortuko da. Hizkuntza: ')
+                    . $label . WebAdminUi::text('. La publicación actual no cambiará.', '. Uneko argitalpena ez da aldatuko.');
+                $submitLabel = WebAdminUi::text('Crear artículo independiente', 'Sortu artikulu independentea');
             } elseif ($alreadyExists) {
-                $help = 'Ya existe una variante activa o en la Papelera; '
-                    . 'rest&aacute;urala si procede.';
-                $outcome = 'Este idioma ya tiene una variante activa o en '
-                    . 'la Papelera.';
-                $submitLabel = 'Variante ya existente';
+                $help = WebAdminUi::text(
+                    'Ya existe una variante activa o en la Papelera; rest&aacute;urala si procede.',
+                    'Bertsio bat aktibo dago edo zakarrontzian dago. Behar izanez gero, leheneratu.'
+                );
+                $outcome = WebAdminUi::text(
+                    'Este idioma ya tiene una variante activa o en la Papelera.',
+                    'Hizkuntza honetako bertsioa aktibo dago edo zakarrontzian dago.'
+                );
+                $submitLabel = WebAdminUi::text('Variante ya existente', 'Bertsioa badago');
             } else {
                 $help = $enabled
-                    ? 'A&ntilde;ade una variante privada al art&iacute;culo actual.'
-                    : 'No tienes permiso para a&ntilde;adir esta variante.';
-                $outcome = 'Se añadirá una variante privada en '
-                    . $label . '. La publicación actual no cambiará.';
-                $submitLabel = 'Añadir ' . $label;
+                    ? WebAdminUi::text('A&ntilde;ade una variante privada al art&iacute;culo actual.', 'Bertsio pribatu bat gehitzen dio uneko artikuluari.')
+                    : WebAdminUi::text('No tienes permiso para a&ntilde;adir esta variante.', 'Ez duzu bertsio hau gehitzeko baimenik.');
+                $outcome = WebAdminUi::text('Se añadirá una variante privada en ', 'Bertsio pribatu bat gehituko da. Hizkuntza: ')
+                    . $label . WebAdminUi::text('. La publicación actual no cambiará.', '. Uneko argitalpena ez da aldatuko.');
+                $submitLabel = WebAdminUi::text('Añadir ', 'Gehitu ') . $label;
             }
             $helpId = 'blog-language-help-' . $flowId . '-'
                 . str_replace('-', '_', $locale);
@@ -841,18 +904,19 @@ final class BlogAdminHtmlRenderer
             . 'data-blog-language-flow>'
             . '<summary class="blogAdminPage__action '
             . 'blogAdminPage__action--duplicate webadminAction webadminAction--secondary" '
-            . 'title="Duplicar o a&ntilde;adir idioma" '
-            . 'aria-label="Duplicar o a&ntilde;adir idioma" '
+            . 'title="' . WebAdminUi::text('Duplicar o a&ntilde;adir idioma', 'Bikoiztu edo gehitu hizkuntza') . '" '
+            . 'aria-label="' . WebAdminUi::text('Duplicar o a&ntilde;adir idioma', 'Bikoiztu edo gehitu hizkuntza') . '" '
             . 'aria-describedby="blog-row-title-'
             . $summary->localizationPublicId() . '">'
-            . $this->actionIcon('duplicate', "Duplicar o a\u{00F1}adir idioma")
+            . $this->actionIcon('duplicate', WebAdminUi::text('Duplicar o añadir idioma', 'Bikoiztu edo gehitu hizkuntza'))
             . '</summary>'
             . '<div class="blogAdminPage__languagePanel" '
             . 'data-blog-language-panel>'
-            . '<h2 id="' . $titleId . '">Duplicar o a&ntilde;adir idioma</h2>'
-            . '<p id="' . $descriptionId . '">Elige un destino. Siempre se '
-            . 'crear&aacute; un borrador privado nuevo; el contenido publicado y '
-            . 'su historial no se modifican.</p>'
+            . '<h2 id="' . $titleId . '">' . WebAdminUi::text('Duplicar o a&ntilde;adir idioma', 'Bikoiztu edo gehitu hizkuntza') . '</h2>'
+            . '<p id="' . $descriptionId . '">' . WebAdminUi::text(
+                'Elige un destino. Siempre se crear&aacute; un borrador privado nuevo; el contenido publicado y su historial no se modifican.',
+                'Aukeratu helburua. Zirriborro pribatu berri bat sortuko da. Argitaratutako edukia eta haren historia ez dira aldatuko.'
+            ) . '</p>'
             . '<form method="post" action="'
             . $this->path($basePath, '/posts/duplicate') . '" '
             . 'aria-describedby="' . $descriptionId . ' ' . $outcomeId . '" '
@@ -867,20 +931,21 @@ final class BlogAdminHtmlRenderer
             . '<input type="hidden" name="operation_id" value="'
             . $this->escape($this->requestIds->generateV4()) . '" '
             . 'data-blog-language-operation>'
-            . '<fieldset><legend>Idioma de destino</legend>'
+            . '<fieldset><legend>' . WebAdminUi::text('Idioma de destino', 'Helburuko hizkuntza') . '</legend>'
             . '<div class="blogAdminPage__languageOptions">' . $options
             . '</div></fieldset>'
             . '<p id="' . $outcomeId . '" role="status" aria-live="polite" '
-            . 'data-blog-language-outcome-status>Selecciona un idioma para '
-            . 'confirmar el destino.</p>'
+            . 'data-blog-language-outcome-status>' . WebAdminUi::text(
+                'Selecciona un idioma para confirmar el destino.',
+                'Hautatu hizkuntza bat helburua berresteko.'
+            ) . '</p>'
             . '<div class="blogAdminPage__languageActions '
             . 'webadminActionGroup">'
             . '<button class="webadminAction webadminAction--secondary" '
             . 'type="button" hidden data-blog-language-close>'
-            . 'Cancelar</button>'
+            . WebAdminUi::text('Cancelar', 'Utzi') . '</button>'
             . '<button class="webadminAction webadminAction--primary" '
-            . 'type="submit" data-blog-language-submit>Crear '
-            . 'borrador</button></div></form></div></details>';
+            . 'type="submit" data-blog-language-submit>' . WebAdminUi::text('Crear borrador', 'Sortu zirriborroa') . '</button></div></form></div></details>';
     }
 
     /** @param array<string, string> $preservedQuery */
@@ -890,12 +955,12 @@ final class BlogAdminHtmlRenderer
         array $preservedQuery
     ): string {
         $labels = [
-            BlogAdminCatalogQuery::SORT_TITLE => 'T&iacute;tulo',
-            BlogAdminCatalogQuery::SORT_LOCALE => 'Idioma',
-            BlogAdminCatalogQuery::SORT_STATUS => 'Estado',
-            BlogAdminCatalogQuery::SORT_AUTHOR => 'Autor',
+            BlogAdminCatalogQuery::SORT_TITLE => WebAdminUi::text('T&iacute;tulo', 'Izenburua'),
+            BlogAdminCatalogQuery::SORT_LOCALE => WebAdminUi::text('Idioma', 'Hizkuntza'),
+            BlogAdminCatalogQuery::SORT_STATUS => WebAdminUi::text('Estado', 'Egoera'),
+            BlogAdminCatalogQuery::SORT_AUTHOR => WebAdminUi::text('Autor', 'Egilea'),
             BlogAdminCatalogQuery::SORT_ROBOTS => 'Index / Follow',
-            BlogAdminCatalogQuery::SORT_UPDATED => 'Actualizado',
+            BlogAdminCatalogQuery::SORT_UPDATED => WebAdminUi::text('Actualizado', 'Eguneratuta'),
         ];
         $links = '';
         foreach ($labels as $sort => $label) {
@@ -903,11 +968,11 @@ final class BlogAdminHtmlRenderer
         }
 
         $ascending = $query->direction() === BlogAdminCatalogQuery::DIRECTION_ASC;
-        return '<details class="blogAdminPage__sorting"><summary class="webadminAction webadminAction--secondary webadminAction--compact">Ordenar por '
+        return '<details class="blogAdminPage__sorting"><summary class="webadminAction webadminAction--secondary webadminAction--compact">' . WebAdminUi::text('Ordenar por ', 'Ordenatu honen arabera: ')
             . $labels[$query->sort()] . ' <span aria-hidden="true">'
             . ($ascending ? '&#8593;' : '&#8595;') . '</span>'
             . '<span class="webadmin-srOnly">'
-            . ($ascending ? ' ascendente' : ' descendente')
+            . ($ascending ? WebAdminUi::text(' ascendente', ' gorantz') : WebAdminUi::text(' descendente', ' beherantz'))
             . '</span></summary><div>' . $links . '</div></details>';
     }
 
@@ -933,8 +998,8 @@ final class BlogAdminHtmlRenderer
         $parameters['sort'] = $sort;
         $parameters['dir'] = $direction;
         $ascending = $direction === BlogAdminCatalogQuery::DIRECTION_ASC;
-        $title = 'Ordenar por ' . html_entity_decode($label, ENT_QUOTES | ENT_HTML5)
-            . ($ascending ? ' ascendente' : ' descendente');
+        $title = WebAdminUi::text('Ordenar por ', 'Ordenatu honen arabera: ') . html_entity_decode($label, ENT_QUOTES | ENT_HTML5)
+            . ($ascending ? WebAdminUi::text(' ascendente', ' gorantz') : WebAdminUi::text(' descendente', ' beherantz'));
 
         return '<a class="blogAdminPage__sort webadminAction webadminAction--secondary webadminAction--compact" href="'
             . $this->pathWithQuery($basePath, '', $parameters)
@@ -955,10 +1020,10 @@ final class BlogAdminHtmlRenderer
     ): string {
         $statusOptions = '<option value=""'
             . ($query->status() === null ? ' selected' : '')
-            . '>Todos</option>';
+            . '>' . WebAdminUi::text('Todos', 'Guztiak') . '</option>';
         foreach ([
-            BlogPostVariant::DRAFT => 'Borrador',
-            BlogPostVariant::PUBLISHED => 'Publicado',
+            BlogPostVariant::DRAFT => WebAdminUi::text('Borrador', 'Zirriborroa'),
+            BlogPostVariant::PUBLISHED => WebAdminUi::text('Publicado', 'Argitaratuta'),
         ] as $status => $label) {
             $statusOptions .= '<option value="' . $status . '"'
                 . ($query->status() === $status ? ' selected' : '') . '>'
@@ -972,23 +1037,24 @@ final class BlogAdminHtmlRenderer
             foreach ([7, 30, 90] as $days) {
                 $periodOptions .= '<option value="' . $days . '"'
                     . ($days === $periodDays ? ' selected' : '') . '>'
-                    . $days . ' d&iacute;as</option>';
+                    . $days . WebAdminUi::text(' d&iacute;as', ' egun') . '</option>';
             }
             $analyticsField = '<div><label for="blog-analytics-period">'
-                . 'M&eacute;tricas</label>'
+                . WebAdminUi::text('M&eacute;tricas', 'Metrikak') . '</label>'
                 . '<select id="blog-analytics-period" name="period">'
                 . $periodOptions . '</select></div>';
             $analyticsNotices = '<details class="blogAdminPage__help">'
-                . '<summary>C&oacute;mo se miden las visitas</summary>'
+                . '<summary>' . WebAdminUi::text('C&oacute;mo se miden las visitas', 'Nola neurtzen dira bisitak?') . '</summary>'
                 . '<p class="blogAdminPage__analyticsNotice">'
-                . 'Datos propios de visitantes que han aceptado la '
-                . 'medici&oacute;n anal&iacute;tica. La identificaci&oacute;n es '
-                . 'seud&oacute;nima por navegador; no se guarda la IP.</p>'
+                . WebAdminUi::text(
+                    'Datos propios de visitantes que han aceptado la medici&oacute;n anal&iacute;tica. La identificaci&oacute;n es seud&oacute;nima por navegador; no se guarda la IP.',
+                    'Neurketa analitikoa onartu duten bisitarien datuak dira. Nabigatzaile bakoitza ezizen batez identifikatzen da. IP helbidea ez da gordetzen.'
+                ) . '</p>'
                 . '<p class="blogAdminPage__analyticsNotice" '
-                . 'id="blog-analytics-bounce-help"><strong>Rebote del '
-                . 'Blog:</strong> sesiones de entrada sin m&aacute;s de 10 '
-                . 'segundos de interacci&oacute;n ni una segunda p&aacute;gina '
-                . 'vista.</p></details>';
+                . 'id="blog-analytics-bounce-help"><strong>' . WebAdminUi::text('Rebote del Blog', 'Blogeko errebotea') . ':</strong>' . WebAdminUi::text(
+                    ' sesiones de entrada sin m&aacute;s de 10 segundos de interacci&oacute;n ni una segunda p&aacute;gina vista.',
+                    ' gehienez 10 segundoz elkarreragin duten eta bigarren orrialderik ikusi ez duten sarrerako saioak.'
+                ) . '</p></details>';
         }
 
         $pageSizeOptions = '';
@@ -1002,27 +1068,29 @@ final class BlogAdminHtmlRenderer
             . 'class="blogAdminPage__analyticsFilter" method="get" '
             . 'action="' . $this->path($basePath, '') . '" '
             . 'data-blog-admin-filter-form>'
-            . '<div><label for="blog-admin-search">Buscar por '
-            . 't&iacute;tulo o slug</label><input id="blog-admin-search" '
+            . '<div><label for="blog-admin-search">' . WebAdminUi::text(
+                'Buscar por t&iacute;tulo o slug',
+                'Bilatu izenburuaren edo slugaren arabera'
+            ) . '</label><input id="blog-admin-search" '
             . 'type="search" name="q" value="'
             . $this->escape($query->search() ?? '') . '" minlength="'
             . BlogAdminCatalogQuery::MIN_SEARCH_CHARACTERS . '" maxlength="'
             . BlogAdminCatalogQuery::MAX_SEARCH_CHARACTERS . '" '
             . 'autocomplete="off" aria-controls="blog-admin-results" '
             . 'data-blog-admin-live-search></div>'
-            . '<div><label for="blog-admin-status">Estado</label>'
+            . '<div><label for="blog-admin-status">' . WebAdminUi::text('Estado', 'Egoera') . '</label>'
             . '<select id="blog-admin-status" name="status" '
             . 'aria-controls="blog-admin-results">' . $statusOptions
             . '</select></div>'
             . BlogLocaleHtmlRenderer::choices(
                 $publicPaths,
                 'blog-admin-locale',
-                'Idioma',
+                WebAdminUi::text('Idioma', 'Hizkuntza'),
                 selected: $query->locale(),
                 filter: true,
                 showPaths: false
             )
-            . '<div><label for="blog-admin-page-size">Por p&aacute;gina</label>'
+            . '<div><label for="blog-admin-page-size">' . WebAdminUi::text('Por p&aacute;gina', 'Orrialdeko') . '</label>'
             . '<select id="blog-admin-page-size" '
             . 'name="per_page" aria-controls="blog-admin-results">'
             . $pageSizeOptions . '</select></div>'
@@ -1033,27 +1101,32 @@ final class BlogAdminHtmlRenderer
             . $analyticsField
             . '<div class="blogAdminPage__filterActions">'
             . '<button class="webadminAction webadminAction--primary" '
-            . 'type="submit">Aplicar filtros</button>'
+            . 'type="submit">' . WebAdminUi::text('Aplicar filtros', 'Aplikatu iragazkiak') . '</button>'
             . '<a class="webadminAction webadminAction--secondary" href="'
             . $this->path($basePath, '')
-            . '" data-blog-admin-filter-reset>Limpiar filtros</a></div></form>'
+            . '" data-blog-admin-filter-reset>' . WebAdminUi::text('Limpiar filtros', 'Garbitu iragazkiak') . '</a></div></form>'
             . '<div class="blogAdminPage__guides">'
             . '<details class="blogAdminPage__help"><summary>'
-            . 'Publicar, retirar y recuperar art&iacute;culos</summary>'
-            . '<p><strong>Retirar</strong> despublica y conserva contenido, '
-            . 'revisiones y opci&oacute;n de republicar. <strong>Borrar</strong> '
-            . 'solo mueve un borrador a una papelera recuperable.</p></details>'
+            . WebAdminUi::text('Publicar, retirar y recuperar art&iacute;culos', 'Artikuluak argitaratu, kendu eta berreskuratu') . '</summary>'
+            . '<p><strong>' . WebAdminUi::text('Retirar', 'Argitalpena kendu') . '</strong>' . WebAdminUi::text(
+                ' despublica y conserva contenido, revisiones y opci&oacute;n de republicar. ',
+                ' aukerak edukia, berrikuspenak eta berriz argitaratzeko aukera gordetzen ditu. '
+            )
+            . '<strong>' . WebAdminUi::text('Borrar', 'Ezabatu') . '</strong>' . WebAdminUi::text(
+                ' solo mueve un borrador a una papelera recuperable.',
+                ' aukerak zirriborroa zakarrontzira eramaten du eta gero berreskura daiteke.'
+            ) . '</p></details>'
             . $analyticsNotices . '</div>';
     }
 
     private function analyticsDetails(?BlogArticleAnalyticsSummary $metric): string
     {
         if ($metric === null) {
-            return '<div><dt>M&eacute;tricas</dt><dd>Sin datos</dd></div>';
+            return '<div><dt>' . WebAdminUi::text('M&eacute;tricas', 'Metrikak') . '</dt><dd>' . WebAdminUi::text('Sin datos', 'Daturik ez') . '</dd></div>';
         }
 
         $bounce = $metric->landingSessions() === 0
-            ? '<span aria-label="Sin sesiones de entrada">&mdash;</span>'
+            ? '<span aria-label="' . WebAdminUi::text('Sin sesiones de entrada', 'Ez dago sarrerako saiorik') . '">&mdash;</span>'
             : $this->escape(number_format(
                 $metric->bounceRatePercentage(),
                 1,
@@ -1061,20 +1134,20 @@ final class BlogAdminHtmlRenderer
                 ''
             )) . '%';
 
-        return '<div><dt>Vistas</dt><dd>' . $metric->pageViews() . '</dd></div>'
-            . '<div><dt>Visitantes únicos</dt><dd>' . $metric->uniqueVisitors() . '</dd></div>'
-            . '<div><dt>Habituales</dt><dd>' . $metric->returningVisitors() . '</dd></div>'
-            . '<div><dt>Interacci&oacute;n media</dt><dd>'
+        return '<div><dt>' . WebAdminUi::text('Vistas', 'Ikustaldiak') . '</dt><dd>' . $metric->pageViews() . '</dd></div>'
+            . '<div><dt>' . WebAdminUi::text('Visitantes únicos', 'Bisitari bakarrak') . '</dt><dd>' . $metric->uniqueVisitors() . '</dd></div>'
+            . '<div><dt>' . WebAdminUi::text('Habituales', 'Ohiko bisitariak') . '</dt><dd>' . $metric->returningVisitors() . '</dd></div>'
+            . '<div><dt>' . WebAdminUi::text('Interacci&oacute;n media', 'Batez besteko interakzioa') . '</dt><dd>'
             . $this->formatDuration($metric->averageEngagementMilliseconds())
             . '</dd></div><div><dt aria-describedby="blog-analytics-bounce-help">'
-            . 'Rebote del Blog</dt><dd>' . $bounce . '</dd></div>';
+            . WebAdminUi::text('Rebote del Blog', 'Blogeko errebotea') . '</dt><dd>' . $bounce . '</dd></div>';
     }
 
     private function authorCell(BlogPostSummary $summary): string
     {
         $author = $summary->authorName();
         if ($author === null || trim($author) === '') {
-            return '<span aria-label="Autor sin nombre">&mdash;</span>';
+            return '<span aria-label="' . WebAdminUi::text('Autor sin nombre', 'Izenik gabeko egilea') . '">&mdash;</span>';
         }
 
         return $this->escape($author);
@@ -1088,7 +1161,7 @@ final class BlogAdminHtmlRenderer
         }
 
         return $items === ''
-            ? '<span aria-label="Sin categor&iacute;as">&mdash;</span>'
+            ? '<span aria-label="' . WebAdminUi::text('Sin categor&iacute;as', 'Kategoriarik gabe') . '">&mdash;</span>'
             : '<ul class="blogAdminPage__categoryStack">' . $items . '</ul>';
     }
 
@@ -1097,7 +1170,7 @@ final class BlogAdminHtmlRenderer
         $preferences = $summary->robotsPreferences();
 
         return '<ul class="blogAdminPage__robots" '
-            . 'aria-label="Directivas para robots"><li>'
+            . 'aria-label="' . WebAdminUi::text('Directivas para robots', 'Roboten jarraibideak') . '"><li>'
             . $this->booleanStatusIcon('Index', $preferences->index())
             . '</li><li>'
             . $this->booleanStatusIcon('Follow', $preferences->follow())
@@ -1108,7 +1181,7 @@ final class BlogAdminHtmlRenderer
     {
         if ($score === null) {
             return '<span class="blogAdminPage__seoUnavailable" '
-                . 'aria-label="Puntuaci&oacute;n SEO no disponible">'
+                . 'aria-label="' . WebAdminUi::text('Puntuaci&oacute;n SEO no disponible', 'SEO puntuazioa ez dago erabilgarri') . '">'
                 . '&mdash;</span>';
         }
 
@@ -1124,9 +1197,16 @@ final class BlogAdminHtmlRenderer
         }
 
         $percentage = $score->percentage();
-        $label = $score->label();
+        $label = WebAdminUi::text($score->label(), match ($band) {
+            BlogSeoScore::BAND_GREEN => 'Ona',
+            BlogSeoScore::BAND_ORANGE => 'Hobetzeko modukoa',
+            default => 'Baxua',
+        });
         $valueText = sprintf(
-            'SEO editorial: %d%%, %d de %d comprobaciones correctas, %s',
+            WebAdminUi::text(
+                'SEO editorial: %d%%, %d de %d comprobaciones correctas, %s',
+                'SEO editoriala: %1$d%%, %3$d egiaztapenetatik %2$d zuzen, %4$s'
+            ),
             $percentage,
             $score->goodChecks(),
             $score->totalChecks(),
@@ -1135,7 +1215,7 @@ final class BlogAdminHtmlRenderer
 
         return '<span class="blogAdminPage__seoScore '
             . 'blogAdminPage__seoScore--' . $band . '" role="meter" '
-            . 'aria-label="Puntuaci&oacute;n SEO" aria-valuemin="0" '
+            . 'aria-label="' . WebAdminUi::text('Puntuaci&oacute;n SEO', 'SEO puntuazioa') . '" aria-valuemin="0" '
             . 'aria-valuemax="100" aria-valuenow="' . $percentage . '" '
             . 'aria-valuetext="' . $this->escape($valueText) . '">'
             . $percentage . '%</span>';
@@ -1143,7 +1223,7 @@ final class BlogAdminHtmlRenderer
 
     private function booleanStatusIcon(string $label, bool $enabled): string
     {
-        $state = $enabled ? 'activado' : 'desactivado';
+        $state = $enabled ? WebAdminUi::text('activado', 'aktibatuta') : WebAdminUi::text('desactivado', 'desaktibatuta');
         $accessible = $label . ' ' . $state;
         $drawing = $enabled
             ? '<path d="m5 12 4 4L19 6"/>'
@@ -1211,25 +1291,32 @@ final class BlogAdminHtmlRenderer
         bool $failed = false,
         ?WebAdminShellContext $shell = null
     ): string {
+        $title = $postPublicId === null
+            ? WebAdminUi::text('Crear art&iacute;culo', 'Artikulua sortu')
+            : WebAdminUi::text('A&ntilde;adir variante de idioma', 'Beste hizkuntza bat gehitu');
         return $this->page(
-            $postPublicId === null
-                ? 'Crear art&iacute;culo'
-                : 'A&ntilde;adir idioma',
+            $title,
             '<article class="blogAdminPage blogAdminPage--create" '
             . 'aria-labelledby="blog-create-title">'
             . '<header class="blogAdminPage__header"><div>'
             . '<p class="blogAdminPage__eyebrow">Blog</p>'
-            . '<h1 id="blog-create-title">'
-            . ($postPublicId === null
-                ? 'Crear art&iacute;culo'
-                : 'A&ntilde;adir variante de idioma')
-            . '</h1><p>Empieza por el idioma y un t&iacute;tulo. El contenido '
-            . 'se prepara en un borrador antes de publicarse.</p></div></header>'
+            . '<div class="webadminHelpHeading"><h1 id="blog-create-title">' . $title . '</h1>'
+            . WebAdminContextHelp::steps(WebAdminUi::text('Cómo crear un artículo', 'Artikulua nola sortu'), [
+                WebAdminUi::text('Elige el idioma y escribe el título. Al crear el borrador se abre el editor y el artículo todavía es privado.',
+                    'Aukeratu hizkuntza eta idatzi izenburua. Zirriborroa sortzean editorea irekiko da, eta artikulua pribatua izango da oraindik.'),
+                WebAdminUi::text('Añade el texto, las imágenes y el resumen. Selecciona las categorías que describen el tema.',
+                    'Gehitu testua, irudiak eta laburpena. Aukeratu gaiari dagozkion kategoriak.'),
+                WebAdminUi::text('El slug es la última parte de la dirección, por ejemplo, salida-al-monte. Comprueba la vista previa antes de publicar.',
+                    'Sluga helbidearen azken zatia da, adibidez, mendi-irteera. Begiratu aurrebista argitaratu aurretik.'),
+            ]) . '</div><p>' . WebAdminUi::text(
+                'Empieza por el idioma y un t&iacute;tulo. El contenido se prepara en un borrador antes de publicarse.',
+                'Hasteko, aukeratu hizkuntza eta idatzi izenburua. Edukia zirriborro batean prestatuko duzu argitaratu aurretik.'
+            ) . '</p></div></header>'
             . '<ol class="blogAdminPage__steps" '
-            . 'aria-label="Proceso de publicaci&oacute;n">'
-            . '<li aria-current="step"><span>1</span> T&iacute;tulo e idioma</li>'
-            . '<li><span>2</span> Contenido</li>'
-            . '<li><span>3</span> Revisar y publicar</li></ol>'
+            . 'aria-label="' . WebAdminUi::text('Proceso de publicaci&oacute;n', 'Argitaratzeko urratsak') . '">'
+            . '<li aria-current="step"><span>1</span> ' . WebAdminUi::text('T&iacute;tulo e idioma', 'Izenburua eta hizkuntza') . '</li>'
+            . '<li><span>2</span> ' . WebAdminUi::text('Contenido', 'Edukia') . '</li>'
+            . '<li><span>3</span> ' . WebAdminUi::text('Revisar y publicar', 'Berrikusi eta argitaratu') . '</li></ol>'
             . $this->formError($failed)
             . '<form method="post" action="'
             . $this->path($basePath, '/posts/create') . '">'
@@ -1239,21 +1326,11 @@ final class BlogAdminHtmlRenderer
             . BlogLocaleHtmlRenderer::choices(
                 $localePublicPaths,
                 'blog-locale',
-                'Idioma y ruta pública'
+                WebAdminUi::text('Idioma y ruta pública', 'Hizkuntza eta bide publikoa')
             )
             . $this->creationFields()
-            . '<button class="webadminAction webadminAction--primary" '
-            . 'type="submit">Crear borrador y abrir editor</button>'
-            . '</form>'
-            . '<aside class="blogAdminPage__createGuide" '
-            . 'aria-labelledby="blog-create-guide-title">'
-            . '<h2 id="blog-create-guide-title">Tu art&iacute;culo, paso a paso</h2>'
-            . '<ul><li>A&ntilde;ade texto, im&aacute;genes y v&iacute;deos en el editor.</li>'
-            . '<li>Completa la portada, el resumen y las categor&iacute;as.</li>'
-            . '<li>Revisa c&oacute;mo se ver&aacute; antes de publicar.</li></ul>'
-            . '<p>Crear un borrador no lo muestra en la web.</p></aside>'
-            . $this->backToBlog($basePath)
-            . '</article>',
+            . $this->editorFormActions($basePath, WebAdminUi::text('Crear borrador y abrir editor', 'Zirriborroa sortu eta editorea ireki'))
+            . '</form></article>',
             $basePath,
             '/blog/posts/new',
             $shell
@@ -1285,12 +1362,12 @@ final class BlogAdminHtmlRenderer
                         'post' => $variant->postPublicId(),
                         'locale' => $variant->locale(),
                     ]
-                ) . '">Editar y publicar desde el editor visual</a></p>';
+                ) . '">' . WebAdminUi::text('Editar y publicar desde el editor visual', 'Editore bisualean editatu eta argitaratu') . '</a></p>';
             } else {
                 $transition = $variant->status() === BlogPostVariant::PUBLISHED
                     ? [
                         'suffix' => '/posts/unpublish',
-                        'label' => 'Retirar',
+                        'label' => WebAdminUi::text('Retirar', 'Kendu'),
                         'class' => 'webadminAction--danger',
                         'confirmation' => ' data-blog-confirm-form '
                             . 'data-blog-confirm-action="unpublish" '
@@ -1299,7 +1376,7 @@ final class BlogAdminHtmlRenderer
                     ]
                     : [
                         'suffix' => '/posts/publish',
-                        'label' => 'Publicar',
+                        'label' => WebAdminUi::text('Publicar', 'Argitaratu'),
                         'class' => 'webadminAction--primary',
                         'confirmation' => '',
                     ];
@@ -1319,10 +1396,10 @@ final class BlogAdminHtmlRenderer
                 . $this->path($basePath, '/posts/save') . '">'
                 . $this->csrfInput($csrf) . $identity
                 . $this->editorialFields($variant)
-                . '<button class="webadminAction webadminAction--primary" '
-                . 'type="submit">Guardar cambios</button></form>'
-            : '<p role="status">Retira la variante antes de editar su '
-                . 'contenido.</p><div aria-label="Contenido publicado">'
+                . $this->editorFormActions($basePath, WebAdminUi::text('Guardar cambios', 'Aldaketak gorde')) . '</form>'
+            : '<p role="status">' . WebAdminUi::text('Retira la variante antes de editar su contenido.',
+                'Kendu bertsioa argitalpenetik edukia aldatu aurretik.') . '</p><div class="blogAdminPage__publishedFields" aria-label="'
+                . WebAdminUi::text('Contenido publicado', 'Argitaratutako edukia') . '">'
                 . $this->editorialFields($variant, true) . '</div>';
         $preview = '<p><a class="webadminAction webadminAction--secondary" '
             . 'href="' . $this->pathWithQuery(
@@ -1332,21 +1409,32 @@ final class BlogAdminHtmlRenderer
                 'post' => $variant->postPublicId(),
                 'locale' => $variant->locale(),
             ]
-        ) . '">Abrir lectura privada del contenido guardado</a>. Esta '
-            . 'representaci&oacute;n es textual, sin medios ni estilos '
-            . 'p&uacute;blicos. Guarda primero cualquier cambio pendiente.</p>';
+        ) . '">' . WebAdminUi::text('Abrir lectura privada del contenido guardado', 'Gordetako edukia modu pribatuan irakurri')
+            . '</a>. ' . WebAdminUi::text(
+                'Esta representaci&oacute;n es textual, sin medios ni estilos p&uacute;blicos. Guarda primero cualquier cambio pendiente.',
+                'Testua soilik ikusiko duzu, irudirik eta webguneko estilorik gabe. Gorde lehenik egin dituzun aldaketak.'
+            ) . '</p>';
 
+        $title = WebAdminUi::text('Editar art&iacute;culo', 'Artikulua editatu');
         return $this->page(
-            'Editar art&iacute;culo',
+            $title,
             '<article class="blogAdminPage" aria-labelledby="blog-edit-title">'
-            . '<h1 id="blog-edit-title">Editar art&iacute;culo</h1>'
-            . '<p>Idioma: <strong>' . BlogLocaleHtmlRenderer::badge($variant->locale())
-            . '</strong>. Estado: ' . $this->statusLabel($variant->status())
+            . '<div class="webadminHelpHeading"><h1 id="blog-edit-title">' . $title . '</h1>'
+            . WebAdminContextHelp::steps(WebAdminUi::text('Cómo editar este artículo', 'Artikulu hau nola editatu'), [
+                WebAdminUi::text('El slug identifica la página en su dirección. Usa letras minúsculas sin tildes, números y guiones.',
+                    'Slugak orria identifikatzen du helbidean. Erabili azenturik gabeko letra xeheak, zenbakiak eta marratxoak.'),
+                WebAdminUi::text('El ID público identifica el artículo en todos sus idiomas. Es el valor de «post» en la dirección del editor.',
+                    'ID publikoak artikulua hizkuntza guztietan identifikatzen du. Editorearen helbideko «post» balioa da.'),
+                WebAdminUi::text('Guarda los cambios antes de abrir la lectura privada. En Categorías puedes asignar temas a la versión que has elegido.',
+                    'Gorde aldaketak irakurketa pribatua ireki aurretik. Kategoriak atalean gaiak eslei diezazkiokezu aukeratutako bertsioari.'),
+            ]) . '</div>'
+            . '<p>' . WebAdminUi::text('Idioma', 'Hizkuntza') . ': <strong>' . BlogLocaleHtmlRenderer::badge($variant->locale())
+            . '</strong>. ' . WebAdminUi::text('Estado', 'Egoera') . ': ' . $this->statusLabel($variant->status())
             . '.</p>' . $this->formError($failed)
             . $preview
             . $editor
             . $publish
-            . $this->backToBlog($basePath)
+            . ($variant->status() === BlogPostVariant::DRAFT ? '' : $this->backToBlog($basePath))
             . '</article>',
             $basePath,
             '/blog/posts/edit',
@@ -1639,34 +1727,42 @@ final class BlogAdminHtmlRenderer
             . BlogDraft::MAX_SLUG_BYTES . '" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" '
             . 'value="' . $this->escape($draft?->slug() ?? '') . '"'
             . $readonly . '></div>'
-            . '<div><label for="blog-seo-title">Title SEO</label><input '
+            . '<div><label for="blog-seo-title">' . WebAdminUi::text('Title SEO', 'SEO izenburua') . '</label><input '
             . 'id="blog-seo-title" name="seo_title" type="text" maxlength="'
             . BlogDraft::MAX_SEO_TITLE_BYTES . '" value="'
             . $this->escape($draft?->seoTitle() ?? '') . '"'
             . $readonly . '></div>'
-            . '<div><label for="blog-description">Meta description</label>'
+            . '<div><label for="blog-description">' . WebAdminUi::text('Meta description', 'Meta deskribapena') . '</label>'
             . '<textarea id="blog-description" name="meta_description" '
             . 'maxlength="' . BlogDraft::MAX_META_DESCRIPTION_BYTES . '"'
             . $readonly . '>'
             . $this->escape($draft?->metaDescription() ?? '')
             . '</textarea></div>'
-            . '<div><label for="blog-excerpt">Extracto</label><textarea '
+            . '<div><label for="blog-excerpt">' . WebAdminUi::text('Extracto', 'Laburpena') . '</label><textarea '
             . 'id="blog-excerpt" name="excerpt" maxlength="'
             . BlogDraft::MAX_EXCERPT_BYTES . '"' . $readonly . '>'
             . $this->escape($draft?->excerpt() ?? '') . '</textarea></div>'
-            . '<div><label for="blog-body">Contenido en texto plano</label>'
+            . '<div><label for="blog-body">' . WebAdminUi::text('Contenido en texto plano', 'Edukia testu soilean') . '</label>'
             . '<textarea id="blog-body" name="body_text" maxlength="'
             . BlogDraft::MAX_BODY_BYTES . '"' . $readonly . '>'
             . $this->escape($draft?->bodyText() ?? '') . '</textarea></div>';
     }
 
+    private function editorFormActions(string $basePath, string $label): string
+    {
+        return '<div class="webadminActionGroup">'
+            . '<button class="webadminAction webadminAction--primary" type="submit">' . $label . '</button>'
+            . '<a class="webadminAction webadminAction--secondary" href="' . $this->path($basePath, '')
+            . '">' . WebAdminUi::text('Volver al Blog', 'Blogera itzuli') . '</a></div>';
+    }
+
     private function creationFields(): string
     {
-        return '<div><label for="blog-h1">T&iacute;tulo del art&iacute;culo</label><input '
+        return '<div><label for="blog-h1">' . WebAdminUi::text('T&iacute;tulo del art&iacute;culo', 'Artikuluaren izenburua') . '</label><input '
             . 'id="blog-h1" name="h1" type="text" maxlength="'
             . BlogDraft::MAX_H1_BYTES . '" required></div>'
-            . '<p>El slug, los metadatos, la portada y el contenido se '
-            . 'completan en el editor visual.</p>'
+            . '<p>' . WebAdminUi::text('El slug, los metadatos, la portada y el contenido se completan en el editor visual.',
+                'Sluga, metadatuak, azala eta edukia editore bisualean osatuko dituzu.') . '</p>'
             . '<input type="hidden" name="slug" value="">'
             . '<input type="hidden" name="seo_title" value="">'
             . '<input type="hidden" name="meta_description" value="">'
@@ -1747,8 +1843,8 @@ final class BlogAdminHtmlRenderer
     private function statusLabel(string $status): string
     {
         return match ($status) {
-            BlogPostVariant::DRAFT => 'Borrador',
-            BlogPostVariant::PUBLISHED => 'Publicado',
+            BlogPostVariant::DRAFT => WebAdminUi::text('Borrador', 'Zirriborroa'),
+            BlogPostVariant::PUBLISHED => WebAdminUi::text('Publicado', 'Argitaratuta'),
             default => throw new InvalidArgumentException(
                 'Invalid Blog status presentation.'
             ),
@@ -1758,9 +1854,9 @@ final class BlogAdminHtmlRenderer
     private function postStatus(string $status): string
     {
         [$modifier, $label] = match ($status) {
-            BlogPostVariant::DRAFT => ['draft', 'Borrador'],
-            BlogPostVariant::PUBLISHED => ['published', 'Publicado'],
-            self::STATUS_DELETED => ['deleted', 'Eliminado'],
+            BlogPostVariant::DRAFT => ['draft', WebAdminUi::text('Borrador', 'Zirriborroa')],
+            BlogPostVariant::PUBLISHED => ['published', WebAdminUi::text('Publicado', 'Argitaratuta')],
+            self::STATUS_DELETED => ['deleted', WebAdminUi::text('Eliminado', 'Ezabatuta')],
             default => throw new InvalidArgumentException(
                 'Invalid Blog table status presentation.'
             ),
@@ -1775,8 +1871,10 @@ final class BlogAdminHtmlRenderer
     private function formError(bool $failed): string
     {
         return $failed
-            ? '<p role="alert" aria-live="assertive">No se pudo completar '
-                . 'la operaci&oacute;n. Revisa los datos y la versi&oacute;n.</p>'
+            ? '<p role="alert" aria-live="assertive">' . WebAdminUi::text(
+                'No se pudo completar la operaci&oacute;n. Revisa los datos y la versi&oacute;n.',
+                'Ezin izan da eragiketa amaitu. Egiaztatu datuak eta bertsioa.'
+            ) . '</p>'
             : '';
     }
 
@@ -1789,7 +1887,7 @@ final class BlogAdminHtmlRenderer
     private function backToBlog(string $basePath): string
     {
         return '<p><a class="webadminAction webadminAction--secondary" href="' . $this->path($basePath, '')
-            . '">Volver al Blog</a></p>';
+            . '">' . WebAdminUi::text('Volver al Blog', 'Blogera itzuli') . '</a></p>';
     }
 
     private function pagination(
@@ -1840,7 +1938,7 @@ final class BlogAdminHtmlRenderer
                 ? $this->path($path, '')
                 : $this->pathWithQuery($path, '', $query);
             $items .= '<li><a class="webadminAction webadminAction--secondary webadminAction--compact" rel="prev" href="' . $href
-                . '">P&aacute;gina anterior</a></li>';
+                . '">' . WebAdminUi::text('P&aacute;gina anterior', 'Aurreko orrialdea') . '</a></li>';
         }
         if (
             $hasNext
@@ -1857,7 +1955,7 @@ final class BlogAdminHtmlRenderer
                         ),
                     ]
                 )
-                . '">P&aacute;gina siguiente</a></li>';
+                . '">' . WebAdminUi::text('P&aacute;gina siguiente', 'Hurrengo orrialdea') . '</a></li>';
         }
 
         if ($items === '') {
@@ -1865,9 +1963,9 @@ final class BlogAdminHtmlRenderer
         }
 
         return '<nav class="blogAdminPage__pagination" '
-            . 'aria-label="Paginaci&oacute;n de art&iacute;culos"'
+            . 'aria-label="' . WebAdminUi::text('Paginaci&oacute;n de art&iacute;culos', 'Artikuluen orrialdeak') . '"'
             . ($reactive ? ' data-blog-admin-pagination' : '')
-            . '><p>P&aacute;gina ' . (intdiv($offset, $pageSize) + 1)
+            . '><p>' . WebAdminUi::text('P&aacute;gina ', 'Orrialdea ') . (intdiv($offset, $pageSize) + 1)
             . '</p><ul>' . $items . '</ul>'
             . '</nav>';
     }

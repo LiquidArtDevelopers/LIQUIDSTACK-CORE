@@ -12,6 +12,8 @@
 }
 
 .webadmin .webadminDashboard-header,
+.webadmin .webadminDashboard-reminder,
+.webadmin .webadminDashboard-heading,
 .webadmin .webadminDashboard-metric > header,
 .webadmin .webadminDashboard-actions,
 .webadmin .webadminDashboard-states {
@@ -25,7 +27,30 @@
     justify-content: space-between;
 }
 
+.webadmin .webadminDashboard-reminder {
+    background: var(--ls-webadmin-accent-soft);
+    border-radius: var(--ls-webadmin-radius-sm);
+    gap: .25rem;
+    padding-inline-end: .25rem;
+}
+
+.webadmin .webadminDashboard-heading,
+.webadmin .webadminDashboard-metric > header {
+    gap: .35rem .6rem;
+}
+
+.webadmin .webadminDashboard-metric > header h2,
+.webadmin .webadminDashboard-heading h2 {
+    flex: 1;
+    min-width: 5.25rem;
+}
+
+.webadmin .webadminDashboard .webadminHelp[open] {
+    flex: 1 1 100%;
+}
+
 .webadmin .webadminDashboard-review {
+    flex: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -120,6 +145,30 @@
     gap: .4rem;
 }
 
+.webadmin .webadminDashboard-states .webadminDashboard-dot {
+    --led-color: #d99100;
+    position: relative;
+    width: .625rem;
+    height: .625rem;
+    flex: 0 0 .625rem;
+    background: var(--led-color);
+}
+
+.webadmin .webadminDashboard-states .webadminDashboard-dot--blue {
+    --led-color: #adff2f;
+}
+
+.webadmin .webadminDashboard-states .webadminDashboard-dot::after {
+    content: "";
+    position: absolute;
+    inset: -.125rem;
+    border-radius: 50%;
+    background: var(--led-color);
+    opacity: .5;
+    filter: blur(.25rem);
+    pointer-events: none;
+}
+
 .webadmin .webadminDashboard-states strong {
     color: var(--ls-webadmin-text);
 }
@@ -134,7 +183,7 @@
     letter-spacing: -.015em;
 }
 
-.webadmin .webadminDashboard summary::after {
+.webadmin .webadminDashboard summary.webadminAction::after {
     content: "";
     inline-size: .45rem;
     block-size: .45rem;
@@ -144,7 +193,7 @@
     transform: translateY(-.1rem) rotate(45deg);
 }
 
-.webadmin .webadminDashboard details[open] > summary::after {
+.webadmin .webadminDashboard details[open] > summary.webadminAction::after {
     transform: translateY(.1rem) rotate(225deg);
 }
 
@@ -188,10 +237,10 @@
 }
 
 .webadmin .webadminDashboard-recent li > :is(a, div) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    justify-content: flex-start;
     align-items: center;
-    gap: .15rem 1rem;
+    gap: clamp(.5rem, 3cqi, .875rem);
     padding-block: .65rem;
     min-height: 2.75rem;
     width: 100%;
@@ -200,20 +249,64 @@
     font-size: .9rem;
 }
 
+.webadmin .webadminDashboard-thumb {
+    position: relative;
+    flex: 0 0 clamp(3rem, 17cqi, 4.5rem);
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    border-radius: .45rem;
+    background: var(--ls-webadmin-accent-soft);
+    color: var(--ls-webadmin-accent);
+}
+
+.webadmin .webadminDashboard-thumb img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.webadmin .webadminDashboard-copy {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .25rem .75rem;
+    flex: 1;
+    min-width: 0;
+    line-height: 1.35;
+}
+
 .webadmin .webadminDashboard-recent small {
-    grid-column: 1;
-    color: var(--ls-webadmin-muted);
-    font-weight: 400;
-    font-size: .85rem;
+    display: inline-flex;
+    gap: .3rem;
+    align-items: center;
+    color: var(--dashboard-slate);
+    font-weight: 500;
+    font-size: .8125rem;
+}
+
+.webadmin .webadminDashboard-recent small svg {
+    flex: none;
+}
+
+.webadmin .webadminDashboard-status--live {
+    color: #11824b;
+}
+
+.webadmin .webadminDashboard-status--attention {
+    color: #b56800;
 }
 
 .webadmin .webadminDashboard-recent a:hover small {
     color: inherit;
 }
 
-.webadmin .webadminDashboard-recent a > span:last-child {
-    grid-column: 2;
-    grid-row: 1 / 3;
+.webadmin .webadminDashboard-recent a:hover small svg {
+    background: var(--ls-webadmin-surface);
+    border-radius: .25rem;
 }
 
 .webadmin .webadminDashboard :is(a, summary):focus-visible {
@@ -222,16 +315,8 @@
 }
 
 @container webadminDashboardPanel (min-width: 24rem) {
-    .webadmin .webadminDashboard-recent li > div {
+    .webadmin .webadminDashboard-copy {
         grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .webadmin .webadminDashboard-recent li > a {
-        grid-template-columns: minmax(0, 1fr) auto auto;
-    }
-    .webadmin .webadminDashboard-recent small,
-    .webadmin .webadminDashboard-recent a > span:last-child {
-        grid-column: auto;
-        grid-row: auto;
     }
     .webadmin .webadminDashboard-donut {
         grid-template-columns: 9rem minmax(0, 1fr);

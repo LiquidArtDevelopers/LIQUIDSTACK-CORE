@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\Blog\Admin\BlogAdminCatalogQuery;
+use App\Core\Blog\BlogInput;
+use App\Core\Blog\BlogPostSummary;
 use App\Core\Blog\Categories\BlogCategoryDraft;
 use App\Core\Blog\Categories\BlogCategoryLocalization;
+use App\Core\WebAdmin\Http\WebAdminContextHelp;
 use App\Core\WebAdmin\Http\WebAdminPageAssets;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminShellRenderer;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use InvalidArgumentException;
 
 final class BlogCategoryAdminHtmlRenderer
@@ -26,8 +31,11 @@ final class BlogCategoryAdminHtmlRenderer
         array $categories,
         bool $canEdit,
         array $localePublicPaths = [],
-        ?WebAdminShellContext $shell = null
+        ?WebAdminShellContext $shell = null,
+        bool $canBrowse = false
     ): string {
+        $editText = WebAdminUi::text('Editar', 'Editatu');
+        $assign = WebAdminUi::text('Asignar categor&iacute;as a un art&iacute;culo', 'Artikulu bati kategoriak esleitu');
         $rows = '';
         foreach ($categories as $category) {
             if (!$category instanceof BlogCategoryLocalization) {
@@ -47,47 +55,141 @@ final class BlogCategoryAdminHtmlRenderer
                 . $this->escape($category->draft()->slug()) . '</code>'
                 . ($canEdit
                     ? '<a class="webadminAction webadminAction--secondary" data-webadmin-dialog-url href="'
-                        . $edit . '" aria-label="Editar ' . $name . '">Editar</a>'
-                    : '<span class="blogAdminPage__readOnly">Solo lectura</span>')
+                        . $edit . '" aria-label="' . $editText . ' ' . $name . '">' . $editText . '</a>'
+                    : '<span class="blogAdminPage__readOnly">' . WebAdminUi::text('Solo lectura', 'Irakurtzeko soilik') . '</span>')
                 . '</div></li>';
         }
         $tools = $canEdit
             ? '<div class="webadminActionGroup">'
                 . '<a class="webadminAction webadminAction--primary" data-webadmin-dialog-url href="'
                 . $this->path($basePath . '/new')
-                . '">Crear categor&iacute;a</a>'
+                . '">' . WebAdminUi::text('Crear categor&iacute;a', 'Kategoria sortu') . '</a>'
                 . '<details data-webadmin-dialog>'
                 . '<summary class="webadminAction webadminAction--secondary">'
-                . 'Asignar categor&iacute;as a un art&iacute;culo</summary>'
+                . $assign . '</summary>'
                 . '<div data-webadmin-dialog-body class="blogAdminPage__assignment">'
-                . '<h2>Asignar categor&iacute;as a un art&iacute;culo</h2>'
+                . '<h2>' . $assign . '</h2>'
                 . '<form method="get" action="'
                 . $this->path($basePath . '/assign') . '">'
-                . '<div><label for="category-post">ID p&uacute;blico del art&iacute;culo</label>'
-                . '<input id="category-post" name="post" type="text" required></div>'
+                . ($canBrowse ? $this->searchField() :
+                    '<div><label for="category-post">' . WebAdminUi::text('ID p&uacute;blico del art&iacute;culo', 'Artikuluaren ID publikoa')
+                    . '</label><input id="category-post" name="post" type="text" required aria-describedby="category-post-help">'
+                    . '<p id="category-post-help">' . WebAdminUi::text(
+                        'Pide a quien edita el artículo el valor «post» del enlace de edición. Elige el idioma de esa versión.',
+                        'Eskatu artikulua editatzen duenari edizioko estekaren «post» balioa. Aukeratu bertsio horren hizkuntza.'
+                    ) . '</p></div>')
                 . BlogLocaleHtmlRenderer::choices(
                     $localePublicPaths,
                     'category-locale',
-                    'Idioma y ruta pública'
+                    WebAdminUi::text('Idioma y ruta pública', 'Hizkuntza eta bide publikoa')
                 )
                 . '<button class="webadminAction webadminAction--primary" '
-                . 'type="submit">Gestionar asignaci&oacute;n</button>'
+                . 'type="submit">' . ($canBrowse ? WebAdminUi::text('Buscar artículos', 'Artikuluak bilatu')
+                    : WebAdminUi::text('Gestionar asignaci&oacute;n', 'Esleipena kudeatu')) . '</button>'
                 . '</form></div></details></div>'
             : '';
 
+        $title = WebAdminUi::text('Categor&iacute;as del Blog', 'Blogeko kategoriak');
+        $steps = [
+            WebAdminUi::text('Las categorías agrupan artículos por tema. La bandera indica el idioma de cada nombre.',
+                'Kategoriek gaiaren arabera biltzen dituzte artikuluak. Banderak izen bakoitzaren hizkuntza adierazten du.'),
+        ];
+        if ($canEdit) {
+            $steps[] = WebAdminUi::text('Crea la categoría en un idioma. Para traducirla, abre Editar y selecciona Añadir otro idioma.',
+                'Sortu kategoria hizkuntza batean. Itzultzeko, sakatu Editatu eta aukeratu Beste hizkuntza bat gehitu.');
+            $steps[] = $canBrowse
+                ? WebAdminUi::text('Para asignarla, busca el artículo, elige la versión del idioma correcto y marca sus categorías.',
+                    'Kategoria esleitzeko, bilatu artikulua, aukeratu dagokion hizkuntzako bertsioa eta markatu kategoriak.')
+                : WebAdminUi::text('Para asignarla, usa el ID público del artículo y el idioma de la versión que quieres modificar.',
+                    'Esleitzeko, erabili artikuluaren ID publikoa eta aldatu nahi duzun bertsioaren hizkuntza.');
+        }
         return $this->page(
-            'Categor&iacute;as del Blog',
+            $title,
             '<article class="blogAdminPage blogAdminPage--categories" '
             . 'aria-labelledby="category-title">'
-            . '<h1 id="category-title">Categor&iacute;as del Blog</h1>'
+            . $this->heading('category-title', $title, WebAdminUi::text('Cómo usar las categorías', 'Kategoriak nola erabili'), $steps)
             . $tools
             . ($rows === ''
-                ? '<p class="blogAdminPage__empty">No hay categor&iacute;as.</p>'
+                ? '<p class="blogAdminPage__empty">' . WebAdminUi::text('No hay categor&iacute;as.', 'Ez dago kategoriarik.') . '</p>'
                 : '<ul class="blogAdminPage__posts" role="list" '
-                . 'aria-label="Traducciones de categor&iacute;as">' . $rows . '</ul>')
+                . 'aria-label="' . WebAdminUi::text('Traducciones de categor&iacute;as', 'Kategorien itzulpenak') . '">' . $rows . '</ul>')
             . $this->back($basePath, true) . '</article>',
             $basePath,
             '/blog/categories',
+            $shell
+        );
+    }
+
+    private function searchField(string $search = ''): string
+    {
+        return '<input type="hidden" name="pick" value="1"><div><label for="category-search">'
+            . WebAdminUi::text('Buscar por título (opcional)', 'Izenburua bilatu (aukerakoa)')
+            . '</label><input id="category-search" name="q" type="search" minlength="'
+            . BlogAdminCatalogQuery::MIN_SEARCH_CHARACTERS . '" maxlength="' . BlogAdminCatalogQuery::MAX_SEARCH_CHARACTERS
+            . '" value="' . $this->escape($search) . '" aria-describedby="category-search-help">'
+            . '<small id="category-search-help">' . WebAdminUi::text(
+                'Escribe al menos dos caracteres o deja el campo vacío para ver todos los artículos de ese idioma.',
+                'Idatzi gutxienez bi karaktere edo utzi eremua hutsik hizkuntza horretako artikulu guztiak ikusteko.'
+            ) . '</small></div>';
+    }
+
+    /**
+     * @param list<BlogPostSummary> $articles Includes at most one overflow row.
+     * @param array<string,string> $localePublicPaths
+     */
+    public function articlePicker(
+        string $basePath,
+        BlogAdminCatalogQuery $query,
+        array $articles,
+        array $localePublicPaths,
+        WebAdminShellContext $shell
+    ): string {
+        $action = $basePath . '/assign';
+        $title = WebAdminUi::text('Elegir artículo', 'Artikulua aukeratu');
+        $items = '';
+        foreach (array_slice($articles, 0, $query->pageSize()) as $article) {
+            if (!$article instanceof BlogPostSummary || $article->locale() !== $query->locale()) {
+                throw new InvalidArgumentException('Invalid category article list.');
+            }
+            $url = $this->query($action, ['post' => $article->postPublicId(), 'locale' => $article->locale()]);
+            $items .= '<li><a href="' . $url . '">' . $this->escape($article->h1()) . '</a>'
+                . ($article->slug() === null ? '' : '<code>' . $this->escape($article->slug()) . '</code>')
+                . '<small>' . WebAdminUi::text('Actualizado el ', 'Eguneratuta ')
+                . $article->updatedAt()->format(WebAdminUi::text('d/m/Y H:i', 'Y/m/d H:i')) . ' UTC</small></li>';
+        }
+        $page = $query->pageNumber();
+        $params = ['pick' => '1'] + $query->queryParameters();
+        $nav = '<nav class="webadminActionGroup" aria-label="' . WebAdminUi::text('Páginas de resultados', 'Emaitzen orriak') . '">';
+        if ($page > 1) {
+            $nav .= '<a class="webadminAction webadminAction--secondary" rel="prev" href="'
+                . $this->query($action, $params + ['page' => (string) ($page - 1)]) . '">'
+                . WebAdminUi::text('Anterior', 'Aurrekoa') . '</a>';
+        }
+        $nav .= '<span aria-current="page">' . WebAdminUi::text('Página ' . $page, $page . '. orria') . '</span>';
+        if (count($articles) > $query->pageSize() && $query->offset() + $query->pageSize() <= BlogInput::MAX_LIST_OFFSET) {
+            $nav .= '<a class="webadminAction webadminAction--secondary" rel="next" href="'
+                . $this->query($action, $params + ['page' => (string) ($page + 1)]) . '">'
+                . WebAdminUi::text('Siguiente', 'Hurrengoa') . '</a>';
+        }
+        return $this->page(
+            $title,
+            '<article class="blogAdminPage blogAdminPage--categoryForm" aria-labelledby="category-search-title">'
+            . $this->heading('category-search-title', $title, WebAdminUi::text('Cómo elegir el artículo', 'Artikulua nola aukeratu'), [
+                WebAdminUi::text('Elige el idioma y abre el título del artículo. Si hay títulos iguales, comprueba el slug y la fecha.',
+                    'Aukeratu hizkuntza eta ireki artikuluaren izenburua. Izenburu berdinak badaude, egiaztatu sluga eta data.'),
+                WebAdminUi::text('El ID público identifica el artículo en todos los idiomas. El enlace ya lo incluye y selecciona la versión que has elegido.',
+                    'ID publikoak artikulua hizkuntza guztietan identifikatzen du. Estekak IDa dakar eta aukeratu duzun bertsioa irekitzen du.'),
+            ])
+            . '<form method="get" action="' . $this->path($action) . '">'
+            . $this->searchField($query->search() ?? '')
+            . BlogLocaleHtmlRenderer::choices($localePublicPaths, 'category-locale',
+                WebAdminUi::text('Idioma y ruta pública', 'Hizkuntza eta bide publikoa'), selected: $query->locale())
+            . $this->formActions($basePath, WebAdminUi::text('Buscar artículos', 'Artikuluak bilatu')) . '</form>'
+            . ($items === '' ? '<p role="status">' . WebAdminUi::text('No hay artículos para esta búsqueda.', 'Ez dago artikulurik bilaketa honetarako.') . '</p>'
+                : '<ul class="blogAdminPage__articleChoices">' . $items . '</ul>')
+            . $nav . '</nav></article>',
+            $basePath,
+            '/blog/categories/assign',
             $shell
         );
     }
@@ -100,15 +202,15 @@ final class BlogCategoryAdminHtmlRenderer
         ?string $categoryPublicId = null,
         ?WebAdminShellContext $shell = null
     ): string {
+        $title = $categoryPublicId === null
+            ? WebAdminUi::text('Crear categor&iacute;a', 'Kategoria sortu')
+            : WebAdminUi::text('A&ntilde;adir idioma a la categor&iacute;a', 'Kategoriari hizkuntza gehitu');
         return $this->page(
-            'Crear categor&iacute;a',
+            $title,
             '<article class="blogAdminPage blogAdminPage--categoryForm" data-webadmin-dialog-content '
             . 'aria-labelledby="category-create-title">'
-            . '<h1 id="category-create-title">'
-            . ($categoryPublicId === null
-                ? 'Crear categor&iacute;a'
-                : 'A&ntilde;adir idioma a la categor&iacute;a')
-            . '</h1><form method="post" action="'
+            . $this->categoryHeading('category-create-title', $title)
+            . '<form method="post" action="'
             . $this->path($basePath . '/create') . '">'
             . $this->csrf($csrf)
             . '<input type="hidden" name="category" value="'
@@ -116,14 +218,13 @@ final class BlogCategoryAdminHtmlRenderer
             . BlogLocaleHtmlRenderer::choices(
                 array_fill_keys($languages, ''),
                 'category-create-locale',
-                'Idioma',
+                WebAdminUi::text('Idioma', 'Hizkuntza'),
                 selected: $languages[0] ?? null,
                 showPaths: false
             )
             . $this->draftFields(null)
-            . '<button class="webadminAction webadminAction--primary" '
-            . 'type="submit">Guardar categor&iacute;a</button></form>'
-            . $this->back($basePath) . '</article>',
+            . $this->formActions($basePath, WebAdminUi::text('Guardar categor&iacute;a', 'Kategoria gorde'))
+            . '</form></article>',
             $basePath,
             '/blog/categories/new',
             $shell
@@ -141,16 +242,16 @@ final class BlogCategoryAdminHtmlRenderer
             ? '<p><a class="webadminAction webadminAction--secondary" href="'
                 . $this->query($basePath . '/new', [
                 'category' => $category->categoryPublicId(),
-            ]) . '">A&ntilde;adir otro idioma</a></p>'
-            : '<p role="status">Esta categor&iacute;a ya est&aacute; traducida a '
-                . 'todos los idiomas activos.</p>';
+            ]) . '">' . WebAdminUi::text('A&ntilde;adir otro idioma', 'Beste hizkuntza bat gehitu') . '</a></p>'
+            : $this->translatedNotice();
 
+        $title = WebAdminUi::text('Editar categor&iacute;a', 'Kategoria editatu');
         return $this->page(
-            'Editar categor&iacute;a',
+            $title,
             '<article class="blogAdminPage blogAdminPage--categoryForm" data-webadmin-dialog-content '
             . 'aria-labelledby="category-edit-title">'
-            . '<h1 id="category-edit-title">Editar categor&iacute;a</h1>'
-            . '<p>Idioma <strong>' . BlogLocaleHtmlRenderer::badge($category->locale())
+            . $this->categoryHeading('category-edit-title', $title)
+            . '<p>' . WebAdminUi::text('Idioma', 'Hizkuntza') . ' <strong>' . BlogLocaleHtmlRenderer::badge($category->locale())
             . '</strong></p><form method="post" action="'
             . $this->path($basePath . '/save') . '">'
             . $this->csrf($csrf)
@@ -161,8 +262,7 @@ final class BlogCategoryAdminHtmlRenderer
             . '<input type="hidden" name="lock_version" value="'
             . $category->lockVersion() . '">'
             . $this->draftFields($category)
-            . '<button class="webadminAction webadminAction--primary" '
-            . 'type="submit">Guardar cambios</button></form>'
+            . $this->formActions($basePath, WebAdminUi::text('Guardar cambios', 'Aldaketak gorde')) . '</form>'
             . '<div class="webadminActionGroup">' . $localizationAction
             . '<form method="post" action="'
             . $this->path($basePath . '/delete') . '" '
@@ -177,9 +277,8 @@ final class BlogCategoryAdminHtmlRenderer
             . '<input type="hidden" name="lock_version" value="'
             . $category->lockVersion() . '">'
             . '<button class="webadminAction webadminAction--danger" '
-            . 'type="submit">Eliminar categor&iacute;a en este idioma'
-            . '</button></form></div>'
-            . $this->back($basePath) . '</article>',
+            . 'type="submit">' . WebAdminUi::text('Eliminar categor&iacute;a en este idioma', 'Kategoria hizkuntza honetan ezabatu')
+            . '</button></form></div></article>',
             $basePath,
             '/blog/categories/edit',
             $shell
@@ -191,12 +290,12 @@ final class BlogCategoryAdminHtmlRenderer
         ?WebAdminShellContext $shell = null
     ): string
     {
+        $title = WebAdminUi::text('Idiomas de la categor&iacute;a', 'Kategoriaren hizkuntzak');
         return $this->page(
-            'Idiomas de la categor&iacute;a',
+            $title,
             '<article class="blogAdminPage blogAdminPage--categoryForm" aria-labelledby="category-locales-title">'
-            . '<h1 id="category-locales-title">Idiomas de la categor&iacute;a</h1>'
-            . '<p role="status">Esta categor&iacute;a ya est&aacute; traducida a '
-            . 'todos los idiomas activos.</p>'
+            . '<h1 id="category-locales-title">' . $title . '</h1>'
+            . $this->translatedNotice()
             . $this->back($basePath) . '</article>',
             $basePath,
             '/blog/categories/new',
@@ -217,7 +316,8 @@ final class BlogCategoryAdminHtmlRenderer
         int $categoryWorkspaceVersion,
         array $categories,
         array $assignedPublicIds,
-        ?WebAdminShellContext $shell = null
+        ?WebAdminShellContext $shell = null,
+        ?string $articleTitle = null
     ): string {
         $items = '';
         foreach ($categories as $category) {
@@ -235,14 +335,21 @@ final class BlogCategoryAdminHtmlRenderer
                 . $this->escape($category->draft()->name()) . '</label></li>';
         }
         if ($items === '') {
-            $items = '<li>No hay categor&iacute;as para este idioma.</li>';
+            $items = '<li>' . WebAdminUi::text('No hay categor&iacute;as para este idioma.', 'Ez dago kategoriarik hizkuntza honetan.') . '</li>';
         }
 
+        $title = WebAdminUi::text('Asignar categor&iacute;as', 'Kategoriak esleitu');
         return $this->page(
-            'Asignar categor&iacute;as',
+            $title,
             '<article class="blogAdminPage blogAdminPage--categoryForm" aria-labelledby="category-assign-title">'
-            . '<h1 id="category-assign-title">Asignar categor&iacute;as</h1>'
-            . '<p>Idioma de presentaci&oacute;n: '
+            . $this->heading('category-assign-title', $title, WebAdminUi::text('Cómo asignar categorías', 'Kategoriak nola esleitu'), [
+                WebAdminUi::text('Comprueba el artículo y el idioma. Marca los temas que correspondan y desmarca los que quieras quitar.',
+                    'Egiaztatu artikulua eta hizkuntza. Markatu dagozkion gaiak eta kendu gainerakoei marka.'),
+                WebAdminUi::text('Guarda la selección. Si falta un tema, crea primero la categoría en este idioma.',
+                    'Gorde hautaketa. Gairen bat falta bada, sortu lehenik kategoria hizkuntza honetan.'),
+            ])
+            . ($articleTitle !== null ? '<h2>' . $this->escape($articleTitle) . '</h2>' : '')
+            . '<p>' . WebAdminUi::text('Idioma de presentaci&oacute;n', 'Bertsioaren hizkuntza') . ' '
             . BlogLocaleHtmlRenderer::badge($locale) . '.</p><form method="post" action="'
             . $this->path($basePath . '/assign') . '">'
             . $this->csrf($csrf)
@@ -254,11 +361,10 @@ final class BlogCategoryAdminHtmlRenderer
             . $lockVersion . '">'
             . '<input type="hidden" name="category_workspace_version" value="'
             . $categoryWorkspaceVersion . '"><fieldset>'
-            . '<legend>Categor&iacute;as del art&iacute;culo</legend><ul>' . $items
-            . '</ul></fieldset><button class="webadminAction '
-            . 'webadminAction--primary" type="submit">'
-            . 'Guardar asignaci&oacute;n</button>'
-            . '</form>' . $this->back($basePath) . '</article>',
+            . '<legend>' . WebAdminUi::text('Categor&iacute;as del art&iacute;culo', 'Artikuluaren kategoriak') . '</legend><ul>' . $items
+            . '</ul></fieldset>'
+            . $this->formActions($basePath, WebAdminUi::text('Guardar asignaci&oacute;n', 'Esleipena gorde'))
+            . '</form></article>',
             $basePath,
             '/blog/categories/assign',
             $shell
@@ -270,11 +376,12 @@ final class BlogCategoryAdminHtmlRenderer
         ?WebAdminShellContext $shell = null
     ): string
     {
+        $title = WebAdminUi::text('Operaci&oacute;n completada', 'Eragiketa amaitu da');
         return $this->page(
-            'Operaci&oacute;n completada',
+            $title,
             '<article class="blogAdminPage blogAdminPage--categoryForm" aria-labelledby="category-updated-title">'
-            . '<h1 id="category-updated-title">Operaci&oacute;n completada</h1>'
-            . '<p role="status">Los cambios se han guardado correctamente.</p>'
+            . '<h1 id="category-updated-title">' . $title . '</h1>'
+            . '<p role="status">' . WebAdminUi::text('Los cambios se han guardado correctamente.', 'Aldaketak behar bezala gorde dira.') . '</p>'
             . $this->back($basePath) . '</article>',
             $basePath,
             '/blog/categories',
@@ -285,15 +392,52 @@ final class BlogCategoryAdminHtmlRenderer
     private function draftFields(
         ?BlogCategoryLocalization $category
     ): string {
-        return '<div><label for="category-name">Nombre</label><input '
+        return '<div><label for="category-name">' . WebAdminUi::text('Nombre', 'Izena') . '</label><input '
             . 'id="category-name" name="name" type="text" maxlength="'
             . BlogCategoryDraft::MAX_NAME_BYTES . '" value="'
             . $this->escape($category?->draft()->name() ?? '') . '" required>'
-            . '</div><div><label for="category-slug">Slug de la URL</label><input '
+            . '</div><div><label for="category-slug">' . WebAdminUi::text('Slug de la URL', 'URLaren sluga') . '</label><input '
             . 'id="category-slug" name="slug" type="text" maxlength="'
             . BlogCategoryDraft::MAX_SLUG_BYTES . '" pattern="[a-z0-9]+'
-            . '(?:-[a-z0-9]+)*" value="'
-            . $this->escape($category?->draft()->slug() ?? '') . '" required></div>';
+            . '(?:-[a-z0-9]+)*" aria-describedby="category-slug-hint" value="'
+            . $this->escape($category?->draft()->slug() ?? '') . '" required>'
+            . '<small id="category-slug-hint">' . WebAdminUi::text(
+                'Por ejemplo, salidas-escolares. Usa letras de la a a la z en minúscula, números y guiones.',
+                'Adibidez, eskola-irteerak. Erabili a-tik z-ra arteko letra xeheak, zenbakiak eta marratxoak.'
+            ) . '</small></div>';
+    }
+
+    private function translatedNotice(): string
+    {
+        return '<p role="status">' . WebAdminUi::text(
+            'Esta categor&iacute;a ya est&aacute; traducida a todos los idiomas activos.',
+            'Kategoria hau gaitutako hizkuntza guztietara itzulita dago.'
+        ) . '</p>';
+    }
+
+    private function heading(string $id, string $title, string $help, array $steps): string
+    {
+        return '<div class="webadminHelpHeading"><h1 id="' . $id . '">' . $title . '</h1>'
+            . WebAdminContextHelp::steps($help, $steps) . '</div>';
+    }
+
+    private function categoryHeading(string $id, string $title): string
+    {
+        return $this->heading($id, $title, WebAdminUi::text('Nombre y dirección de la categoría', 'Kategoriaren izena eta helbidea'), [
+            WebAdminUi::text('Escribe el nombre que verán los lectores en el idioma elegido. Por ejemplo, Salidas escolares.',
+                'Idatzi irakurleek aukeratutako hizkuntzan ikusiko duten izena. Adibidez, Eskola irteerak.'),
+            WebAdminUi::text('El slug es la parte de la dirección que identifica la categoría. Separa las palabras con un guion, sin espacios ni tildes.',
+                'Sluga kategoria identifikatzen duen helbide zatia da. Bereizi hitzak marratxo batez, zuriunerik eta azenturik gabe.'),
+            WebAdminUi::text('Guarda los cambios y asigna la categoría a los artículos de ese idioma.',
+                'Gorde aldaketak eta esleitu kategoria hizkuntza horretako artikuluei.'),
+        ]);
+    }
+
+    private function formActions(string $basePath, string $submit): string
+    {
+        return '<div class="webadminActionGroup">'
+            . '<button class="webadminAction webadminAction--primary" type="submit">' . $submit . '</button>'
+            . $this->backLinks($basePath, false) . '</div>';
     }
 
     private function csrf(string $csrf): string
@@ -304,13 +448,19 @@ final class BlogCategoryAdminHtmlRenderer
 
     private function back(string $basePath, bool $isIndex = false): string
     {
-        $categories = $isIndex ? '' : '<a class="webadminAction webadminAction--secondary" '
-            . 'data-webadmin-dialog-close href="' . $this->path($basePath) . '">Volver a categor&iacute;as</a>';
+        return '<div class="webadminActionGroup">' . $this->backLinks($basePath, $isIndex) . '</div>';
+    }
 
-        return '<div class="webadminActionGroup">' . $categories
+    private function backLinks(string $basePath, bool $isIndex): string
+    {
+        $categories = $isIndex ? '' : '<a class="webadminAction webadminAction--secondary" '
+            . 'data-webadmin-dialog-close href="' . $this->path($basePath) . '">'
+            . WebAdminUi::text('Volver a categor&iacute;as', 'Kategorietara itzuli') . '</a>';
+
+        return $categories
             . '<a data-webadmin-return class="webadminAction webadminAction--secondary" href="'
             . $this->path(substr($basePath, 0, -strlen('/categories')))
-            . '">Volver al Blog</a></div>';
+            . '">' . WebAdminUi::text('Volver al Blog', 'Blogera itzuli') . '</a>';
     }
 
     private function page(

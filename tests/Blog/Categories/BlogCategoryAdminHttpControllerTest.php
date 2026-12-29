@@ -8,10 +8,13 @@ use App\Core\Blog\BlogService;
 use App\Core\Blog\Categories\BlogCategoryService;
 use App\Core\Blog\Categories\Persistence\PdoBlogCategoryRepository;
 use App\Core\Blog\Configuration\BlogConfig;
+use App\Core\Blog\Http\BlogAdminHtmlRenderer;
+use App\Core\Blog\Http\BlogAdminHttpController;
 use App\Core\Blog\Http\BlogCategoryAdminHttpController;
 use App\Core\Blog\Http\BlogCategoryAdminHtmlRenderer;
 use App\Core\Blog\Http\BlogCategoryAdminHttpRuntime;
 use App\Core\Blog\Persistence\PdoBlogRepository;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\Http\Request;
 use App\Core\Modules\Blog\BlogMigrationProvider;
 use App\Core\Modules\Migrations\MigrationDefinition;
@@ -133,7 +136,7 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             $hasher
         );
         $blogService = new BlogService(
-            new PdoBlogRepository($this->pdo, $blogScope),
+            new PdoBlogRepository($this->pdo, $blogScope, postTombstonesEnabled: true, reservedCategoryPolicyEnabled: true),
             $uuidGenerator,
             $clock
         );
@@ -497,6 +500,101 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         self::assertSame(404, $unknown->status());
     }
 
+    public function testPickerRequiresArticleVisibilityAndDoesNotExposeTitlesThroughManualAssignment(): void
+    {
+        $post = $this->insertPost();
+        $path = '/admin/blog/categories/assign';
+        $index = $this->controller->index($this->get('/admin/blog/categories'))->body();
+        self::assertStringContainsString('ID p&uacute;blico del art&iacute;culo', $index);
+        self::assertStringNotContainsString('name="pick"', $index);
+        self::assertSame(403, $this->controller->assignment($this->get($path, ['pick' => '1', 'locale' => 'es']))->status());
+        $known = $this->controller->assignment($this->get($path, ['locale' => 'es', 'post' => $post]));
+        self::assertSame(200, $known->status());
+        self::assertStringNotContainsString('Matrix', $known->body());
+        self::assertStringContainsString('name="post" value="' . $post . '"', $known->body());
+        $this->grantArticleVisibility();
+        $this->removeCapability(BlogCategoryAdminHttpController::EDIT_CAPABILITY);
+        self::assertSame(403, $this->controller->assignment($this->get($path, ['pick' => '1', 'locale' => 'es']))->status());
+        self::assertStringNotContainsString('name="pick"', $this->controller->index($this->get('/admin/blog/categories'))->body());
+    }
+
+    public function testPickerSearchRetainsLanguageAndPublicIdsAcrossPages(): void
+    {
+        $this->grantArticleVisibility();
+        $posts = [];
+        for ($i = 1; $i <= 21; ++$i) {
+            $posts[] = $this->insertPost($i);
+        }
+        $this->insertPost(22, 'en');
+        $path = '/admin/blog/categories/assign';
+        $search = ['pick' => '1', 'locale' => 'es', 'q' => 'Matrix'];
+        $index = $this->controller->index($this->get('/admin/blog/categories'))->body();
+        self::assertStringContainsString('type="search"', $index);
+        self::assertStringNotContainsString('id="category-post"', $index);
+        $first = $this->controller->assignment($this->get($path, $search));
+        self::assertSame(200, $first->status());
+        self::assertStringContainsString('rel="next" href="' . $path . '?pick=1&amp;q=Matrix&amp;locale=es&amp;page=2"', $first->body());
+        $last = $this->controller->assignment($this->get($path, $search + ['page' => '2']));
+        self::assertSame(200, $last->status());
+        self::assertStringContainsString('rel="prev"', $last->body());
+        self::assertStringNotContainsString('rel="next"', $last->body());
+        $combined = $first->body() . $last->body();
+        self::assertSame(21, preg_match_all('#/admin/blog/categories/assign\?post=([a-f0-9-]+)&amp;locale=es#', $combined, $links));
+        self::assertEqualsCanonicalizing($posts, $links[1]);
+        $assignment = $this->controller->assignment($this->get($path, ['post' => $posts[0], 'locale' => 'es']));
+        self::assertStringContainsString('<h2>Matrix</h2>', $assignment->body());
+        self::assertStringContainsString('name="post" value="' . $posts[0] . '"', $assignment->body());
+        self::assertStringContainsString('Guardar asignaci&oacute;n</button><a', $assignment->body());
+        self::assertStringContainsString('class="webadminHelp"', $assignment->body());
+        $empty = $this->controller->assignment($this->get($path, ['q' => 'zzz'] + $search));
+        self::assertStringContainsString('No hay artículos', $empty->body());
+        foreach ([['post' => $posts[0]], ['page' => '0'], ['page' => '50002'], ['q' => ['x']], ['extra' => '1']] as $invalid) {
+            self::assertSame(400, $this->controller->assignment($this->get($path, $invalid + $search))->status());
+        }
+        self::assertSame(422, $this->controller->assignment($this->get($path, ['locale' => 'fr'] + $search))->status());
+    }
+
+    public function testCategoryAndArticleHelpUsePanelLanguageIndependentlyOfArticleLanguage(): void
+    {
+        $this->grantArticleVisibility();
+        $this->insertPost();
+        $dir = sys_get_temp_dir() . '/blog-panel-' . bin2hex(random_bytes(6));
+        $file = $dir . '/App/config/webadmin-brand.php';
+        self::assertTrue(mkdir(dirname($file), 0700, true));
+        try {
+            file_put_contents($file, "<?php return ['panel_languages' => ['eu', 'es']];");
+            $middleware = WebAdminUi::forProject($dir, '/admin', []);
+        } finally {
+            unlink($file);
+            rmdir(dirname($file));
+            rmdir($dir . '/App');
+            rmdir($dir);
+        }
+        self::assertNotNull($middleware);
+        $root = '/admin/blog/categories';
+        $index = $middleware($this->get($root), $this->controller->index(...))->body();
+        self::assertStringContainsString('Blogeko kategoriak', $index);
+        self::assertStringContainsString('Kategoriak nola erabili', $index);
+        self::assertStringContainsString('Gaztelania — /blog', $index);
+        $create = $middleware($this->get($root . '/new'), $this->controller->newCategory(...))->body();
+        self::assertStringContainsString('eskola-irteerak', $create);
+        self::assertStringContainsString('Kategoria gorde</button><a', $create);
+        self::assertStringContainsString('Kategorietara itzuli', $create);
+        $pick = $middleware($this->get($root . '/assign', ['pick' => '1', 'locale' => 'es']),
+            $this->controller->assignment(...))->body();
+        self::assertStringContainsString('Artikulua aukeratu', $pick);
+        self::assertStringContainsString('ID publikoak', $pick);
+        self::assertStringContainsString('>Matrix</a>', $pick);
+        $middleware($this->get($root), function ($request) {
+            $new = (new BlogAdminHtmlRenderer())->createForm('/admin/blog', 'csrf-token', ['es' => '/blog']);
+            self::assertStringContainsString('Artikulua nola sortu', $new);
+            self::assertStringContainsString('Zirriborroa sortu eta editorea ireki</button><a', $new);
+            self::assertStringContainsString('Blogera itzuli', $new);
+            return $this->controller->index($request);
+        });
+        self::assertSame('es', WebAdminUi::language());
+    }
+
     public function testAssignmentFormAndMutationPreserveMoreThanFiftyItems(): void
     {
         $postPublicId = $this->insertPost();
@@ -755,9 +853,20 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         self::assertTrue($statement->execute([$capability]));
     }
 
-    private function insertPost(): string
+    private function grantArticleVisibility(): void
     {
-        $publicId = '90000000-0000-4000-8000-000000000001';
+        $statement = $this->pdo->prepare(
+            'INSERT INTO ls_webadmin_user_capabilities (user_id, capability_id) '
+            . 'SELECT u.id, c.id FROM ls_webadmin_users u CROSS JOIN ls_webadmin_capabilities c '
+            . 'WHERE u.public_id = ? AND c.code = ?'
+        );
+        $statement->execute([self::ACTOR, BlogAdminHttpController::VIEW_CAPABILITY]);
+        self::assertSame(1, $statement->rowCount());
+    }
+
+    private function insertPost(int $sequence = 1, string $locale = 'es'): string
+    {
+        $publicId = sprintf('90000000-0000-4000-8000-%012x', $sequence);
         $statement = $this->pdo->prepare(
             'INSERT INTO ls_blog_posts '
             . '(public_id, created_by_user_public_id) VALUES (?, ?)'
@@ -771,11 +880,11 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
             . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
         );
         self::assertTrue($statement->execute([
-            '91000000-0000-4000-8000-000000000001',
+            sprintf('91000000-0000-4000-8000-%012x', $sequence),
             $postId,
-            'es',
-            'matrix',
-            'Matrix',
+            $locale,
+            $sequence === 1 ? 'matrix' : 'matrix-' . $sequence,
+            $sequence === 1 ? 'Matrix' : 'Matrix ' . $sequence,
             'Contenido Matrix',
             self::ACTOR,
             self::ACTOR,

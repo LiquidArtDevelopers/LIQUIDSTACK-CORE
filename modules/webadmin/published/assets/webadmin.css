@@ -355,6 +355,39 @@ body.webadmin {
     background: var(--ls-webadmin-canvas);
 }
 
+.webadmin .webadminLanguages {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    border: 1px solid var(--ls-webadmin-border);
+    border-radius: .7rem;
+    background: var(--ls-webadmin-surface-strong);
+}
+.webadmin .webadminLanguages > :is(a, span) {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    border-radius: .6rem;
+    color: var(--ls-webadmin-accent-hover);
+    font-weight: 700;
+    font-size: .875rem;
+    text-decoration: none;
+}
+.webadmin .webadminLanguages > [aria-current] {
+    color: white;
+    background: var(--ls-webadmin-accent-hover);
+}
+.webadmin .webadminLanguages > a:hover { text-decoration: underline; }
+.webadmin .webadminAccess-content > .webadminLanguages {
+    align-self: flex-end;
+    justify-self: end;
+}
+@media (max-width: 34rem) {
+    .webadmin .webadminShell-topbar:has(.webadminLanguages) { padding-inline: .5rem; gap: .35rem; }
+    .webadmin .webadminShell-topbar:has(.webadminLanguages) .webadminShell-heading { display: none; }
+    .webadmin .webadminShell-topbar .webadminLanguages { margin-inline-start: auto; }
+}
 .webadmin .webadminShell-topbar {
     min-height: 4.5rem;
     padding: 0.85rem clamp(1rem, 2.5vw, 2rem);
@@ -2282,7 +2315,32 @@ body.webadmin {
 }
 
 .webadmin .webadminAccount--profile {
-    max-width: 38rem;
+    max-width: 42rem;
+    container-type: inline-size;
+}
+.webadmin .webadminAccount--profile > .webadminHelpHeading {
+    margin-bottom: 1rem;
+}
+.webadmin .webadminAccount--profile > form > .webadminActionGroup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: .5rem;
+}
+.webadmin .webadminAccount--profile .webadminActionGroup > button {
+    grid-area: 1 / 2;
+}
+.webadmin .webadminAccount--profile .webadminActionGroup > a {
+    grid-area: 1 / 1;
+    justify-self: start;
+}
+@container (max-width: 31rem) {
+    .webadmin .webadminAccount--profile > form > .webadminActionGroup {
+        grid-template-columns: 1fr;
+        justify-items: center;
+    }
+    .webadmin .webadminAccount--profile .webadminActionGroup > button { grid-area: 1 / 1; }
+    .webadmin .webadminAccount--profile .webadminActionGroup > a { grid-area: 2 / 1; justify-self: center; }
 }
 
 .webadmin .webadminAccount--list {
@@ -2432,6 +2490,9 @@ body.webadmin {
 }
 
 .webadmin .webadminPasswordChange .moduleFormAuth02-submit {
+    display: block;
+    margin-inline: auto;
+    justify-self: center;
     border-radius: .55rem;
     max-width: 100%;
 }

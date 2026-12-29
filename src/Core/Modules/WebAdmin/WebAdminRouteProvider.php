@@ -14,6 +14,7 @@ use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Configuration\WebAdminConfigException;
 use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 use App\Core\WebAdmin\Http\WebAdminHttpController;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Http\WebAdminHttpRequestPolicy;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
@@ -34,6 +35,7 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
     private ?ModuleRuntimeContext $runtimeContext = null;
     private ?WebAdminConfig $configuration = null;
     private ?WebAdminHttpController $controller = null;
+    private ?string $controllerLanguage = null;
     private ?string $startupIssueCode = null;
 
     public function __construct(
@@ -116,7 +118,10 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
             self::moduleId(),
             $prefix,
             [$this, 'notFound'],
-            [$this, 'methodNotAllowed']
+            [$this, 'methodNotAllowed'],
+            $this->startupIssueCode === null
+                ? WebAdminUi::forProject($context->projectRoot(), $prefix, $context->environment())
+                : null
         );
         $routes->add(
             self::moduleId(),
@@ -517,6 +522,10 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
         }
 
         try {
+            if ($this->controllerLanguage !== WebAdminUi::language()) {
+                $this->controller = null;
+                $this->controllerLanguage = WebAdminUi::language();
+            }
             $this->controller ??= new WebAdminHttpController(
                 $this->runtimeFactory->create(
                     $this->runtimeContext,

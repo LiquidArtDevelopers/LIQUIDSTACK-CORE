@@ -498,35 +498,61 @@ final class WebAdminUserManagementHttpCoordinator
     private function capabilityLabel(DelegableCapability $capability): string
     {
         return match ($capability->labelKey()) {
-            'webadmin.capabilities.users_view' => 'Consultar editores',
+            'webadmin.capabilities.users_view' => WebAdminUi::text('Consultar editores', 'Ikusi editoreak'),
             'webadmin.capabilities.media_view' =>
-                'Consultar la biblioteca de medios',
+                WebAdminUi::text('Consultar la biblioteca de medios', 'Ikusi multimedia-liburutegia'),
             'webadmin.capabilities.media_upload' =>
-                'Subir imágenes a la biblioteca',
+                WebAdminUi::text('Subir imágenes a la biblioteca', 'Igo irudiak liburutegira'),
+            'webadmin.capabilities.media_delete' =>
+                WebAdminUi::text('Eliminar imágenes de la biblioteca', 'Ezabatu irudiak liburutegitik'),
+            'webadmin.capabilities.calendar_view' =>
+                WebAdminUi::text('Consultar el calendario', 'Ikusi egutegia'),
+            'webadmin.capabilities.calendar_manage' =>
+                WebAdminUi::text('Gestionar el calendario y sus eventos', 'Kudeatu egutegia eta ekitaldiak'),
+            'webadmin.capabilities.calendar_publish' =>
+                WebAdminUi::text('Publicar eventos del calendario', 'Argitaratu egutegiko ekitaldiak'),
             'webadmin.capabilities.forms_view' =>
-                'Consultar formularios',
+                WebAdminUi::text('Consultar formularios', 'Ikusi inprimakiak'),
             'webadmin.capabilities.forms_manage' =>
-                'Crear y editar borradores de formularios',
+                WebAdminUi::text('Crear y editar borradores de formularios', 'Sortu eta editatu inprimakien zirriborroak'),
             'webadmin.capabilities.forms_publish' =>
-                'Publicar formularios y sus textos en línea',
+                WebAdminUi::text('Publicar formularios y sus textos en línea', 'Argitaratu inprimakiak eta haien testuak webgunean'),
             'blog.capabilities.articles_view' =>
-                'Consultar artículos del Blog',
+                WebAdminUi::text('Consultar artículos del Blog', 'Ikusi blogeko artikuluak'),
             'blog.capabilities.articles_edit' =>
-                'Crear y editar artículos del Blog',
+                WebAdminUi::text('Crear y editar artículos del Blog', 'Sortu eta editatu blogeko artikuluak'),
             'blog.capabilities.articles_publish' =>
-                'Publicar y retirar artículos del Blog',
+                WebAdminUi::text('Publicar y retirar artículos del Blog', 'Argitaratu eta kendu blogeko artikuluak'),
             'blog.capabilities.articles_delete' =>
-                'Enviar artículos del Blog a la papelera y restaurarlos',
+                WebAdminUi::text('Enviar artículos del Blog a la papelera y restaurarlos', 'Bidali blogeko artikuluak zakarrontzira eta berreskuratu'),
             'blog.capabilities.analytics_view' =>
-                'Consultar analítica del Blog',
+                WebAdminUi::text('Consultar analítica del Blog', 'Ikusi blogaren estatistikak'),
             'blog.capabilities.categories_view' =>
-                'Consultar categorías del Blog',
+                WebAdminUi::text('Consultar categorías del Blog', 'Ikusi blogeko kategoriak'),
             'blog.capabilities.categories_edit' =>
-                'Crear y editar categorías del Blog',
+                WebAdminUi::text('Crear y editar categorías del Blog', 'Sortu eta editatu blogeko kategoriak'),
             'blog.capabilities.tags_view' =>
-                'Consultar etiquetas del Blog',
+                WebAdminUi::text('Consultar etiquetas del Blog', 'Ikusi blogeko etiketak'),
             'blog.capabilities.tags_edit' =>
-                'Crear y asignar etiquetas del Blog',
+                WebAdminUi::text('Crear y asignar etiquetas del Blog', 'Sortu eta esleitu blogeko etiketak'),
+            'commerce.capabilities.products_view' =>
+                WebAdminUi::text('Consultar productos', 'Ikusi produktuak'),
+            'commerce.capabilities.products_edit' =>
+                WebAdminUi::text('Crear y editar productos', 'Sortu eta editatu produktuak'),
+            'commerce.capabilities.products_publish' =>
+                WebAdminUi::text('Publicar productos', 'Argitaratu produktuak'),
+            'commerce.capabilities.products_archive' =>
+                WebAdminUi::text('Archivar productos', 'Artxibatu produktuak'),
+            'commerce.capabilities.taxonomies_view' =>
+                WebAdminUi::text('Consultar categorías y etiquetas de productos', 'Ikusi produktuen kategoriak eta etiketak'),
+            'commerce.capabilities.taxonomies_edit' =>
+                WebAdminUi::text('Gestionar categorías y etiquetas de productos', 'Kudeatu produktuen kategoriak eta etiketak'),
+            'commerce.capabilities.inquiries_view' =>
+                WebAdminUi::text('Consultar solicitudes', 'Ikusi eskaerak'),
+            'commerce.capabilities.inquiries_manage' =>
+                WebAdminUi::text('Gestionar solicitudes', 'Kudeatu eskaerak'),
+            'commerce.capabilities.settings_manage' =>
+                WebAdminUi::text('Gestionar la configuración de la tienda', 'Kudeatu dendaren ezarpenak'),
             default => $capability->code(),
         };
     }

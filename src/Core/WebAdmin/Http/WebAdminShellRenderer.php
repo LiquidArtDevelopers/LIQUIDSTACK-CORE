@@ -33,48 +33,48 @@ final class WebAdminShellRenderer
                 . 'aria-label="Herramientas de la p&aacute;gina" '
                 . 'data-webadmin-shell-inspector>'
                 . '<button class="webadminShell-drawerClose" type="button" '
-                . 'data-webadmin-inspector-close>Cerrar herramientas</button>'
+                . 'data-webadmin-inspector-close>' . WebAdminUi::text('Cerrar herramientas', 'Tresnak itxi') . '</button>'
                 . $inspector . '</aside>';
         $inspectorToggle = $inspector === null
             ? ''
             : '<button class="webadminShell-inspectorToggle" type="button" '
                 . 'aria-controls="webadmin-inspector" aria-expanded="true" '
-                . 'aria-label="Cerrar herramientas" '
+                . 'aria-label="' . WebAdminUi::text('Cerrar herramientas', 'Tresnak itxi') . '" '
                 . 'data-webadmin-inspector-toggle>'
                 . '<span class="webadminShell-toggleIcon" '
                 . 'data-webadmin-toggle-icon aria-hidden="true">&rsaquo;</span>'
                 . $this->icon('tools')
                 . '<span class="webadminShell-visuallyHidden" '
-                . 'data-webadmin-toggle-label>Cerrar herramientas</span>'
+                . 'data-webadmin-toggle-label>' . WebAdminUi::text('Cerrar herramientas', 'Tresnak itxi') . '</span>'
                 . '</button>';
 
         $body = '<a class="webadminShell-skipLink" href="#webadmin-main">'
-            . 'Saltar al contenido</a>'
+            . WebAdminUi::text('Saltar al contenido', 'Edukira joan') . '</a>'
             . '<div class="webadminShell" data-webadmin-shell>'
             . '<aside class="webadminShell-sidebar" id="webadmin-navigation">'
             . '<div class="webadminShell-identity">' . $this->brand($context)
             . '<button class="webadminShell-drawerClose" type="button" '
-            . 'data-webadmin-sidebar-close aria-label="Cerrar men&uacute;">'
+            . 'data-webadmin-sidebar-close aria-label="' . WebAdminUi::text('Cerrar men&uacute;', 'Menua itxi') . '">'
             . $this->icon('close') . '</button></div>'
             . $navigation . '</aside>'
             . '<button class="webadminShell-backdrop" type="button" '
-            . 'data-webadmin-shell-backdrop aria-label="Cerrar panel" '
+            . 'data-webadmin-shell-backdrop aria-label="' . WebAdminUi::text('Cerrar panel', 'Panela itxi') . '" '
             . 'tabindex="-1" hidden></button>'
             . '<div class="webadminShell-workspace">'
             . '<header class="webadminShell-topbar">'
             . '<button class="webadminShell-menuToggle" type="button" '
             . 'aria-controls="webadmin-navigation" aria-expanded="true" '
-            . 'aria-label="Cerrar men&uacute;" data-webadmin-shell-toggle>'
+            . 'aria-label="' . WebAdminUi::text('Cerrar men&uacute;', 'Menua itxi') . '" data-webadmin-shell-toggle>'
             . '<span class="webadminShell-toggleIcon" '
             . 'data-webadmin-toggle-icon aria-hidden="true">&lsaquo;</span>'
             . $this->icon('menu')
             . '<span class="webadminShell-visuallyHidden" '
-            . 'data-webadmin-toggle-label>Cerrar men&uacute;</span></button>'
+            . 'data-webadmin-toggle-label>' . WebAdminUi::text('Cerrar men&uacute;', 'Menua itxi') . '</span></button>'
             . '<div class="webadminShell-heading">'
-            . '<p class="webadminShell-eyebrow">Panel de gesti&oacute;n</p>'
+            . '<p class="webadminShell-eyebrow">' . WebAdminUi::text('Panel de gesti&oacute;n', 'Kudeaketa-panela') . '</p>'
             . '<p class="webadminShell-pageTitle">'
             . $this->escape($title, false) . '</p></div>'
-            . $inspectorToggle . $logout . '</header>'
+            . WebAdminUi::switcher() . $inspectorToggle . $logout . '</header>'
             . '<div class="' . $layoutClass . '">'
             . '<main class="webadminShell-main" id="webadmin-main">'
             . $mainHtml . '</main>'
@@ -83,7 +83,8 @@ final class WebAdminShellRenderer
         return $this->documents->render(
             $title,
             $body,
-            $context->assets()
+            $context->assets(),
+            WebAdminUi::language()
         );
     }
 
@@ -95,7 +96,7 @@ final class WebAdminShellRenderer
             : '<span class="webadminShell-brandMark">' . $this->icon('layers') . '</span>';
         return '<a class="webadminShell-brand" href="' . $this->path($context->basePath(), '') . '">'
             . $mark . '<span>' . $this->escape($brand?->name ?? 'LiquidStack')
-            . '<small>Administraci&oacute;n</small></span></a>';
+            . '<small>' . WebAdminUi::text('Administraci&oacute;n', 'Administrazioa') . '</small></span></a>';
     }
 
     private function navigation(WebAdminShellContext $context): string
@@ -126,7 +127,7 @@ final class WebAdminShellRenderer
                 $item->badge
             );
         }
-        $html = '<nav class="webadminShell-nav" aria-label="Administraci&oacute;n">';
+        $html = '<nav class="webadminShell-nav" aria-label="' . WebAdminUi::text('Administraci&oacute;n', 'Administrazioa') . '">';
         foreach (['workspace', 'publishing', 'calendar', 'commerce', 'people', 'tools', 'settings'] as $key) {
             if (!isset($groups[$key])) continue;
             $caption = $key === 'workspace'
@@ -134,13 +135,13 @@ final class WebAdminShellRenderer
                 ? 'webadminShell-visuallyHidden' : 'webadminShell-navGroupLabel';
             $html .= '<div class="webadminShell-navGroup">'
                 . '<p class="' . $caption . '" id="webadmin-nav-' . $key . '">'
-                . $groups[$key]['label'] . '</p>'
+                . self::label($groups[$key]['label']) . '</p>'
                 . '<ul class="webadminShell-navList" aria-labelledby="webadmin-nav-' . $key . '">'
                 . implode('', $groups[$key]['items']) . '</ul></div>';
         }
         return $html . '<div class="webadminShell-navFooter">'
             . '<a class="webadminShell-navLink" href="/">'
-            . $this->icon('external') . '<span>Ir a la web</span></a>'
+            . $this->icon('external') . '<span>' . WebAdminUi::text('Ir a la web', 'Webgunera joan') . '</span></a>'
             . ($context->brand === null ? '' : '<p class="webadminShell-powered">'
                 . $this->icon('layers') . '<span>Powered by <strong>LiquidStack</strong></span></p>')
             . '</div></nav>';
@@ -174,7 +175,7 @@ final class WebAdminShellRenderer
             . $current
             . (substr_count($suffix, '/') > 1 ? ' data-webadmin-nav-depth="1"' : '')
             . '>' . $this->navigationIcon($suffix)
-            . '<span>' . $this->escape($label, false) . '</span>'
+            . '<span>' . $this->escape(self::label($label), false) . '</span>'
             . ($badge === null ? '' : '<strong class="webadminShell-badge" aria-hidden="true" title="'
                 . $this->escape($badge->description) . '">' . $badge->count . '</strong>'
                 . '<span class="webadminShell-visuallyHidden">, ' . $this->escape($badge->description) . '</span>')
@@ -234,6 +235,22 @@ final class WebAdminShellRenderer
             . 'stroke-linejoin="round" aria-hidden="true" focusable="false">' . $paths . '</svg>';
     }
 
+    private static function label(string $label): string
+    {
+        if (WebAdminUi::language() !== 'eu') return $label;
+        return match ($label) {
+            'Espacio de trabajo' => 'Lan-eremua', 'Resumen' => 'Laburpena', 'Personas' => 'Pertsonak',
+            'Equipo del panel' => 'Paneleko taldea', 'Artículos' => 'Artikuluak', 'Categorías' => 'Kategoriak',
+            'Blog' => 'Bloga', 'Configuraci&oacute;n' => 'Ezarpenak', 'Estilo editorial' => 'Argitalpen-estiloa',
+            'Calendario' => 'Egutegia', 'Usuarios web y accesos' => 'Webguneko erabiltzaileak eta sarbideak',
+            'Herramientas' => 'Tresnak', 'Formularios' => 'Inprimakiak', 'Comunicados' => 'Jakinarazpenak',
+            'Redes sociales' => 'Sare sozialak', 'Documentos escolares' => 'Eskolako dokumentuak',
+            'Periódico escolar' => 'Eskolako egunkaria', 'Biblioteca de medios' => 'Multimedia-liburutegia',
+            'Mi perfil' => 'Nire profila', 'Comercio' => 'Denda', 'Tarifas' => 'Tarifak',
+            default => $label,
+        };
+    }
+
     private function logout(WebAdminShellContext $context): string
     {
         $csrf = $context->logoutCsrf();
@@ -245,9 +262,9 @@ final class WebAdminShellRenderer
             . $this->path($context->basePath(), '/logout') . '">'
             . '<input type="hidden" name="csrf" value="'
             . $this->escape($csrf) . '">'
-            . '<button type="submit" aria-label="Cerrar sesi&oacute;n">'
+            . '<button type="submit" aria-label="' . WebAdminUi::text('Cerrar sesi&oacute;n', 'Saioa itxi') . '">'
             . $this->icon('logout') . '<span class="webadminShell-logoutLabel">'
-            . 'Cerrar sesi&oacute;n</span></button></form>';
+            . WebAdminUi::text('Cerrar sesi&oacute;n', 'Saioa itxi') . '</span></button></form>';
     }
 
     private function activeNavigationSuffix(

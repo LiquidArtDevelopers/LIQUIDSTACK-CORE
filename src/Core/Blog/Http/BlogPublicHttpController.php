@@ -7,6 +7,7 @@ namespace App\Core\Blog\Http;
 use App\Core\Blog\BlogException;
 use App\Core\Blog\BlogPostVariant;
 use App\Core\Blog\PublicFeed\BlogPublicRelatedQuery;
+use App\Core\Blog\PublicFeed\BlogPublicCatalogQuery;
 use App\Core\Blog\PublicShell\BlogPublicShellSecurityContext;
 use App\Core\Blog\PublicShell\BlogPublicShellCachePolicy;
 use App\Core\Blog\Seo\BlogPublicRobotsPolicy;
@@ -83,11 +84,10 @@ final class BlogPublicHttpController
                 $authorProfile = null;
             }
             try {
-                $relatedArticles = $this->runtime->publicFeed()
-                    ->cardsForRelated(new BlogPublicRelatedQuery(
-                        $locale,
-                        $canonicalSlug
-                    ));
+                $feed = $this->runtime->publicFeed();
+                $relatedArticles = $this->runtime->config()->latestArticles
+                    ? $feed->cardsForQuery(new BlogPublicCatalogQuery($locale, limit: 3, excludeSlug: $canonicalSlug))
+                    : $feed->cardsForRelated(new BlogPublicRelatedQuery($locale, $canonicalSlug));
             } catch (Throwable) {
                 // Discovery is additive: a related read failure must not make
                 // an otherwise valid published article unavailable.

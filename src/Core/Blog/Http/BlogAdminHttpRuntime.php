@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\Blog\Admin\BlogArticleThumbnails;
 use App\Core\Blog\BlogException;
+use App\Core\Blog\BlogPostVariant;
 use App\Core\Blog\BlogService;
 use App\Core\Blog\Analytics\BlogAnalyticsReportInterface;
 use App\Core\Blog\Configuration\BlogConfig;
 use App\Core\Blog\EditorPreferences\BlogEditorPreferencesService;
+use App\Core\Blog\PublicFeed\BlogPublicCatalogQuery;
+use App\Core\Blog\PublicFeed\BlogPublicFeed;
+use App\Core\Blog\PublicFeed\BlogPublicRelatedQuery;
 use App\Core\Blog\Seo\BlogSeoAnalysisService;
 use App\Core\Blog\Seo\BlogSeoCatalogProjectionService;
 use App\Core\Blog\Seo\BlogSeoHttpRuntimeInterface;
@@ -16,6 +21,7 @@ use App\Core\Blog\StructuredContent\Categories\BlogEditorCategoryCatalogInterfac
 use App\Core\Blog\StructuredContent\Editing\BlogStructuredEditorService;
 use App\Core\Blog\StructuredContent\Media\BlogEditorMediaCatalogInterface;
 use App\Core\Blog\StructuredContent\Rendering\BlogImageResolverInterface;
+use App\Core\Blog\Tags\BlogTagCapabilities;
 use App\Core\Blog\Tags\BlogTagService;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
 use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
@@ -33,6 +39,7 @@ class BlogAdminHttpRuntime implements
     BlogAdminHttpRuntimeInterface,
     BlogStructuredLayoutEditorHttpRuntimeInterface,
     BlogStructuredEditorCategoryHttpRuntimeInterface,
+    BlogStructuredPreviewHttpRuntimeInterface,
     BlogSeoHttpRuntimeInterface,
     BlogSeoCatalogHttpRuntimeInterface,
     BlogEditorPreferencesHttpRuntimeInterface,
@@ -43,6 +50,7 @@ class BlogAdminHttpRuntime implements
 
     /**
      * @param list<string> $languages
+     * @param null|Closure():BlogPublicFeed $previewFeed
      */
     public function __construct(
         private readonly string $projectRoot,
@@ -73,7 +81,9 @@ class BlogAdminHttpRuntime implements
         private readonly ?PdoWebAdminProfileRepository $profiles = null,
         private readonly ?BlogTagService $optionalTagService = null,
         private readonly ?BlogSeoCatalogProjectionService
-            $optionalSeoCatalog = null
+            $optionalSeoCatalog = null,
+        public readonly ?BlogArticleThumbnails $articleThumbnails = null,
+        private readonly ?Closure $previewFeed = null
     ) {
         $this->navigation = $navigation ?? new WebAdminNavigationCatalog();
     }
@@ -199,6 +209,84 @@ class BlogAdminHttpRuntime implements
     public function editorCategoryCatalog(): ?BlogEditorCategoryCatalogInterface
     {
         return $this->editorCategoryCatalog;
+    }
+
+    public function previewContext(
+        BlogPostVariant $variant,
+        #[\SensitiveParameter] string $sessionToken
+    ): array {
+        $post = $variant->postPublicId();
+        $locale = $variant->locale();
+        $index = $this->blogConfig->publicIndexPath($locale);
+        $latest = $this->blogConfig->latestArticles;
+        $categories = [];
+        $tags = [];
+        // The editor adapters read workspace assignments first. The published
+        // article may still have different categories, tags and even a different URL.
+        try {
+            if ($this->editorCategoryCatalog !== null
+                && $this->authorization->hasCapability(
+                    $sessionToken,
+                    BlogCategoryAdminHttpController::VIEW_CAPABILITY
+                )) {
+                foreach ($this->editorCategoryCatalog->forPost($post, $locale) as $option) {
+                    if ($option->assigned() && $option->slug() !== null) {
+                        $categories[] = [
+                            'locale' => $locale,
+                            'slug' => $option->slug(),
+                            'name' => $option->name(),
+                        ];
+                    }
+                }
+            }
+        } catch (Throwable) {
+            $categories = [];
+        }
+        try {
+            if ($this->optionalTagService !== null
+                && $this->authorization->hasCapability($sessionToken, BlogTagCapabilities::VIEW)) {
+                foreach ($this->optionalTagService->assignedToVariant($post, $locale) as $tag) {
+                    $tags[] = [
+                        'locale' => $locale,
+                        'slug' => $tag->slug(),
+                        'name' => $tag->name(),
+                    ];
+                }
+            }
+        } catch (Throwable) {
+            $tags = [];
+        }
+        try {
+            $author = $this->profiles?->liveByPublicId($variant->createdByUserPublicId());
+        } catch (Throwable) {
+            $author = null;
+        }
+        $publishedSlug = $variant->status() === BlogPostVariant::PUBLISHED
+            ? $variant->draft()->slug()
+            : null;
+        $related = [];
+        try {
+            if ($index !== null && $this->previewFeed !== null && ($latest || $publishedSlug !== null)) {
+                $feed = ($this->previewFeed)();
+                $related = $latest
+                    ? $feed->cardsForQuery(new BlogPublicCatalogQuery(
+                        $locale,
+                        limit: 3,
+                        excludeSlug: $publishedSlug
+                    ))
+                    : $feed->cardsForRelated(new BlogPublicRelatedQuery($locale, $publishedSlug));
+            }
+        } catch (Throwable) {
+            $related = [];
+        }
+
+        return [
+            'taxonomies' => ['categories' => $categories, 'tags' => $tags],
+            'related' => $related,
+            'author' => $author,
+            'index' => $index,
+            'latest' => $latest,
+        ];
     }
 
     public function seoAnalysis(): BlogSeoAnalysisService

@@ -6,7 +6,11 @@ namespace Tests\Communications;
 
 use App\Core\Communications\CampaignDraft;
 use App\Core\Communications\CommunicationsView;
+use App\Core\Http\Request;
+use App\Core\Http\Response;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
 
 final class CommunicationsViewTest extends TestCase
 {
@@ -28,6 +32,41 @@ final class CommunicationsViewTest extends TestCase
     private static function render(array $data): string
     {
         return CommunicationsView::render(self::PATH, 'csrf&test', $data + ['canCompose' => true]);
+    }
+
+    public function testBasquePanelTranslatesControlsAndStatusesWithoutChangingTheDraft(): void
+    {
+        $project = sys_get_temp_dir() . '/communications-ui-' . bin2hex(random_bytes(6));
+        $fs = new Filesystem();
+        try {
+            $fs->dumpFile($project . '/App/config/webadmin-brand.php', "<?php return ['panel_languages'=>['eu','es']];");
+            $ui = WebAdminUi::forProject($project, '/gestion', []);
+        } finally {
+            $fs->remove($project);
+        }
+        self::assertNotNull($ui);
+        $request = Request::fromInput(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => self::PATH]);
+        $review = [
+            'view' => 'review', 'draft' => self::DRAFT,
+            'review' => ['id' => 'signed-review', 'recipients' => [self::PERSON]],
+        ];
+        $response = $ui($request, static function () use ($review): Response {
+            $history = self::render(['history' => [self::ROW]]);
+            self::assertStringContainsString('Jakinarazpenak', $history);
+            self::assertStringContainsString('3 mezutik 1 onartuta', $history);
+            self::assertStringContainsString('1 egiaztatzeko', $history);
+            self::assertStringContainsString('Aviso &lt;externo&gt;', $history);
+            self::assertStringContainsString('Partziala', $history);
+            return new Response(200, self::render($review));
+        });
+        self::assertStringContainsString('Berretsi bidalketa', $response->body());
+        self::assertStringContainsString('1 hartzaile', $response->body());
+        self::assertStringContainsString('Primer párrafo.', $response->body());
+        self::assertStringContainsString('Una &amp; otra &quot;cita&quot;', $response->body());
+        self::assertStringContainsString('person@example.test', $response->body());
+        self::assertStringContainsString('&lt;Persona&gt;', $response->body());
+        self::assertStringContainsString('Confirmar envío', self::render($review));
+        self::assertSame('es', WebAdminUi::language());
     }
 
     public function testHistoryAllowsOnlyCampaignDetailsAndDoesNotRenderPrivateTransactionFields(): void

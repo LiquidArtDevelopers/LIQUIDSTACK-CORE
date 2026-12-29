@@ -24,9 +24,40 @@ try {
     return route.fulfill({ path: join(root, 'modules', asset[1], 'published/assets', asset[2]) });
   });
   const canvas = page.locator('dialog[open] .blogEditor__richCanvas');
+  // A partial-width paragraph should never switch the entire article to full bleed.
+  await page.setViewportSize({ width: 2530, height: 1120 });
+  await page.goto('https://fixture.invalid/editor');
+  const paragraph = page.locator('.blogEditor__builderModule--paragraph').nth(1);
+  await paragraph.locator('.blogEditor__builderContent').click();
+  for (const [size, pixels] of [['40', 272], ['60', 408], ['80', 544], ['full', 680]]) {
+    const choice = page.locator('[data-blog-v2-config="width"][data-blog-v2-value="' + size + '"]');
+    await choice.click();
+    const measure = await paragraph.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      const content = element.querySelector('.blogEditor__builderContent').getBoundingClientRect();
+      return { outer: box.width, inner: content.width, delta: content.x - box.x };
+    });
+    console.log('Editor', size, measure);
+    assert.ok(Math.abs(measure.inner - pixels) < 1 && Math.abs(measure.delta - 24) < 1);
+    assert.equal(measure.outer - measure.inner, 48);
+  }
+  for (const mode of ['preview', 'public']) {
+    for (const [size, pixels] of [['40', 272], ['60', 408], ['80', 544], ['full', 680]]) {
+      const article = execFileSync('php', [join(root, 'tests/Blog/fixtures/blog-editor-reading.php'), mode, size]);
+      await page.goto('about:blank');
+      await page.route('https://fixture.invalid/article', route => route.fulfill({ contentType: 'text/html; charset=utf-8', body: article }));
+      await page.goto('https://fixture.invalid/article');
+      const items = await page.locator('.artBlogArticle01-reading .blogDocument__section > .blogDocument__text')
+        .evaluateAll(rows => rows.map(row => row.getBoundingClientRect().width));
+      console.log(mode, size, items);
+      assert.deepEqual(items, [680, pixels]);
+      await page.unroute('https://fixture.invalid/article');
+    }
+  }
   for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1366, 768], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.goto('https://fixture.invalid/editor');
+    await paragraph.hover();
     await page.locator('.blogEditor__builderModule--paragraph [data-blog-v2-action="edit"]').nth(1).click();
     await canvas.waitFor();
     const metrics = await canvas.evaluate(el => {

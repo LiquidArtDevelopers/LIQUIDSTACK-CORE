@@ -112,6 +112,7 @@ final class PdoCommerceDashboard
                         'product' => $row['public_id'], 'locale' => $this->locale,
                     ]),
                     'meta' => $labels[$row['editorial_status']][1] ?? 'Producto',
+                    'status' => $row['editorial_status'],
                 ];
             }
         }

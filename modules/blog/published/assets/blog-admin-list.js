@@ -1,6 +1,9 @@
 (() => {
     'use strict';
 
+    const eu = document.documentElement?.lang === 'eu';
+    const ui = (es, basque) => eu ? basque : es;
+
     const stateKey = Symbol.for('liquidstack.blog.admin-list');
     const previous = window[stateKey];
     if (previous && typeof previous.dispose === 'function') {
@@ -55,17 +58,22 @@
     };
 
     const confirmationCopy = (form) => {
-        const title = form.dataset.blogTitle?.trim() || 'este art\u00edculo';
+        const title = form.dataset.blogTitle?.trim() || ui('este art\u00edculo', 'artikulu hau');
         if (form.dataset.blogConfirmAction === 'unpublish') {
             return {
-                title: 'Retirar publicaci\u00f3n',
-                message: `\u00bfRetirar \u201c${title}\u201d? Dejar\u00e1 de mostrarse en la web, los feeds y el sitemap. El contenido y las revisiones se conservar\u00e1n para poder republicarlo; su URL responder\u00e1 temporalmente con 404 hasta que se republique o se defina expresamente un 301 o 410.`,
-                confirm: 'Retirar publicaci\u00f3n',
+                title: ui('Retirar publicaci\u00f3n', 'Kendu argitalpena'),
+                message: ui(`\u00bfRetirar \u201c${title}\u201d? Dejar\u00e1 de mostrarse en la web, los feeds y el sitemap. El contenido y las revisiones se conservar\u00e1n para poder republicarlo; su URL responder\u00e1 temporalmente con 404 hasta que se republique o se defina expresamente un 301 o 410.`, `«${title}» argitalpena kendu? Webgunean, jarioetan eta gunearen mapan ez da agertuko. Edukia eta berrikuspenak gordeko dira. URLak 404 erantzuna emango du berriro argitaratu edo 301 edo 410 egoera ezarri arte.`),
+                confirm: ui('Retirar publicaci\u00f3n', 'Kendu argitalpena'),
                 variant: 'warning',
             };
         }
         if (form.dataset.blogConfirmAction === 'category-delete') {
-            return {
+            return eu ? {
+                title: 'Ezabatu kategoriaren itzulpena',
+                message: `«${title}» kategoriaren itzulpena hizkuntza honetan ezabatu? Ekintza ezin da desegin. Beste itzulpenak mantenduko dira. Azkena bada, kategoria ere ezabatuko da.`,
+                confirm: 'Ezabatu itzulpena',
+                variant: 'danger',
+            } : {
                 title: 'Eliminar traducci\u00f3n de la categor\u00eda',
                 message: `\u00bfEliminar la traducci\u00f3n de \u201c${title}\u201d en este idioma? Esta acci\u00f3n no se puede deshacer. Las dem\u00e1s traducciones se conservar\u00e1n; si es la \u00faltima, desaparecer\u00e1 tambi\u00e9n la categor\u00eda.`,
                 confirm: 'Eliminar traducci\u00f3n',
@@ -74,25 +82,25 @@
         }
         if (form.dataset.blogConfirmAction === 'gone') {
             return {
-                title: 'Confirmar retirada definitiva',
-                message: `\u00bfMarcar la URL de \u201c${title}\u201d como retirada definitivamente? Responder\u00e1 410. Conserva el 404 temporal si todav\u00eda existe la posibilidad de republicarla.`,
-                confirm: 'Confirmar 410',
+                title: ui('Confirmar retirada definitiva', 'Berretsi behin betiko kentzea'),
+                message: ui(`\u00bfMarcar la URL de \u201c${title}\u201d como retirada definitivamente? Responder\u00e1 410. Conserva el 404 temporal si todav\u00eda existe la posibilidad de republicarla.`, `«${title}» artikuluaren URLa behin betiko kendu nahi duzu? 410 erantzuna emango du. Berriro argitara badaiteke, mantendu behin-behineko 404 erantzuna.`),
+                confirm: ui('Confirmar 410', 'Berretsi 410'),
                 variant: 'danger',
             };
         }
         if (form.dataset.blogConfirmAction === 'redirect') {
             return {
-                title: 'Confirmar redirecci\u00f3n permanente',
-                message: `\u00bfCrear una redirecci\u00f3n 301 para \u201c${title}\u201d? Confirma que la publicaci\u00f3n seleccionada responde realmente a la misma intenci\u00f3n y sustituye su contenido.`,
-                confirm: 'Confirmar 301',
+                title: ui('Confirmar redirecci\u00f3n permanente', 'Berretsi behin betiko birbideratzea'),
+                message: ui(`\u00bfCrear una redirecci\u00f3n 301 para \u201c${title}\u201d? Confirma que la publicaci\u00f3n seleccionada responde realmente a la misma intenci\u00f3n y sustituye su contenido.`, `«${title}» artikuluarentzako 301 birbideratzea sortu nahi duzu? Egiaztatu hautatutako argitalpenak helburu bera duela eta edukia ordezten duela.`),
+                confirm: ui('Confirmar 301', 'Berretsi 301'),
                 variant: 'warning',
             };
         }
 
         return {
-            title: 'Mover a la papelera',
-            message: `\u00bfMover \u201c${title}\u201d a la papelera? El borrador dejar\u00e1 de aparecer en la gesti\u00f3n habitual, pero podr\u00e1s recuperarlo despu\u00e9s.`,
-            confirm: 'Mover a la papelera',
+            title: ui('Mover a la papelera', 'Eraman zakarrontzira'),
+            message: ui(`\u00bfMover \u201c${title}\u201d a la papelera? El borrador dejar\u00e1 de aparecer en la gesti\u00f3n habitual, pero podr\u00e1s recuperarlo despu\u00e9s.`, `«${title}» zakarrontzira eraman? Zirriborroa zerrendatik desagertuko da, baina gero berreskuratu ahal izango duzu.`),
+            confirm: ui('Mover a la papelera', 'Eraman zakarrontzira'),
             variant: 'danger',
         };
     };
@@ -111,7 +119,7 @@
         const message = element('p', 'blogEditor__confirmDialogMessage');
         message.id = 'blog-admin-confirm-message';
         const actions = element('div', 'blogEditor__confirmDialogActions');
-        const cancel = element('button', '', 'Cancelar');
+        const cancel = element('button', '', ui('Cancelar', 'Utzi'));
         cancel.type = 'button';
         const confirm = element('button', 'blogEditor__confirmDialogConfirm');
         confirm.type = 'button';
@@ -187,17 +195,17 @@
         if (!(selected instanceof HTMLInputElement)) {
             state.operation.value = state.fallbackOperationId;
             state.outcome.textContent =
-                'Selecciona un idioma para confirmar el destino.';
-            state.submit.textContent = 'Crear borrador';
+                ui('Selecciona un idioma para confirmar el destino.', 'Hautatu hizkuntza bat helburua berresteko.');
+            state.submit.textContent = ui('Crear borrador', 'Sortu zirriborroa');
             state.submit.disabled = true;
             return;
         }
         state.operation.value = selected.dataset.blogLanguageOperationId
             || state.fallbackOperationId;
         state.outcome.textContent = selected.dataset.blogLanguageOutcome
-            || 'Se crear\u00e1 un borrador privado.';
+            || ui('Se crear\u00e1 un borrador privado.', 'Zirriborro pribatu bat sortuko da.');
         state.submit.textContent = selected.dataset.blogLanguageSubmitLabel
-            || 'Crear borrador';
+            || ui('Crear borrador', 'Sortu zirriborroa');
         state.submit.disabled = Boolean(state.submitting);
     };
 
@@ -230,8 +238,9 @@
 
         state.submitting = true;
         state.submit.setAttribute('aria-busy', 'true');
-        state.outcome.textContent = 'Creando el borrador privado\u2026';
-        state.submit.textContent = 'Creando borrador\u2026';
+        if (eu) state.outcome.textContent = 'Zirriborro pribatua sortzen…';
+        else state.outcome.textContent = 'Creando el borrador privado\u2026';
+        state.submit.textContent = ui('Creando borrador\u2026', 'Zirriborroa sortzen…');
         state.submit.disabled = true;
         state.close.disabled = true;
         state.dialog.setAttribute('tabindex', '-1');
@@ -325,7 +334,7 @@
 
             const trigger = element('button', summary.className);
             const triggerLabel = summary.getAttribute('aria-label')?.trim()
-                || 'Duplicar / A\u00f1adir idioma';
+                || ui('Duplicar / A\u00f1adir idioma', 'Bikoiztu edo gehitu hizkuntza');
             const triggerContent = Array.from(summary.childNodes);
             if (triggerContent.length === 0) {
                 trigger.textContent = triggerLabel;
@@ -443,7 +452,7 @@
         if (action === 'trash' || action === 'unpublish') {
             state.form.dataset.blogConfirmForm = '';
             state.form.dataset.blogConfirmAction = action;
-            state.form.dataset.blogTitle = 'los art\u00edculos seleccionados';
+            state.form.dataset.blogTitle = ui('los art\u00edculos seleccionados', 'hautatutako artikuluak');
         } else {
             delete state.form.dataset.blogConfirmForm;
             delete state.form.dataset.blogConfirmAction;
@@ -527,10 +536,10 @@
     };
 
     const previewDeviceStatus = (device) => ({
-        desktop: 'Vista de escritorio.',
-        tablet: 'Vista de tablet.',
-        mobile: 'Vista m\u00f3vil.',
-    })[device] || 'Vista de escritorio.';
+        desktop: ui('Vista de escritorio.', 'Ordenagailuko ikuspegia.'),
+        tablet: ui('Vista de tablet.', 'Tabletako ikuspegia.'),
+        mobile: ui('Vista m\u00f3vil.', 'Mugikorreko ikuspegia.'),
+    })[device] || ui('Vista de escritorio.', 'Ordenagailuko ikuspegia.');
 
     const clearPreviewLoadTimeout = (state) => {
         if (state.loadTimeoutId === null) {
@@ -557,8 +566,8 @@
         state.url = '';
         state.frame.hidden = true;
         state.frame.src = 'about:blank';
-        state.status.textContent = 'No se pudo cargar una vista previa '
-            + 'completa y con estilos.';
+        state.status.textContent = ui('No se pudo cargar una vista previa completa y con estilos.', 'Ezin izan da aurrebista osoa bere estiloekin kargatu.');
+
         state.status.dataset.state = 'error';
         setPreviewDeviceAvailability(state, false);
     };
@@ -569,7 +578,7 @@
         state.url = '';
         state.frame.hidden = true;
         state.frame.src = 'about:blank';
-        state.status.textContent = 'Vista previa cerrada.';
+        state.status.textContent = ui('Vista previa cerrada.', 'Aurrebista itxi da.');
         state.status.dataset.state = 'idle';
         setPreviewDeviceAvailability(state, false);
     };
@@ -578,7 +587,7 @@
         clearPreviewLoadTimeout(state);
         const generation = ++state.loadGeneration;
         state.url = expectedUrl;
-        state.status.textContent = 'Cargando vista previa SSR\u2026';
+        state.status.textContent = ui('Cargando vista previa SSR\u2026', 'Aurrebista kargatzen…');
         state.status.dataset.state = 'loading';
         setPreviewDeviceAvailability(state, false);
         state.frame.hidden = false;
@@ -629,7 +638,7 @@
         );
         const frame = document.createElement('iframe');
         frame.className = 'blogEditor__immersivePreviewFrame';
-        frame.title = 'Vista previa SSR guardada del art\u00edculo';
+        frame.title = ui('Vista previa SSR guardada del art\u00edculo', 'Gordetako artikuluaren aurrebista');
         frame.referrerPolicy = 'no-referrer';
         viewport.append(frame);
         stage.append(viewport);
@@ -641,7 +650,7 @@
         const title = element(
             'h2',
             'blogEditor__immersivePreviewTitle',
-            'Vista previa del art\u00edculo'
+            ui('Vista previa del art\u00edculo', 'Artikuluaren aurrebista')
         );
         title.id = 'blog-admin-preview-title';
         const devices = element(
@@ -649,12 +658,12 @@
             'blogEditor__immersivePreviewDevices'
         );
         devices.setAttribute('role', 'group');
-        devices.setAttribute('aria-label', 'Tama\u00f1o de la vista previa');
+        devices.setAttribute('aria-label', ui('Tama\u00f1o de la vista previa', 'Aurrebistaren tamaina'));
         const deviceButtons = ['desktop', 'tablet', 'mobile'].map((device) => {
             const label = {
-                desktop: 'Desktop',
-                tablet: 'Tablet',
-                mobile: 'M\u00f3vil',
+                desktop: ui('Desktop', 'Ordenagailua'),
+                tablet: ui('Tablet', 'Tableta'),
+                mobile: ui('M\u00f3vil', 'Mugikorra'),
             }[device];
             const button = element('button', '', label);
             button.type = 'button';
@@ -669,7 +678,7 @@
         const status = element(
             'p',
             'blogEditor__immersivePreviewStatus',
-            'Vista de escritorio.'
+            ui('Vista de escritorio.', 'Ordenagailuko ikuspegia.')
         );
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
@@ -678,7 +687,7 @@
             'div',
             'blogEditor__immersivePreviewActions'
         );
-        const close = element('button', '', 'Volver a gesti\u00f3n');
+        const close = element('button', '', ui('Volver a gesti\u00f3n', 'Itzuli kudeaketara'));
         close.type = 'button';
         close.dataset.blogPreviewClose = 'true';
         actions.append(close);
@@ -792,7 +801,8 @@
         }
         if (busy) {
             results.setAttribute('aria-busy', 'true');
-            catalogStatus('Actualizando art\u00edculos\u2026', 'busy');
+            if (eu) catalogStatus('Artikuluak eguneratzen…', 'busy');
+            else catalogStatus('Actualizando art\u00edculos\u2026', 'busy');
             return;
         }
         results.removeAttribute('aria-busy');
@@ -932,7 +942,7 @@
                     fallbackCatalogNavigation(destination);
                 } else {
                     catalogStatus(
-                        'No se pudo actualizar el listado.',
+                        ui('No se pudo actualizar el listado.', 'Ezin izan da zerrenda eguneratu.'),
                         'error'
                     );
                 }
@@ -955,7 +965,7 @@
                     fallbackCatalogNavigation(destination);
                 } else {
                     catalogStatus(
-                        'No se pudo actualizar el listado.',
+                        ui('No se pudo actualizar el listado.', 'Ezin izan da zerrenda eguneratu.'),
                         'error'
                     );
                 }
@@ -988,8 +998,8 @@
             );
             catalogStatus(
                 Number.isInteger(count) && count >= 0
-                    ? `${count} art\u00edculos mostrados.`
-                    : 'Listado actualizado.',
+                    ? ui(`${count} art\u00edculos mostrados.`, `${count} artikulu ikusgai.`)
+                    : ui('Listado actualizado.', 'Zerrenda eguneratu da.'),
                 'success'
             );
             if (focusResults) {
@@ -1009,7 +1019,7 @@
                 fallbackCatalogNavigation(destination);
             } else {
                 catalogStatus(
-                    'No se pudo actualizar el listado.',
+                    ui('No se pudo actualizar el listado.', 'Ezin izan da zerrenda eguneratu.'),
                     'error'
                 );
             }
@@ -1063,7 +1073,7 @@
                 const destination = catalogUrlFromForm();
                 if (destination === null) {
                     catalogStatus(
-                        'Escribe al menos dos caracteres para buscar.',
+                        ui('Escribe al menos dos caracteres para buscar.', 'Idatzi gutxienez bi karaktere bilatzeko.'),
                         'neutral'
                     );
                     return;
@@ -1235,7 +1245,7 @@
             resetPreviewLoad(previewState);
             previewState.trigger = trigger;
             previewState.title.textContent = trigger.dataset.blogPreviewTitle
-                || 'Vista previa del art\u00edculo';
+                || ui('Vista previa del art\u00edculo', 'Artikuluaren aurrebista.');
             beginPreviewLoad(previewState, destination.href);
             if (typeof previewState.dialog.showModal === 'function') {
                 previewState.dialog.showModal();

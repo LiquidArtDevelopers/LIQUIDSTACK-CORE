@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Blog\Http;
 
+use App\Core\Blog\Admin\BlogAdminCatalogQuery;
 use App\Core\Blog\BlogException;
 use App\Core\Blog\Categories\BlogCategoryDraft;
 use App\Core\Blog\Categories\BlogCategoryException;
@@ -94,7 +95,8 @@ final class BlogCategoryAdminHttpController
                     self::EDIT_CAPABILITY
                 ),
                 $this->activeLocalePublicPaths(),
-                $this->shellContext($context, '/blog/categories')
+                $this->shellContext($context, '/blog/categories'),
+                $this->canBrowseArticles($context['session'])
             ));
         } catch (BlogCategoryException $exception) {
             return $this->domainFailureForRequest($request, $exception);
@@ -342,6 +344,24 @@ final class BlogCategoryAdminHttpController
             return $this->plain(422, 'Unprocessable content');
         }
         try {
+            $canBrowse = $this->canBrowseArticles($context['session']);
+            if ($request->query('pick') === '1') {
+                if (!$canBrowse) {
+                    return $this->plain(403, 'Forbidden');
+                }
+                $query = new BlogAdminCatalogQuery(
+                    search: $request->query('q'),
+                    locale: $locale,
+                    offset: ((int) $request->query('page', '1') - 1) * BlogAdminCatalogQuery::DEFAULT_PAGE_SIZE
+                );
+                return $this->htmlForRequest($request, 200, $this->renderer->articlePicker(
+                    $this->basePath(),
+                    $query,
+                    $this->runtime->blogService()->searchPosts($query),
+                    $this->activeLocalePublicPaths(),
+                    $this->shellContext($context, '/blog/categories/assign')
+                ));
+            }
             $post = (string) $request->query('post');
             // Loading the post enforces existence without exposing its DB ID.
             $variant = $this->runtime->blogService()->loadPost($post, $locale);
@@ -355,11 +375,17 @@ final class BlogCategoryAdminHttpController
                 $service->categoryWorkspaceVersion($post),
                 $service->list(BlogCategoryService::MAX_ASSIGNMENTS, 0, $locale),
                 $service->assignedToVariant($post, $locale),
-                $this->shellContext($context, '/blog/categories/assign')
+                $this->shellContext($context, '/blog/categories/assign'),
+                $canBrowse ? $variant->draft()->h1() : null
             ));
         } catch (BlogCategoryException|BlogException $exception) {
             return $this->domainFailure($exception);
         }
+    }
+
+    private function canBrowseArticles(#[\SensitiveParameter] string $session): bool
+    {
+        return $this->runtime->authorization()->hasCapability($session, BlogAdminHttpController::VIEW_CAPABILITY);
     }
 
     public function saveAssignment(Request $request): Response

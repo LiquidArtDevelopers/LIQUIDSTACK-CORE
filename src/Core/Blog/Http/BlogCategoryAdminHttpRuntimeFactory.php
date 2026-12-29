@@ -18,6 +18,7 @@ use App\Core\Blog\Sitemap\Cache\BlogSitemapCacheException;
 use App\Core\Database\ConfiguredPdoConnectionFactoryResolver;
 use App\Core\Database\PdoConnectionFactoryInterface;
 use App\Core\Modules\Blog\BlogCategoryHttpSchemaGate;
+use App\Core\Modules\Blog\BlogPostTombstoneSchemaGate;
 use App\Core\Modules\Blog\BlogPrivateDraftPublicationSchemaGate;
 use App\Core\Modules\Migrations\ConfiguredMigrationScopeFactory;
 use App\Core\Modules\ModuleRegistry;
@@ -254,7 +255,13 @@ final class BlogCategoryAdminHttpRuntimeFactory implements
                 $blogConfig,
                 $webAdminConfig,
                 new BlogService(
-                    new PdoBlogRepository($pdo, $blogScope),
+                    new PdoBlogRepository(
+                        $pdo,
+                        $blogScope,
+                        postTombstonesEnabled: (new BlogPostTombstoneSchemaGate())->isReady($pdo, $registry, $scopes),
+                        // The category administration gate above verifies the reserved category.
+                        reservedCategoryPolicyEnabled: true
+                    ),
                     $this->uuidGenerator,
                     $this->clock,
                     new WebAdminBlogMutationAuditAdapter(

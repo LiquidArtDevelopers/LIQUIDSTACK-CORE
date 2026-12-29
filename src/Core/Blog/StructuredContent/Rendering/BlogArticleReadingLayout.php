@@ -57,16 +57,18 @@ final class BlogArticleReadingLayout
             return;
         }
         $query = new DOMXPath($tree);
-        // Keep full-bleed sections, custom widths and multi-track compositions
-        // on their native canvas. One or two columns fit the reading layout.
+        // Text width and alignment are relative to the reading column. A single
+        // narrower paragraph must not expand the rest of the article to the viewport.
+        // Keep custom containers, media and multi-track compositions on their native canvas.
         foreach ($tree->getElementsByTagName('*') as $node) {
             $class = $node->getAttribute('class');
             if (preg_match(
                 '/\bblogDocument__(?:layout--(?![12](?:-|\b))|image--(?:wide|cover)\b'
                 . '|container--(?:background|text-|padding-(?!none))'
-                . '|(?:container|module)--(?:width-(?:40|60|80)|align-(?:center|end))\b)/',
+                . '|container--(?:width-(?:40|60|80)|align-(?:center|end))\b)/',
                 $class
-            )) {
+            ) || (preg_match('/\bblogDocument__module--(?:width-(?:40|60|80)|align-(?:center|end))\b/', $class)
+                && !preg_match('/(?:^|\s)blogDocument__(?:text|heading|paragraph|list)(?:\s|$)/', $class))) {
                 return;
             }
         }
@@ -103,7 +105,7 @@ final class BlogArticleReadingLayout
             . self::escape($enlarge) . '" data-blog-close="' . self::escape($close) . '">';
         if ($this->headings !== []) {
             $html .= '<aside class="artBlogArticle01-side">'
-                . '<details class="artBlogArticle01-contents"><summary>'
+                . '<details class="artBlogArticle01-contents" open><summary>'
                 . self::escape($title) . '</summary><ol>';
             $step = 0;
             foreach ($this->headings as $id => $label) {
