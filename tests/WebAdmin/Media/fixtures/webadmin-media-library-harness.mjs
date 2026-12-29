@@ -83,11 +83,11 @@ const window = Object.assign(new Element(), {
         };
     },
 });
-const document = {
+const document = Object.assign(new Element(), {
     readyState: 'complete',
     querySelectorAll: selector => selector === '.webadminMedia' ? [root] : [],
     createElement: () => ({content: {children: [replacement], querySelectorAll: () => [replacement]}}),
-};
+});
 runInNewContext(readFileSync(process.argv[2], 'utf8'), {
     window, document, HTMLElement: Element, HTMLFormElement: Form, HTMLDivElement: Region,
     HTMLButtonElement: Button, HTMLInputElement: Input, HTMLDialogElement: Dialog,
