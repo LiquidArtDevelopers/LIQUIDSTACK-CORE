@@ -12,8 +12,9 @@ use FilesystemIterator;
 use Throwable;
 
 /** Project-owned private filesystem boundary for generated WebAdmin media. */
-final class PrivateMediaStorage implements MediaStorageInterface
+final class PrivateMediaStorage implements MediaImageTextStorageInterface
 {
+    private const IMAGE_TEXT_FILE = 'image-text.json';
     public const ROOT_ENV = 'LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT';
     public const INITIALIZATION_MARKER = '.liquidstack-webadmin-media';
     private const INITIALIZATION_LOCK = '.liquidstack-webadmin-media.lock';
@@ -246,10 +247,55 @@ final class PrivateMediaStorage implements MediaStorageInterface
         throw new MediaException('webadmin.media.storage_staging_failed');
     }
 
-    public function promote(string $stagingDirectory, string $publicId): void
+    /** Written only before promotion so rollback and quarantine include the text. */
+    public function stageImageText(string $stagingDirectory, MediaImageText $text): void
     {
         $this->assertInitialized();
+        $path = $this->checkedStagingDirectory($stagingDirectory)
+            . DIRECTORY_SEPARATOR . self::IMAGE_TEXT_FILE;
+        $this->assertNoLinks($path);
+        $json = json_encode($text->toArray(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $handle = @fopen($path, 'xb');
+        if ($handle === false) {
+            throw new MediaException('webadmin.media.image_text_write_failed');
+        }
+        try {
+            @chmod($path, 0600);
+            if (@fwrite($handle, $json) !== strlen($json) || !@fflush($handle)) {
+                throw new MediaException('webadmin.media.image_text_write_failed');
+            }
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    public function imageText(string $publicId): MediaImageText
+    {
         $this->assertUuid($publicId);
+        $path = $this->root . DIRECTORY_SEPARATOR . substr($publicId, 0, 2)
+            . DIRECTORY_SEPARATOR . $publicId . DIRECTORY_SEPARATOR . self::IMAGE_TEXT_FILE;
+        $this->assertNoLinks($path);
+        if (!file_exists($path)) {
+            return new MediaImageText();
+        }
+
+        $stat = @lstat($path);
+        if (!is_file($path) || !is_array($stat) || $stat['nlink'] !== 1 || $stat['size'] > 4096) {
+            throw new MediaException('webadmin.media.image_text_unreadable');
+        }
+        $json = @file_get_contents($path, false, null, 0, 4097);
+        $values = is_string($json) ? json_decode($json, true, 3) : null;
+        if (!is_array($values) || !is_string($values['alt'] ?? null)
+            || !is_string($values['title'] ?? null) || count($values) !== 2) {
+            throw new MediaException('webadmin.media.image_text_unreadable');
+        }
+
+        return new MediaImageText($values['alt'], $values['title']);
+    }
+
+    private function checkedStagingDirectory(string $stagingDirectory): string
+    {
+        $this->assertNoLinks($stagingDirectory);
         $expectedParent = $this->root . DIRECTORY_SEPARATOR . '.staging';
         $realStaging = realpath($stagingDirectory);
         $realParent = realpath($expectedParent);
@@ -261,6 +307,15 @@ final class PrivateMediaStorage implements MediaStorageInterface
             throw new MediaException('webadmin.media.storage_staging_invalid');
         }
         $this->assertNoLinks($realStaging);
+
+        return $realStaging;
+    }
+
+    public function promote(string $stagingDirectory, string $publicId): void
+    {
+        $this->assertInitialized();
+        $this->assertUuid($publicId);
+        $realStaging = $this->checkedStagingDirectory($stagingDirectory);
 
         $shard = substr($publicId, 0, 2);
         $shardDirectory = $this->root . DIRECTORY_SEPARATOR . $shard;

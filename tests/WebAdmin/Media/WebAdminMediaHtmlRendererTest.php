@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\WebAdmin\Media;
 
+use App\Core\Http\Request;
+use App\Core\Http\Response;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Media\Http\WebAdminMediaHtmlRenderer;
 use App\Core\WebAdmin\Media\MediaAssetPage;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\Process\Process;
 
 final class WebAdminMediaHtmlRendererTest extends TestCase
@@ -19,6 +23,8 @@ final class WebAdminMediaHtmlRendererTest extends TestCase
             new MediaAssetPage([[
                 'public_id' => '12345678-1234-4234-8234-123456789abc',
                 'label' => '<Portada & principal>',
+                'alt' => 'Foto <de prueba>',
+                'title' => 'Biblioteca & aula',
                 'source_width' => 1600,
                 'source_height' => 900,
                 'created_at' => '2026-08-02T00:00:00+00:00',
@@ -32,6 +38,8 @@ final class WebAdminMediaHtmlRendererTest extends TestCase
             true
         );
 
+        self::assertStringContainsString('<dt>ALT</dt><dd>Foto &lt;de prueba&gt;</dd>', $html);
+        self::assertStringContainsString('<dt>Título</dt><dd>Biblioteca &amp; aula</dd>', $html);
         self::assertSame(1, substr_count($html, '<h1'));
         self::assertSame(2, substr_count($html, '<h2'));
         self::assertSame(1, substr_count($html, '<h3'));
@@ -61,6 +69,17 @@ final class WebAdminMediaHtmlRendererTest extends TestCase
         );
         self::assertSame(1, substr_count($html, 'data-webadmin-dialog>'));
         self::assertSame(1, substr_count($html, 'data-webadmin-media-upload>'));
+        self::assertStringNotContainsString('ALT y title se asignan al utilizarla', $html);
+        self::assertStringContainsString('Título de la imagen (opcional)', $html);
+        self::assertStringContainsString('Texto alternativo (ALT, opcional)', $html);
+        foreach (['alt', 'title'] as $name) {
+            self::assertSame(1, substr_count($html, 'for="media-image-' . $name . '"'));
+            self::assertMatchesRegularExpression(
+                '/<input id="media-image-' . $name . '" name="' . $name
+                . '" type="text" maxlength="500" aria-describedby="[^"]+">/',
+                $html
+            );
+        }
         self::assertStringContainsString('</form></div></details></header>', $html);
         self::assertStringContainsString(
             '<details><summary class="webadminAction webadminAction--secondary webadminAction--compact">'
@@ -113,6 +132,36 @@ final class WebAdminMediaHtmlRendererTest extends TestCase
             'Volver a la gesti&oacute;n web',
             $html
         );
+    }
+
+    public function testBasqueUploadUsesLocalizedLabelsAndSubmissionStatus(): void
+    {
+        $root = sys_get_temp_dir() . '/webadmin-upload-' . bin2hex(random_bytes(8));
+        $filesystem = new Filesystem();
+        try {
+            $filesystem->dumpFile(
+                $root . '/App/config/webadmin-brand.php',
+                "<?php return ['panel_languages' => ['eu','es']];"
+            );
+            $locale = WebAdminUi::forProject($root, '/gestion', []);
+            self::assertNotNull($locale);
+            $renderer = new WebAdminMediaHtmlRenderer();
+            $request = Request::fromInput(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/gestion/media']);
+            $response = $locale($request, static fn () => new Response(200, $renderer->index(
+                '/gestion', 'csrf-secret', new MediaAssetPage([], 1, false), true
+            )));
+            foreach ([
+                'Igo irudi bat', 'Irudiaren izenburua (aukerakoa)', 'Ordezko testua (ALT, aukerakoa)',
+                'Ez da fitxategirik hautatu', 'Prozesatu eta gorde', 'Prozesatzen eta gordetzen…',
+            ] as $text) {
+                self::assertStringContainsString($text, $response->body());
+            }
+            $success = $locale($request, static fn () => new Response(200, $renderer->updated('/gestion')));
+            self::assertStringContainsString('Irudia gorde da', $success->body());
+            self::assertStringContainsString('Itzuli liburutegira', $success->body());
+        } finally {
+            $filesystem->remove($root);
+        }
     }
 
     public function testUploadFormIsOmittedWithoutUploadCapability(): void

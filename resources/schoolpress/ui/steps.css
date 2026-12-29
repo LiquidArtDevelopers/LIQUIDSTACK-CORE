@@ -1,7 +1,7 @@
 /* El dibujo y su número van juntos también cuando el nombre baja a la segunda línea. */
 .editor .steps{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;
-  margin:.48rem 0 .36rem;gap:.22rem
+  margin:.48rem 0 clamp(1rem,2.6vh,1.5rem);gap:.22rem
 }
 .editor .steps button{
   display:flex;flex-direction:row;justify-content:center;align-items:center;

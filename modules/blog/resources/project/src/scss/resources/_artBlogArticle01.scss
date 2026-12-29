@@ -1452,6 +1452,10 @@
         }
     }
 
+    .blogDocument__videoTrigger[hidden] {
+        display: none;
+    }
+
     .blogDocument__videoPlay {
         margin-left: 0.2rem;
         color: currentColor;

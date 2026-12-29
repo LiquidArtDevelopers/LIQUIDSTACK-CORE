@@ -153,7 +153,7 @@ final class WebAdminShellRenderer
                 $this->navigationLink(
                     $context,
                     $entry,
-                    'Blog',
+                    count($sections) === 1 ? $sections[$entry]->label() : 'Blog',
                     isset($sections[$activeSuffix]) ? $entry : $activeSuffix,
                     $sections[$entry]->badge,
                     '/blog'

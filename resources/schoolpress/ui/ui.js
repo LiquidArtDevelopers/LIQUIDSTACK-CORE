@@ -1,4 +1,5 @@
-import {L,h,locale,applyLanguage,languagesFor,languageNames,animals,animal,face,icon,brand,markLogo,applyIdentity,message} from './text.js';
+import {L,h,locale,applyLanguage,languagesFor,languageNames,animals,animal,face,icon,brand,markLogo,applyIdentity,message,watchPhotos} from './text.js';
+import {photoDesk} from './photos.js';
 import {customize} from './identity.js';
 import {desk, editStory, profiles, storyDialog} from './desk.js?v=1.54.2';
 import {edition} from './edition.js';
@@ -18,6 +19,9 @@ const exampleNode=teacherDesk && byId('teacher-example');
 const example=exampleNode?JSON.parse(exampleNode.textContent):null;
 if(exampleNode)exampleNode.remove();
 const adminBase=teacherDesk?deskPath.slice(0,-'/schoolpress'.length):'';
+const apiPath=teacherDesk?deskPath+'/api':'/egunkaria/ikasleak/api';
+const canManagePhotos=()=>teacherDesk && teacher() && state.canManagePhotos && !state.photosUnavailable;
+watchPhotos();
 const profilesChannel=!teacherDesk && typeof BroadcastChannel==='function'?new BroadcastChannel('schoolpress-pupils'):null;
 const session = new AbortController();
 profilesChannel?.addEventListener('message',()=>{
@@ -66,7 +70,7 @@ async function request(payload, {refreshState=true,entry=false}={}) {
     method:'POST', headers:{'Content-Type':'application/json','X-CSRF':state.csrf},body:JSON.stringify(payload)
   } : {};
   if(teacherDesk && state?.issue?.id)options.headers={...options.headers,'X-Issue':String(state.issue.id)};
-  const endpoint=teacherDesk?deskPath+'/api':'/egunkaria/ikasleak/api'+(entry?'?entry=1':'');
+  const endpoint=apiPath+(!teacherDesk && entry?'?entry=1':'');
   let response,result;
   try {
     response = await fetch(endpoint, { ...options,cache:'no-store',signal:session.signal });
@@ -132,6 +136,7 @@ async function go(next = 'home', args = null, options = {}) {
   navigating = true;
   main.inert=true;
   try {
+    if(life?.leave && !await life.leave())return;
     if (life?.flush && !options.discard) await life.flush();
     if (next === 'logout') {
       if(teacherDesk) {
@@ -151,6 +156,7 @@ async function go(next = 'home', args = null, options = {}) {
     if (options.refresh || cycle) await request(null,{entry:!logged()});
     if (!logged() || next==='edition' && !state.layoutVersion || next==='profiles' && !teacher()) next='home';
     if (next==='example' && (!teacher() || !example)) next='home';
+    if (next==='photos' && !canManagePhotos()) next='home';
     if (cycle && next==='example') args=life?.position;
     // Al consultar nuevas aprobaciones, mantener la hoja que se está maquetando.
     if(next==='edition' && view===next && !args && life?.issueId===state.issue?.id) args=life.position;
@@ -165,7 +171,7 @@ async function go(next = 'home', args = null, options = {}) {
   finally { navigating=false;main.inert=false; }
 }
 const ctx = { celebrate,get data(){return state;},teacher,main,modal,request,notify,go,onForm,read:s=>storyDialog(ctx,s),
-  hasExample:!!example,
+  hasExample:!!example,apiPath,
   customize:()=>{if(teacher())customize(ctx,()=>life?.flush?.());} };
 function header() {
   const home = view === 'home';
@@ -187,6 +193,7 @@ function header() {
     <strong>${teacher()?icon('pen'):face(state.actor)} ${teacher()?L('Irakaslea','Docente'):animal(state.actor)}</strong>
     <button data-do="home" ${home?'aria-current="page"':''}>${icon('pen')}${teacher()?L('Berrikusi','Revisar'):L('Nire lanak','Mis textos')}</button>
     ${state.layoutVersion ? `<button data-do="edition" ${view==='edition'?'aria-current="page"':''}>${icon('page')}${L('Egunkaria','Periódico')}</button>`:''}
+    ${canManagePhotos()?`<button data-do="photos" ${view==='photos'?'aria-current="page"':''}><img src="/assets/egunkaria/art/camera.svg" width="32" alt="">${L('Argazkiak','Fotos')}</button>`:''}
     ${teacher()?`<button data-do="profiles" ${view==='profiles'?'aria-current="page"':''}>${icon('team')}${L('Taldea','Equipo')}</button>`:''}
   </nav>`;
 }
@@ -273,7 +280,7 @@ function render(cycle=false) {
     main,modal,notify,publicView:true,teacher:()=>false,backToReview:()=>go('home'),
     data:{...example,identity:state.identity},
   },detail):view==='edition'?edition(ctx,detail):view==='profiles'?profiles(ctx):
-    view==='edit'?editStory(ctx,detail):desk(ctx);
+    view==='photos'?photoDesk(ctx,adminBase):view==='edit'?editStory(ctx,detail):desk(ctx);
   if (logged() && !reduced.matches && window.gsap) {
     const entrants=main.querySelectorAll('.choices button, .welcome .portrait, .roster .row, .sheet');
     if(entrants.length) gsap.from(entrants,{y:13,opacity:0,duration:.32,stagger:.045,ease:'power2.out',clearProps:'opacity,transform'});
@@ -286,7 +293,7 @@ byId('press').addEventListener('click',e=>{
   if(action==='help') how();
   else if(action==='lang') go('language');
   else if(action==='logout') go('logout');
-  else if(['home','edition','profiles'].includes(action)) go(action,null,{refresh:true});
+  else if(['home','edition','profiles','photos'].includes(action)) go(action,null,{refresh:true});
   const reporter=e.target.closest('.reporter');
   if(reporter) login(reporter.dataset.id);
 });

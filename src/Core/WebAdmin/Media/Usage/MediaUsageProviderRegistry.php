@@ -36,9 +36,17 @@ final class MediaUsageProviderRegistry
     {
         $requested = $this->requestedSet($mediaPublicIds);
         $used = [];
+        $complete = $this->complete;
         try {
             foreach ($this->providers as $provider) {
-                $providerIds = $provider->usedPublicIds(array_keys($requested));
+                try {
+                    $providerIds = $provider->usedPublicIds(array_keys($requested));
+                } catch (MediaException $exception) {
+                    if ($exception->issueCode() !== 'webadmin.media.usage_provider_unavailable') throw $exception;
+                    // Retain positive references from other providers, but never allow an unverified deletion.
+                    $complete = false;
+                    continue;
+                }
                 if (!array_is_list($providerIds)) {
                     throw new MediaException(
                         'webadmin.media.usage_provider_contract_invalid'
@@ -63,7 +71,7 @@ final class MediaUsageProviderRegistry
         foreach (array_keys($requested) as $publicId) {
             $statuses[$publicId] = isset($used[$publicId])
                 ? MediaUsageStatus::Used
-                : ($this->complete
+                : ($complete
                     ? MediaUsageStatus::Unused
                     : MediaUsageStatus::Unknown);
         }

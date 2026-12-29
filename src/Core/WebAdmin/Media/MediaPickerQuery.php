@@ -17,13 +17,18 @@ final class MediaPickerQuery
     public function __construct(
         ?string $search = null,
         private readonly int $page = 1,
-        private readonly int $pageSize = self::DEFAULT_PAGE_SIZE
+        private readonly int $pageSize = self::DEFAULT_PAGE_SIZE,
+        private readonly ?string $publicId = null
     ) {
         $this->search = self::normalizeSearch($search);
         if (
             $page < 1
             || $page > 999_999
             || !in_array($pageSize, self::ALLOWED_PAGE_SIZES, true)
+            || ($publicId !== null && preg_match(
+                '/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/',
+                $publicId
+            ) !== 1)
         ) {
             throw new MediaException('webadmin.media.picker_query_invalid');
         }
@@ -32,6 +37,12 @@ final class MediaPickerQuery
     public function search(): ?string
     {
         return $this->search;
+    }
+
+    /** Internal lookup for upload responses, including idempotent retries. */
+    public function publicId(): ?string
+    {
+        return $this->publicId;
     }
 
     public function page(): int

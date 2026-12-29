@@ -221,6 +221,8 @@ const urlFor = (id) => `/admin/media/file?asset=${id}&width=480`;
 const itemFor = (id, name) => ({
     public_id: id,
     label: name,
+    alt: id === ids.first ? '' : 'Un puente de madera sobre el río',
+    title: id === ids.first ? '' : 'Paseo junto al río',
     thumbnail: { url: urlFor(id) },
     created_at: '2030-01-01T10:00:00+00:00',
     source_width: 1800,

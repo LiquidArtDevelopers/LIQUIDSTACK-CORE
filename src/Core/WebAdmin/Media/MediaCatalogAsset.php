@@ -13,7 +13,8 @@ final class MediaCatalogAsset
     public function __construct(
         private readonly string $publicId,
         private readonly string $label,
-        private readonly int $thumbnailWidth
+        private readonly int $thumbnailWidth,
+        private readonly ?int $largeWidth = null
     ) {
         $characters = preg_match_all('/./us', $label, $matches);
         if (
@@ -25,6 +26,8 @@ final class MediaCatalogAsset
             || preg_match('/[\x00-\x1F\x7F<>]/u', $label) === 1
             || $thumbnailWidth < 1
             || $thumbnailWidth > 2560
+            || ($largeWidth !== null
+                && ($largeWidth < $thumbnailWidth || $largeWidth > 2560))
         ) {
             throw new MediaException('webadmin.media.catalog_asset_invalid');
         }
@@ -43,6 +46,11 @@ final class MediaCatalogAsset
     public function thumbnailWidth(): int
     {
         return $this->thumbnailWidth;
+    }
+
+    public function largeWidth(): int
+    {
+        return $this->largeWidth ?? $this->thumbnailWidth;
     }
 
     /** @return array<string, mixed> */

@@ -1580,6 +1580,10 @@ h6.blogDocument__module--size-xl {
     place-items: center;
 }
 
+.blogDocument__videoTrigger[hidden] {
+    display: none;
+}
+
 .blogDocument__youtubeFrame {
     width: 100%;
     height: 100%;

@@ -10,7 +10,7 @@ use Throwable;
 
 final class Classroom
 {
-    private const SCHEMA_VERSION = 1;
+    private const SCHEMA_VERSION = 2;
     private const PUPIL_IDLE_SECONDS = 900;
 
     // El primer idioma es el principal y siempre está disponible.
@@ -27,16 +27,22 @@ final class Classroom
     private Identity $identity;
     private PupilAttempts $attempts;
     private EditorialAudit $audit;
+    private PhotoAlbum $photos;
 
-    public function __construct(string $dir, array $identity, private readonly ?array $teacher = null)
-    {
+    public function __construct(
+        string $dir,
+        array $identity,
+        private readonly ?array $teacher = null,
+        ?\Closure $media = null
+    ) {
         $this->db = new PDO('sqlite:' . $dir . '/schoolpress.sqlite', null, null, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
         $this->db->exec('PRAGMA busy_timeout = 3000');
         $this->db->exec('PRAGMA foreign_keys = ON');
-        $this->issues = new Issues($this->db);
+        $this->photos = new PhotoAlbum($this->db, $media);
+        $this->issues = new Issues($this->db, $this->photos);
         $this->identity = new Identity($this->db, $identity);
         $this->attempts = new PupilAttempts($this->db);
         $this->audit = new EditorialAudit($this->db);
@@ -47,6 +53,32 @@ final class Classroom
      * @return array{stories:int,issues:int}|null
      */
     public static function pendingReviews(string $dir): ?array
+    {
+        $db = self::readOnly($dir);
+        if (!$db || !in_array((int) $db->query('PRAGMA user_version')->fetchColumn(), [1, self::SCHEMA_VERSION], true)) return null;
+        [$stories, $issues] = $db->query(
+            "SELECT (SELECT COUNT(*) FROM stories WHERE status='sent'),
+                    (SELECT COUNT(*) FROM issue WHERE status='review')"
+        )->fetch(PDO::FETCH_NUM);
+        return ['stories' => (int) $stories, 'issues' => (int) $issues];
+    }
+
+    /** @param list<string> $ids @return list<string> */
+    public static function photosInUse(string $dir, array $ids): array
+    {
+        if (!$ids || !file_exists($dir . '/schoolpress.sqlite')) return [];
+        $db = self::readOnly($dir);
+        if (!$db) throw new RuntimeException('Photo usage unavailable');
+        $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
+        if ($version === 1) return []; // No album before v2. Never migrate on a media lookup.
+        if ($version !== self::SCHEMA_VERSION) throw new RuntimeException('Unexpected SchoolPress schema');
+        $query = $db->prepare('SELECT substr(photo,7) FROM photos WHERE photo IN ('
+            . implode(',', array_fill(0, count($ids), '?')) . ')');
+        $query->execute(array_map(static fn(string $id): string => 'media:' . $id, $ids));
+        return $query->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    private static function readOnly(string $dir): ?PDO
     {
         $file = $dir . '/schoolpress.sqlite';
         if (!is_file($file) || is_link($file)) return null;
@@ -59,20 +91,21 @@ final class Classroom
             : [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY];
         $db = new PDO('sqlite:' . $file, null, null, $flags + [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $db->exec('PRAGMA busy_timeout = 100');
-        if ((int) $db->query('PRAGMA user_version')->fetchColumn() !== self::SCHEMA_VERSION) return null;
-
-        [$stories, $issues] = $db->query(
-            "SELECT (SELECT COUNT(*) FROM stories WHERE status='sent'),
-                    (SELECT COUNT(*) FROM issue WHERE status='review')"
-        )->fetch(PDO::FETCH_NUM);
-        return ['stories' => (int) $stories, 'issues' => (int) $issues];
+        return $db;
     }
 
     private function migrate(): void
     {
         $version = (int) $this->db->query('PRAGMA user_version')->fetchColumn();
         if ($version === self::SCHEMA_VERSION) return;
-        if ($version !== 0) throw new RuntimeException('Unexpected SchoolPress schema');
+        if ($version === 0) $this->install();
+        elseif ($version !== 1) throw new RuntimeException('Unexpected SchoolPress schema');
+        $this->photos->install();
+        $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);
+    }
+
+    private function install(): void
+    {
         $this->db->exec(<<<'SQL'
             CREATE TABLE settings (
                 id INTEGER PRIMARY KEY CHECK(id=1), access_open INTEGER NOT NULL CHECK(access_open IN (0,1))
@@ -100,7 +133,6 @@ final class Classroom
         $this->identity->install();
         $this->attempts->install();
         $this->audit->install();
-        $this->db->exec('PRAGMA user_version = 1');
     }
 
     private function accessOpen(): bool
@@ -125,10 +157,16 @@ final class Classroom
     /** Archivo y número público. No iniciar sesión ni bloquear escrituras si la base ya está actualizada. */
     public function publication(?int $number): array
     {
-        if ((int) $this->db->query('PRAGMA user_version')->fetchColumn() !== self::SCHEMA_VERSION) {
+        $version = (int) $this->db->query('PRAGMA user_version')->fetchColumn();
+        if (!in_array($version, [1, self::SCHEMA_VERSION], true)) {
             $this->transaction(static fn (): array => []);
         }
         $publication = $this->issues->publication($number);
+        if ($number !== null) {
+            $publication['photos'] = $version === 1 ? [] : $this->photos->project(
+                $publication['stories'], issueId: $publication['issue']['id']
+            )['photos'];
+        }
         $publication['identity'] = $this->identity->current();
         return $publication;
     }
@@ -136,9 +174,25 @@ final class Classroom
     /** El router sirve los bytes de la cabecera sin instalar el aula ni abrir sesión. */
     public function identityLogo(string $hash): ?string
     {
-        return (int) $this->db->query('PRAGMA user_version')->fetchColumn() === self::SCHEMA_VERSION
+        return in_array((int) $this->db->query('PRAGMA user_version')->fetchColumn(), [1, self::SCHEMA_VERSION], true)
             ? $this->identity->logo($hash)
             : null;
+    }
+
+    /** A public image requires an active publication. A private image requires a live classroom session. */
+    public function photo(string $key, string $size, ?array $session): ?string
+    {
+        if ((int) $this->db->query('PRAGMA user_version')->fetchColumn() !== self::SCHEMA_VERSION) return null;
+        if ($session !== null && !$this->currentUser($session)) return null;
+        return $this->photos->file($key, $size, $session === null);
+    }
+
+    private function currentUser(array $session): ?array
+    {
+        if ($this->teacher !== null) return ['id'=>'teacher','enabled'=>true,'epoch'=>1];
+        $user = $this->profile($session['actor'] ?? '');
+        return $user && $user['enabled'] && $user['epoch'] === ($session['epoch'] ?? null)
+            && ($session['activeAt'] ?? 0) > time() - self::PUPIL_IDLE_SECONDS && $this->accessOpen() ? $user : null;
     }
 
     /** GET sin datos. Un POST comprueba permisos y versiones y aplica la acción en una sola transacción. */
@@ -149,17 +203,10 @@ final class Classroom
         }
         $result = $this->transaction(function () use ($session, $post): array|RequestError {
             // El cierre se verifica dentro de la misma transacción que cada escritura.
-            $closed = $this->teacher === null && !$this->accessOpen();
-            if ($closed && $post !== null && ($post['action'] ?? '') !== 'logout') {
+            if ($post !== null && ($post['action'] ?? '') !== 'logout' && $this->teacher === null && !$this->accessOpen()) {
                 throw new RequestError('expired', 401);
             }
-            $user = $this->teacher !== null
-                ? ['id'=>'teacher','enabled'=>true,'epoch'=>1]
-                : $this->profile($session['actor'] ?? '');
-            if ($this->teacher === null && ($closed || !$user || !$user['enabled'] || $user['epoch'] !== ($session['epoch'] ?? null)
-                || ($session['activeAt'] ?? 0) <= time() - self::PUPIL_IDLE_SECONDS)) {
-                $user = null;
-            }
+            $user = $this->currentUser($session);
             $extra = [];
             $issueId = $session['issueId'] ?? null;
             if ($post !== null) {
@@ -253,6 +300,7 @@ final class Classroom
                 }
                 $stories[] = $story;
             }
+            $edition += $this->photos->project($stories, ($this->teacher['canManagePhotos'] ?? false) === true);
         }
         $availableLanguages = self::AVAILABLE_LANGUAGES;
         $studentLanguages = $this->studentLanguages();
@@ -298,6 +346,9 @@ final class Classroom
             $this->attempts->reset($profile['id']);
         } elseif ($teacher && $action === 'identity') {
             $this->identity->change($post['identity'] ?? null);
+        } elseif ($teacher && $action === 'photos') {
+            if (($this->teacher['canManagePhotos'] ?? false) !== true) throw new RequestError('forbidden', 403);
+            $this->photos->change($post);
         } elseif ($teacher && $action === 'languages') {
             $this->changeLanguages($post['studentLanguages'] ?? null);
         } elseif ($teacher && $action === 'review') {
@@ -415,11 +466,19 @@ final class Classroom
     {
         $id = self::text($data, 'id', 48);
         if (!in_array($data['kind'] ?? null, ['news', 'interview'], true)
-            || !in_array($data['image'] ?? null, ['', 'bridge', 'garden', 'river', 'book', 'school', 'kite'], true)
+            || !is_string($data['image'] ?? null)
             || !in_array($data['fastener'] ?? null, ['tape', 'peg', 'pin', 'stitch'], true)) {
             throw new RequestError('invalid');
         }
         $previous = $id === '' ? null : $this->story($data, $owner, 'draft');
+        $keepPhoto = $previous && $data['image'] === '' && ($data['keepPhoto'] ?? false) === true
+            && PhotoAlbum::valid($previous['image']);
+        if ($keepPhoto) {
+            // Media was unavailable in the editor. Save only the text, without granting a new link.
+            $data['image'] = $previous['image'];
+        } else {
+            $this->photos->validate($data['image'], $previous);
+        }
         $guest = null;
         $farewell = '';
         if ($data['kind'] === 'interview') {
@@ -493,6 +552,7 @@ final class Classroom
                  version=version+1 WHERE id=?"
             )->execute([...$values, $id]);
         }
+        if (!$keepPhoto) $this->photos->attach($id, $data['image']);
         return $id;
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\WebAdmin\Media;
 
 use App\Core\WebAdmin\Media\MediaException;
+use App\Core\WebAdmin\Media\MediaImageText;
 use App\Core\WebAdmin\Media\MediaStoredVariant;
 use App\Core\WebAdmin\Media\PrivateMediaStorage;
 use Composer\Util\Filesystem as ComposerFilesystem;
@@ -45,6 +46,38 @@ final class PrivateMediaStorageTest extends TestCase
             unset($_SERVER['DOCUMENT_ROOT']);
         }
         $this->filesystem->remove($this->sandbox);
+    }
+
+    public function testImageTextIsPrivateAndMovesOnlyWithItsOwnedDirectory(): void
+    {
+        $storage = new PrivateMediaStorage($this->projectRoot, $this->sandbox . '/assets');
+        $storage->initialize();
+        $id = '12345678-1234-4234-8234-0123456789ab';
+        $text = new MediaImageText(' Una imagen ', str_repeat('ñ', 250));
+        $staging = $storage->createStagingDirectory();
+        $storage->stageImageText($staging, $text);
+        self::assertSame(['alt' => '', 'title' => ''], $storage->imageText($id)->toArray());
+        try {
+            $storage->stageImageText($staging, new MediaImageText('Falso'));
+            self::fail('Cannot overwrite staged image text.');
+        } catch (MediaException $exception) {
+            self::assertSame('webadmin.media.image_text_write_failed', $exception->issueCode());
+        }
+        $storage->promote($staging, $id);
+        self::assertSame('Una imagen', $storage->imageText($id)->alt);
+        self::assertSame($text->title, $storage->imageText($id)->title);
+        $storage->removeAsset($id);
+        self::assertSame('', $storage->imageText($id)->title);
+        $this->expectException(MediaException::class);
+        $storage->imageText('../assets');
+    }
+
+    public function testImageTextCannotBeWrittenOutsideStaging(): void
+    {
+        $storage = new PrivateMediaStorage($this->projectRoot, $this->sandbox . '/assets');
+        $storage->initialize();
+        $this->expectException(MediaException::class);
+        $storage->stageImageText($this->projectRoot, new MediaImageText('Invalid'));
     }
 
     public function testLocalDevelopmentUsesOnlyTheCanonicalPrivateDefault(): void

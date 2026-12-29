@@ -105,9 +105,10 @@ final class WebAdminMediaHttpRequestPolicy
             && $request->queryParams() === []
             && $this->onlyKeys(
                 $request->formParams(),
-                ['csrf', 'label', 'idempotency_key'],
-                true
+                ['csrf', 'label', 'idempotency_key', 'alt', 'title']
             )
+            && (!array_key_exists('alt', $request->formParams()) || is_string($request->form('alt')))
+            && (!array_key_exists('title', $request->formParams()) || is_string($request->form('title')))
             && is_string($request->form('csrf'))
             && is_string($request->form('label'))
             && is_string($request->form('idempotency_key'))

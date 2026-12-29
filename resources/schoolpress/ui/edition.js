@@ -1,4 +1,4 @@
-import {L,h,icon,brand,kindLabel,picture,imageOptions,message,paperLanguage,locale} from './text.js';
+import {L,h,icon,brand,kindLabel,picture,storyImage,message,paperLanguage,locale} from './text.js';
 import {storyDialog} from './desk.js';
 import {widgets,widgetHTML,bindWidgets} from './widgets.js';
 import {sudokuOptions} from './pastimes.js';
@@ -132,9 +132,9 @@ export function edition(ctx,position) {
   }
   function thumbnail(s) {
     if(s.kind==='widget')return drawing(baseId(s.id));
-    const file=imageOptions(lang)[s.image]?.[0];
+    const img=storyImage(s.image,ctx,lang,'thumb');
     const fallback=s.kind==='interview'?'mikroa.svg':'notebook.svg';
-    return `<img class="thumb ${file?'':'no-photo'}" src="/assets/egunkaria/art/${file || fallback}" alt="" draggable="false">`;
+    return `<img class="thumb ${img?'':'no-photo'}" ${img?.media?'data-school-photo ':''}src="${h(img?.src || '/assets/egunkaria/art/'+fallback)}" alt="" draggable="false">`;
   }
   function workCard(s) {
     return `<button data-story-add="${h(s.id)}" title="${h(s.title)}">
@@ -300,7 +300,7 @@ export function edition(ctx,position) {
         title="${L('Kendu orritik','Quitar de la página')}">${icon('close')}</button>
     </div>`}
     <div class="clipping">
-      ${s.kind==='widget'?widgetHTML(s.id,lang):`${picture(s,lang)}
+      ${s.kind==='widget'?widgetHTML(s.id,lang):`${picture(s,lang,ctx)}
       <div>
         <span class="kicker">${kindLabel(s.kind,lang)}</span>
         <h2><button class="read" data-story="${h(s.id)}">${h(s.title)}</button></h2>

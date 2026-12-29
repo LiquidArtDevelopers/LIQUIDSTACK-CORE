@@ -18,6 +18,9 @@ use App\Core\WebAdmin\Http\WebAdminHttpResponseFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactory;
 use App\Core\WebAdmin\Http\WebAdminHttpRuntimeFactoryInterface;
 use App\Core\WebAdmin\Http\WebAdminUi;
+use App\Core\WebAdmin\Media\Http\WebAdminMediaHttpRuntimeFactory;
+use App\Core\WebAdmin\Media\Http\WebAdminMediaHttpRuntimeFactoryInterface;
+use App\Core\WebAdmin\Media\MediaService;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationBadge;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Routing\WebAdminRoutePolicy;
@@ -30,7 +33,8 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
 {
     public function __construct(
         private readonly WebAdminHttpRuntimeFactoryInterface $factory = new WebAdminHttpRuntimeFactory(),
-        private readonly PrivateRouteTransportPolicy $transport = new PrivateRouteTransportPolicy()
+        private readonly PrivateRouteTransportPolicy $transport = new PrivateRouteTransportPolicy(),
+        private readonly WebAdminMediaHttpRuntimeFactoryInterface $media = new WebAdminMediaHttpRuntimeFactory()
     ) {
     }
 
@@ -108,7 +112,8 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
     {
         try {
             if (!$request->isValid()) return SchoolPress::response(400);
-            $press = new SchoolPress($context);
+            // Only a used or requested album needs the optional Media runtime.
+            $press = new SchoolPress($context, fn(): MediaService => $this->media->create($context, $config)->media());
             if ($action === 'reader') return $press->reader($request);
             if (!$this->transport->accepts($request, $context->environment())) return SchoolPress::response(400);
             if ($action === 'pupil') return $press->studio(pupilEntry: true);
@@ -135,6 +140,7 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
             if ($action === 'teacher') return $press->studio(teacherEntry: true);
             return $press->api($request, [
                 'actor' => 'teacher', 'epoch' => 1, 'csrf' => $csrf->csrfToken(),
+                'canManagePhotos' => $admin->authorization()->hasCapability($token, MediaService::VIEW_CAPABILITY),
                 'issueId' => (int) $request->header('X-Issue') ?: null,
                 'name' => trim((string) $person->displayName()) ?: 'Irakaslea',
                 'userId' => $person->userPublicId(),

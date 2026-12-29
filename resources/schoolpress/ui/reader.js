@@ -1,8 +1,9 @@
-import {applyLanguage,icon,L} from './text.js';
+import {applyLanguage,icon,L,watchPhotos} from './text.js';
 import {edition} from './edition.js';
 
 // El lector solo recibe la copia publicada. No consulta la sesión de la redacción.
 const data=JSON.parse(document.getElementById('issue-data').textContent);
+watchPhotos();
 applyLanguage(data);
 const popup=document.getElementById('popup');
 function modal(content,style) {
