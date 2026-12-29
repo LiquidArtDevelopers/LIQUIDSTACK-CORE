@@ -46,14 +46,9 @@ final class BlogAdminListAssetContractTest extends TestCase
             '.webadmin .blogAdminPage__rowActions > * {',
             'flex: 0 0 auto',
             '.webadmin .blogAdminPage__locale {',
-            '.webadmin .blogAdminPage__robots {',
-            'width: max-content',
-            'margin: 0 auto',
-            'display: grid',
-            'grid-template-columns: repeat(2, 1.5rem)',
-            'justify-items: center',
-            'gap: 0.35rem',
-            '.webadmin .blogAdminPage__robots > * {',
+            '.webadmin .blogAdminPage--index .blogAdminPage__postAuthor {',
+            '.webadmin .blogAdminPage__postAuthor svg {',
+            '.webadmin .blogAdminPage--index .blogAdminPage__quickMetrics {',
             '.webadmin .blogAdminPage__action--disabled {',
         ] as $contract) {
             self::assertStringContainsString($contract, $css);
@@ -89,6 +84,31 @@ final class BlogAdminListAssetContractTest extends TestCase
                 $css
             );
         }
+    }
+
+    public function testRowTruncatesLongAuthorNamesAndAlignsReadOnlyRobotsWithMetrics(): void
+    {
+        $css = file_get_contents(
+            dirname(__DIR__, 2)
+                . '/modules/blog/published/assets/blog-admin.css'
+        );
+        self::assertIsString($css);
+        foreach ([
+            'authorName' => 'overflow:\s*hidden;[^}]*white-space:\s*nowrap;[^}]*text-overflow:\s*ellipsis;',
+            'robots' => 'grid-column:\s*1\s*\/\s*-1;[^}]*display:\s*grid;[^}]*grid-template-columns:\s*subgrid;',
+            'robots > li' => 'display:\s*inline-flex;[^}]*align-items:\s*center;',
+            'robots \.blogAdminPage__statusIcon' => 'width:\s*1\.125rem;[^}]*height:\s*1\.125rem;',
+        ] as $selector => $properties) {
+            self::assertMatchesRegularExpression(
+                '~\.webadmin \.blogAdminPage__' . $selector . '\s*\{[^}]*' . $properties . '~',
+                $css
+            );
+        }
+        self::assertMatchesRegularExpression(
+            '~\.blogAdminPage--index \.blogAdminPage__robots\s*\{[^}]*grid-column:\s*3;'
+                . '[^}]*grid-template-columns:\s*auto auto;~',
+            $css
+        );
     }
 
     public function testSeoScoreAndRobotsUseFlatColoredValues(): void

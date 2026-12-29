@@ -259,10 +259,9 @@ final class BlogAdminHtmlRendererTest extends TestCase
             '<dt>SEO</dt>',
             $html
         );
-        self::assertLessThan(
-            strpos($html, '<dt>Index / Follow</dt>'),
-            strpos($html, '<dt>SEO</dt>')
-        );
+        self::assertStringNotContainsString('<dt>Index / Follow</dt>', $html);
+        self::assertSame(count($summaries), substr_count($html, 'class="blogAdminPage__robots"'));
+        self::assertStringContainsString('class="blogAdminPage__authorName">Sin nombre</span>', $html);
         foreach ([
             ['green', 82, 9, 'Bien'],
             ['orange', 55, 6, 'Mejorable'],
@@ -300,6 +299,57 @@ final class BlogAdminHtmlRendererTest extends TestCase
                 . '&mdash;</span>',
             $html
         );
+    }
+
+    public function testReadOnlyRowShowsEscapedAuthorAndIndependentRobotsIndicatorsBeforeDetails(): void
+    {
+        $summary = new BlogPostSummary(
+            '11111111-1111-4111-8111-111111111111',
+            '22222222-2222-4222-8222-222222222222',
+            'es',
+            'matrix',
+            'Matrix',
+            BlogPostVariant::DRAFT,
+            null,
+            1,
+            new DateTimeImmutable('2026-08-01T10:00:00Z'),
+            'Trinity & "Neo" <Zion>',
+            [],
+            new BlogRobotsPreferences(false, true)
+        );
+        $html = (new BlogAdminHtmlRenderer())->index('/admin/blog', [$summary], false);
+        $sections = explode('<details class="blogAdminPage__postDetails">', $html);
+        self::assertCount(2, $sections);
+        [$main, $details] = $sections;
+        $escaped = 'Trinity &amp; &quot;Neo&quot; &lt;Zion&gt;';
+        self::assertStringNotContainsString('Trinity & "Neo" <Zion>', $html);
+        self::assertStringContainsString(
+            '</h2><span class="blogAdminPage__postAuthor" title="Autor: ' . $escaped . '">',
+            $main
+        );
+        self::assertStringContainsString('<span class="webadmin-srOnly">Autor </span>', $main);
+        self::assertStringContainsString(
+            '<span class="blogAdminPage__authorName">' . $escaped . '</span>',
+            $main
+        );
+        self::assertStringContainsString('<dt>Autor</dt><dd>' . $escaped . '</dd>', $details);
+        self::assertStringContainsString(
+            '<ul class="blogAdminPage__robots" aria-label="Directivas para robots">',
+            $main
+        );
+        self::assertStringNotContainsString('class="blogAdminPage__robots"', $details);
+        foreach ([
+            ['Index', 'disabled', 'desactivado'],
+            ['Follow', 'enabled', 'activado'],
+        ] as [$name, $modifier, $state]) {
+            $label = $name . ' ' . $state;
+            self::assertStringContainsString(
+                '<li><span aria-hidden="true">' . $name . '</span>'
+                . '<span class="blogAdminPage__statusIcon blogAdminPage__statusIcon--' . $modifier
+                . '" title="' . $label . '" aria-label="' . $label . '">',
+                $main
+            );
+        }
     }
 
     public function testEmptyListsShowUsefulGuidanceWithoutAScrollableTable(): void
@@ -1133,7 +1183,7 @@ final class BlogAdminHtmlRendererTest extends TestCase
         foreach ([
             'Autor',
             'Categor&iacute;as',
-            'Index / Follow',
+            'aria-label="Directivas para robots"',
             'Trinity &amp; Neo',
             '<ul class="blogAdminPage__categoryStack"><li>Noticias</li>'
                 . '<li>Matrix &amp; Zion</li></ul>',

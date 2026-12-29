@@ -328,7 +328,7 @@ final class BlogAdminHtmlRenderer
                 . ($showAnalytics ? '<span class="blogAdminPage__quickMetric">'
                     . WebAdminUi::text('Vistas', 'Ikustaldiak') . ' <strong>'
                     . ($metric?->pageViews() ?? '&mdash;') . '</strong></span>' : '')
-                . '</div>';
+                . $this->robotsCell($summary) . '</div>';
             $detailsLabel = $showAnalytics
                 ? WebAdminUi::text('Detalles y métricas', 'Xehetasunak eta metrikak')
                 : WebAdminUi::text('Detalles', 'Xehetasunak');
@@ -336,7 +336,8 @@ final class BlogAdminHtmlRenderer
             $rows .= '<li class="blogAdminPage__post">'
                 . $this->postSummary(
                     $summary,
-                    $bulkCell . $picture . '<h2>' . $heading . '</h2>',
+                    $bulkCell . $picture . '<div class="blogAdminPage__identity"><h2>' . $heading . '</h2>'
+                        . $this->authorSummary($summary) . '</div>',
                     $actions,
                     $viewerProfile,
                     $summary->status(),
@@ -350,8 +351,7 @@ final class BlogAdminHtmlRenderer
                 . '<div><dt>' . WebAdminUi::text('Autor', 'Egilea') . '</dt><dd>' . $this->authorCell($summary) . '</dd></div>'
                 . '<div><dt>' . WebAdminUi::text('Categor&iacute;as', 'Kategoriak') . '</dt><dd>' . $this->categoryCell($summary)
                 . '</dd></div><div class="blogAdminPage__scoreDetail"><dt>SEO</dt><dd>' . $this->seoScoreCell($seoScore)
-                . '</dd></div><div><dt>Index / Follow</dt><dd>'
-                . $this->robotsCell($summary) . '</dd></div>'
+                . '</dd></div>'
                 . $analyticsDetails . '</dl></details>' . $quickPanel . '</li>';
         }
         $create = $canEdit && $canViewMedia
@@ -411,8 +411,12 @@ final class BlogAdminHtmlRenderer
                     'Marka berdeak artikulua argitaratuta dagoela adierazten du. Hiruki horiak zirriborroa dela adierazten du. Sakatu begia irakurtzeko.'
                 ),
                 WebAdminUi::text(
-                    'El porcentaje SEO resume las comprobaciones editoriales. Abre los detalles para consultar el autor, las categorías y los datos disponibles.',
-                    'SEO ehunekoak egiaztapen editorialen emaitza laburbiltzen du. Ireki xehetasunak egilea, kategoriak eta eskuragarri dauden datuak ikusteko.'
+                    'Junto al título aparece el nombre visible de quien creó el artículo. Abre los detalles para ver las categorías y las métricas completas.',
+                    'Izenburuaren ondoan artikulua sortu duenaren izena ageri da. Ireki xehetasunak kategoriak eta metrika guztiak ikusteko.'
+                ),
+                WebAdminUi::text(
+                    'El porcentaje SEO resume las comprobaciones editoriales. Index indica si se permite indexar esta versión y Follow, si se permite seguir sus enlaces.',
+                    'SEO ehunekoak egiaztapenen emaitza laburbiltzen du. Index aukerak bertsio hau indexatzeko baimena adierazten du, eta Follow aukerak, estekei jarraitzekoa.'
                 ),
                 WebAdminUi::text(
                     'Para borrar un artículo publicado, retíralo primero. Solo los borradores se pueden mover a la papelera.',
@@ -1175,14 +1179,22 @@ final class BlogAdminHtmlRenderer
             . WebAdminUi::text('Rebote del Blog', 'Blogeko errebotea') . '</dt><dd>' . $bounce . '</dd></div>';
     }
 
+    private function authorSummary(BlogPostSummary $summary): string
+    {
+        $label = WebAdminUi::text('Autor', 'Egilea');
+        $name = $this->authorCell($summary);
+        return '<span class="blogAdminPage__postAuthor" title="' . $label . ': ' . $name . '">'
+            . '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            . 'stroke-width="1.8" stroke-linecap="round" aria-hidden="true">'
+            . '<circle cx="12" cy="7" r="4"/><path d="M4.5 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2"/></svg>'
+            . '<span class="webadmin-srOnly">' . $label . ' </span>'
+            . '<span class="blogAdminPage__authorName">' . $name . '</span></span>';
+    }
+
     private function authorCell(BlogPostSummary $summary): string
     {
-        $author = $summary->authorName();
-        if ($author === null || trim($author) === '') {
-            return '<span aria-label="' . WebAdminUi::text('Autor sin nombre', 'Izenik gabeko egilea') . '">&mdash;</span>';
-        }
-
-        return $this->escape($author);
+        $name = trim($summary->authorName() ?? '');
+        return $name === '' ? WebAdminUi::text('Sin nombre', 'Izenik gabe') : $this->escape($name);
     }
 
     private function categoryCell(BlogPostSummary $summary): string
@@ -1203,8 +1215,8 @@ final class BlogAdminHtmlRenderer
 
         return '<ul class="blogAdminPage__robots" '
             . 'aria-label="' . WebAdminUi::text('Directivas para robots', 'Roboten jarraibideak') . '"><li>'
-            . $this->booleanStatusIcon('Index', $preferences->index())
-            . '</li><li>'
+            . '<span aria-hidden="true">Index</span>' . $this->booleanStatusIcon('Index', $preferences->index())
+            . '</li><li><span aria-hidden="true">Follow</span>'
             . $this->booleanStatusIcon('Follow', $preferences->follow())
             . '</li></ul>';
     }
