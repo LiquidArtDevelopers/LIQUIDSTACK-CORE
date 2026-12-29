@@ -398,8 +398,8 @@ final class BlogAdminHtmlRenderer
             WebAdminUi::text('Art&iacute;culos del Blog', 'Blogeko artikuluak'),
             '<article class="blogAdminPage blogAdminPage--index" '
             . 'aria-labelledby="blog-admin-title">'
-            . '<header class="blogAdminPage__header"><div>'
-            . '<p class="blogAdminPage__eyebrow">' . WebAdminUi::text('Publicaciones', 'Argitalpenak') . '</p>'
+            . '<header class="blogAdminPage__workspaceHeader">'
+            . '<p class="blogAdminPage__eyebrow">' . WebAdminUi::text('Contenido · Blog', 'Edukiak · Bloga') . '</p>'
             . '<div class="blogAdminPage__catalogTitle"><h1 id="blog-admin-title">' . WebAdminUi::text('Art&iacute;culos del Blog', 'Blogeko artikuluak') . '</h1>'
             . WebAdminContextHelp::steps(WebAdminUi::text('Ayuda de artículos', 'Artikuluei buruzko laguntza'), [
                 WebAdminUi::text(
@@ -418,9 +418,11 @@ final class BlogAdminHtmlRenderer
                     'Para borrar un artículo publicado, retíralo primero. Solo los borradores se pueden mover a la papelera.',
                     'Argitaratutako artikulu bat ezabatzeko, kendu lehenik argitalpena. Zirriborroak soilik eraman daitezke zakarrontzira.'
                 ),
-            ]) . '</div></div>'
+            ]) . '</div>'
             . '<div class="blogAdminPage__headerActions">' . $create
             . $trash . '</div></header>'
+            . $this->shellRenderer->blogTabs($shell)
+            . '<div class="blogAdminPage__catalogPanel">'
             . $filter
             . '<p data-blog-admin-filter-status role="status" '
             . 'aria-live="polite" hidden></p>'
@@ -440,7 +442,7 @@ final class BlogAdminHtmlRenderer
                 $preservedQuery,
                 $catalogQuery->pageSize()
             )
-            . '</div>'
+            . '</div></div>'
             . '</article>',
             $basePath,
             '/blog',

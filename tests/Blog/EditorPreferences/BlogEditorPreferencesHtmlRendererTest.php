@@ -9,6 +9,7 @@ use App\Core\Blog\EditorPreferences\BlogEditorPreferencesState;
 use App\Core\Blog\EditorPreferences\Http\BlogEditorPreferencesHtmlRenderer;
 use App\Core\WebAdmin\Http\WebAdminPageAssets;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
@@ -95,11 +96,9 @@ final class BlogEditorPreferencesHtmlRendererTest extends TestCase
                 . 'contains(concat(" ", normalize-space(@class), " "), '
                 . '" webadminAction--primary ")]')->length
         );
-        self::assertSame(
-            1,
-            $xpath->query('//footer/a[@href="/admin/blog" and contains(concat(" ", '
-                . 'normalize-space(@class), " "), " webadminAction ")]')->length
-        );
+        self::assertSame(0, $xpath->query('//footer/a[@href="/admin/blog"]')->length);
+        self::assertSame(1, $xpath->query('//main//nav/a[@href="/admin/blog"]')->length);
+        self::assertSame(1, $xpath->query('//main//nav/a[@href="/admin/blog/settings/presentation" and @aria-current="page"]')->length);
         self::assertSame(
             5,
             $xpath->query('//details[not(@open) and contains(@class, "blogEditorPreferences__group")]'
@@ -216,6 +215,10 @@ final class BlogEditorPreferencesHtmlRendererTest extends TestCase
             basePath: '/admin',
             logoutCsrf: 'logout-csrf',
             activePath: '/blog/settings/presentation',
+            moduleNavigation: [
+                new WebAdminNavigationItem('blog', 'Artículos', '/blog', 'blog.articles.view'),
+                new WebAdminNavigationItem('blog', 'Estilo editorial', '/blog/settings/presentation', 'blog.settings.manage'),
+            ],
             assets: new WebAdminPageAssets([
                 '/assets/modules/blog/blog-admin.css',
             ])

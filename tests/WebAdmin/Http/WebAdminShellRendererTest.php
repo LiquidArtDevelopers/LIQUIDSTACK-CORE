@@ -155,42 +155,40 @@ final class WebAdminShellRendererTest extends TestCase
         );
     }
 
-    public function testOnlyTheMostSpecificVisibleNavigationItemIsCurrent(): void
+    public function testBlogHasOneSidebarLinkAndMarksTheMostSpecificTab(): void
     {
-        $html = (new WebAdminShellRenderer())->render(
-            'Categor&iacute;as',
-            '<article><h1>Categor&iacute;as</h1></article>',
-            new WebAdminShellContext(
-                '/admin',
-                null,
-                '/blog/categories/edit',
-                false,
-                [
-                    new WebAdminNavigationItem(
-                        'blog',
-                        'Art&iacute;culos',
-                        '/blog',
-                        'blog.articles.view'
-                    ),
-                    new WebAdminNavigationItem(
-                        'blog',
-                        'Categor&iacute;as',
-                        '/blog/categories',
-                        'blog.categories.view'
-                    ),
-                ]
-            )
-        );
+        $renderer = new WebAdminShellRenderer();
+        $context = new WebAdminShellContext('/control', null, '/blog/categories/edit', false, [
+            new WebAdminNavigationItem('blog', 'Categor&iacute;as', '/blog/categories', 'blog.categories.view'),
+            new WebAdminNavigationItem('blog', 'Art&iacute;culos', '/blog', 'blog.articles.view'),
+        ]);
+        $sidebar = $renderer->render('Blog', '<article></article>', $context);
+        self::assertSame(1, substr_count($sidebar, 'aria-current="page"'));
+        self::assertStringContainsString('href="/control/blog" aria-current="page"', $sidebar);
+        self::assertStringNotContainsString('/control/blog/categories', $sidebar);
+        $tabs = $renderer->blogTabs($context);
+        self::assertSame(1, substr_count($tabs, 'aria-current="page"'));
+        self::assertStringContainsString('href="/control/blog/categories" aria-current="page"', $tabs);
+        self::assertStringContainsString('href="/control/blog">Artículos', $tabs);
+        self::assertStringNotContainsString('settings/presentation', $tabs . $sidebar);
+    }
 
-        self::assertSame(1, substr_count($html, 'aria-current="page"'));
-        self::assertStringContainsString(
-            'href="/admin/blog/categories" aria-current="page"',
-            $html
-        );
-        self::assertStringNotContainsString(
-            'href="/admin/blog" aria-current="page"',
-            $html
-        );
+    public function testBlogSidebarUsesFirstPermittedDestinationAndNeverAddsArticleAccess(): void
+    {
+        $renderer = new WebAdminShellRenderer();
+        $settings = new WebAdminNavigationItem('blog', 'Estilo editorial', '/blog/settings/presentation', 'blog.settings.manage');
+        $categories = new WebAdminNavigationItem('blog', 'Categorías', '/blog/categories', 'blog.categories.view');
+        foreach ([[$settings], [$categories], [$settings, $categories]] as $items) {
+            $entry = count($items) === 2 ? $categories : $items[0];
+            $context = new WebAdminShellContext('/admin', null, $entry->suffix(), false, $items);
+            $html = $renderer->render('Blog', '', $context);
+            $tabs = $renderer->blogTabs($context);
+            self::assertStringContainsString('href="/admin' . $entry->suffix() . '" aria-current="page"', $html);
+            self::assertStringNotContainsString('href="/admin/blog"', $html . $tabs);
+            self::assertSame(count($items) === 1, $tabs === '');
+        }
+        self::assertSame('', $renderer->blogTabs(new WebAdminShellContext('/admin', null)));
+        self::assertSame('', $renderer->blogTabs(null));
     }
 
     public function testNavigationGroupsDecorateOnlyAlreadyAuthorizedLinks(): void

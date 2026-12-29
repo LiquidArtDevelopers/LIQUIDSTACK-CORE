@@ -286,10 +286,10 @@ final class BlogCategoryAdminHttpControllerTest extends TestCase
         self::assertStringNotContainsString('type="search"', $get->body());
         self::assertStringContainsString('Asigna una o varias categorías al editar un artículo', $get->body());
         self::assertStringNotContainsString('Volver a categor&iacute;as', $get->body());
-        self::assertStringContainsString(
-            '<a data-webadmin-return class="webadminAction webadminAction--secondary" href="/admin/blog">Volver al Blog',
-            $get->body()
-        );
+        self::assertStringNotContainsString('Volver al Blog', $get->body());
+        // This fixture only enables category administration. Do not invent other links.
+        self::assertStringNotContainsString('blogAdminPage__tabs', $get->body());
+        self::assertStringNotContainsString('href="/admin/blog"', $get->body());
         self::assertStringContainsString(
             '<a class="webadminAction webadminAction--primary" data-webadmin-dialog-url '
                 . 'href="/admin/blog/categories/new">Crear categor&iacute;a</a>',

@@ -16,8 +16,12 @@ final class BlogAdminListAssetContractTest extends TestCase
         self::assertIsString($css);
 
         foreach ([
-            '.webadmin .blogAdminPage--index {',
-            'width: min(100%, 90rem)',
+            '.webadmin :is(.blogAdminPage--index, .blogAdminPage--categories, .blogEditorPreferences) {',
+            'container: blog-workspace / inline-size;',
+            '.webadmin .blogAdminPage__workspaceHeader {',
+            '.webadmin .blogAdminPage__tabs a[aria-current="page"]',
+            '@container blog-workspace (max-width: 36rem)',
+            'width: 100%',
             'grid-template-columns: minmax(0, 1fr)',
             '.webadmin .blogAdminPage__posts {',
             '.webadmin .blogAdminPage__postHeading {',
@@ -27,7 +31,7 @@ final class BlogAdminListAssetContractTest extends TestCase
             'grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr))',
             '.webadmin .blogAdminPage__editTitle:focus-visible',
             'overflow-wrap: anywhere',
-            '.webadmin .blogAdminPage > .blogAdminPage__analyticsFilter {',
+            '.webadmin .blogAdminPage__catalogPanel > .blogAdminPage__analyticsFilter {',
             'max-width: none',
             'display: flex',
             'flex-wrap: wrap',

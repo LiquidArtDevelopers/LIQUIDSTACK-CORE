@@ -9,6 +9,7 @@ use App\Core\Blog\EditorPreferences\BlogHeadingDefaultStyle;
 use App\Core\Blog\StructuredContent\Presentation\BlogHeadingPresetCatalog;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminShellRenderer;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use InvalidArgumentException;
 
 /** Server-rendered, JavaScript-independent global heading preferences form. */
@@ -45,12 +46,14 @@ final class BlogEditorPreferencesHtmlRenderer
 
         $form = '<article class="blogEditorPreferences" '
             . 'aria-labelledby="blog-editor-preferences-title">'
-            . '<header class="blogEditorPreferences__header">'
-            . '<p class="blogEditorPreferences__eyebrow">Configuraci&oacute;n editorial</p>'
-            . '<h1 id="blog-editor-preferences-title">Estilo de los t&iacute;tulos</h1>'
-            . '<p>Elige la apariencia inicial de cada nivel. Se aplicar&aacute; '
-            . 'a los t&iacute;tulos nuevos. Los art&iacute;culos ya guardados conservan '
-            . 'su dise&ntilde;o.</p></header>'
+            . '<header class="blogAdminPage__workspaceHeader">'
+            . '<p class="blogAdminPage__eyebrow">' . WebAdminUi::text('Contenido · Blog', 'Edukiak · Bloga') . '</p>'
+            . '<h1 id="blog-editor-preferences-title">' . WebAdminUi::text('Estilo editorial', 'Argitalpen-estiloa') . '</h1></header>'
+            . $this->shellRenderer->blogTabs($shell)
+            . '<p class="blogEditorPreferences__intro">' . WebAdminUi::text(
+                'Elige el estilo de los títulos nuevos. Los artículos ya guardados conservan su diseño.',
+                'Aukeratu izenburu berrien estiloa. Gordetako artikuluek beren diseinua mantenduko dute.'
+            ) . '</p>'
             . '<form class="blogEditorPreferences__form" method="post" action="'
             . $this->escape(rtrim($blogBasePath, '/') . '/settings/presentation')
             . '"><input type="hidden" name="csrf" value="'
@@ -67,12 +70,11 @@ final class BlogEditorPreferencesHtmlRenderer
         $form .= '<footer class="blogEditorPreferences__actions '
             . 'webadminActionGroup">'
             . '<button class="webadminAction webadminAction--primary" '
-            . 'type="submit">Guardar estilo editorial</button>'
-            . '<a class="webadminAction webadminAction--secondary" href="' . $this->escape($blogBasePath)
-            . '">Volver a los art&iacute;culos</a></footer></form></article>';
+            . 'type="submit">' . WebAdminUi::text('Guardar estilo editorial', 'Argitalpen-estiloa gorde')
+            . '</button></footer></form></article>';
 
         return $this->shellRenderer->render(
-            'Estilo editorial del Blog',
+            WebAdminUi::text('Estilo editorial del Blog', 'Blogaren argitalpen-estiloa'),
             $form,
             $shell
         );
@@ -90,11 +92,17 @@ final class BlogEditorPreferencesHtmlRenderer
             . '<fieldset class="blogEditorPreferences__level">'
             . '<legend class="webadmin-srOnly">' . $upper . ' ' . $description . '</legend>'
             . '<div class="blogEditorPreferences__presetGrid" '
-            . 'role="radiogroup" aria-label="Dise&ntilde;o visual de '
-            . $upper . '">';
+            . 'role="radiogroup" aria-label="'
+            . WebAdminUi::text('Dise&ntilde;o visual de ' . $upper, $upper . ' mailaren diseinua') . '">';
 
         foreach ($this->presetCatalog->presets() as $preset) {
             $id = 'blog-style-' . $level . '-preset-' . $preset->token();
+            $label = WebAdminUi::text($preset->label(), match ($preset->token()) {
+                BlogHeadingPresetCatalog::BASE => 'Oinarria',
+                BlogHeadingPresetCatalog::MODULE_H2_TYPE01 => 'Lerroa',
+                BlogHeadingPresetCatalog::MODULE_H2_TYPE02 => 'Gradientea',
+                default => $preset->label(),
+            });
             $html .= '<label class="blogEditorPreferences__preset" for="'
                 . $this->escape($id) . '"><input id="'
                 . $this->escape($id) . '" type="radio" name="'
@@ -102,17 +110,18 @@ final class BlogEditorPreferencesHtmlRenderer
                 . $this->escape($preset->token()) . '"'
                 . ($style->preset() === $preset->token() ? ' checked' : '')
                 . '><span class="blogEditorPreferences__presetName">'
-                . $this->escape($preset->label()) . '</span><span class="'
+                . $this->escape($label) . '</span><span class="'
                 . 'blogEditorPreferences__presetPreview '
                 . $this->escape($preset->previewClass()) . '">'
-                . '<span class="blogEditor__previewHeading">Ejemplo de '
-                . 't&iacute;tulo ' . $upper . '</span></span></label>';
+                . '<span class="blogEditor__previewHeading">'
+                . WebAdminUi::text('Ejemplo de t&iacute;tulo ' . $upper, $upper . ' izenburuaren adibidea')
+                . '</span></span></label>';
         }
         $html .= '</div><div class="blogEditorPreferences__controls">'
             . $this->select(
                 $level,
                 'font_size',
-                'Tama&ntilde;o',
+                WebAdminUi::text('Tama&ntilde;o', 'Tamaina'),
                 [
                     'small' => 'S',
                     'default' => 'M',
@@ -124,13 +133,13 @@ final class BlogEditorPreferencesHtmlRenderer
             . $this->select(
                 $level,
                 'font_weight',
-                'Grosor',
+                WebAdminUi::text('Grosor', 'Lodiera'),
                 [
-                    'default' => 'Predeterminado',
-                    'regular' => 'Regular',
-                    'medium' => 'Medio',
-                    'semibold' => 'Seminegrita',
-                    'bold' => 'Negrita',
+                    'default' => WebAdminUi::text('Predeterminado', 'Lehenetsia'),
+                    'regular' => WebAdminUi::text('Regular', 'Arrunta'),
+                    'medium' => WebAdminUi::text('Medio', 'Ertaina'),
+                    'semibold' => WebAdminUi::text('Seminegrita', 'Erdi lodia'),
+                    'bold' => WebAdminUi::text('Negrita', 'Lodia'),
                 ],
                 $style->fontWeight()
             )
@@ -165,16 +174,17 @@ final class BlogEditorPreferencesHtmlRenderer
     private function colorChoices(string $level, string $selected): string
     {
         $labels = [
-            'default' => 'Tema',
-            'color00' => 'Claro',
-            'color01' => 'Oscuro',
-            'color02' => 'Principal',
-            'color03' => 'Secundario',
-            'color04' => 'Color 04',
-            'color05' => 'Color 05',
+            'default' => WebAdminUi::text('Tema', 'Gaiarena'),
+            'color00' => WebAdminUi::text('Claro', 'Argia'),
+            'color01' => WebAdminUi::text('Oscuro', 'Iluna'),
+            'color02' => WebAdminUi::text('Principal', 'Nagusia'),
+            'color03' => WebAdminUi::text('Secundario', 'Bigarren mailakoa'),
+            'color04' => WebAdminUi::text('Color 04', '04 kolorea'),
+            'color05' => WebAdminUi::text('Color 05', '05 kolorea'),
         ];
         $html = '<fieldset class="blogEditorPreferences__choiceSet">'
-            . '<legend>Color</legend><div class="blogEditorPreferences__choices">';
+            . '<legend>' . WebAdminUi::text('Color', 'Kolorea') . '</legend>'
+            . '<div class="blogEditorPreferences__choices">';
         foreach ($labels as $value => $label) {
             $id = 'blog-style-' . $level . '-color-' . $value;
             $html .= '<label class="blogEditorPreferences__choice '
@@ -193,13 +203,13 @@ final class BlogEditorPreferencesHtmlRenderer
     private function alignmentChoices(string $level, string $selected): string
     {
         $labels = [
-            'start' => ['Izquierda', '&#8676;'],
-            'center' => ['Centro', '&#8596;'],
-            'end' => ['Derecha', '&#8677;'],
-            'justify' => ['Justificar', '&#8646;'],
+            'start' => [WebAdminUi::text('Izquierda', 'Ezkerrean'), '&#8676;'],
+            'center' => [WebAdminUi::text('Centro', 'Erdian'), '&#8596;'],
+            'end' => [WebAdminUi::text('Derecha', 'Eskuinean'), '&#8677;'],
+            'justify' => [WebAdminUi::text('Justificar', 'Justifikatu'), '&#8646;'],
         ];
         $html = '<fieldset class="blogEditorPreferences__choiceSet">'
-            . '<legend>Alineaci&oacute;n</legend>'
+            . '<legend>' . WebAdminUi::text('Alineaci&oacute;n', 'Lerrokatzea') . '</legend>'
             . '<div class="blogEditorPreferences__choices">';
         foreach ($labels as $value => [$label, $icon]) {
             $id = 'blog-style-' . $level . '-align-' . $value;
@@ -218,11 +228,11 @@ final class BlogEditorPreferencesHtmlRenderer
     private function levelDescription(string $level): string
     {
         return match ($level) {
-            'h2' => 'Secciones principales',
-            'h3' => 'Art&iacute;culos y temas',
-            'h4' => 'Subapartados',
-            'h5' => 'Detalle de subapartado',
-            default => 'Nivel de detalle final',
+            'h2' => WebAdminUi::text('Secciones principales', 'Atal nagusiak'),
+            'h3' => WebAdminUi::text('Art&iacute;culos y temas', 'Artikuluak eta gaiak'),
+            'h4' => WebAdminUi::text('Subapartados', 'Azpiatalak'),
+            'h5' => WebAdminUi::text('Detalle de subapartado', 'Azpiatalaren xehetasunak'),
+            default => WebAdminUi::text('Nivel de detalle final', 'Azken xehetasunak'),
         };
     }
 

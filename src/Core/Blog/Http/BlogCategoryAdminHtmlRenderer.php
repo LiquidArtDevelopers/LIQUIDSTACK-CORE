@@ -82,13 +82,17 @@ final class BlogCategoryAdminHtmlRenderer
             $title,
             '<article class="blogAdminPage blogAdminPage--categories" '
             . 'aria-labelledby="category-title">'
+            . '<header class="blogAdminPage__workspaceHeader">'
+            . '<p class="blogAdminPage__eyebrow">' . WebAdminUi::text('Contenido · Blog', 'Edukiak · Bloga') . '</p>'
             . $this->heading('category-title', $title, WebAdminUi::text('Cómo usar las categorías', 'Kategoriak nola erabili'), $steps)
-            . $tools
+            . $tools . '</header>'
+            . $this->shellRenderer->blogTabs($shell)
+            . '<div class="blogAdminPage__catalogPanel">'
             . ($rows === ''
                 ? '<p class="blogAdminPage__empty">' . WebAdminUi::text('No hay categor&iacute;as.', 'Ez dago kategoriarik.') . '</p>'
                 : '<ul class="blogAdminPage__posts" role="list" '
                 . 'aria-label="' . WebAdminUi::text('Traducciones de categor&iacute;as', 'Kategorien itzulpenak') . '">' . $rows . '</ul>')
-            . $this->back($basePath, true) . '</article>',
+            . '</div></article>',
             $basePath,
             '/blog/categories',
             $shell

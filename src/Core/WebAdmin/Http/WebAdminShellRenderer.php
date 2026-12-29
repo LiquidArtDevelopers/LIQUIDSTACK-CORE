@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\WebAdmin\Http;
 
 use App\Core\WebAdmin\Navigation\WebAdminNavigationBadge;
+use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 
 /** Shared semantic layout for authenticated WebAdmin feature screens. */
 final class WebAdminShellRenderer
@@ -99,6 +100,40 @@ final class WebAdminShellRenderer
             . '<small>' . WebAdminUi::text('Administraci&oacute;n', 'Administrazioa') . '</small></span></a>';
     }
 
+    /**
+     * The context already excludes disabled features and unauthorized links.
+     * Keep the same destinations in the sidebar and the Blog workspace.
+     *
+     * @return array<string, WebAdminNavigationItem>
+     */
+    private function blogSections(WebAdminShellContext $context): array
+    {
+        $sections = array_fill_keys(['/blog', '/blog/categories', '/blog/settings/presentation'], null);
+        foreach ($context->moduleNavigation() as $item) {
+            if ($item->module() === 'blog' && array_key_exists($item->suffix(), $sections)) {
+                $sections[$item->suffix()] = $item;
+            }
+        }
+        return array_filter($sections);
+    }
+
+    public function blogTabs(?WebAdminShellContext $context): string
+    {
+        if ($context === null || count($sections = $this->blogSections($context)) < 2) {
+            return '';
+        }
+        $active = $this->activeNavigationSuffix($context);
+        $html = '<nav class="blogAdminPage__tabs" aria-label="'
+            . WebAdminUi::text('Gestión del blog', 'Blogaren kudeaketa') . '">';
+        foreach ($sections as $suffix => $item) {
+            $label = html_entity_decode($item->label(), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $html .= '<a href="' . $this->path($context->basePath(), $suffix) . '"'
+                . ($active === $suffix ? ' aria-current="page"' : '') . '>'
+                . $this->escape(self::label($label)) . '</a>';
+        }
+        return $html . '</nav>';
+    }
+
     private function navigation(WebAdminShellContext $context): string
     {
         $activeSuffix = $this->activeNavigationSuffix($context);
@@ -111,7 +146,24 @@ final class WebAdminShellRenderer
                 $this->navigationLink($context, '/users', 'Equipo del panel', $activeSuffix),
             ]];
         }
+        $sections = $this->blogSections($context);
+        $entry = array_key_first($sections);
+        if ($entry !== null) {
+            $groups['publishing'] = ['label' => 'Blog', 'items' => [
+                $this->navigationLink(
+                    $context,
+                    $entry,
+                    'Blog',
+                    isset($sections[$activeSuffix]) ? $entry : $activeSuffix,
+                    $sections[$entry]->badge,
+                    '/blog'
+                ),
+            ]];
+        }
         foreach ($context->moduleNavigation() as $item) {
+            if (isset($sections[$item->suffix()])) {
+                continue;
+            }
             // Built-in authentication and user-management routes are never
             // surfaced through a module-owned capability.
             if ($this->isReservedSuffix($item->suffix())) {
@@ -131,7 +183,8 @@ final class WebAdminShellRenderer
         foreach (['workspace', 'publishing', 'calendar', 'commerce', 'people', 'tools', 'settings'] as $key) {
             if (!isset($groups[$key])) continue;
             $caption = $key === 'workspace'
-                || ($key === 'calendar' && count($groups[$key]['items']) === 1)
+                || (($key === 'calendar' || ($key === 'publishing' && $entry !== null))
+                    && count($groups[$key]['items']) === 1)
                 ? 'webadminShell-visuallyHidden' : 'webadminShell-navGroupLabel';
             $html .= '<div class="webadminShell-navGroup">'
                 . '<p class="' . $caption . '" id="webadmin-nav-' . $key . '">'
@@ -164,7 +217,8 @@ final class WebAdminShellRenderer
         string $suffix,
         string $label,
         ?string $activeSuffix,
-        ?WebAdminNavigationBadge $badge = null
+        ?WebAdminNavigationBadge $badge = null,
+        ?string $groupRoot = null
     ): string {
         $current = $activeSuffix === $suffix
             ? ' aria-current="page"'
@@ -173,8 +227,8 @@ final class WebAdminShellRenderer
         return '<li><a class="webadminShell-navLink" href="'
             . $this->path($context->basePath(), $suffix) . '"'
             . $current
-            . (substr_count($suffix, '/') > 1 ? ' data-webadmin-nav-depth="1"' : '')
-            . '>' . $this->navigationIcon($suffix)
+            . (substr_count($groupRoot ?? $suffix, '/') > 1 ? ' data-webadmin-nav-depth="1"' : '')
+            . '>' . $this->navigationIcon($groupRoot ?? $suffix)
             . '<span>' . $this->escape(self::label($label), false) . '</span>'
             . ($badge === null ? '' : '<strong class="webadminShell-badge" aria-hidden="true" title="'
                 . $this->escape($badge->description) . '">' . $badge->count . '</strong>'
