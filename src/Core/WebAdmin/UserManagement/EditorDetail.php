@@ -28,7 +28,8 @@ final class EditorDetail extends EditorSummary
         private readonly array $directCapabilities,
         private readonly array $effectiveCapabilities,
         string $role = 'editor',
-        #[\SensitiveParameter] ?string $deleteToken = null
+        #[\SensitiveParameter] ?string $deleteToken = null,
+        private readonly int $mediaCount = 0
     ) {
         $this->deleteToken = OpaquePersonalData::fromNullable($deleteToken);
         parent::__construct(
@@ -40,6 +41,11 @@ final class EditorDetail extends EditorSummary
             $updatedAt,
             $role
         );
+    }
+
+    public function mediaCount(): int
+    {
+        return $this->mediaCount;
     }
 
     public function deleteToken(): ?string

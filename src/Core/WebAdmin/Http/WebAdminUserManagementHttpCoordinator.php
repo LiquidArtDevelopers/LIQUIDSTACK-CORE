@@ -248,6 +248,7 @@ final class WebAdminUserManagementHttpCoordinator
             canSuspend: $canSuspend && !$isSelf,
             canResendInvite: $canInvite && !$isSelf,
             deleteToken: $canManage && !$isSelf ? $editor->deleteToken() : null,
+            mediaCount: $editor->mediaCount(),
             canTransfer: $role === 'system_superadmin' && $canManage && $canSuspend && $canInvite
                 && !$isSelf && $editor->delegated() && $editor->status() === 'active'
                 && $editor->activatedAt() !== null

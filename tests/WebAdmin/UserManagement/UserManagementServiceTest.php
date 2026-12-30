@@ -844,16 +844,107 @@ final class UserManagementServiceTest extends TestCase
         self::assertSame('suspended', $this->userStatus($id));
     }
 
-    public function testMediaReferenceBlocksDeletionAndRestoresProfileAndSessions(): void
+    private function seedMediaWithVariant(int $author): int
+    {
+        $uuid = $this->nextSeedUuid();
+        $this->pdo->prepare("INSERT INTO ls_webadmin_media_assets
+            (public_id, label, source_mime, source_width, source_height, source_bytes, source_sha256, created_by_user_id)
+            VALUES (?, 'Test', 'image/png', 400, 300, 2048, ?, ?)")
+            ->execute([$uuid, hash('sha256', $uuid), $author]);
+        $id = (int) $this->pdo->lastInsertId();
+        $this->pdo->prepare("INSERT INTO ls_webadmin_media_variants
+            (asset_id, width, height, bytes, sha256, storage_key, mime)
+            VALUES (?, 200, 150, 1024, ?, ?, 'image/avif')")
+            ->execute([$id, hash('sha256', $uuid . '/200'), $uuid . '/200.avif']);
+        return $id;
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['site_admin'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['system_superadmin'])]
+    public function testDeletionTransfersOnlyTheConfirmedMediaToTheActingOwner(string $role): void
+    {
+        $this->installMediaAndProfile();
+        $this->installDelegation();
+        [$actor, $session, $csrf] = $role === 'site_admin'
+            ? [$this->actorId, $this->sessionToken, $this->csrfToken] : $this->seedActor($role);
+        $target = $this->seedEditor('suspended', 'Test', true);
+        $publicId = $target['public_id'];
+        $other = $this->seedEditor('active', 'Other');
+        $this->seedMediaWithVariant($target['id']);
+        $this->seedMediaWithVariant($other['id']);
+        $this->seedMediaWithVariant($target['id']);
+        $assets = $this->pdo->query('SELECT * FROM ls_webadmin_media_assets ORDER BY id')->fetchAll();
+        $variants = $this->pdo->query('SELECT * FROM ls_webadmin_media_variants ORDER BY id')->fetchAll();
+        $service = $this->service();
+        $detail = $service->editorDetail($session, $publicId);
+        self::assertSame(2, $detail->mediaCount());
+        $token = $detail->deleteToken();
+        self::assertNotNull($token);
+        [, $delegate, $delegateCsrf] = $this->seedActor(Delegation::ROLE);
+        self::assertNull($service->editorDetail($delegate, $publicId)?->deleteToken());
+        self::assertSame(EditorMutationResult::DENIED,
+            $service->deleteEditor($delegate, $delegateCsrf, $publicId, $token)->status());
+        self::assertSame(EditorMutationResult::APPLIED, $service->deleteEditor($session, $csrf, $publicId, $token)->status());
+        self::assertNull($service->editorDetail($session, $publicId));
+        $assets[0]['created_by_user_id'] = $assets[2]['created_by_user_id'] = $actor;
+        self::assertSame($assets, $this->pdo->query('SELECT * FROM ls_webadmin_media_assets ORDER BY id')->fetchAll());
+        self::assertSame($variants, $this->pdo->query('SELECT * FROM ls_webadmin_media_variants ORDER BY id')->fetchAll());
+        self::assertSame(2, $this->pdo->query("SELECT COUNT(*) FROM ls_webadmin_audit_log
+            WHERE event_code='webadmin.media.custody' AND actor_user_id=$actor")->fetchColumn());
+        $transfers = $this->pdo->query("SELECT target_type,target_public_id,metadata_json FROM ls_webadmin_audit_log
+            WHERE event_code='webadmin.media.custody' ORDER BY id")->fetchAll();
+        $newOwner = $this->pdo->query("SELECT public_id FROM ls_webadmin_users WHERE id=$actor")->fetchColumn();
+        self::assertSame([$assets[0]['public_id'], $assets[2]['public_id']], array_column($transfers, 'target_public_id'));
+        foreach ($transfers as $transfer) {
+            self::assertSame('media_asset', $transfer['target_type']);
+            self::assertSame(['former_user'=>$publicId,'custodian'=>$newOwner],
+                json_decode($transfer['metadata_json'], true, 16, JSON_THROW_ON_ERROR));
+        }
+        self::assertContains('webadmin.editor.deleted', array_column($this->auditRows(), 'event_code'));
+        self::assertSame([], $this->pdo->query('PRAGMA foreign_key_check')->fetchAll());
+    }
+
+    public function testConfirmationBindsTheExactMediaSetAndTheSuspendedAccountVersion(): void
+    {
+        $this->installMediaAndProfile();
+        $target = $this->seedEditor('suspended', 'Test', true);
+        $id = $target['id'];
+        $first = $this->seedMediaWithVariant($id);
+        $second = $this->seedMediaWithVariant($this->actorId);
+        $service = $this->service();
+        $detail = fn () => $service->editorDetail($this->sessionToken, $target['public_id']);
+        $delete = fn (string $token) => $service->deleteEditor(
+            $this->sessionToken, $this->csrfToken, $target['public_id'], $token
+        )->status();
+        self::assertSame(1, $detail()->mediaCount());
+        $original = $detail()->deleteToken();
+        // A count alone cannot identify the items the owner agreed to take over.
+        $this->pdo->exec("UPDATE ls_webadmin_media_assets SET created_by_user_id =
+            CASE id WHEN $first THEN {$this->actorId} ELSE $id END WHERE id IN ($first, $second)");
+        self::assertSame(1, $detail()->mediaCount());
+        $changed = $detail()->deleteToken();
+        self::assertNotSame($original, $changed);
+        self::assertSame(EditorMutationResult::STATE_CONFLICT, $delete($original));
+        $this->pdo->exec("UPDATE ls_webadmin_users SET auth_version=auth_version+1 WHERE id=$id");
+        self::assertNotSame($changed, $detail()->deleteToken());
+        self::assertSame(EditorMutationResult::STATE_CONFLICT, $delete($changed));
+        self::assertSame('suspended', $this->userStatus($id));
+        self::assertSame($id, $this->pdo->query("SELECT created_by_user_id FROM ls_webadmin_media_assets WHERE id=$second")->fetchColumn());
+        self::assertNotContains('webadmin.media.custody', array_column($this->auditRows(), 'event_code'));
+        self::assertSame(EditorMutationResult::APPLIED, $delete($detail()->deleteToken()));
+    }
+
+    public function testOtherRestrictedReferenceBlocksDeletionAndRestoresCustodyProfileAndSessions(): void
     {
         $this->installMediaAndProfile();
         $target = $this->seedEditor('suspended', 'Test', true);
         $id = $target['id'];
         $session = $this->seedAuthenticatedSession($id);
         $this->pdo->exec("INSERT INTO ls_webadmin_user_profiles (user_id, updated_by_user_id) VALUES ($id, $id)");
-        $this->pdo->exec("INSERT INTO ls_webadmin_media_assets
-            (public_id, label, source_mime, source_width, source_height, source_bytes, source_sha256, created_by_user_id)
-            VALUES ('00000000-0000-4000-8000-000000000033', 'Test', 'image/png', 1, 1, 12, '" . str_repeat('a', 64) . "', $id)");
+        $this->seedMediaWithVariant($id);
+        $this->pdo->exec('CREATE TABLE other_restricted_reference (
+            owner_id INTEGER NOT NULL REFERENCES ls_webadmin_users(id) ON DELETE RESTRICT)');
+        $this->pdo->exec("INSERT INTO other_restricted_reference (owner_id) VALUES ($id)");
         $service = $this->service();
         $token = $service->editorDetail($this->sessionToken, $target['public_id'])->deleteToken();
         $result = $service->deleteEditor($this->sessionToken, $this->csrfToken, $target['public_id'], $token);
@@ -862,7 +953,11 @@ final class UserManagementServiceTest extends TestCase
         self::assertSame($id, $this->sessionRow($session)['user_id']);
         self::assertSame($id, $this->pdo->query('SELECT user_id FROM ls_webadmin_user_profiles')->fetchColumn());
         self::assertSame($id, $this->pdo->query('SELECT created_by_user_id FROM ls_webadmin_media_assets')->fetchColumn());
+        self::assertSame(1, $this->tableCount('media_variants'));
+        self::assertSame($id, $this->pdo->query('SELECT owner_id FROM other_restricted_reference')->fetchColumn());
+        self::assertNotContains('webadmin.media.custody', array_column($this->auditRows(), 'event_code'));
         self::assertSame('target_referenced', $this->pdo->query('SELECT reason_code FROM ls_webadmin_audit_log')->fetchColumn());
+        self::assertSame([], $this->pdo->query('PRAGMA foreign_key_check')->fetchAll());
     }
 
     public function testDeletionRollsBackOnAuditFailureAndNeverLetsAManagementGrantElevateAnEditor(): void

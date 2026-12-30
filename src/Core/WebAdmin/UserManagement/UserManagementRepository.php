@@ -728,31 +728,66 @@ final class UserManagementRepository
         }
     }
 
-    /**
-     * Caller locks outbox, identities, roles and tokens first. Only the user's
-     * own profile and sessions need explicit deletion. Identity FKs cascade
-     * credentials, roles, grants, action tokens and deliveries, preserving logs.
-     * A restricted author reference must leave the entire account untouched.
-     */
-    public function deleteSuspendedUser(int $id, int $authVersion): bool
+    private function hasOptionalTable(string $suffix): bool
     {
-        if (!$this->transactionActive || $id < 1 || $authVersion < 1) {
+        $table = $this->tables->table($suffix);
+        return $this->one(
+            $this->driver() === 'mysql'
+                ? 'SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = :name'
+                : "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :name",
+            ['name' => substr($table, 1, -1)]
+        ) !== null;
+    }
+
+    /** Active files only. A quarantined file must retain its author and manifest.
+     * @return list<string>
+     */
+    public function mediaForDeletion(int $id, bool $lock = false): array
+    {
+        if (!$this->transactionActive || $id < 1) throw new UserManagementStorageException();
+        if (!$this->hasOptionalTable('media_assets')) return [];
+        if ($lock) {
+            $quota = $this->one('SELECT value_text FROM ' . $this->tables->table('state')
+                . " WHERE state_key = 'media.quota_lock'" . $this->forUpdate());
+            if (($quota['value_text'] ?? '') !== 'v1') throw new UserManagementStorageException();
+        }
+        $sql = 'SELECT a.public_id FROM ' . $this->tables->table('media_assets') . ' a';
+        $quarantine = $this->hasOptionalTable('media_quarantines');
+        if ($quarantine) {
+            $sql .= ' LEFT JOIN ' . $this->tables->table('media_quarantines') . ' q ON q.asset_id = a.id';
+        }
+        $statement = $this->prepare($sql . ' WHERE a.created_by_user_id = :id'
+            . ($quarantine ? ' AND q.asset_id IS NULL' : '') . ' ORDER BY a.id' . ($lock ? $this->forUpdate() : ''));
+        $this->execute($statement, ['id'=>$id]);
+        return $statement->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /** Only an active asset can change hands. No alteration to public posts, media variants or files. */
+    public function deleteSuspendedUser(int $id, int $authVersion, int $custodian, int $count): bool
+    {
+        if (!$this->transactionActive || $id < 1 || $authVersion < 1 || $custodian < 1 || $custodian === $id) {
             throw new UserManagementStorageException();
         }
         $mysql = $this->driver() === 'mysql';
         $enabled = $this->one($mysql ? 'SELECT @@SESSION.foreign_key_checks AS enabled' : 'PRAGMA foreign_keys');
-        if (!in_array($enabled[$mysql ? 'enabled' : 'foreign_keys'] ?? null, [1, '1'], true)) {
+        if (!in_array($enabled['enabled'] ?? $enabled['foreign_keys'] ?? null, [1, '1'], true)) {
             throw new UserManagementStorageException();
         }
         $profiles = $this->tables->table('user_profiles');
-        $hasProfiles = $this->one(
-            $mysql
-                ? 'SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = :name'
-                : "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :name",
-            ['name' => substr($profiles, 1, -1)]
-        ) !== null;
+        $hasProfiles = $this->hasOptionalTable('user_profiles');
+        if ($count && $this->hasOptionalTable('media_quarantines') && $this->one(
+            'SELECT 1 FROM ' . $this->tables->table('media_assets') . ' a JOIN '
+            . $this->tables->table('media_quarantines') . ' q ON q.asset_id=a.id'
+            . ' WHERE a.created_by_user_id=:id LIMIT 1' . $this->forUpdate(), ['id'=>$id]
+        )) return false;
         $this->pdo->exec('SAVEPOINT wa_delete_user');
         try {
+            if ($count > 0) {
+                $move = $this->prepare('UPDATE ' . $this->tables->table('media_assets')
+                    . ' SET created_by_user_id=:custodian WHERE created_by_user_id=:id');
+                $this->execute($move, ['custodian'=>$custodian, 'id'=>$id]);
+                if ($move->rowCount() !== $count) throw new UserManagementStorageException();
+            }
             if ($hasProfiles) {
                 $this->execute($this->prepare("DELETE FROM $profiles WHERE user_id = :id"), ['id' => $id]);
             }
@@ -833,6 +868,7 @@ final class UserManagementRepository
         }
     }
 
+    /** @param null|array{former_user:string,custodian:string} $custody */
     public function insertAudit(
         string $requestId,
         int $actorUserId,
@@ -841,10 +877,12 @@ final class UserManagementRepository
         string $outcome,
         ?string $reasonCode,
         ?string $targetPublicId,
-        DateTimeImmutable $now
+        DateTimeImmutable $now,
+        ?array $custody = null
     ): void {
         if (
-            preg_match('/\A[a-z][a-z0-9_.-]{2,95}\z/', $eventCode) !== 1
+            ($custody !== null) !== ($eventCode === 'webadmin.media.custody')
+            || preg_match('/\A[a-z][a-z0-9_.-]{2,95}\z/', $eventCode) !== 1
             || !in_array($outcome, ['success', 'denied'], true)
             || (
                 $reasonCode !== null
@@ -861,7 +899,7 @@ final class UserManagementRepository
             . 'target_public_id, metadata_json, ip_hash, user_agent_hash, '
             . 'occurred_at) VALUES (:request_id, :actor_id, :session_id, '
             . ':event_code, :outcome, :reason_code, :target_type, '
-            . ':target_id, NULL, NULL, NULL, :occurred_at)'
+            . ':target_id, :metadata, NULL, NULL, :occurred_at)'
         );
         $statement->bindValue('request_id', $requestId);
         $statement->bindValue('actor_id', $actorUserId, PDO::PARAM_INT);
@@ -875,13 +913,18 @@ final class UserManagementRepository
         );
         $statement->bindValue(
             'target_type',
-            $targetPublicId === null ? null : 'webadmin_user',
+            $targetPublicId === null ? null : ($custody === null ? 'webadmin_user' : 'media_asset'),
             $targetPublicId === null ? PDO::PARAM_NULL : PDO::PARAM_STR
         );
         $statement->bindValue(
             'target_id',
             $targetPublicId,
             $targetPublicId === null ? PDO::PARAM_NULL : PDO::PARAM_STR
+        );
+        $statement->bindValue(
+            'metadata',
+            $custody === null ? null : json_encode($custody, JSON_THROW_ON_ERROR),
+            $custody === null ? PDO::PARAM_NULL : PDO::PARAM_STR
         );
         $statement->bindValue('occurred_at', self::format($now));
         $this->execute($statement);

@@ -202,7 +202,12 @@ final class UserManagementService
                 && $row['status'] === 'suspended' && $this->hasSuspensionRecord($row)
                 && $row['role_source'] === 'manual' && (int) $row['role_count'] === 1;
 
-            return $this->detail($row, $canDelete ? $this->deleteToken($actor, $row, $row['role_code']) : null);
+            $media = $canDelete ? $this->repository->mediaForDeletion((int) $row['id']) : [];
+            return $this->detail(
+                $row,
+                $canDelete ? $this->deleteToken($actor, $row, $row['role_code'], $media) : null,
+                count($media)
+            );
         });
     }
 
@@ -757,12 +762,13 @@ final class UserManagementService
         );
     }
 
-    /** A confirmation is specific to one session, one role and one suspension. */
-    private function deleteToken(array $actor, array $target, string $role): string
+    /** Bind custody to the exact files reviewed, not just their number. @param list<string> $media */
+    private function deleteToken(array $actor, array $target, string $role, array $media): string
     {
         return $this->securityKey->deriveToken('users.delete', implode("\0", [
             $actor['session_public_id'], $target['public_id'], $role, $target['email_canonical'],
             (string) $target['auth_version'], $target['suspended_at'],
+            hash('sha256', json_encode($media, JSON_THROW_ON_ERROR)),
         ]));
     }
 
@@ -781,18 +787,30 @@ final class UserManagementService
             self::DELETE_REQUIREMENTS,
             function (array $actor, array $target, array $openOutbox, DateTimeImmutable $now) use ($confirmation): EditorMutationResult {
                 $publicId = $target['public_id'];
+                $id = $this->positiveInteger($target['id']);
+                $this->repository->lockActionTokensForUser($id);
+                $media = $this->repository->mediaForDeletion($id, true);
                 if ($target['status'] !== 'suspended' || !$this->hasSuspensionRecord($target)
-                    || !ConstantTime::equals($this->deleteToken($actor, $target, $actor['target_role']), $confirmation)) {
+                    || !ConstantTime::equals($this->deleteToken($actor, $target, $actor['target_role'], $media), $confirmation)) {
                     $this->auditDenied($actor, 'webadmin.editor.delete', 'lifecycle_invalid', $publicId, $now);
 
                     return new EditorMutationResult('delete', EditorMutationResult::STATE_CONFLICT, $publicId);
                 }
-                $id = $this->positiveInteger($target['id']);
-                $this->repository->lockActionTokensForUser($id);
-                if (!$this->repository->deleteSuspendedUser($id, $this->positiveInteger($target['auth_version']))) {
+                if (!$this->repository->deleteSuspendedUser(
+                    $id, $this->positiveInteger($target['auth_version']), $actor['user_id'], count($media)
+                )) {
                     $this->auditDenied($actor, 'webadmin.editor.delete', 'target_referenced', $publicId, $now);
 
                     return new EditorMutationResult('delete', EditorMutationResult::REFERENCED, $publicId);
+                }
+                foreach ($media as $assetId) {
+                    $requestId = $this->uuidGenerator->generateV4();
+                    if (!$this->isUuid($requestId)) throw new UserManagementStorageException();
+                    $this->repository->insertAudit(
+                        $requestId, $actor['user_id'], $actor['session_public_id'],
+                        'webadmin.media.custody', 'success', null, $assetId, $now,
+                        ['former_user'=>$publicId, 'custodian'=>$actor['user_public_id']]
+                    );
                 }
                 $this->auditSuccess($actor, 'webadmin.editor.deleted', $publicId, null, $now);
 
@@ -1104,6 +1122,7 @@ final class UserManagementService
 
         return [
             'user_id' => $userId,
+            'user_public_id' => $this->string($user['public_id']),
             'role' => $role,
             'session_public_id' => $this->string($session['public_id'] ?? null),
             'capabilities' => $capabilities,
@@ -1351,7 +1370,7 @@ final class UserManagementService
     }
 
     /** @param array<string, mixed> $row */
-    private function detail(array $row, #[\SensitiveParameter] ?string $deleteToken = null): EditorDetail
+    private function detail(array $row, #[\SensitiveParameter] ?string $deleteToken = null, int $mediaCount = 0): EditorDetail
     {
         $userId = $this->positiveInteger($row['id'] ?? null);
         $directRows = $this->repository->directCapabilityRows($userId);
@@ -1385,7 +1404,8 @@ final class UserManagementService
             $directCodes,
             $effectiveCodes,
             $summary->role(),
-            $deleteToken
+            $deleteToken,
+            $mediaCount
         );
     }
 

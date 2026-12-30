@@ -369,7 +369,8 @@ final class WebAdminHtmlRenderer
         bool $failed = false,
         ?WebAdminShellContext $shell = null,
         bool $canTransfer = false,
-        #[\SensitiveParameter] ?string $deleteToken = null
+        #[\SensitiveParameter] ?string $deleteToken = null,
+        int $mediaCount = 0
     ): string {
         $editor = $this->editorRow($editor);
         $delegated = $editor['delegated'];
@@ -445,7 +446,12 @@ final class WebAdminHtmlRenderer
                 ) . '<strong>' . $this->escape($editor['email']) . '</strong>' . WebAdminUi::text(
                     ', se borrarán su perfil y sus permisos. Para volver a entrar necesitará una nueva invitación. Se conservarán las publicaciones y el historial de actividad.',
                     ' kontua ezabatuz gero, profila eta baimenak galduko ditu. Berriro sartzeko, beste gonbidapen bat beharko du. Argitalpenak eta jarduera-historia gordeko dira.'
-                ) . '</p><label><input type="checkbox" name="confirm" value="delete" required>'
+                ) . '</p>'
+                . ($mediaCount > 0 ? '<p>' . sprintf(WebAdminUi::text(
+                    'Archivos de Media que pasarán a tu cargo: %d. Seguirán en la biblioteca con sus enlaces y se conservará el registro de quién los subió.',
+                    'Zure ardurapean geratuko diren fitxategiak: %d. Liburutegian jarraituko dute, estekak aldatu gabe. Nork igo zituen ere jasota geratuko da.'
+                ), $mediaCount) . '</p>' : '')
+                . '<label><input type="checkbox" name="confirm" value="delete" required>'
                 . WebAdminUi::text('Entiendo que no podré recuperar esta cuenta.', 'Badakit ezingo dudala kontu hau berreskuratu.')
                 . '</label><button class="webadminAction webadminAction--danger" type="submit">'
                 . WebAdminUi::text('Eliminar cuenta', 'Ezabatu kontua') . '</button></form></details>';

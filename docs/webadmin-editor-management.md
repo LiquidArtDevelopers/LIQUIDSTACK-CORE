@@ -185,12 +185,17 @@ las cuentas invitadas por esa persona, incluidas sus invitaciones pendientes.
 El historial registra `webadmin.editor.deleted` o
 `webadmin.delegated_admin.deleted` sin guardar datos de acceso.
 
-Una referencia obligatoria, por ejemplo la autoría de una imagen, una
-cuarentena de medios o la actualización de otro perfil, bloquea el borrado
-con HTTP 409. Se revierten todos los cambios de la cuenta y esta sigue
-suspendida. Conviene mantener la suspensión mientras se revisa el vínculo.
-El servicio conserva los archivos y su autoría. El historial de actividad,
-las invitaciones enviadas y el perfil propio no bloquean la operación.
+La ficha indica cuántos archivos de Media pasarán a cargo de la persona que
+confirma la baja. La confirmación incluye la lista de identificadores. Si cambia
+la lista, hay que revisar la cuenta de nuevo. Los archivos activos, sus variantes
+y sus enlaces se conservan. Se registra un evento `webadmin.media.custody` por
+archivo con el identificador original y el de la cuenta responsable. La baja no
+cambia la autoría de entradas de Blog. Si se mostraba el nombre del perfil
+eliminado, su firma dinámica ya no estará disponible.
+
+Una cuarentena o la actualización de otro perfil puede impedir el borrado.
+En ese caso se revierte también el cambio de custodia y la cuenta sigue
+suspendida. Las invitaciones enviadas y el perfil propio no bloquean la operación.
 Este cambio utiliza el esquema existente y no requiere migraciones.
 
 ## Transacciones, concurrencia y outbox

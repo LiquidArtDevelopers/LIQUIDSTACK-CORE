@@ -4,6 +4,11 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.59.1] - 2026-12-30
+
+- WebAdmin conserva los archivos de Media al eliminar una cuenta suspendida. Muestra el número de archivos, verifica el conjunto al confirmar y registra el cambio de custodia en el historial sin modificar publicaciones. Si otro vínculo impide la baja, revierte la operación completa.
+- Actualizar el paquete con Composer. No requiere migraciones. Volver a abrir la ficha de la cuenta antes de confirmar la baja.
+
 ## [1.59.0] - 2026-12-30
 
 - WebAdmin permite a los responsables autorizados eliminar cuentas suspendidas desde la ficha de equipo. La confirmación comprueba el estado actual y protege las cuentas titulares, los accesos propios y las referencias que deben conservarse.
