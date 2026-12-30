@@ -2404,7 +2404,7 @@ dialog.blogArticlePhoto {
 .artBlogArticle01-reading[data-blog-redaction] {
     width: min(calc(100% - 2 * var(--ls-blog-reading-gutter)), var(--ls-blog-redaction-width, 900px));
 
-    @media (min-width: 891px) {
+    @media (min-width: 62rem) {
         &:has(> .artBlogArticle01-side) {
             display: grid;
             align-items: start;
@@ -2458,15 +2458,15 @@ dialog.blogArticlePhoto {
     }
 
     > .blogDocument__layout {
-        grid-template-columns: var(--ls-blog-redaction-columns, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
         align-items: start;
-        gap: 54px;
+        gap: 22px;
         margin-block: 0;
         padding: 0;
 
-        @media (max-width: 720px) {
-            grid-template-columns: minmax(0, 1fr);
-            gap: 22px;
+        @media (min-width: 800px) {
+            grid-template-columns: var(--ls-blog-redaction-columns, minmax(0, 1fr));
+            gap: 54px;
         }
     }
 

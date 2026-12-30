@@ -4,15 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
-## [1.59.0] - 2026-12-30
+## [1.58.0] - 2026-12-30
 
 ### Redacción de artículos en WebAdmin
 
 - Blog abre la nueva superficie de escritura y composición desde la edición habitual. Permite pegar y dar formato a fragmentos, usar Media y YouTube, arrastrar piezas, ajustar hasta tres columnas, el índice y los espacios y simular tamaños de lectura en castellano y euskera.
-- El guardado, las revisiones, la vista previa y la publicación comparten el documento estructurado de Blog. La composición se conserva en el campo opcional `redaction` de la versión 2. Los artículos con diseños avanzados incompatibles mantienen el editor clásico. Abrir un artículo no modifica su contenido.
+- El guardado, las revisiones, la vista previa y la publicación comparten el documento estructurado de Blog. La composición se conserva en el campo opcional `redaction` de la versión 2. El botón Ampliar oculta los menús y conserva las acciones de guardado y la vista previa. Los artículos con diseños avanzados incompatibles mantienen el editor clásico. Abrir un artículo no modifica su contenido.
 - Actualizar el paquete y sincronizar los recursos de Blog con Composer. No se requieren cambios de base de datos. Para rehacer la aplicación empaquetada consultar [Redacción](modules/blog/lab/redaction/README.md). Antes de volver a una versión anterior, restaurar también los documentos creados con la nueva composición.
-
-## [1.58.0] - 2026-12-30
 
 ### Comercio en WebAdmin
 

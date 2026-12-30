@@ -316,6 +316,15 @@ final class CanonicalModuleDistributionTest extends TestCase
         self::assertContains('modules/commerce/resources/project/src/js/resources/_commerceBasket.js', $published);
         self::assertContains('modules/commerce/published/assets/admin.css', $published);
         self::assertContains('modules/commerce/published/assets/admin.js', $published);
-        self::assertCount(184, $published);
+        foreach ([
+            'blog-redaction.js',
+            'redaction/bundle.js',
+            'redaction/editor.css',
+            'redaction/index.html',
+            'redaction/picker.css',
+        ] as $asset) {
+            self::assertContains('modules/blog/published/assets/' . $asset, $published);
+        }
+        self::assertCount(189, $published);
     }
 }
