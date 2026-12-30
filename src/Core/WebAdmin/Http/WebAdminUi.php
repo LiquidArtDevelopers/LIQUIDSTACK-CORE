@@ -43,7 +43,7 @@ final class WebAdminUi
             $selected = $request->query(self::PARAM);
             $query = $request->queryParams();
             unset($query[self::PARAM]);
-            if (str_starts_with($request->path(), $prefix . '/display/')) unset($query['saved']);
+            if (str_starts_with($request->path(), $prefix . '/display/') || $request->path() === $prefix . '/communications') unset($query['saved']);
             // Keep the current document tab when switching language after a write.
             if ($request->path() === $prefix . '/school-documents' && isset($query['done'])) {
                 if (($query['view'] ?? null) !== 'school') {

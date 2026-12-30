@@ -281,7 +281,9 @@ final class UserManagementRepository
     {
         return $this->one(
             'SELECT u.id, u.public_id, u.email_canonical, u.display_name, '
-            . 'u.status, u.invited_at, u.activated_at, u.suspended_at, '
+            . 'u.status, u.auth_version, u.invited_at, u.activated_at, u.suspended_at, '
+            . 'ur.source AS role_source, (SELECT COUNT(*) FROM ' . $this->tables->table('user_roles')
+            . ' all_roles WHERE all_roles.user_id = u.id) AS role_count, '
             . 'u.last_login_at, u.created_at, u.updated_at, r.code AS role_code '
             . $this->managedUsers($includeDelegates)
             . ' AND u.public_id = :public_id',
@@ -724,6 +726,64 @@ final class UserManagementRepository
                 throw new UserManagementStorageException();
             }
         }
+    }
+
+    /**
+     * Caller locks outbox, identities, roles and tokens first. Only the user's
+     * own profile and sessions need explicit deletion. Identity FKs cascade
+     * credentials, roles, grants, action tokens and deliveries, preserving logs.
+     * A restricted author reference must leave the entire account untouched.
+     */
+    public function deleteSuspendedUser(int $id, int $authVersion): bool
+    {
+        if (!$this->transactionActive || $id < 1 || $authVersion < 1) {
+            throw new UserManagementStorageException();
+        }
+        $mysql = $this->driver() === 'mysql';
+        $enabled = $this->one($mysql ? 'SELECT @@SESSION.foreign_key_checks AS enabled' : 'PRAGMA foreign_keys');
+        if (!in_array($enabled[$mysql ? 'enabled' : 'foreign_keys'] ?? null, [1, '1'], true)) {
+            throw new UserManagementStorageException();
+        }
+        $profiles = $this->tables->table('user_profiles');
+        $hasProfiles = $this->one(
+            $mysql
+                ? 'SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = :name'
+                : "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :name",
+            ['name' => substr($profiles, 1, -1)]
+        ) !== null;
+        $this->pdo->exec('SAVEPOINT wa_delete_user');
+        try {
+            if ($hasProfiles) {
+                $this->execute($this->prepare("DELETE FROM $profiles WHERE user_id = :id"), ['id' => $id]);
+            }
+            $this->execute($this->prepare(
+                'DELETE FROM ' . $this->tables->table('sessions')
+                . ' WHERE user_id = :id OR pending_action_token_id IN (SELECT id FROM '
+                . $this->tables->table('action_tokens') . ' WHERE user_id = :target)'
+            ), ['id' => $id, 'target' => $id]);
+            $statement = $this->prepare(
+                'DELETE FROM ' . $this->tables->table('users')
+                . " WHERE id = :id AND auth_version = :version AND status = 'suspended' AND suspended_at IS NOT NULL"
+            );
+            $this->execute($statement, ['id' => $id, 'version' => $authVersion]);
+            if ($statement->rowCount() !== 1) {
+                throw new UserManagementStorageException();
+            }
+        } catch (PDOException $e) {
+            $restricted = $mysql
+                ? ($e->errorInfo[1] ?? null) === 1451
+                : ($e->errorInfo[1] ?? null) === 19 && ($e->errorInfo[2] ?? null) === 'FOREIGN KEY constraint failed';
+            if (!$restricted) {
+                throw $e;
+            }
+            $this->pdo->exec('ROLLBACK TO SAVEPOINT wa_delete_user');
+            $this->pdo->exec('RELEASE SAVEPOINT wa_delete_user');
+
+            return false;
+        }
+        $this->pdo->exec('RELEASE SAVEPOINT wa_delete_user');
+
+        return true;
     }
 
     public function updateUserStatus(

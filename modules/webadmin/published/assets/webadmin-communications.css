@@ -207,3 +207,15 @@
     .waComms .waComms-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .waComms .waComms-filters select { flex-basis: 100%; }
 }
+
+.webadmin .waComms .waComms-smtp > summary {
+    color: var(--ls-webadmin-primary);
+    font-weight: 650;
+    cursor: pointer;
+    padding-block: .4rem;
+}
+.webadmin .waComms .waComms-smtp[open] > summary { margin-bottom: .75rem; }
+.webadmin .waComms .waComms-smtp > summary:focus-visible { outline-offset: 3px; }
+.webadmin .waComms .waComms-smtp select { max-width: 100%; }
+.webadmin .waComms .waComms-stack > .waComms-line { justify-content: center; }
+.webadmin .waComms .waComms-line { max-width: 100%; }

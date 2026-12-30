@@ -23,6 +23,7 @@ final class CommunicationsView
         'incident' => ['Incidencia', 'Gorabehera'],
     ];
     private const STATES = [
+        'paused' => ['En pausa', 'Pausatuta'], 'cancelled' => ['Cancelado', 'Bertan behera'],
         'pending' => ['En cola', 'Ilaran'], 'sending' => ['En curso', 'Bidaltzen'], 'sent' => ['Aceptado', 'Onartuta'],
         'completed' => ['Completado', 'Amaituta'], 'partial' => ['Parcial', 'Partziala'], 'failed' => ['Fallido', 'Huts egin du'],
         'skipped' => ['Omitido', 'Baztertuta'], 'uncertain' => ['Por comprobar', 'Egiaztatzeko'],
@@ -53,13 +54,43 @@ final class CommunicationsView
                 $html .= '<p class="waComms-note" role="' . $role . '">' . self::e($vm[$key]) . '</p>';
             }
         }
+        if ($view === 'compose' && $canCompose) {
+            $changes = $vm['changes'] ?? [];
+            $notices = [];
+            if (!empty($changes['recipients'])) $notices[] = WebAdminUi::text(
+                'Los destinatarios han cambiado desde el envío original. Revisa la lista actual.',
+                'Hartzaileak aldatu dira jatorrizko bidalketatik. Berrikusi uneko zerrenda.'
+            );
+            if (!empty($changes['sender'])) $notices[] = WebAdminUi::text(
+                'Ha cambiado el remitente. Se usará la cuenta actual.',
+                'Bidaltzailea aldatu da. Uneko kontua erabiliko da.'
+            );
+            if (!empty($changes['signature'])) $notices[] = WebAdminUi::text(
+                'Ha cambiado la firma. Revisa la versión actual antes de enviar.',
+                'Sinadura aldatu da. Berrikusi uneko bertsioa bidali aurretik.'
+            );
+            if ($notices) $html .= '<p class="waComms-note" role="status">' . implode(' ', $notices) . '</p>';
+        }
+        if ($view === 'history' || ($view === 'detail' && !empty($vm['detail']['pending']) && empty($vm['detail']['paused']))) {
+            $html .= self::quotaNotice($vm['quota'] ?? null);
+        }
         $html .= match (true) {
-            $view === 'compose' && $canCompose => self::compose($path, $csrf, $vm['directory'] ?? [], $draft),
+            $view === 'sender' && !empty($vm['canConfigure']) => SenderView::render($path, $csrf, $vm['sender']),
+            $view === 'compose' && $canCompose => self::compose($path, $csrf, $vm['directory'] ?? [], $draft, !empty($vm['canConfigure'])),
             $view === 'review' && $canCompose => self::review($path, $csrf, $draft, $vm['review'] ?? []),
-            $view === 'detail' && isset($vm['detail']) => self::detail($path, $vm['detail'], $canCompose),
-            default => self::history($path, $vm['history'] ?? [], $canCompose),
+            $view === 'detail' && isset($vm['detail']) => self::detail($path, $vm['detail'], $canCompose, $csrf),
+            default => self::history($path, $vm['history'] ?? [], $canCompose, !empty($vm['canConfigure']), $vm['worker'] ?? null),
         };
         return $html . '</section>';
+    }
+
+    private static function quotaNotice(?string $quota): string
+    {
+        if ($quota === null) return '';
+        return '<p class="waComms-note" role="status">' . sprintf(WebAdminUi::text(
+            'Se han agotado los 180 intentos de la última hora. La cola podrá continuar a partir del %s. Tu comunicado podría salir más tarde si hay otros envíos pendientes.',
+            'Azken orduko 180 saiakerak agortu dira. Ilara berriz martxan jartzeko aurreikuspena %s da. Zure jakinarazpena geroago bidal daiteke aurretik beste bidalketa batzuk badaude.'
+        ), self::time($quota)) . '</p>';
     }
 
     private static function header(string $title, array $help, string $action = ''): string
@@ -68,7 +99,7 @@ final class CommunicationsView
             . WebAdminContextHelp::steps(WebAdminUi::text('Ayuda de comunicados', 'Jakinarazpenei buruzko laguntza'), $help) . '</div>' . $action . '</header>';
     }
 
-    private static function history(string $path, array $rows, bool $canCompose): string
+    private static function history(string $path, array $rows, bool $canCompose, bool $settings, ?array $worker): string
     {
         $html = self::header(WebAdminUi::text('Comunicados', 'Jakinarazpenak'), [
             WebAdminUi::text(
@@ -83,8 +114,25 @@ final class CommunicationsView
                 'Aceptado indica que el servidor de correo admitió el mensaje. La entrega en la bandeja de entrada y la lectura no se pueden confirmar.',
                 '«Onartuta» egoerak posta-zerbitzariak mezua onartu duela adierazten du. Ezin da egiaztatu mezua sarrera-ontzira iritsi den edo irakurri duten.'
             ),
-        ], $canCompose ? '<a class="webadminAction webadminAction--primary" href="' . $path . '?view=compose">'
-            . self::icon('write') . WebAdminUi::text('Nuevo comunicado', 'Jakinarazpen berria') . '</a>' : '');
+        ], '<div class="waComms-line">' . ($settings ? SenderView::link($path) : '')
+            . ($canCompose ? '<a class="webadminAction webadminAction--primary" href="' . $path . '?view=compose">'
+            . self::icon('write') . WebAdminUi::text('Nuevo comunicado', 'Jakinarazpen berria') . '</a>' : '') . '</div>');
+        if ($worker) {
+            $label = match ($worker['state']) {
+                'ready' => WebAdminUi::text('Envío automático activo', 'Bidalketa automatikoa aktibo'),
+                'stale' => WebAdminUi::text('Sin actividad reciente', 'Azkenaldian jarduerarik gabe'),
+                'error' => WebAdminUi::text('Revisar el envío automático', 'Berrikusi bidalketa automatikoa'),
+                default => WebAdminUi::text('Estado del envío automático desconocido', 'Bidalketa automatikoaren egoera ezezaguna'),
+            };
+            $html .= '<div class="waComms-line"><span class="waComms-badge '
+                . ($worker['state'] === 'ready' ? 'waComms-success' : 'waComms-alert') . '">' . $label . '</span>'
+                . self::time($worker['utc']) . WebAdminContextHelp::steps(WebAdminUi::text('Cola de envío', 'Bidalketa-ilara'), [
+                    WebAdminUi::text('La fecha indica la última ejecución. Se comprueba cada minuto y se da prioridad a las invitaciones.',
+                        'Datak azken exekuzioa adierazten du. Minuturo egiaztatzen da eta gonbidapenek lehentasuna dute.'),
+                    WebAdminUi::text('Cada comunicado se entrega por separado. Esperamos al menos 10 segundos entre envíos y permitimos hasta 180 intentos en 60 minutos.',
+                        'Mezuak banaka bidaltzen dira. Gutxienez 10 segundo itxaroten dugu bidalketen artean eta 60 minutuan gehienez 180 saiakera egiten dira.'),
+                ]) . '</div>';
+        }
         if (!$rows) {
             return $html . '<div class="waComms-box waComms-empty">' . self::icon('mail')
                 . '<h2>' . WebAdminUi::text('Aún no hay envíos', 'Oraindik ez dago bidalketarik') . '</h2><p>' . WebAdminUi::text(
@@ -130,7 +178,7 @@ final class CommunicationsView
         return $html . '</ul>' . self::more() . '</section>';
     }
 
-    private static function compose(string $path, string $csrf, array $directory, array $draft): string
+    private static function compose(string $path, string $csrf, array $directory, array $draft, bool $settings): string
     {
         $all = ($draft['scope'] ?? 'selection') === 'all';
         $people = $directory['people'] ?? [];
@@ -148,7 +196,7 @@ final class CommunicationsView
                 'Revisa la lista final y confirma el envío. Hasta entonces no se envía ningún correo.',
                 'Berrikusi azken zerrenda eta berretsi bidalketa. Ordura arte ez da mezurik bidaliko.'
             ),
-        ]);
+        ], $settings ? SenderView::link($path) : '');
         if (!$people && !$draft) {
             return $html . '<div class="waComms-box waComms-empty"><h2>' . WebAdminUi::text('Aún no hay destinatarios', 'Oraindik ez dago hartzailerik') . '</h2>'
                 . '<p>' . WebAdminUi::text(
@@ -236,7 +284,7 @@ final class CommunicationsView
         foreach ($people as $person) {
             $html .= '<li data-wc-row>' . self::identity($person) . '</li>';
         }
-        $html .= '</ul>' . self::noResults() . '</section></div>'
+        $html .= '</ul>' . self::noResults() . '</section></div>' . self::quotaNotice($review['quota'] ?? null)
             . '<form class="waComms-box" action="' . $path . '" method="post">'
             . self::hidden('csrf', $csrf) . self::hidden('id', $review['id'] ?? '');
         foreach (['scope', 'subject', 'body'] as $name) {
@@ -253,12 +301,14 @@ final class CommunicationsView
             $html .= '<label class="waComms-confirm"><input type="checkbox" name="confirm" value="1" required>'
                 . WebAdminUi::text('He revisado el mensaje y los destinatarios.', 'Mezua eta hartzaileak berrikusi ditut.') . '</label>'
                 . '<button class="webadminAction webadminAction--primary" type="submit" name="action" value="confirm">'
-                . self::icon('send') . WebAdminUi::text('Confirmar envío', 'Berretsi bidalketa') . '</button>';
+                . self::icon('send') . (!empty($review['quota'])
+                    ? WebAdminUi::text('Enviar cuando sea posible', 'Bidali ahal denean')
+                    : WebAdminUi::text('Confirmar envío', 'Berretsi bidalketa')) . '</button>';
         }
         return $html . '</div></form>';
     }
 
-    private static function detail(string $path, array $detail, bool $canCompose): string
+    private static function detail(string $path, array $detail, bool $canCompose, string $csrf): string
     {
         $id = (int) $detail['id'];
         $html = self::header(WebAdminUi::text('Detalle del comunicado', 'Jakinarazpenaren xehetasunak'), [
@@ -277,18 +327,25 @@ final class CommunicationsView
         ], $canCompose ? '<a class="webadminAction" href="' . $path . '?view=compose&amp;reuse=' . $id . '">'
             . self::icon('write') . WebAdminUi::text('Reutilizar comunicado', 'Berrerabili jakinarazpena') . '</a>' : '');
         $html .= '<div class="waComms-columns">' . self::message($detail['campaign'])
-            . '<section class="waComms-box"><div class="waComms-bar"><h2>' . WebAdminUi::text('Estado del envío', 'Bidalketaren egoera') . '</h2>'
+            . '<section class="waComms-box" data-wc-delivery="' . $id . '"'
+            . ($detail['pending'] > 0 && empty($detail['paused']) ? ' data-wc-poll' : '')
+            . '><div class="waComms-bar"><h2>' . WebAdminUi::text('Estado del envío', 'Bidalketaren egoera') . '</h2>'
             . self::badge($detail['status']) . '</div><div class="waComms-bar">' . self::time($detail['createdAt'])
             . ($detail['pending'] > 0 ? '<a class="webadminAction webadminAction--compact" href="' . $path
                 . '?view=detail&amp;id=' . $id . '">' . WebAdminUi::text('Actualizar estado', 'Eguneratu egoera') . '</a>' : '') . '</div><dl class="waComms-stats">';
         foreach (['total' => WebAdminUi::text('Destinatarios', 'Hartzaileak'), 'pending' => WebAdminUi::text('Pendientes', 'Bidaltzeko'), 'sent' => WebAdminUi::text('Aceptados', 'Onartuak'),
-            'failed' => WebAdminUi::text('Fallidos', 'Huts egin dutenak'), 'skipped' => WebAdminUi::text('Omitidos', 'Baztertutakoak'), 'uncertain' => WebAdminUi::text('Por comprobar', 'Egiaztatzeko')] as $key => $label) {
+            'failed' => WebAdminUi::text('Fallidos', 'Huts egin dutenak'), 'skipped' => WebAdminUi::text('Omitidos', 'Baztertutakoak'), 'uncertain' => WebAdminUi::text('Por comprobar', 'Egiaztatzeko'),
+            'cancelled' => WebAdminUi::text('Cancelados', 'Bertan behera')] as $key => $label) {
+            if ($key === 'cancelled' && empty($detail[$key])) continue;
             $html .= '<div><dt>' . $label . '</dt><dd>' . (int) $detail[$key] . '</dd></div>';
         }
         $html .= '</dl><p class="waComms-hint">' . WebAdminUi::text(
             'El servidor de correo confirma la aceptación. La entrega y la lectura no se pueden verificar.',
             'Posta-zerbitzariak mezua onartu duela berresten du. Ezin da egiaztatu hartzaileak mezua jaso edo irakurri duen.'
         ) . '</p>';
+        if ($canCompose && !empty($detail['revision'])) {
+            $html .= self::controls($path, $csrf, $detail);
+        }
         if ($detail['uncertain'] > 0) {
             $html .= '<p class="waComms-note" role="alert">' . WebAdminUi::text(
                 'Hay envíos sin confirmar. No se reintentarán automáticamente.',
@@ -309,6 +366,30 @@ final class CommunicationsView
                 . ($reason ? '<small>' . WebAdminUi::text(...$reason) . '</small>' : '') . '</div></li>';
         }
         return $html . '</ul>' . self::more() . '</section>';
+    }
+
+    private static function controls(string $path, string $csrf, array $detail): string
+    {
+        $form = '<form class="waComms-line" method="post" action="' . $path . '">' . self::hidden('csrf', $csrf)
+            . self::hidden('id', (string) $detail['id']) . self::hidden('revision', $detail['revision']);
+        $html = '';
+        if ($detail['pending'] > 0) {
+            $paused = $detail['paused'];
+            $html .= $form . self::hidden('action', $paused ? 'resume' : 'pause')
+                . '<button class="webadminAction">' . ($paused ? WebAdminUi::text('Reanudar envío','Jarraitu bidaltzen')
+                : WebAdminUi::text('Pausar envío', 'Pausatu bidalketa')) . '</button></form>';
+        }
+        $actions = [];
+        if ($detail['pending'] > 0) $actions['cancel'] = [WebAdminUi::text('Cancelar pendientes', 'Utzi zain daudenak bertan behera'),
+            WebAdminUi::text('Dejar de enviar los mensajes que aún están en cola.', 'Ez bidali oraindik ilaran dauden mezuak.')];
+        if ($detail['retryable'] > 0) $actions['retry'] = [WebAdminUi::text('Reintentar fallidos','Saiatu berriro huts egin dutenekin'),
+            WebAdminUi::text('Volver a encolar solo los envíos fallidos.', 'Jarri berriro ilaran huts egin duten bidalketak soilik.')];
+        foreach ($actions as $action => [$title,$explanation]) {
+            $html .= '<details class="waComms-smtp"><summary>' . $title . '</summary>' . $form
+                . self::hidden('action', $action) . '<label class="waComms-confirm"><input type="checkbox" name="confirm" required value="1">'
+                . $explanation . '</label><button class="webadminAction">' . WebAdminUi::text('Confirmar','Berretsi') . '</button></form></details>';
+        }
+        return $html;
     }
 
     private static function filters(string $placeholder, array $types = [], array $states = []): string
@@ -351,8 +432,11 @@ final class CommunicationsView
     {
         return '<article class="waComms-box"><div class="waComms-line waComms-hint">' . self::icon('mail')
             . WebAdminUi::text('Mensaje', 'Mezua') . '</div><h2 dir="auto">' . self::e($draft['subject'] ?? '') . '</h2>'
+            . (isset($draft['sender']) ? SenderView::identity($draft['sender']) : '')
             . '<div class="waComms-body" dir="auto" tabindex="0" role="region" aria-label="' . WebAdminUi::text('Texto del mensaje', 'Mezuaren testua') . '">'
-            . self::e($draft['body'] ?? '') . '</div></article>';
+            . self::e($draft['body'] ?? '') . '</div>'
+            . (!empty($draft['sender']['signature']) ? '<p class="waComms-hint">' . nl2br(self::e($draft['sender']['signature']), false) . '</p>' : '')
+            . '</article>';
     }
 
     private static function identity(array $person): string

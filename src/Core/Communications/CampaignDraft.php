@@ -21,7 +21,7 @@ final class CampaignDraft
         if (in_array($request->method(), ['GET', 'HEAD'], true)) {
             if ($request->formParams() || $request->body() !== '') return false;
             foreach ($request->queryParams() as $key => $value) {
-                if (!is_string($value) || !in_array($key, ['view','id','reuse','queued'], true) || strlen($value) > 24) return false;
+                if (!is_string($value) || !in_array($key, ['view','id','reuse','queued','saved'], true) || strlen($value) > 24) return false;
             }
             return true;
         }
@@ -30,6 +30,22 @@ final class CampaignDraft
             return false;
         }
         $input = $request->formParams();
+        if (in_array($input['action'] ?? '', ['pause','resume','cancel','retry'], true)) {
+            return !array_diff(array_keys($input), ['action','id','csrf','revision','confirm'])
+                && is_string($input['csrf'] ?? null) && is_string($input['id'] ?? null)
+                && preg_match('/\A[1-9]\d{0,16}\z/', $input['id']) === 1
+                && is_string($input['revision'] ?? null) && preg_match('/\A[a-f0-9]{64}\z/', $input['revision']) === 1
+                && (!isset($input['confirm']) || $input['confirm'] === '1');
+        }
+        if (in_array($input['action'] ?? '', ['saveSender', 'resetSender'], true)) {
+            $allowed = $input['action'] === 'saveSender'
+                ? ['action','id','csrf','name','from','reply','signature','host','port','encryption','username','password']
+                : ['action','id','csrf','confirm'];
+            foreach ($input as $key => $value) {
+                if (!is_string($value) || strlen($value) > 4096 || !in_array($key, $allowed, true)) return false;
+            }
+            return isset($input['id'], $input['csrf']);
+        }
         if (!in_array($input['action'] ?? '', ['edit', 'review', 'confirm'], true)) return false;
         foreach ($input as $key => $value) {
             if (in_array($key, ['people', 'categories'], true)) {

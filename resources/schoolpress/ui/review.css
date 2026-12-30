@@ -92,6 +92,18 @@
   .review-inbox .row{padding-inline:0}
 }
 
+.article-dialog .kicker:has(.delete-story){flex-wrap:wrap;padding-right:1rem}
+.article-dialog .delete-story{
+  display:inline-flex;align-items:center;gap:.4rem;margin-left:auto;min-height:44px;
+  color:var(--red);font-weight:850;font-size:.95rem
+}
+.article-dialog .delete-story:hover{text-decoration:underline;text-underline-offset:.2em}
+.delete-story-dialog p{margin-top:.85rem;overflow-wrap:anywhere}
+.delete-story-dialog .delete-title{padding:.75rem 1rem;background:#fff0c1;border-radius:.4rem}
+.delete-story-dialog .actions{margin-bottom:0}
+.delete-story-dialog [data-confirm-delete]{background:#963826}
+.delete-story-dialog [data-confirm-delete]:not(:disabled):hover{background:#782919}
+
 .press-access{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;border-block:1px dashed #898472;padding:1rem 0;margin:1.5rem 0}
 .press-access>div{flex:1 1 24rem}
 .press-access h2,.press-access p{margin:0}

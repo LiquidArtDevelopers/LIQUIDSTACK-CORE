@@ -77,6 +77,48 @@ final class Issues
         return compact('issue', 'issues', 'layout', 'pages', 'layoutVersion');
     }
 
+    /** Solo para el profesorado. Cada pareja identifica la maqueta y su revisión en el diálogo de borrado. */
+    public function storyPlacements(): array
+    {
+        $placements = [];
+        $rows = $this->db->query(
+            'SELECT s.id AS story, i.id, i.version FROM issue i, json_each(i.layout) piece
+             JOIN stories s ON s.id=piece.value ORDER BY i.number'
+        );
+        foreach ($rows as $row) {
+            $placements[$row['story']][] = [$row['id'], $row['version']];
+        }
+        return $placements;
+    }
+
+    /** Dentro de la transacción de Classroom. Nunca alterar una instantánea ni dejar referencias colgantes. */
+    public function detachStory(string $id, array $confirmed): void
+    {
+        $placements = $this->storyPlacements()[$id] ?? [];
+        if ($placements !== $confirmed) {
+            throw new RequestError('conflict', 409);
+        }
+        $update = $this->db->prepare(
+            "UPDATE issue SET layout=?, page_sizes=?, status='draft', version=version+1 WHERE id=?"
+        );
+        foreach ($placements as [$issueId]) {
+            $issue = $this->read($issueId);
+            if ($issue['status'] === 'published') {
+                throw new RequestError('conflict', 409);
+            }
+            $pages = self::splitLayout($issue['layout'], $issue['sizes']);
+            foreach ($pages as $index => $page) {
+                // Mantener hasta las páginas vacías para que se revisen antes de volver a publicar.
+                $pages[$index] = array_values(array_filter($page, static fn(string $piece): bool => $piece !== $id));
+            }
+            $update->execute([
+                json_encode(array_merge(...$pages), JSON_THROW_ON_ERROR),
+                json_encode(array_map('count', $pages), JSON_THROW_ON_ERROR),
+                $issueId,
+            ]);
+        }
+    }
+
     private static function metadata(array $post): array
     {
         $title = array_key_exists('title', $post) ? $post['title'] : '';

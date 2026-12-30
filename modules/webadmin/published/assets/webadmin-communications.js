@@ -18,7 +18,7 @@
             text: normalise(node.textContent),
             issues: node.dataset.issues?.split(' ') || []
         }));
-        const pageSize = more ? 20 : Infinity;
+        const pageSize = more ? 10 : Infinity;
         let limit = pageSize;
 
         function update() {
@@ -42,6 +42,10 @@
             if (more) more.hidden = limit >= count;
         }
 
+        filters.addEventListener('delivery', () => {
+            for (const row of rows) row.text = normalise(row.node.textContent);
+            update();
+        });
         filters.hidden = false;
         filters.addEventListener('input', () => {
             limit = pageSize;
@@ -129,6 +133,54 @@
         refresh();
     }
 
+    // Keep filters, focus and in-progress confirmations intact while the worker runs.
+    function trackDelivery(root, local) {
+        const status = root.querySelector('[data-wc-delivery][data-wc-poll]');
+        if (!status || !window.fetch) return;
+        const target = status.querySelector('a[href]')?.href;
+        if (!target || new URL(target).origin !== location.origin) return;
+        const end = Date.now() + 8 * 60 * 1000;
+        const busy = () => document.hidden || !root.isConnected ||
+            status.contains(document.activeElement) || status.querySelector('details[open], input:checked');
+        const refresh = async () => {
+            if (!root.isConnected || Date.now() >= end) return;
+            if (!busy()) {
+                try {
+                    const response = await fetch(target, { cache: 'no-store', mode: 'same-origin', redirect: 'error' });
+                    if (!response.ok) return;
+                    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+                    const next = doc.querySelector('[data-wc-delivery]');
+                    const list = root.querySelector('[data-wc-list]');
+                    const rows = [...list.querySelectorAll('[data-wc-row]')];
+                    const updates = [...doc.querySelectorAll('.waComms [data-wc-list] [data-wc-row]')];
+                    if (next?.dataset.wcDelivery !== status.dataset.wcDelivery ||
+                        rows.length !== updates.length || doc.documentElement.lang !== document.documentElement.lang) return;
+                    if (!busy()) {
+                        for (const time of doc.querySelectorAll('.waComms time[datetime]')) {
+                            time.title = time.textContent;
+                            time.textContent = local.format(new Date(time.dateTime));
+                        }
+                        status.replaceChildren(...next.childNodes);
+                        rows.forEach((row, i) => {
+                            row.dataset.status = updates[i].dataset.status;
+                            row.replaceChildren(...updates[i].childNodes);
+                        });
+                        list.querySelector('[data-wc-filters]').dispatchEvent(new Event('delivery'));
+                        if (!next.hasAttribute('data-wc-poll')) {
+                            status.removeAttribute('data-wc-poll');
+                            return;
+                        }
+                    }
+                } catch {
+                    // The ordinary refresh link also works after a network error or expired session.
+                    return;
+                }
+            }
+            setTimeout(refresh, 15000);
+        };
+        setTimeout(refresh, 15000);
+    }
+
     function init() {
         for (const root of document.querySelectorAll('.waComms:not([data-wc-ready])')) {
             root.dataset.wcReady = '1';
@@ -139,6 +191,7 @@
             }
             root.querySelectorAll('[data-wc-list]').forEach(bindList);
             root.querySelectorAll('[data-wc-compose]').forEach(bindCompose);
+            trackDelivery(root, local);
         }
     }
 

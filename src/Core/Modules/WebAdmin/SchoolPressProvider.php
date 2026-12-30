@@ -140,6 +140,10 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
             if ($action === 'teacher') return $press->studio(teacherEntry: true);
             return $press->api($request, [
                 'actor' => 'teacher', 'epoch' => 1, 'csrf' => $csrf->csrfToken(),
+                // Solo en una importación con CSRF válido. No consultar ni bloquear roles en lecturas ordinarias.
+                'canImportStory' => static fn(): bool => in_array(
+                    $admin->userManagement()->managementRole($token), ['site_admin', 'system_superadmin'], true
+                ),
                 'canManagePhotos' => $admin->authorization()->hasCapability($token, MediaService::VIEW_CAPABILITY),
                 'issueId' => (int) $request->header('X-Issue') ?: null,
                 'name' => trim((string) $person->displayName()) ?: 'Irakaslea',

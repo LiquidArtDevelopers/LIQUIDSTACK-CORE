@@ -247,6 +247,7 @@ final class WebAdminUserManagementHttpCoordinator
             canReplaceCapabilities: $canManage && !$isSelf,
             canSuspend: $canSuspend && !$isSelf,
             canResendInvite: $canInvite && !$isSelf,
+            deleteToken: $canManage && !$isSelf ? $editor->deleteToken() : null,
             canTransfer: $role === 'system_superadmin' && $canManage && $canSuspend && $canInvite
                 && !$isSelf && $editor->delegated() && $editor->status() === 'active'
                 && $editor->activatedAt() !== null
@@ -301,6 +302,35 @@ final class WebAdminUserManagementHttpCoordinator
                 EditorMutationResult => $this->runtime->userManagement()
                     ->suspendEditor($token, $csrf, $target)
         );
+    }
+
+    public function deleteEditor(Request $request): Response
+    {
+        if (!$this->requestPolicy->acceptsEditorDeletion($request)) {
+            return $this->responses->plain(400, 'Bad request');
+        }
+        $context = $this->managementContext($request, true);
+        if ($context instanceof Response) {
+            return $context;
+        }
+        if (!$this->validSubmittedCsrf($request, $context['csrf'])) {
+            return $this->responses->plain(403, 'Forbidden');
+        }
+        $result = $this->runtime->userManagement()->deleteEditor(
+            $context['token'],
+            (string) $request->form('csrf'),
+            (string) $request->form('target'),
+            (string) $request->form('delete_token')
+        );
+        if (in_array($result->status(), [EditorMutationResult::REFERENCED, EditorMutationResult::STATE_CONFLICT], true)) {
+            return $this->responses->html(409, $this->renderer->editorDeletionBlocked(
+                $this->responses->rootPath(),
+                $this->shells->create($context['token'], $context['csrf'], '/users'),
+                $result->status() === EditorMutationResult::REFERENCED
+            ));
+        }
+
+        return $this->mutationResponse($result);
     }
 
     public function resumeEditor(Request $request): Response
@@ -624,7 +654,7 @@ final class WebAdminUserManagementHttpCoordinator
                 $this->responses->plain(404, 'Not found'),
             EditorMutationResult::INVALID =>
                 $this->responses->plain(400, 'Bad request'),
-            EditorMutationResult::STATE_CONFLICT =>
+            EditorMutationResult::REFERENCED, EditorMutationResult::STATE_CONFLICT =>
                 $this->responses->plain(409, 'Conflict'),
         };
     }

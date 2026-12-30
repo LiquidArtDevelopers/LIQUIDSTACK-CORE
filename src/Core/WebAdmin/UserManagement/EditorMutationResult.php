@@ -15,11 +15,13 @@ final class EditorMutationResult
     public const NOT_FOUND = 'not_found';
     public const INVALID = 'invalid';
     public const STATE_CONFLICT = 'state_conflict';
+    public const REFERENCED = 'referenced';
 
     private const OPERATIONS = [
         'replace_capabilities',
         'resend_invitation',
         'suspend',
+        'delete',
         'resume',
         'transfer_site_admin',
     ];
@@ -40,6 +42,7 @@ final class EditorMutationResult
                 self::NOT_FOUND,
                 self::INVALID,
                 self::STATE_CONFLICT,
+                self::REFERENCED,
             ], true)
             || $affectedCapabilities < 0
         ) {

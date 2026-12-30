@@ -745,6 +745,150 @@ final class UserManagementServiceTest extends TestCase
         );
     }
 
+    private function installMediaAndProfile(): void
+    {
+        $scope = MigrationScope::forTablePrefix('webadmin', 'ls_webadmin_');
+        foreach (WebAdminMigrationProvider::migrations() as $migration) {
+            if (in_array($migration->id(), ['0002_webadmin_media_library', '0004_webadmin_profile_preferences'], true)) {
+                foreach ($migration->statementsFor('sqlite', $scope) as $sql) {
+                    self::assertNotFalse($this->pdo->exec($sql));
+                }
+            }
+        }
+    }
+
+    public function testPermanentDeletionRemovesOnlySuspendedIdentityAndItsSessionsAndPreservesAudit(): void
+    {
+        $this->installMediaAndProfile();
+        $service = $this->service();
+        $target = $this->seedEditor('active', 'Test');
+        $id = $target['id'];
+        $publicId = $target['public_id'];
+        $email = $this->userRow($id)['email_canonical'];
+        $auth = $this->seedAuthenticatedSession($id);
+        $action = $this->seedAction($id, 'password_reset');
+        $preauth = $this->seedActionSession($action);
+        $this->seedOutbox($id, 'password_reset', 'processing', $action);
+        $this->pdo->exec("INSERT INTO ls_webadmin_user_profiles (user_id, updated_by_user_id) VALUES ($id, $id)");
+        $this->pdo->exec("INSERT INTO ls_webadmin_user_capabilities (user_id, capability_id)
+            SELECT $id, id FROM ls_webadmin_capabilities WHERE code='webadmin.users.view'");
+        self::assertNull($service->editorDetail($this->sessionToken, $publicId)->deleteToken());
+        $service->suspendEditor($this->sessionToken, $this->csrfToken, $publicId);
+        $token = $service->editorDetail($this->sessionToken, $publicId)->deleteToken();
+        self::assertNotNull($token);
+        $delete = fn () => $service->deleteEditor($this->sessionToken, $this->csrfToken, $publicId, $token);
+        self::assertSame(EditorMutationResult::APPLIED, $delete()->status());
+        self::assertNull($service->editorDetail($this->sessionToken, $publicId));
+        self::assertSame(EditorMutationResult::NOT_FOUND, $delete()->status());
+        foreach (['credentials', 'user_profiles', 'user_roles', 'user_capabilities', 'outbox', 'action_tokens'] as $name) {
+            self::assertSame(0, $this->pdo->query("SELECT COUNT(*) FROM ls_webadmin_$name WHERE user_id = $id")->fetchColumn());
+        }
+        self::assertSame(0, $this->pdo->query("SELECT COUNT(*) FROM ls_webadmin_sessions WHERE id IN ($auth, $preauth)")->fetchColumn());
+        self::assertSame(0, $this->pdo->query("SELECT COUNT(*) FROM ls_webadmin_users WHERE id = $id")->fetchColumn());
+        self::assertSame('site_admin', $service->managementRole($this->sessionToken));
+        $audit = $this->pdo->query("SELECT * FROM ls_webadmin_audit_log WHERE target_public_id = '$publicId' ORDER BY id")->fetchAll();
+        self::assertSame(['webadmin.editor.suspended', 'webadmin.editor.deleted'], array_column($audit, 'event_code'));
+        self::assertSame($this->actorId, $audit[1]['actor_user_id']);
+        self::assertStringNotContainsString($email, json_encode($audit, JSON_THROW_ON_ERROR));
+        self::assertStringNotContainsString($token, json_encode($audit, JSON_THROW_ON_ERROR));
+        self::assertSame([], $this->pdo->query('PRAGMA foreign_key_check')->fetchAll());
+    }
+
+    public function testDeletingASuspendedInviterPreservesAuditAndOtherIdentitiesAndTheirInvitations(): void
+    {
+        $this->installDelegation();
+        $service = $this->service();
+        [$id, $sid, $csrf] = $this->seedActor(Delegation::ROLE);
+        $publicId = $this->userPublicId($id);
+        $invite = $service->inviteEditor($sid, $csrf, '', 'new-editor@example.test');
+        $invited = $invite->editor()->publicId();
+        $other = (int) $this->pdo->query("SELECT id FROM ls_webadmin_users WHERE public_id='$invited'")->fetchColumn();
+        self::assertSame($id, $this->userRow($other)['created_by_user_id']);
+        $action = $this->seedAction($other, 'invite');
+        $this->pdo->exec("UPDATE ls_webadmin_action_tokens SET created_by_user_id=$id WHERE id=$action");
+        $audit = $this->pdo->query("SELECT id FROM ls_webadmin_audit_log
+            WHERE actor_user_id=$id AND target_public_id='$invited'")->fetchColumn();
+        self::assertNotFalse($audit);
+        self::assertTrue($service->suspendEditor($this->sessionToken, $this->csrfToken, $publicId)->changed());
+        $token = $service->editorDetail($this->sessionToken, $publicId)->deleteToken();
+        self::assertTrue($service->deleteEditor($this->sessionToken, $this->csrfToken, $publicId, $token)->changed());
+        self::assertNull($this->pdo->query("SELECT actor_user_id FROM ls_webadmin_audit_log WHERE id=$audit")->fetchColumn());
+        self::assertSame('invited', $this->userStatus($other));
+        self::assertNull($this->userRow($other)['created_by_user_id']);
+        self::assertNull($this->pdo->query("SELECT created_by_user_id FROM ls_webadmin_action_tokens WHERE id=$action")->fetchColumn());
+        self::assertSame('editor', $this->roleCode($other));
+        self::assertSame(1, $this->openOutboxCount($other));
+        self::assertContains('webadmin.delegated_admin.deleted', array_column($this->auditRows(), 'event_code'));
+        self::assertSame([], $this->pdo->query('PRAGMA foreign_key_check')->fetchAll());
+    }
+
+    public function testDeletionRequiresAnUnambiguousManualRoleAndRecordedSuspensionEvenOnLegacyAccounts(): void
+    {
+        $service = $this->service();
+        $target = $this->seedEditor('suspended', 'Test');
+        $id = $target['id'];
+        $publicId = $target['public_id'];
+        $detail = fn () => $service->editorDetail($this->sessionToken, $publicId);
+        $token = $detail()->deleteToken();
+        self::assertNotNull($token);
+        $delete = fn () => $service->deleteEditor($this->sessionToken, $this->csrfToken, $publicId, $token);
+        foreach (['system', 'bootstrap'] as $source) {
+            $this->pdo->exec("UPDATE ls_webadmin_user_roles SET source='$source' WHERE user_id=$id");
+            self::assertNull($detail()?->deleteToken());
+            self::assertSame(EditorMutationResult::DENIED, $delete()->status());
+        }
+        $this->pdo->exec("UPDATE ls_webadmin_user_roles SET source='manual' WHERE user_id=$id");
+        $this->pdo->exec("UPDATE ls_webadmin_users SET suspended_at=NULL WHERE id=$id");
+        self::assertNull($detail()?->deleteToken());
+        self::assertSame(EditorMutationResult::STATE_CONFLICT, $delete()->status());
+        self::assertSame('suspended', $this->userStatus($id));
+    }
+
+    public function testMediaReferenceBlocksDeletionAndRestoresProfileAndSessions(): void
+    {
+        $this->installMediaAndProfile();
+        $target = $this->seedEditor('suspended', 'Test', true);
+        $id = $target['id'];
+        $session = $this->seedAuthenticatedSession($id);
+        $this->pdo->exec("INSERT INTO ls_webadmin_user_profiles (user_id, updated_by_user_id) VALUES ($id, $id)");
+        $this->pdo->exec("INSERT INTO ls_webadmin_media_assets
+            (public_id, label, source_mime, source_width, source_height, source_bytes, source_sha256, created_by_user_id)
+            VALUES ('00000000-0000-4000-8000-000000000033', 'Test', 'image/png', 1, 1, 12, '" . str_repeat('a', 64) . "', $id)");
+        $service = $this->service();
+        $token = $service->editorDetail($this->sessionToken, $target['public_id'])->deleteToken();
+        $result = $service->deleteEditor($this->sessionToken, $this->csrfToken, $target['public_id'], $token);
+        self::assertSame(EditorMutationResult::REFERENCED, $result->status());
+        self::assertSame('suspended', $this->userStatus($id));
+        self::assertSame($id, $this->sessionRow($session)['user_id']);
+        self::assertSame($id, $this->pdo->query('SELECT user_id FROM ls_webadmin_user_profiles')->fetchColumn());
+        self::assertSame($id, $this->pdo->query('SELECT created_by_user_id FROM ls_webadmin_media_assets')->fetchColumn());
+        self::assertSame('target_referenced', $this->pdo->query('SELECT reason_code FROM ls_webadmin_audit_log')->fetchColumn());
+    }
+
+    public function testDeletionRollsBackOnAuditFailureAndNeverLetsAManagementGrantElevateAnEditor(): void
+    {
+        $service = $this->service();
+        $target = $this->seedEditor('suspended', 'Test', true);
+        $id = $target['id'];
+        $publicId = $target['public_id'];
+        $session = $this->seedAuthenticatedSession($id);
+        $token = $service->editorDetail($this->sessionToken, $publicId)->deleteToken();
+        [$editor, $editorSession, $editorCsrf] = $this->seedActor('editor');
+        $this->pdo->exec("INSERT INTO ls_webadmin_user_capabilities (user_id, capability_id)
+            SELECT $editor, id FROM ls_webadmin_capabilities WHERE code LIKE 'webadmin.users.%'");
+        self::assertNull($service->editorDetail($editorSession, $publicId)->deleteToken());
+        self::assertSame(EditorMutationResult::DENIED, $service->deleteEditor($editorSession, $editorCsrf, $publicId, $token)->status());
+        $this->pdo->exec("CREATE TRIGGER reject_delete BEFORE INSERT ON ls_webadmin_audit_log
+            WHEN NEW.event_code = 'webadmin.editor.deleted' BEGIN SELECT RAISE(ABORT, 'audit failure'); END");
+        try {
+            $service->deleteEditor($this->sessionToken, $this->csrfToken, $publicId, $token);
+            self::fail('Audit failure must roll back deletion.');
+        } catch (UserManagementStorageException) {
+            self::assertSame($id, $this->sessionRow($session)['user_id']);
+            self::assertSame('suspended', $this->userStatus($id));
+        }
+    }
+
     public function testResumeRestoresActivatedLegacyCredentialOrQueuesFreshInvite(): void
     {
         $activated = $this->seedEditor(

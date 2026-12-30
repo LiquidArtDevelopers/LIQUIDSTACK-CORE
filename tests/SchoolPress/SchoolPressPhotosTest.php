@@ -351,6 +351,20 @@ final class SchoolPressPhotosTest extends TestCase
         self::assertNotNull($this->room->photo(self::PHOTO['key'], 'large', $this->pupil));
     }
 
+    public function testRemovingOneStoryLeavesTheAlbumAndOtherUsesOfThatPhotoIntact(): void
+    {
+        $this->teach($this->album([self::PHOTO]));
+        $first = $this->write(['action'=>'save','story'=>self::STORY]);
+        $second = $this->write(['action'=>'save','story'=>self::STORY]);
+        $this->teach(['action'=>'deleteStory','id'=>$first['savedId'],'version'=>1,'confirmed'=>true,'placements'=>[]]);
+        $after = $this->room->request($this->pupil);
+        self::assertSame($second['photos'], $after['photos']);
+        self::assertSame([$second['savedId']], array_column($after['stories'],'id'));
+        self::assertSame(self::PHOTO['key'], $after['stories'][0]['image']);
+        $db = new PDO('sqlite:' . $this->root . '/schoolpress/schoolpress.sqlite');
+        self::assertSame([$second['savedId']], $db->query('SELECT story_id FROM story_photos')->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     public function testTemporaryOutageHidesPhotosButPreservesDraftAndAuthorization(): void
     {
         $this->teach($this->album([self::PHOTO]));

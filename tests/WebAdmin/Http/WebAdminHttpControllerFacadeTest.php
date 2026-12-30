@@ -21,6 +21,7 @@ final class WebAdminHttpControllerFacadeTest extends TestCase
         'changeOwnPassword',
         'completeActivation',
         'completePasswordReset',
+        'deleteEditor',
         'editEditor',
         'forgotPasswordForm',
         'forgotPasswordSent',

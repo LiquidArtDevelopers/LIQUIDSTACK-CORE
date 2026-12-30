@@ -163,6 +163,13 @@ final class WebAdminHttpRequestPolicy
         return $this->acceptsCapabilitiesFormPost($request, $fields);
     }
 
+    public function acceptsEditorDeletion(Request $request): bool
+    {
+        return $this->acceptsFormPost($request, ['csrf', 'target', 'delete_token', 'confirm'])
+            && $request->form('confirm') === 'delete'
+            && preg_match('/\A[A-Za-z0-9_-]{43}\z/', (string) $request->form('delete_token')) === 1;
+    }
+
     public function acceptsOwnershipTransfer(Request $request): bool
     {
         return $this->acceptsFormPost($request, ['csrf', 'target', 'confirm'])

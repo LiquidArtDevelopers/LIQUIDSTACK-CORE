@@ -368,7 +368,8 @@ final class WebAdminHtmlRenderer
         bool $canResendInvite,
         bool $failed = false,
         ?WebAdminShellContext $shell = null,
-        bool $canTransfer = false
+        bool $canTransfer = false,
+        #[\SensitiveParameter] ?string $deleteToken = null
     ): string {
         $editor = $this->editorRow($editor);
         $delegated = $editor['delegated'];
@@ -430,6 +431,24 @@ final class WebAdminHtmlRenderer
         if ($stateActions !== '') {
             $actions .= '<div class="webadminActionGroup webadminAccount-state">'
                 . $stateActions . '</div>';
+        }
+
+        if ($deleteToken !== null && $canReplaceCapabilities && $editor['status'] === 'suspended') {
+            $actions .= '<details class="webadminTransfer"><summary>' . WebAdminUi::text(
+                'Eliminar cuenta definitivamente', 'Ezabatu kontua behin betiko'
+            ) . '</summary><form method="post" action="' . $this->path($basePath, '/users/delete')
+                . '" aria-describedby="webadmin-delete-description">'
+                . $this->csrfInput($csrf) . $target
+                . '<input type="hidden" name="delete_token" value="' . $this->escape($deleteToken) . '">'
+                . '<p id="webadmin-delete-description">' . WebAdminUi::text(
+                    'La suspensión se puede revertir. Si eliminas la cuenta de ', 'Etendako kontua berriro gaitu dezakezu. '
+                ) . '<strong>' . $this->escape($editor['email']) . '</strong>' . WebAdminUi::text(
+                    ', se borrarán su perfil y sus permisos. Para volver a entrar necesitará una nueva invitación. Se conservarán las publicaciones y el historial de actividad.',
+                    ' kontua ezabatuz gero, profila eta baimenak galduko ditu. Berriro sartzeko, beste gonbidapen bat beharko du. Argitalpenak eta jarduera-historia gordeko dira.'
+                ) . '</p><label><input type="checkbox" name="confirm" value="delete" required>'
+                . WebAdminUi::text('Entiendo que no podré recuperar esta cuenta.', 'Badakit ezingo dudala kontu hau berreskuratu.')
+                . '</label><button class="webadminAction webadminAction--danger" type="submit">'
+                . WebAdminUi::text('Eliminar cuenta', 'Ezabatu kontua') . '</button></form></details>';
         }
 
         if ($canTransfer && $delegated && $editor['status'] === 'active') {
@@ -512,6 +531,25 @@ final class WebAdminHtmlRenderer
         $steps[] = WebAdminUi::text('Revisa el correo antes de enviar. La persona elegirá su propia contraseña.',
             'Egiaztatu helbidea gonbidapena bidali aurretik. Gonbidatuak berak aukeratuko du pasahitza.');
         return WebAdminContextHelp::steps(WebAdminUi::text('¿Qué permisos elijo?', 'Zer baimen aukeratu behar ditut?'), $steps);
+    }
+
+    public function editorDeletionBlocked(string $basePath, WebAdminShellContext $shell, bool $referenced): string
+    {
+        $title = WebAdminUi::text('No se ha eliminado la cuenta', 'Ez da kontua ezabatu');
+        $reason = $referenced ? WebAdminUi::text(
+            'Hay archivos o registros vinculados a esta cuenta. Se mantendrá suspendida para conservarlos.',
+            'Kontu honi lotutako fitxategiak edo erregistroak daude. Horiek gordetzeko, kontuak etenda jarraituko du.'
+        ) : WebAdminUi::text(
+            'La confirmación ya no es válida. Abre de nuevo la ficha y comprueba el estado de la cuenta.',
+            'Berrespena ez da baliozkoa. Ireki berriro fitxa eta egiaztatu kontuaren egoera.'
+        );
+
+        return $this->shellRenderer->render(
+            $title,
+            '<article><h1>' . $title . '</h1><p role="alert">' . $reason . '</p>'
+                . $this->backToUsers($basePath) . '</article>',
+            $shell
+        );
     }
 
     public function editorOperationCompleted(

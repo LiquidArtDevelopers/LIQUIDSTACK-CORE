@@ -26,6 +26,23 @@ final class CampaignDispatcher
     {
     }
 
+    /** @return resource|null The caller must release the handle in a finally block. */
+    public function acquireLock()
+    {
+        $lock = is_link($this->lockPath) ? false : @fopen($this->lockPath, 'c+b');
+        if ($lock === false) {
+            throw new RuntimeException('Cannot open campaign dispatch lock.');
+        }
+        if (flock($lock, LOCK_EX | LOCK_NB, $busy)) {
+            return $lock;
+        }
+        fclose($lock);
+        if ($busy) {
+            return null;
+        }
+        throw new RuntimeException('Cannot acquire campaign dispatch lock.');
+    }
+
     public function dispatch(
         WebAdminMailTransportInterface $transport,
         callable $resolve,
@@ -39,17 +56,11 @@ final class CampaignDispatcher
         }
         $counts = ['examined' => 0, 'sent' => 0, 'retry_scheduled' => 0,
             'failed' => 0, 'skipped' => 0, 'uncertain' => 0];
-        $lock = is_link($this->lockPath) ? false : @fopen($this->lockPath, 'c+b');
-        if ($lock === false) {
-            throw new RuntimeException('Cannot open campaign dispatch lock.');
+        $lock = $this->acquireLock();
+        if ($lock === null) {
+            return $counts;
         }
         try {
-            if (!flock($lock, LOCK_EX | LOCK_NB, $busy)) {
-                if ($busy) {
-                    return $counts;
-                }
-                throw new RuntimeException('Cannot acquire campaign dispatch lock.');
-            }
             $deadline = hrtime(true) + $seconds * 1_000_000_000;
             if ($paced) $this->db->exec('CREATE TABLE IF NOT EXISTS reservations (reserved_at REAL NOT NULL)');
             $started = time();
@@ -65,6 +76,7 @@ final class CampaignDispatcher
                 SELECT d.id, d.account_id, d.email, d.eligibility, d.attempts, c.payload
                 FROM deliveries d JOIN campaigns c ON c.id = d.campaign_id
                 WHERE d.status = 'pending' AND d.due_at <= ?
+                  AND NOT EXISTS (SELECT 1 FROM campaign_controls p WHERE p.campaign_id = c.id AND p.paused = 1)
                 ORDER BY d.due_at, d.id LIMIT 1
                 SQL);
             while ($counts['examined'] < $limit && hrtime(true) < $deadline) {

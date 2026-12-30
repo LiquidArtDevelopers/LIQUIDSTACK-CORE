@@ -22,9 +22,10 @@ por separado de las familias o los clientes de la zona privada.
 
 El traspaso se completa en una sola transacción. Se retiran los roles y
 concesiones del titular saliente, se elimina su credencial de acceso y se
-invalidan las sesiones y enlaces de
-las dos cuentas afectadas. Se conserva el historial y el acceso de
-mantenimiento. Repetir el alta inicial no deshace la entrega.
+invalidan las sesiones y enlaces de las dos cuentas afectadas. Se conserva
+el historial y el acceso de mantenimiento. El titular saliente queda
+suspendido sin rol y fuera del borrado de editores y delegados. Repetir
+el alta inicial no deshace la entrega.
 
 ## Alcance
 
@@ -33,7 +34,8 @@ Desde la ruta configurada de WebAdmin —`/admin` por defecto— se puede:
 - consultar editores mediante paginación opaca;
 - invitar una identidad nueva;
 - reenviar una invitación que ya no tenga entrega pendiente;
-- suspender y reactivar un editor;
+- suspender y reactivar editores y administradores delegados;
+- eliminar definitivamente una cuenta suspendida tras confirmar su identidad;
 - sustituir únicamente el subconjunto de capacidades que el actor puede
   delegar.
 
@@ -43,7 +45,7 @@ es una operación separada, con confirmación y sesión de mantenimiento.
 
 ## Capacidades
 
-Las acciones requieren capacidades efectivas. Para invitar o traspasar se
+Las acciones requieren capacidades efectivas. Para invitar, traspasar o borrar se
 comprueba además el rol, su procedencia y el alcance de la operación.
 
 | Capacidad | Permite |
@@ -52,6 +54,11 @@ comprueba además el rol, su procedencia y el alcance de la operación.
 | `webadmin.users.invite` | Invitar y reenviar invitaciones. |
 | `webadmin.users.suspend` | Suspender y reactivar editores. |
 | `webadmin.users.capabilities.manage` | Sustituir capacidades delegables. |
+
+El borrado exige a la vez `webadmin.users.view`, `webadmin.users.suspend`
+y `webadmin.users.capabilities.manage`, además del rol protegido de
+mantenimiento o administrador titular. El delegado y el editor carecen
+de esta facultad, incluso si reciben esas capacidades por separado.
 
 El esquema inicial marca como delegable únicamente
 `webadmin.users.view`. Las capacidades administrativas de invitación,
@@ -75,9 +82,9 @@ Nadie puede usar estas acciones sobre su propia cuenta o una protegida. El servi
 mutación. Los identificadores internos de base de datos no salen en HTML, URL,
 DTO ni cursor; las rutas y el cursor firmado usan exclusivamente el UUID
 público de la identidad. La clave interna de ordenación se resuelve dentro de
-la transacción después de autorizar el listado. La persistencia de auditoría
-conserva deliberadamente la FK interna del actor para integridad referencial,
-pero no la expone por HTTP; el objetivo se registra mediante su UUID público.
+la transacción después de autorizar el listado. La auditoría vincula al
+actor mediante una clave interna mientras exista su cuenta. Al eliminarla
+esa referencia queda vacía. El historial conserva el UUID público del objetivo.
 
 El nombre visible es opcional. El correo se canonicaliza y sigue siendo único.
 Los formularios y errores no incluyen contraseñas, tokens, hashes, IDs internos
@@ -98,6 +105,7 @@ WebAdmin:
 | `POST` | `/admin/users/capabilities` | Sustitución acotada de capacidades. |
 | `POST` | `/admin/users/suspend` | Suspensión. |
 | `POST` | `/admin/users/resume` | Reactivación. |
+| `POST` | `/admin/users/delete` | Eliminación definitiva de una cuenta suspendida. |
 | `POST` | `/admin/users/invite/resend` | Reenvío de invitación. |
 | `GET` | `/admin/users/updated` | Destino PRG genérico para una sesión WebAdmin válida. |
 
@@ -145,6 +153,45 @@ vuelve a `invited` y se encola una invitación nueva; en ese caso el actor tambi
 necesita `webadmin.users.invite`. `auth_version` nunca disminuye. Una credencial
 con política antigua no impide reactivar la cuenta: el acceso seguirá exigiendo
 el flujo de recuperación para adoptar la política vigente.
+
+### Eliminar una cuenta definitivamente
+
+Para retirar el acceso de forma reversible basta con suspender. Los estados de
+la cuenta son `invited`, `active` y `suspended`. La revocación afecta a sesiones
+y enlaces. El borrado definitivo elimina la identidad del panel. Para recuperar
+el acceso en el futuro hará falta una nueva invitación y una cuenta nueva.
+
+1. En «Equipo del panel» abre «Gestionar editor» o, para un delegado,
+   «Gestionar acceso». Comprueba la dirección.
+2. Si la cuenta sigue activa o invitada, pulsa «Suspender editor» o
+   «Suspender acceso» y vuelve a abrir la ficha.
+3. Despliega «Eliminar cuenta definitivamente», revisa a quién afecta, marca
+   la confirmación y pulsa «Eliminar cuenta».
+
+Solo aparece para otra persona con suspensión registrada y un único rol
+manual de editor o delegado. Las cuentas protegidas, sin rol, con varios
+roles o con asignación de sistema quedan excluidas. Esta operación es
+independiente de «Usuarios web y accesos» y no modifica las cuentas de familias.
+
+El formulario envía `csrf`, `target` (UUID), `delete_token` y `confirm=delete`.
+La confirmación queda ligada a la sesión, la identidad, el rol y la suspensión
+concretos. Si se reactiva y vuelve a suspender la cuenta, hay que abrir
+la ficha de nuevo. El servidor comprueba todas las condiciones al recibir
+la petición.
+
+El borrado retira perfil, sesiones, credenciales, permisos, tokens y entregas
+propias en una sola transacción. Conserva las publicaciones, la auditoría y
+las cuentas invitadas por esa persona, incluidas sus invitaciones pendientes.
+El historial registra `webadmin.editor.deleted` o
+`webadmin.delegated_admin.deleted` sin guardar datos de acceso.
+
+Una referencia obligatoria, por ejemplo la autoría de una imagen, una
+cuarentena de medios o la actualización de otro perfil, bloquea el borrado
+con HTTP 409. Se revierten todos los cambios de la cuenta y esta sigue
+suspendida. Conviene mantener la suspensión mientras se revisa el vínculo.
+El servicio conserva los archivos y su autoría. El historial de actividad,
+las invitaciones enviadas y el perfil propio no bloquean la operación.
+Este cambio utiliza el esquema existente y no requiere migraciones.
 
 ## Transacciones, concurrencia y outbox
 

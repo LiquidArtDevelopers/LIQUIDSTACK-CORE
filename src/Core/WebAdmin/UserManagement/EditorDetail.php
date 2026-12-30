@@ -8,6 +8,8 @@ use DateTimeImmutable;
 
 final class EditorDetail extends EditorSummary
 {
+    private readonly OpaquePersonalData $deleteToken;
+
     /**
      * @param list<string> $directCapabilities
      * @param list<string> $effectiveCapabilities
@@ -25,8 +27,10 @@ final class EditorDetail extends EditorSummary
         private readonly ?DateTimeImmutable $lastLoginAt,
         private readonly array $directCapabilities,
         private readonly array $effectiveCapabilities,
-        string $role = 'editor'
+        string $role = 'editor',
+        #[\SensitiveParameter] ?string $deleteToken = null
     ) {
+        $this->deleteToken = OpaquePersonalData::fromNullable($deleteToken);
         parent::__construct(
             $publicId,
             $emailCanonical,
@@ -36,6 +40,11 @@ final class EditorDetail extends EditorSummary
             $updatedAt,
             $role
         );
+    }
+
+    public function deleteToken(): ?string
+    {
+        return $this->deleteToken->reveal();
     }
 
     public function invitedAt(): ?DateTimeImmutable

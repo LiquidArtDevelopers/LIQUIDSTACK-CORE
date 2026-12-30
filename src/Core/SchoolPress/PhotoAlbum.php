@@ -149,10 +149,15 @@ final class PhotoAlbum
         return $data;
     }
 
+    public static function isIllustration(mixed $key): bool
+    {
+        return in_array($key, self::LEGACY, true);
+    }
+
     public function validate(mixed $key, ?array $previous): void
     {
         if ($key === '') return;
-        if (in_array($key, self::LEGACY, true) && ($previous['image'] ?? '') === $key) return;
+        if (self::isIllustration($key) && ($previous['image'] ?? '') === $key) return;
         if (!self::valid($key)) throw new RequestError('photos');
         $allowed = $this->db->prepare('SELECT 1 FROM photos WHERE photo=?');
         $allowed->execute([$key]);

@@ -74,6 +74,60 @@ El animal identifica un perfil persistente. Cambiar el PIN cierra sus sesiones y
 
 Al cargar WebAdmin, el menú y el escritorio muestran los textos enviados y los números pendientes de revisión. Si no queda trabajo pendiente, el contador desaparece. Se consulta únicamente el recuento en modo lectura. La consulta no crea el periódico ni avisa por correo.
 
+## Incorporar trabajos anteriores a la revisión privada
+
+La API docente acepta `POST /admin/schoolpress/api` con `Content-Type: application/json`,
+el origen de la web, la sesión autenticada de WebAdmin y la cabecera `X-CSRF`
+obtenida de la misma sesión. Si el panel tiene otro prefijo, úsalo en lugar de
+`/admin`. Solo los roles protegidos `site_admin` y `system_superadmin` pueden
+importar. El servidor comprueba el rol actual en cada petición. Esta acción
+no abre el aula, no modifica perfiles ni claves, no envía correos y no añade
+los trabajos a ninguna maqueta o publicación.
+
+Envía un objeto JSON por trabajo. Se admiten únicamente los campos siguientes.
+
+| Campo | Contrato |
+|---|---|
+| `action` | `importStory` |
+| `owner` | Alias de un animal existente, incluso si está deshabilitado. |
+| `story` | Objeto descrito a continuación, sin `id`, `version` ni estado. |
+| `note` | Opcional. De 1 a 1000 caracteres con contenido. Devuelve el trabajo para corregir (`returned`). Si se omite, el trabajo queda pendiente de revisión (`sent`). |
+
+En `story` son obligatorios `createId`, `kind`, `title` (1–140 caracteres),
+`lead` (hasta 500, admite cadena vacía), `fastener` (`tape`, `peg`, `pin` o
+`stitch`) e `image`. Usa `image` vacío o uno de los identificadores históricos
+`bridge`, `garden`, `river`, `book`, `school`, `kite`. No se admiten rutas, URLs
+ni referencias a Media. La selección de fotos del aula sigue siendo independiente.
+
+- Para `kind=news`, incluye `body` con el texto (1–6000 caracteres).
+- Para `kind=interview`, incluye `pairs` con 1–50 objetos ordenados de dos campos,
+  `question` y `answer`, ambos con contenido. `guest` y `farewell` son opcionales.
+  Por defecto se usa `donkey` y no hay despedida. Las preguntas, respuestas y
+  despedida suman como máximo 6000 caracteres. El servidor compone `body`.
+  Si se aporta también, debe coincidir exactamente con esa composición.
+
+Genera `createId` una sola vez por trabajo y autor con 16 bytes aleatorios en
+hexadecimal minúsculo. Conserva la clave de forma privada junto a su origen
+para poder repetir la misma petición si se pierde la respuesta. Una clave
+nueva identifica otro trabajo aunque los textos coincidan.
+
+La respuesta incluye el estado docente, `savedId` e `imported`. El valor
+`true` indica una creación y `false` un reintento idéntico. La importación y
+su entrada de historial se guardan en la misma transacción. Si el texto ya
+se revisó, cambió o fue eliminado, o si se reutiliza la clave para otro
+contenido del mismo autor, se responde con `409` sin guardar. Revisa el
+estado antes de continuar. Un contrato incorrecto devuelve `422`, una sesión
+caducada `401` y un rol o CSRF no autorizado `403`.
+
+## Eliminar un texto
+
+El docente abre la ficha de revisión y confirma **Eliminar texto**. Si aparece
+en un número publicado, debe retirar primero ese número. La eliminación quita
+el texto de las maquetas editables, incluidas las retiradas, y devuelve a
+borrador las que estuvieran en revisión. Las páginas vacías se conservan hasta
+que se completen o se quiten. El historial conserva el título y la decisión
+docente. El archivo de Media permanece en su biblioteca.
+
 ## Ejemplo privado para docentes
 
 En **Berrikusi → Adibidea ikusi** (Revisar → Ver ejemplo) el profesorado puede hojear e imprimir una muestra independiente, leer los artículos y probar los juegos. **Berrikuspenera itzuli** vuelve a la revisión. El ejemplo utiliza la cabecera del centro, conserva los juegos y consulta el tiempo actual si aparece ese módulo. Se puede consultar con el acceso del alumnado cerrado.

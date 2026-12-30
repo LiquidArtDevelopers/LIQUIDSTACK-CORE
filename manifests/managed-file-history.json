@@ -659,11 +659,13 @@
             "sha256:61344014a36940fb93461a2fe373f3349e0bdb01fc990f1024de31f5b9b91f13"
         ],
         "modules/webadmin/published/assets/webadmin-communications.css": [
+            "sha256:01aa56570fa792534400e4113f57b125e1f7006e038f96562f6f0c9fbf6fe2e4",
             "sha256:c308d927bc07b12c33c4405bb798264c51549ce394da29b4bb47415c0c7e8221"
         ],
         "modules/webadmin/published/assets/webadmin-communications.js": [
             "sha256:2ce7ef57cb52c0da973935489f30dde879a7a7604e9f299a2571fed5894dee5c",
-            "sha256:34bd909fea3ab126c37819c35af5095e1b383aabf6b493264d57467b1048f2c2"
+            "sha256:34bd909fea3ab126c37819c35af5095e1b383aabf6b493264d57467b1048f2c2",
+            "sha256:35dbe8b50580791dec180acbd3d6e148bb0e635f560ee76db54a77cddfc566a2"
         ],
         "modules/webadmin/published/assets/webadmin-dashboard.css": [
             "sha256:4e0ce8bfcb64e2b5e9fbaf211bad4e939d677ce17b2c87f6cb28e61534a55b9e",

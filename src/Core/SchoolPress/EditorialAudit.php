@@ -56,6 +56,24 @@ final class EditorialAudit
         return $rows;
     }
 
+    /** El borrado también reserva el identificador frente a reintentos de guardado o importación. */
+    public function storyChange(string $action, array $story, array $teacher): void
+    {
+        $this->db->prepare("INSERT INTO editorial_audit
+            (at,actor_id,actor_name,action,story_id,title,version,note)
+            VALUES (?,?,?,?,?,?,?,?)")->execute([
+                gmdate('c'), $teacher['userId'] ?? 'teacher', $teacher['name'] ?? 'teacher',
+                $action, $story['id'], $story['title'], $story['version'], $story['note'] ?? '',
+            ]);
+    }
+
+    public function wasDeleted(string $id): bool
+    {
+        $stmt = $this->db->prepare("SELECT 1 FROM editorial_audit WHERE action='deleteStory' AND story_id=? LIMIT 1");
+        $stmt->execute([$id]);
+        return (bool) $stmt->fetchColumn();
+    }
+
     /** Alumnado con permiso para maquetar. Solo la indicación de la última devolución. */
     public function note(int $issueId): string
     {

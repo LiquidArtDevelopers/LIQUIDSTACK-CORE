@@ -77,7 +77,7 @@ async function request(payload, {refreshState=true,entry=false}={}) {
     result = await response.json();
   } catch(error) {
     if(session.signal.aborted || (response && !response.ok) ||
-      !['review','layout','submitIssue','publishIssue','returnIssue','withdrawIssue'].includes(payload?.action))throw error;
+      !['review','deleteStory','layout','submitIssue','publishIssue','returnIssue','withdrawIssue'].includes(payload?.action))throw error;
     const current=await request(null,{refreshState:false});
     if(!confirmsChange(payload,current))throw error;
     if(refreshState)state=current;

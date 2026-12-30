@@ -14,6 +14,19 @@ final class MailActivity
 {
     public function __construct(private readonly PDO $db, private readonly WebAdminTableNames $tables) {}
 
+    public function managesSender(AccountsAdminActor $actor): bool
+    {
+        if (!$actor->publicId) return false;
+        $users = $this->tables->table('users');
+        $assignments = $this->tables->table('user_roles');
+        $roles = $this->tables->table('roles');
+        $stmt = $this->db->prepare("SELECT 1 FROM $users u JOIN $assignments a ON a.user_id=u.id
+            JOIN $roles r ON r.id=a.role_id WHERE u.public_id=? AND u.status='active'
+            AND r.code IN ('system_superadmin','site_admin') AND r.is_protected=1 LIMIT 1");
+        $stmt->execute([$actor->publicId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
     public function recent(): array
     {
         $tokens = $this->tables->table('action_tokens');

@@ -16,6 +16,12 @@ return ['permission' => 'portal', 'batch' => 3];
 4. Verificar el programador de correo de WebAdmin. El comando existente `composer liquidstack:webadmin:mail:dispatch --limit=20 --format=json --no-interaction` atiende primero las invitaciones y usa el cupo restante para campañas. Ejecutarlo puede mandar correos reales. Probar con datos sintéticos, transporte de captura y almacenamiento independiente.
 5. Para pausar esta función retirar el archivo de configuración y conservar los datos privados. No se abren campañas ni se procesan nuevos lotes mientras esté desactivada. Un lote que ya está en ejecución puede finalizar. Al reactivar, los pendientes vuelven a ser elegibles.
 
+## Opciones del remitente y de la cola
+
+La [guía de cuenta remitente](communications-sender.md) explica cómo habilitar la personalización. El historial puede mostrar el estado del planificador si se declara `worker_status` con el nombre del archivo JSON del proceso, por ejemplo `invitations.json`, en el directorio privado que contiene Media. El indicador utiliza `utc` en formato ISO 8601 UTC y los booleanos `ok` y `alert`. Si transcurren más de 130 segundos sin actividad, comprueba la tarea programada.
+
+Desde el detalle se puede pausar y reanudar un lote, cancelar solo lo pendiente o reintentar los rechazos confirmados. Una entrega iniciada puede completarse. Los resultados inciertos se investigan con el proveedor antes de repetir un envío. La cola conserva su formato y añade el control de pausa al utilizarlo. Una versión anterior ignora las pausas. Detén el planificador antes de revertir y resuelve primero los lotes que no deban enviarse.
+
 ## Supervisión
 
 La vista se abre en el prefijo del panel seguido de `/communications`. Cada comunicado contiene un asunto y un mensaje de texto. El operador selecciona la audiencia, revisa una lista única y confirma. La revisión está firmada, vinculada a la sesión y caduca a los 30 minutos. Al confirmar se valida de nuevo la selección. Los envíos se realizan por separado. Una baja o cambio de dirección posterior impide usar la dirección guardada. El servidor vuelve a validar los permisos y las pertenencias que justificaron cada selección por categoría.

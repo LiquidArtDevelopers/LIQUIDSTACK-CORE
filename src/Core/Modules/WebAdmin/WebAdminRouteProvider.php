@@ -223,6 +223,12 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
         $routes->add(
             self::moduleId(),
             'POST',
+            $prefix . '/users/delete',
+            [$this, 'deleteEditor']
+        );
+        $routes->add(
+            self::moduleId(),
+            'POST',
             $prefix . '/users/invite/resend',
             [$this, 'resendEditorInvitation']
         );
@@ -384,6 +390,11 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
         return $this->handle('suspendEditor', $request);
     }
 
+    public function deleteEditor(Request $request): Response
+    {
+        return $this->handle('deleteEditor', $request);
+    }
+
     public function resumeEditor(Request $request): Response
     {
         return $this->handle('resumeEditor', $request);
@@ -504,6 +515,7 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
                 'editEditor',
                 'replaceEditorCapabilities',
                 'suspendEditor',
+                'deleteEditor',
                 'resumeEditor',
                 'resendEditorInvitation',
                 'transferSiteAdmin',
@@ -615,6 +627,7 @@ final class WebAdminRouteProvider implements ModuleRouteProviderInterface
             'changeOwnPassword' => $this->requestPolicy->acceptsPasswordChange($request),
             'inviteEditor' => $this->requestPolicy->acceptsUserInvitation($request),
             'transferSiteAdmin' => $this->requestPolicy->acceptsOwnershipTransfer($request),
+            'deleteEditor' => $this->requestPolicy->acceptsEditorDeletion($request),
             'replaceEditorCapabilities' =>
                 $this->requestPolicy->acceptsCapabilitiesFormPost(
                     $request,

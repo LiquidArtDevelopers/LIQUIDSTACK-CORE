@@ -377,6 +377,18 @@ final class WebAdminRouteProviderPreflightTest extends TestCase
             ]),
             Request::fromInput([
                 'REQUEST_METHOD' => 'POST',
+                'REQUEST_URI' => '/admin/users/delete',
+                'HTTPS' => 'on',
+            ], form: [
+                'csrf' => 'csrf',
+                'target' => '81000000-0000-4000-8000-000000000001',
+                'delete_token' => str_repeat('D', 43),
+                'confirm' => 'delete',
+            ], headers: [
+                'Content-Type' => 'application/x-www-form-urlencoded',
+            ]),
+            Request::fromInput([
+                'REQUEST_METHOD' => 'POST',
                 'REQUEST_URI' => '/admin/users/transfer',
                 'HTTPS' => 'on',
             ], form: [

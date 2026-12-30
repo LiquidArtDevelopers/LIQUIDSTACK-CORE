@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.59.0] - 2026-12-30
+
+- WebAdmin permite a los responsables autorizados eliminar cuentas suspendidas desde la ficha de equipo. La confirmación comprueba el estado actual y protege las cuentas titulares, los accesos propios y las referencias que deben conservarse.
+- Comunicados permite revisar la cuenta remitente, responder a otra dirección, configurar una firma y utilizar credenciales SMTP propias. La cola admite pausa, reanudación, cancelación de pendientes y reintento de fallos confirmados. El historial puede mostrar la última actividad del proceso de envío.
+- SchoolPress permite al profesorado eliminar trabajos del alumnado y avisa si los utiliza un ejemplar. Protege las publicaciones y permite a los responsables importar trabajos anteriores para revisión privada.
+- Actualizar CORE con Composer, sincronizar WebAdmin y recompilar SchoolPress en los proyectos que lo usen. La configuración de remitente es opcional, ver [la guía](docs/communications-sender.md). No se requieren migraciones manuales. Detener el envío antes de volver a una versión anterior con campañas pausadas.
+
 ## [1.58.1] - 2026-12-30
 
 - Redacción abre entradas antiguas con introducción sin H2, secciones espaciadas, texto centrado, artículos anidados y columnas desiguales. Conserva los títulos H2–H6, las citas y los destacados. Los botones, separadores y otros elementos especiales se pueden recolocar como fichas protegidas. Mantiene el editor clásico si no existe una conversión segura.

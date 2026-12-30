@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Communications;
 
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Mail\WebAdminMailTransportInterface;
 use App\Core\WebAdmin\Security\EmailAddress;
+use DomainException;
 use InvalidArgumentException;
 use PDO;
 use RuntimeException;
@@ -22,6 +24,8 @@ final class CampaignQueue
     public const MAX_RECIPIENTS = 5000;
     private const VERSION = 1;
     private const APPLICATION_ID = 1279476557;
+    /** A replay must be a recorded failure before acceptance, never an unknown SMTP outcome. */
+    private const RETRYABLE = "status = 'failed' AND reason IN ('lookup_failed','compose_failed','invalid_recipient','transport_failed')";
     private readonly PDO $db;
     private readonly string $path;
 
@@ -65,6 +69,15 @@ final class CampaignQueue
             || (int) $this->db->query('PRAGMA application_id')->fetchColumn() !== self::APPLICATION_ID) {
             throw new RuntimeException('Unexpected campaign database schema.');
         }
+        // Additive extension to v1. The original delivery CHECK and timestamps remain intact.
+        $this->db->exec(<<<'SQL'
+            CREATE TABLE IF NOT EXISTS campaign_controls (
+                campaign_id INTEGER PRIMARY KEY REFERENCES campaigns(id),
+                paused INTEGER NOT NULL CHECK (paused IN (0,1)),
+                last_action TEXT NOT NULL,
+                last_revision TEXT NOT NULL
+            )
+            SQL);
     }
 
     private function install(): void
@@ -133,7 +146,8 @@ final class CampaignQueue
         #[SensitiveParameter] string $requestId,
         string $actorId,
         #[SensitiveParameter] array $campaign,
-        #[SensitiveParameter] array $recipients
+        #[SensitiveParameter] array $recipients,
+        bool $allowWait = true
     ): int {
         self::text($requestId, 160);
         self::text($actorId, 160);
@@ -143,12 +157,19 @@ final class CampaignQueue
             throw new InvalidArgumentException('Invalid campaign size.');
         }
         $request = hash('sha256', $actorId . "\0" . $requestId);
-        return $this->write(function () use ($request, $actorId, $subject, $payload, $recipients): int {
+        return $this->write(function () use ($request, $actorId, $subject, $payload, $recipients, $allowWait): int {
             $previous = $this->db->prepare('SELECT id FROM campaigns WHERE request_hash = ?');
             $previous->execute([$request]);
             $existing = $previous->fetchColumn();
             if ($existing !== false) {
                 return (int) $existing;
+            }
+            // Check under BEGIN IMMEDIATE. Another batch could fill the quota after preview.
+            if (!$allowWait && $this->quotaResumesAt() !== null) {
+                throw new DomainException(WebAdminUi::text(
+                    'Se ha alcanzado el límite de envíos desde la revisión. Confirma si quieres dejar el comunicado en espera.',
+                    'Berrikusi ondoren bidalketen mugara iritsi gara. Berretsi jakinarazpena zain utzi nahi baduzu.'
+                ));
             }
             $now = time();
             $this->db->prepare(
@@ -176,6 +197,46 @@ final class CampaignQueue
             }
             return $id;
         });
+    }
+
+    /** First possible slot for the site, not a promise of delivery to any one person. */
+    public function quotaResumesAt(): ?string
+    {
+        if (!$this->db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='reservations'")->fetchColumn()) {
+            return null;
+        }
+        // Same rolling window as CampaignDispatcher. Ordinary ten-second spacing is not a quota warning.
+        $slots = $this->db->prepare('SELECT reserved_at FROM reservations WHERE reserved_at > ? ORDER BY reserved_at DESC LIMIT 180');
+        $slots->execute([time() - 3600]);
+        $times = $slots->fetchAll(PDO::FETCH_COLUMN);
+        if (count($times) < 180) return null;
+        $first = max((float) $times[179] + 3600, (float) $times[0] + 10);
+        return gmdate(DATE_ATOM, (int) ceil($first));
+    }
+
+    /** Compare immutable delivery snapshots without exposing account IDs or former addresses. */
+    public function reuseChanges(int $id, array $recipients, ?array $sender): array
+    {
+        $original = $this->db->prepare('SELECT payload FROM campaigns WHERE id = ?');
+        $original->execute([$id]);
+        $previous = json_decode($original->fetchColumn(), true, 16, JSON_THROW_ON_ERROR)['sender'] ?? [];
+        $items = $this->db->prepare('SELECT account_id, email FROM deliveries WHERE campaign_id = ?');
+        $items->execute([$id]);
+        $before = $items->fetchAll(PDO::FETCH_KEY_PAIR);
+        $after = [];
+        foreach ($recipients as $person) {
+            $after[$person['id']] = EmailAddress::fromString($person['email'])->value();
+        }
+        ksort($before, SORT_STRING);
+        ksort($after, SORT_STRING);
+        // Saving a signature also rotates the sender's revision. Compare the visible fields separately.
+        $fields = ['name', 'from', 'reply'];
+        $identity = static fn(array $profile): array => array_map(static fn(string $field) => $profile[$field] ?? '', $fields);
+        return [
+            'recipients' => $before !== $after,
+            'sender' => $identity($previous) !== $identity($sender ?? []),
+            'signature' => ($previous['signature'] ?? '') !== ($sender['signature'] ?? ''),
+        ];
     }
 
     private static function text(#[SensitiveParameter] mixed $value, int $maxBytes): string
@@ -211,12 +272,96 @@ final class CampaignQueue
         return $entries;
     }
 
-    /** Includes waiting retries and interrupted deliveries that need reconciliation. */
+    /** Acquire the worker lock before SQLite, also covering the interval between claim and SMTP. */
+    private function exclusive(callable $change): void
+    {
+        $lock = (new CampaignDispatcher($this->db, $this->path . '.lock'))->acquireLock();
+        if ($lock === null) {
+            throw new DomainException(WebAdminUi::text(
+                'Hay un envío en curso. Espera unos segundos y vuelve a intentarlo.',
+                'Bidalketa bat abian dago. Itxaron segundo batzuk eta saiatu berriro.'
+            ));
+        }
+        try {
+            $this->write($change);
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    /** Do not change the envelope of a queued delivery or an in-flight SMTP attempt. */
+    public function changeSender(callable $change): void
+    {
+        $this->exclusive(function () use ($change): void {
+            if ($this->pending()) throw new DomainException(WebAdminUi::text(
+                'Espera a que terminen los envíos pendientes antes de cambiar el remitente.',
+                'Itxaron zain dauden bidalketak amaitu arte bidaltzailea aldatu aurretik.'
+            ));
+            $change();
+        });
+    }
+
+    /** Includes paused work, waiting retries and interrupted deliveries that need reconciliation. */
     public function pending(): bool
     {
         return $this->db->query(
             "SELECT 1 FROM deliveries WHERE status IN ('pending', 'sending') LIMIT 1"
         )->fetchColumn() !== false;
+    }
+
+    /** The caller verifies the operator's permissions and CSRF before changing the queue. */
+    public function control(int $id, string $action, string $revision): void
+    {
+        if ($id < 1 || !in_array($action, ['pause', 'resume', 'cancel', 'retry'], true)
+            || preg_match('/\A[0-9a-f]{64}\z/', $revision) !== 1) {
+            self::conflict();
+        }
+        $this->exclusive(function () use ($id, $action, $revision): void {
+            $last = $this->db->prepare('SELECT last_action, last_revision FROM campaign_controls WHERE campaign_id = ?');
+            $last->execute([$id]);
+            $previous = $last->fetch();
+            if ($previous && $previous['last_action'] === $action && $previous['last_revision'] === $revision) {
+                return; // A lost HTTP response must not enqueue a second manual attempt.
+            }
+            $row = $this->summaries(1, $id)[0] ?? null;
+            if (!$row || $row['revision'] !== $revision || $row['status'] === 'sending') {
+                self::conflict();
+            }
+            $allowed = match ($action) {
+                'pause' => $row['pending'] && !$row['paused'],
+                'resume' => $row['paused'],
+                'cancel' => $row['pending'] > 0,
+                'retry' => $row['retryable'] > 0,
+            };
+            if (!$allowed) {
+                self::conflict();
+            }
+            if ($action === 'cancel') {
+                // Use a distinct reason under the v1 CHECK. A cancellation is never retryable.
+                $this->db->prepare("UPDATE deliveries SET status='skipped', reason='cancelled', updated_at=?
+                    WHERE campaign_id=? AND status='pending'")->execute([time(), $id]);
+            } elseif ($action === 'retry') {
+                // Preserve lifetime attempts, reservations, email and eligibility. A manual retry
+                // cannot reset the hourly quota or grant a fresh automatic retry budget.
+                $now = time();
+                $this->db->prepare("UPDATE deliveries SET status='pending', reason='', updated_at=?, due_at=?
+                    WHERE campaign_id=? AND " . self::RETRYABLE)->execute([$now, $now, $id]);
+            }
+            $paused = $action === 'pause' || ($action === 'retry' && $row['paused']);
+            $this->db->prepare(<<<'SQL'
+                INSERT INTO campaign_controls (campaign_id, paused, last_action, last_revision) VALUES (?, ?, ?, ?)
+                ON CONFLICT(campaign_id) DO UPDATE SET paused=excluded.paused,
+                    last_action=excluded.last_action, last_revision=excluded.last_revision
+                SQL)->execute([$id, (int) $paused, $action, $revision]);
+        });
+    }
+
+    private static function conflict(): never
+    {
+        throw new DomainException(WebAdminUi::text(
+            'La acción ya no está disponible. Actualiza el comunicado y revisa el estado de los envíos.',
+            'Ekintza ez dago erabilgarri. Eguneratu oharra eta berrikusi bidalketen egoera.'
+        ));
     }
 
     /** @return list<array<string,mixed>> */
@@ -247,6 +392,11 @@ final class CampaignQueue
             $summary['recipients'] = [];
             foreach ($items as $row) {
                 $row['updatedAt'] = gmdate(DATE_ATOM, (int) $row['updatedAt']);
+                if ($row['status'] === 'skipped' && $row['reason'] === 'cancelled') {
+                    $row['status'] = 'cancelled';
+                } elseif ($row['status'] === 'pending' && $summary['paused']) {
+                    $row['status'] = 'paused';
+                }
                 $summary['recipients'][] = $row;
             }
             return $summary;
@@ -258,27 +408,39 @@ final class CampaignQueue
     private function summaries(int $limit, ?int $id): array
     {
         $where = $id === null ? '' : 'WHERE id = ?';
+        $retryable = self::RETRYABLE;
         $query = $this->db->prepare(<<<SQL
             SELECT c.id, c.actor_id AS actorId, c.subject, c.created_at AS createdAt,
+                COALESCE(p.paused, 0) AS paused, p.last_revision AS previous,
+                SUM(d.attempts) AS attempts,
                 COUNT(*) AS total,
                 SUM(d.status IN ('sending','pending')) AS pending,
                 SUM(d.status = 'sending') AS sending,
                 SUM(d.status = 'sent') AS sent,
-                SUM(d.status = 'skipped') AS skipped,
+                SUM(d.status = 'skipped' AND d.reason <> 'cancelled') AS skipped,
+                SUM(d.status = 'skipped' AND d.reason = 'cancelled') AS cancelled,
                 SUM(d.status = 'failed') AS failed,
+                SUM($retryable) AS retryable,
                 SUM(d.status = 'uncertain') AS uncertain
             FROM (SELECT id, actor_id, subject, created_at FROM campaigns $where ORDER BY id DESC LIMIT $limit) c
             JOIN deliveries d ON d.campaign_id = c.id
+            LEFT JOIN campaign_controls p ON p.campaign_id = c.id
             GROUP BY c.id ORDER BY c.id DESC
             SQL);
         $query->execute($id === null ? [] : [$id]);
         $result = [];
         foreach ($query as $row) {
+            // A worker advances attempts/status; each operator action advances the revision chain.
+            $row['revision'] = hash('sha256', json_encode($row, JSON_THROW_ON_ERROR));
+            unset($row['previous'], $row['attempts']);
+            $row['paused'] = (bool) $row['paused'];
             $row['createdAt'] = gmdate(DATE_ATOM, (int) $row['createdAt']);
             $row['status'] = match (true) {
                 $row['sending'] > 0 => 'sending',
+                $row['paused'] => 'paused',
                 $row['pending'] > 0 => 'pending',
                 $row['sent'] === $row['total'] => 'completed',
+                $row['cancelled'] === $row['total'] => 'cancelled',
                 $row['sent'] === 0 && $row['failed'] + $row['uncertain'] > 0 => 'failed',
                 default => 'partial',
             };

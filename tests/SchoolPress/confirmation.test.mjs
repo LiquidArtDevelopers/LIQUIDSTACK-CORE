@@ -5,6 +5,14 @@ import {confirmsChange} from '../../resources/schoolpress/ui/confirmation.js';
 const target={issueId:2,layoutVersion:4};
 const draft={id:2,version:5,status:'draft'};
 
+test('Only a complete teacher response can confirm deletion after a lost reply',()=>{
+  const post={action:'deleteStory',id:'a',version:2,confirmed:true,placements:[]};
+  assert.ok(confirmsChange(post,{role:'teacher',stories:[{id:'b'}]}));
+  assert.equal(confirmsChange(post,{role:'student',stories:[]}),false);
+  assert.equal(confirmsChange(post,{role:'teacher'}),false);
+  assert.equal(confirmsChange(post,{role:'teacher',stories:[{id:'a',version:3}]}),false);
+});
+
 test('A lost layout response requires the same issue, next version and exact pages',()=>{
   const pages=[['a','b'],['c']];
   const edit={...target,action:'layout',pages};

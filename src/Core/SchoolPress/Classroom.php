@@ -213,6 +213,12 @@ final class Classroom
         if ($post !== null && (!isset($session['csrf']) || !hash_equals($session['csrf'], $csrf))) {
             throw new RequestError('csrf', 403);
         }
+        if (($post['action'] ?? null) === 'importStory') {
+            $authorize = $this->teacher['canImportStory'] ?? null;
+            if (!$authorize instanceof \Closure || $authorize() !== true) {
+                throw new RequestError('forbidden', 403);
+            }
+        }
         $result = $this->transaction(function () use ($session, $post): array|RequestError {
             // El cierre se verifica dentro de la misma transacción que cada escritura.
             if ($post !== null && ($post['action'] ?? '') !== 'logout' && $this->teacher === null && !$this->accessOpen()) {
@@ -319,6 +325,7 @@ final class Classroom
         $identity = $this->identity->current();
         if ($this->teacher) {
             $edition['audit'] = $this->audit->recent();
+            $edition['storyPlacements'] = $this->issues->storyPlacements();
             $edition['failedAccess'] = $this->attempts->history();
         } elseif ($user) {
             $edition['idleSeconds'] = self::PUPIL_IDLE_SECONDS;
@@ -365,6 +372,10 @@ final class Classroom
             $this->changeLanguages($post['studentLanguages'] ?? null);
         } elseif ($teacher && $action === 'review') {
             $this->review($post);
+        } elseif ($teacher && $action === 'deleteStory') {
+            $this->deleteStory($post);
+        } elseif ($teacher && $action === 'importStory') {
+            return $this->importStory($post);
         } elseif (!$teacher && $action === 'save' && is_array($post['story'] ?? null)) {
             return ['savedId' => $this->save($user['id'], $post['story'])];
         } elseif (!$teacher && $action === 'submit') {
@@ -442,6 +453,24 @@ final class Classroom
             ->execute([(int) $post['enabled'], (int) $layout, $hash, (int) (!$post['enabled'] || $pin !== ''), $profile['id']]);
     }
 
+    private function deleteStory(array $post): void
+    {
+        if (($post['confirmed'] ?? null) !== true || !is_array($post['placements'] ?? null)) {
+            throw new RequestError('invalid');
+        }
+        $id = self::text($post, 'id', 48);
+        $stmt = $this->db->prepare('SELECT id,title,version FROM stories WHERE id=?');
+        $stmt->execute([$id]);
+        $story = $stmt->fetch();
+        if (!$story || $story['version'] !== ($post['version'] ?? null)) {
+            throw new RequestError('conflict', 409);
+        }
+        $this->issues->detachStory($id, $post['placements']);
+        $this->audit->storyChange('deleteStory', $story, $this->teacher);
+        // La FK elimina el vínculo de la foto, nunca el archivo ni su autorización en el álbum.
+        $this->db->prepare('DELETE FROM stories WHERE id=?')->execute([$id]);
+    }
+
     private function story(array $input, ?string $owner, ?string $retryStatus = null): array
     {
         $stmt = $this->db->prepare('SELECT * FROM stories WHERE id = ?');
@@ -474,22 +503,92 @@ final class Classroom
         return $value;
     }
 
-    private function save(string $owner, array $data): string
+    /** Recuperar un trabajo anterior sin abrir el aula, usar una cuenta infantil ni aprobar el texto. */
+    private function importStory(array $post): array
     {
-        $id = self::text($data, 'id', 48);
+        $owner = $post['owner'] ?? null;
+        $data = $post['story'] ?? null;
+        if (array_diff(array_keys($post), ['action', 'owner', 'story', 'note']) || !$this->profile($owner)
+            || !is_array($data) || !in_array($data['kind'] ?? null, ['news', 'interview'], true)) {
+            throw new RequestError('invalid');
+        }
+        $interview = $data['kind'] === 'interview';
+        $fields = ['createId', 'kind', 'title', 'lead', 'fastener', 'image', 'body'];
+        if ($interview) {
+            array_push($fields, 'pairs', 'guest', 'farewell');
+        }
+        if (array_diff(array_keys($data), $fields) || !is_string($data['image'] ?? null)) {
+            throw new RequestError('invalid');
+        }
+        if ($data['image'] !== '' && !PhotoAlbum::isIllustration($data['image'])) {
+            throw new RequestError('photos');
+        }
+        $note = array_key_exists('note', $post) ? trim(self::text($post, 'note', 1000)) : '';
+        if (array_key_exists('note', $post) && !preg_match('/\S/u', $note)) {
+            throw new RequestError('note');
+        }
+        $status = $note === '' ? 'sent' : 'returned';
+        if ($interview) {
+            $pairs = Interview::draft($data['pairs'] ?? null);
+            if (count(Interview::forReview($pairs)) !== count($pairs)) {
+                throw new RequestError('incomplete');
+            }
+            // El orden de las claves de cada pareja no cambia la identidad de un reintento.
+            $data['pairs'] = array_map(static fn(array $p): array =>
+                ['question'=>$p['question'], 'answer'=>$p['answer']], $pairs);
+        }
+        $values = self::storyValues($data, null);
+        if (!preg_match('/\S/u', $data['title']) || !preg_match('/\S/u', $values[3])) {
+            throw new RequestError('incomplete');
+        }
+        if ($interview && array_key_exists('body', $data) && $data['body'] !== $values[3]) {
+            throw new RequestError('invalid');
+        }
+        $id = $this->creationId('import', $owner, $data['createId'] ?? null);
+        $lookup = $this->db->prepare('SELECT * FROM stories WHERE id=?');
+        $lookup->execute([$id]);
+        $existing = $lookup->fetch();
+        if ($existing) {
+            if ($existing['owner'] !== $owner || $existing['version'] !== 1
+                || $existing['status'] !== $status || $existing['note'] !== $note) {
+                throw new RequestError('conflict', 409);
+            }
+            self::confirmRetry($existing, $values);
+            return ['savedId'=>$id, 'imported'=>false];
+        }
+        $this->insertStory($id, $owner, $values, $status, $note);
+        $this->audit->storyChange('importStory', [
+            'id'=>$id, 'title'=>$data['title'], 'version'=>1, 'note'=>$note,
+        ], $this->teacher);
+        return ['savedId'=>$id, 'imported'=>true];
+    }
+
+    private function creationId(string $source, string $owner, mixed $createId): string
+    {
+        if (!is_string($createId) || !preg_match('/\A[0-9a-f]{32}\z/', $createId)) {
+            throw new RequestError('invalid');
+        }
+        $id = substr(hash('sha256', 'schoolpress:' . $source . ':' . $owner . ':' . $createId), 0, 24);
+        if ($this->audit->wasDeleted($id)) {
+            throw new RequestError('conflict', 409);
+        }
+        return $id;
+    }
+
+    private function insertStory(string $id, string $owner, array $values, string $status = 'draft', string $note = ''): void
+    {
+        $this->db->prepare(
+            'INSERT INTO stories (kind, title, lead, body, pairs, guest, farewell, image, fastener, id, owner, status, note)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        )->execute([...$values, $id, $owner, $status, $note]);
+    }
+
+    private static function storyValues(array $data, ?array $previous): array
+    {
         if (!in_array($data['kind'] ?? null, ['news', 'interview'], true)
             || !is_string($data['image'] ?? null)
             || !in_array($data['fastener'] ?? null, ['tape', 'peg', 'pin', 'stitch'], true)) {
             throw new RequestError('invalid');
-        }
-        $previous = $id === '' ? null : $this->story($data, $owner, 'draft');
-        $keepPhoto = $previous && $data['image'] === '' && ($data['keepPhoto'] ?? false) === true
-            && PhotoAlbum::valid($previous['image']);
-        if ($keepPhoto) {
-            // Media was unavailable in the editor. Save only the text, without granting a new link.
-            $data['image'] = $previous['image'];
-        } else {
-            $this->photos->validate($data['image'], $previous);
         }
         $guest = null;
         $farewell = '';
@@ -522,10 +621,24 @@ final class Classroom
         } else {
             $body = self::text($data, 'body', 6000);
         }
-        $values = [
+        return [
             $data['kind'], self::text($data, 'title', 140), self::text($data, 'lead', 500),
             $body, $pairsJson, $guest, $farewell, $data['image'], $data['fastener'],
         ];
+    }
+
+    private function save(string $owner, array $data): string
+    {
+        $id = self::text($data, 'id', 48);
+        $previous = $id === '' ? null : $this->story($data, $owner, 'draft');
+        $keepPhoto = $previous && ($data['image'] ?? null) === '' && ($data['keepPhoto'] ?? false) === true
+            && PhotoAlbum::valid($previous['image']);
+        if ($keepPhoto) {
+            // Media was unavailable in the editor. Save only the text, without granting a new link.
+            $data['image'] = $previous['image'];
+        }
+        $values = self::storyValues($data, $previous);
+        if (!$keepPhoto) $this->photos->validate($data['image'], $previous);
         if ($previous !== null && $previous['version'] !== $data['version']) {
             self::confirmRetry($previous, $values);
             return $id;
@@ -535,12 +648,8 @@ final class Classroom
                 throw new RequestError('invalid');
             }
             if (array_key_exists('createId', $data)) {
-                $createId = $data['createId'];
-                if (!is_string($createId) || !preg_match('/\A[0-9a-f]{32}\z/', $createId)) {
-                    throw new RequestError('invalid');
-                }
                 // Una clave aleatoria por borrador y perfil. La transacción ya serializa los INSERT.
-                $id = substr(hash('sha256', 'schoolpress:story:' . $owner . ':' . $createId), 0, 24);
+                $id = $this->creationId('story', $owner, $data['createId']);
                 $lookup = $this->db->prepare('SELECT * FROM stories WHERE id=?');
                 $lookup->execute([$id]);
                 $existing = $lookup->fetch();
@@ -554,10 +663,7 @@ final class Classroom
             } else {
                 $id = bin2hex(random_bytes(12));
             }
-            $this->db->prepare(
-                'INSERT INTO stories (kind, title, lead, body, pairs, guest, farewell, image, fastener, id, owner)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-            )->execute([...$values, $id, $owner]);
+            $this->insertStory($id, $owner, $values);
         } else {
             $this->db->prepare(
                 "UPDATE stories SET kind=?, title=?, lead=?, body=?, pairs=?, guest=?, farewell=?, image=?, fastener=?, status='draft',

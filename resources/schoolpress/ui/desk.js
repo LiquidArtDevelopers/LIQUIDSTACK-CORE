@@ -10,10 +10,13 @@ export const storyText = (s,lang=locale,ctx) => `<h2>${title(s)}</h2>
   ${s.kind==='interview'?conversation(s,false,lang):`<div class="prose">${h(s.body)}</div>`}`;
 
 export function storyDialog(ctx,s,reading = false) {
-  const review = !reading && ctx.teacher() && s.status === 'sent';
+  const teacher = !reading && ctx.teacher();
+  const review = teacher && s.status === 'sent';
   const lang=reading?paperLanguage(ctx.data):locale;
   const d = ctx.modal(`<article class="story" lang="${lang}">
-    <div class="kicker">${kindLabel(s.kind,lang)} ${reading?'':stateBadge(s)}</div>
+    <div class="kicker">${kindLabel(s.kind,lang)} ${reading?'':stateBadge(s)}
+      ${teacher?`<button type="button" class="delete-story" aria-haspopup="dialog">${icon('close')}${L('Testua ezabatu','Eliminar texto')}</button>`:''}
+    </div>
     ${storyText(s,lang,ctx)}
     ${reading?'':note(s)}
     </article>
@@ -28,11 +31,44 @@ export function storyDialog(ctx,s,reading = false) {
       </div>
     </form>`:''}`,'article-dialog');
   d.querySelector('.story h2').id='modal-heading';
+  if(teacher)d.querySelector('.delete-story').onclick=()=>confirmStoryDeletion(ctx,s,d.querySelector('[name=note]')?.value);
   if (review) ctx.onForm(d, async(data,button)=>{
     const approve = button?.value==='approve';
     await ctx.request({action:'review',id:s.id,version:s.version,note:data.get('note'),approve});
     await ctx.go();
     ctx.notify(approve?L('Onartuta! Egunkarian jar dezakezu.','¡Aprobado! Puedes añadirlo al periódico.'):L('Oharra bidali da.','Nota enviada.'));
+  });
+}
+
+function confirmStoryDeletion(ctx,s,draftNote) {
+  const placements=ctx.data.storyPlacements[s.id] ?? [];
+  const issues=placements.map(([id])=>ctx.data.issues.find(i=>i.id===id));
+  const published=issues.filter(i=>i.status==='published');
+  const numbers=list=>list.map(i=>i.number).join(', ');
+  const d=ctx.modal(`<h2 id="modal-heading">${published.length
+    ?L('Testua argitaratuta dago','El texto está publicado')
+    :L('Testu hau ezabatu?','¿Eliminar este texto?')}</h2>
+    <p class="delete-title"><strong>${title(s)}</strong> · ${animal(s.owner)}</p>
+    ${published.length?`<p>${L('Argitaratutako zenbakiak babestuta daude. Testua ezabatu aurretik, kendu zenbaki hauek argitalpenetik.',
+      'Los números publicados están protegidos. Para eliminar el texto, retira primero estos números de la web.')} <strong>${numbers(published)}</strong></p>`
+    :`<p>${L('Testua ikaslearen lanetatik ere ezabatuko da. Ezin izango da berreskuratu.',
+      'También se eliminará de los trabajos del alumno. No podrás recuperarlo.')}</p>
+    ${issues.length?`<p>${L('Maketa hauetatik ere kenduko da','Se quitará de estas maquetas')} · <strong>${numbers(issues)}</strong></p>
+      <p>${L('Berrikusteko dauden zenbakiak zirriborro bihurtuko dira. Berriro argitaratu aurretik, bete edo kendu orri hutsak.',
+        'Los números en revisión volverán a borrador. Antes de publicar de nuevo, completa o quita las páginas vacías.')}</p>`:''}`}
+    <form class="actions">
+      <button type="button" class="secondary" autofocus>${published.length?L('Itzuli','Volver'):L('Utzi','Cancelar')}</button>
+      ${published.length?'':`<button class="primary" type="submit" data-confirm-delete>${icon('close')}${L('Testua ezabatu','Eliminar texto')}</button>`}
+    </form>`,'delete-story-dialog');
+  d.querySelector('.secondary').onclick=()=>{
+    storyDialog(ctx,s);
+    if(draftNote)d.querySelector('[name=note]').value=draftNote;
+    d.querySelector('.delete-story').focus();
+  };
+  if(!published.length)ctx.onForm(d,async()=>{
+    await ctx.request({action:'deleteStory',id:s.id,version:s.version,confirmed:true,placements});
+    await ctx.go();
+    ctx.notify(L('Testua ezabatu da.','Texto eliminado.'));
   });
 }
 
@@ -46,6 +82,8 @@ function auditTime(iso) {
 function historyDialog(ctx) {
   const entries=ctx.data.audit ?? [];
   const actions={
+    importStory:['pen',L('Testua inportatuta','Texto importado')],
+    deleteStory:['close',L('Testua ezabatuta','Texto eliminado')],
     accepted:['tick',L('Testua onartuta','Texto aprobado')],
     returned:['undo',L('Testua itzulita','Texto devuelto')],
     submitIssue:['send',L('Zenbakia berrikustera bidalita','Número enviado a revisión')],
@@ -64,13 +102,14 @@ function historyDialog(ctx) {
   const buttons=d.querySelectorAll('[data-audit-filter]');
   function show(filter) {
     buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.auditFilter===filter)));
-    const items=entries.filter(a=>filter==='all'||(a.type==='review'?'stories':'issues')===filter);
+    const isStory=a=>['review','deleteStory','importStory'].includes(a.type);
+    const items=entries.filter(a=>filter==='all'||(isStory(a)?'stories':'issues')===filter);
     list.hidden=!items.length;
     list.innerHTML=items.map(a=>{
-      const story=a.type==='review';
+      const story=isStory(a);
       const by=a.type==='submitIssue' && ctx.data.profiles.some(p=>p.id===a.by)?animal(a.by):a.by;
-      const [symbol,action]=actions[story?(a.approved?'accepted':'returned'):a.type];
-      const label=story?h(a.title):L(`${h(a.number)}. zenbakia`,`N.º ${h(a.number)}`)+(a.title?' · '+h(a.title):'');
+      const [symbol,action]=actions[a.type==='review'?(a.approved?'accepted':'returned'):a.type];
+      const label=story?title(a):L(`${h(a.number)}. zenbakia`,`N.º ${h(a.number)}`)+(a.title?' · '+h(a.title):'');
       return `<li>${icon(symbol)}<div>
         <small>${action}</small><strong>${label}</strong>
         ${a.note?`<p>${h(a.note)}</p>`:''}

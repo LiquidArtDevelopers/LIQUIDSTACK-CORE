@@ -35,6 +35,7 @@ final class UserManagementService
     private const SUSPEND = 'webadmin.users.suspend';
     private const MANAGE_CAPABILITIES =
         'webadmin.users.capabilities.manage';
+    private const DELETE_REQUIREMENTS = [self::VIEW, self::SUSPEND, self::MANAGE_CAPABILITIES];
     private const CSRF_PURPOSE = 'csrf.session';
     private const CURSOR_PURPOSE = 'cursor.editors';
     private const MAX_PAGE_SIZE = 100;
@@ -195,7 +196,13 @@ final class UserManagementService
                 return null;
             }
 
-            return $this->detail($row);
+            $canDelete = $this->isOwner($actor)
+                && $this->hasCapabilities($actor, self::DELETE_REQUIREMENTS)
+                && $actor['user_id'] !== (int) $row['id']
+                && $row['status'] === 'suspended' && $this->hasSuspensionRecord($row)
+                && $row['role_source'] === 'manual' && (int) $row['role_count'] === 1;
+
+            return $this->detail($row, $canDelete ? $this->deleteToken($actor, $row, $row['role_code']) : null);
         });
     }
 
@@ -750,6 +757,50 @@ final class UserManagementService
         );
     }
 
+    /** A confirmation is specific to one session, one role and one suspension. */
+    private function deleteToken(array $actor, array $target, string $role): string
+    {
+        return $this->securityKey->deriveToken('users.delete', implode("\0", [
+            $actor['session_public_id'], $target['public_id'], $role, $target['email_canonical'],
+            (string) $target['auth_version'], $target['suspended_at'],
+        ]));
+    }
+
+    public function deleteEditor(
+        #[\SensitiveParameter] string $sessionToken,
+        #[\SensitiveParameter] string $csrfToken,
+        string $targetPublicId,
+        #[\SensitiveParameter] string $confirmation
+    ): EditorMutationResult {
+        return $this->targetMutation(
+            'delete',
+            $sessionToken,
+            $csrfToken,
+            $targetPublicId,
+            true,
+            self::DELETE_REQUIREMENTS,
+            function (array $actor, array $target, array $openOutbox, DateTimeImmutable $now) use ($confirmation): EditorMutationResult {
+                $publicId = $target['public_id'];
+                if ($target['status'] !== 'suspended' || !$this->hasSuspensionRecord($target)
+                    || !ConstantTime::equals($this->deleteToken($actor, $target, $actor['target_role']), $confirmation)) {
+                    $this->auditDenied($actor, 'webadmin.editor.delete', 'lifecycle_invalid', $publicId, $now);
+
+                    return new EditorMutationResult('delete', EditorMutationResult::STATE_CONFLICT, $publicId);
+                }
+                $id = $this->positiveInteger($target['id']);
+                $this->repository->lockActionTokensForUser($id);
+                if (!$this->repository->deleteSuspendedUser($id, $this->positiveInteger($target['auth_version']))) {
+                    $this->auditDenied($actor, 'webadmin.editor.delete', 'target_referenced', $publicId, $now);
+
+                    return new EditorMutationResult('delete', EditorMutationResult::REFERENCED, $publicId);
+                }
+                $this->auditSuccess($actor, 'webadmin.editor.deleted', $publicId, null, $now);
+
+                return new EditorMutationResult('delete', EditorMutationResult::APPLIED, $publicId);
+            }
+        );
+    }
+
     public function resumeEditor(
         #[\SensitiveParameter] string $sessionToken,
         #[\SensitiveParameter] string $csrfToken,
@@ -949,6 +1000,10 @@ final class UserManagementService
             $actor['target_role'] = $this->roleCode($roles);
             if (
                 $targetId === $actor['user_id']
+                || ($operationName === 'delete' && (
+                    !in_array($actor['target_role'], ['editor', 'delegated_admin'], true)
+                    || $roles[0]['source'] !== 'manual'
+                ))
                 || (!$this->isEditorRoleSet($roles)
                     && !($this->isOwner($actor) && $actor['target_role'] === 'delegated_admin'))
             ) {
@@ -1296,7 +1351,7 @@ final class UserManagementService
     }
 
     /** @param array<string, mixed> $row */
-    private function detail(array $row): EditorDetail
+    private function detail(array $row, #[\SensitiveParameter] ?string $deleteToken = null): EditorDetail
     {
         $userId = $this->positiveInteger($row['id'] ?? null);
         $directRows = $this->repository->directCapabilityRows($userId);
@@ -1329,7 +1384,8 @@ final class UserManagementService
             $this->nullableTimestamp($row['last_login_at'] ?? null),
             $directCodes,
             $effectiveCodes,
-            $summary->role()
+            $summary->role(),
+            $deleteToken
         );
     }
 

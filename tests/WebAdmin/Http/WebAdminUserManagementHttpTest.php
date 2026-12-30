@@ -1063,6 +1063,64 @@ final class WebAdminUserManagementHttpTest extends TestCase
         self::assertSame('invited', $this->userById($invited['id'])['status']);
     }
 
+    public function testDeleteOnlyAfterSuspensionWithCsrfConfirmationAndSessionBoundFreshDetail(): void
+    {
+        $this->enableDelegation();
+        $admin = $this->seedAdmin();
+        $other = $this->seedUser('maintenance@example.test', 'Maintenance', 'active', 'system_superadmin');
+        $delegate = $this->seedUser('delegate@example.test', 'Delegada', 'active', 'delegated_admin');
+        $target = $this->seedUser('target@example.test', 'Target', 'active', 'delegated_admin');
+        $pending = $this->seedUser('pending@example.test', 'Pending', 'invited', 'delegated_admin');
+        [$session, $csrf] = $this->seedSession($admin['id']);
+        [$limited, $limitedCsrf] = $this->seedSession($delegate['id']);
+        [$maintenance, $maintenanceCsrf] = $this->seedSession($other['id']);
+        $detail = fn (string $sid, array $account) => $this->controller->editEditor(
+            $this->get('/admin/users/edit', $sid, ['user' => $account['public_id']])
+        );
+        foreach ([$pending, $target] as $entry) {
+            self::assertStringNotContainsString('/users/delete', $detail($session, $entry)->body());
+        }
+        $data = ['csrf' => $csrf, 'target' => $target['public_id']];
+        $suspend = fn () => $this->controller->suspendEditor($this->post('/admin/users/suspend', $session, $data));
+        $this->assertRedirect($suspend(), '/admin/users/updated');
+        $page = $detail($session, $target)->body();
+        self::assertStringContainsString('Eliminar cuenta definitivamente', $page);
+        self::assertStringContainsString('action="/admin/users/delete"', $page);
+        self::assertStringContainsString('name="confirm" value="delete" required', $page);
+        self::assertStringContainsString('action="/admin/users/resume"', $page);
+        self::assertSame(1, preg_match('/name="delete_token" value="([A-Za-z0-9_-]{43})"/', $page, $match));
+        $form = $data + ['confirm' => 'delete', 'delete_token' => $match[1]];
+        $send = fn (string $sid, array $body) => $this->controller->deleteEditor($this->post('/admin/users/delete', $sid, $body));
+        $this->assertRedirect($send('', $form), '/admin/login');
+        self::assertSame(400, $send($session, $data)->status());
+        self::assertSame(400, $send($session, ['confirm' => 'transfer'] + $form)->status());
+        self::assertSame(400, $send($session, ['delete_token' => []] + $form)->status());
+        self::assertSame(400, $send($session, ['extra' => 'x'] + $form)->status());
+        self::assertSame(403, $send($session, ['csrf' => $limitedCsrf] + $form)->status());
+        self::assertSame(403, $send($limited, ['csrf' => $limitedCsrf] + $form)->status());
+        self::assertSame(409, $send($maintenance, ['csrf' => $maintenanceCsrf] + $form)->status());
+        foreach ([$admin, $other] as $protected) {
+            self::assertSame(403, $send($session, ['target' => $protected['public_id']] + $form)->status());
+        }
+        self::assertSame(409, $send($session, ['target' => $pending['public_id']] + $form)->status());
+        $this->assertRedirect($this->controller->resumeEditor(
+            $this->post('/admin/users/resume', $session, $data)
+        ), '/admin/users/updated');
+        self::assertSame(409, $send($session, $form)->status());
+        $this->assertRedirect($suspend(), '/admin/users/updated');
+        self::assertSame(409, $send($session, $form)->status());
+        self::assertSame('suspended', $this->userById($target['id'])['status']);
+        $page = $detail($maintenance, $target)->body();
+        self::assertSame(1, preg_match('/name="delete_token" value="([A-Za-z0-9_-]{43})"/', $page, $match));
+        $fresh = ['csrf' => $maintenanceCsrf, 'delete_token' => $match[1]] + $form;
+        $this->assertRedirect($send($maintenance, $fresh), '/admin/users/updated');
+        self::assertSame(404, $detail($session, $target)->status());
+        self::assertSame(404, $send($maintenance, $fresh)->status());
+        self::assertSame(1, $this->pdo->query("SELECT COUNT(*) FROM ls_webadmin_audit_log
+            WHERE event_code = 'webadmin.delegated_admin.deleted' AND outcome = 'success'")->fetchColumn());
+        self::assertSame('invited', $this->userById($pending['id'])['status']);
+    }
+
     public function testProtectedAndSelfTargetsNeverExposeOrApplyActions(): void
     {
         $admin = $this->seedAdmin();

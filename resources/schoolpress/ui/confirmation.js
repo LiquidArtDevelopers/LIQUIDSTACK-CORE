@@ -1,6 +1,9 @@
 // Si se perdió la respuesta, comprobar el resultado con una lectura. Nunca
 // volver a publicar ni crear una segunda entrada en el historial docente.
 export function confirmsChange(post,data) {
+  if(post.action==='deleteStory') {
+    return data.role==='teacher' && Array.isArray(data.stories) && !data.stories.some(s=>s.id===post.id);
+  }
   if(post.action==='review') {
     const item=data.stories?.find(s=>s.id===post.id);
     return data.role==='teacher' && item?.version===post.version+1 &&

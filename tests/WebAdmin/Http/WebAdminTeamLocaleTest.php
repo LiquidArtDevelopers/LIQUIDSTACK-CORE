@@ -64,6 +64,13 @@ final class WebAdminTeamLocaleTest extends TestCase
             'name="confirm" value="transfer" required', 'action="/panel/users/transfer"'] as $text) {
             self::assertStringContainsString($text, $detail);
         }
+        $user['status'] = 'suspended';
+        $remove = $this->render('/users/edit', static fn ($html) =>
+            $html->editorDetail('/panel', 'test', $user, [], true, true, true, deleteToken: str_repeat('D', 43)));
+        foreach (['Ezabatu kontua behin betiko', 'name="confirm" value="delete" required', 'action="/panel/users/delete"',
+            'Gaitu sarbidea berriro', 'Badakit ezingo dudala kontu hau berreskuratu.'] as $text) {
+            self::assertStringContainsString($text, $remove);
+        }
         $es = $this->render('/users', static fn ($html) =>
             $html->editorList('/panel', [$user], null, true, canChooseProfile: true), 'es');
         self::assertStringContainsString('Invitar al panel', $es);

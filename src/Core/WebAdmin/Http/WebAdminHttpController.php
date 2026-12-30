@@ -122,6 +122,11 @@ final class WebAdminHttpController
         return $this->users->suspendEditor($request);
     }
 
+    public function deleteEditor(Request $request): Response
+    {
+        return $this->users->deleteEditor($request);
+    }
+
     public function resumeEditor(Request $request): Response
     {
         return $this->users->resumeEditor($request);
