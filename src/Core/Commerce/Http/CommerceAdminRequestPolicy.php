@@ -36,6 +36,16 @@ final class CommerceAdminRequestPolicy
 
     public function acceptsListing(Request $request, bool $searchable = false): bool
     {
+        return $this->listing($request, $searchable, false);
+    }
+
+    public function acceptsInquiryListing(Request $request): bool
+    {
+        return $this->listing($request, true, true);
+    }
+
+    private function listing(Request $request, bool $searchable, bool $replyFilter): bool
+    {
         if (!$request->isValid()
             || !in_array($request->method(), ['GET', 'HEAD'], true)
             || $request->formParams() !== []
@@ -43,7 +53,13 @@ final class CommerceAdminRequestPolicy
         ) {
             return false;
         }
-        foreach ($request->queryParams() as $key => $value) {
+        return $this->validFilters($request->queryParams(), $searchable, $replyFilter);
+    }
+
+    /** @param array<array-key, mixed> $query */
+    private function validFilters(array $query, bool $searchable, bool $replyFilter): bool
+    {
+        foreach ($query as $key => $value) {
             if ($key === 'page' && is_string($value)
                 && preg_match('/\A[1-9][0-9]{0,5}\z/', $value) === 1
             ) {
@@ -51,6 +67,11 @@ final class CommerceAdminRequestPolicy
             }
             if ($searchable && $key === 'q' && is_string($value)
                 && preg_match('/\A[^\p{Cc}]{0,240}\z/u', $value) === 1
+            ) {
+                continue;
+            }
+            if ($replyFilter && $key === 'status'
+                && in_array($value, ['', 'unanswered', 'pending', 'sent', 'failed'], true)
             ) {
                 continue;
             }
@@ -69,10 +90,8 @@ final class CommerceAdminRequestPolicy
             return false;
         }
         $query = $request->queryParams();
-        $keys = array_keys($query);
-        sort($keys, SORT_STRING);
-
-        return $keys === ['locale', 'product']
+        $filters = array_diff_key($query, ['locale' => true, 'product' => true]);
+        return $this->validFilters($filters, true, false)
             && is_string($query['product'] ?? null)
             && preg_match(self::UUID, $query['product']) === 1
             && is_string($query['locale'] ?? null)

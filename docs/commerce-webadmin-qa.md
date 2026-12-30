@@ -100,6 +100,22 @@ Ejecutar `node --test tests/WebAdmin/Http/WebAdminSlugFields.test.cjs`.
    con el transporte simulado el destinatario, el cuerpo de texto y HTML
    y la dirección de respuesta del equipo.
 
+### Contexto del catálogo y seguimiento de consultas
+
+- Filtrar un catálogo de más de 25 coincidencias y editar desde la segunda
+  página. Cambiar de idioma, guardar la clasificación o las fotos y volver
+  al listado. Se mantienen los filtros y la página, también al guardar
+  el producto desde el editor con JavaScript activo.
+- Avanzar de Ficha a Venta al crear. En escritorio se llega a la categoría
+  principal o al precio si no está disponible la clasificación. En móvil,
+  avanzar y retroceder deja visible el paso sin abrir el teclado.
+- Buscar una consulta por contacto y por referencia. Combinar con el último
+  estado de correo y comprobar la paginación y Limpiar filtros. Verificar que
+  un perfil de solo lectura puede buscar y carece del filtro de respuesta.
+- Comparar listado y detalle en horario de verano e invierno, con y sin
+  zona configurada. Probar castellano y euskera como idiomas del panel,
+  con el producto y la solicitud en el otro idioma.
+
 Las regresiones del servidor están en `tests/Commerce`. Ejecutar también
 `tests/WebAdmin/Http`, `tests/Modules` y `composer test:module-e2e` para
 verificar la integración con el panel y la distribución opcional.

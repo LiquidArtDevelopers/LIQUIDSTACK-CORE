@@ -109,16 +109,63 @@ final class CommerceAdminReadRepository
     }
 
     /** @return list<array<string, mixed>> */
-    public function inquiries(?int $page = null): array
-    {
+    public function inquiries(
+        ?int $page = null,
+        #[\SensitiveParameter] string $search = '',
+        string $status = '',
+        bool $withReplyStatus = false
+    ): array {
+        $lines = $this->tables->table('inquiry_lines');
+        $params = $filters = [];
+        $replyColumn = $replyJoin = '';
+        if ($withReplyStatus) {
+            // Same order as the detail. A delayed update to an older job must never replace a newer reply.
+            $replies = $this->tables->table('inquiry_reply_outbox');
+            $replyColumn = 'r.status AS reply_status, ';
+            $replyJoin = "LEFT JOIN $replies r ON r.id = (SELECT latest.id FROM $replies latest "
+                . 'WHERE latest.inquiry_id = i.id ORDER BY latest.id DESC LIMIT 1) ';
+        }
+        if ($status !== '') {
+            if (!$withReplyStatus) {
+                throw new CommercePersistenceException();
+            }
+            $filters[] = match ($status) {
+                'unanswered' => 'r.id IS NULL',
+                'pending' => "r.status IN ('pending', 'processing')",
+                'sent' => "r.status = 'sent'",
+                'failed' => "r.status = 'failed'",
+                default => throw new CommercePersistenceException(),
+            };
+        }
+        if ($search !== '') {
+            // Match historical snapshots, including products later renamed or withdrawn.
+            $params = ['name' => $search, 'email' => $search, 'title' => $search, 'sku' => $search];
+            $phone = '';
+            if (preg_match('/\A[+0-9().\p{Zs}-]+\z/u', $search) === 1) {
+                $digits = preg_replace('/[^0-9]/', '', $search);
+                if (is_string($digits) && $digits !== '') {
+                    $value = 'i.phone';
+                    foreach ([' ', '-', '.', '(', ')', '+', "\u{00a0}", "\u{202f}"] as $separator) {
+                        $value = "REPLACE($value, '$separator', '')";
+                    }
+                    $phone = "OR INSTR($value, :phone) > 0 ";
+                    $params['phone'] = $digits;
+                }
+            }
+            $filters[] = '(INSTR(LOWER(i.contact_name), LOWER(:name)) > 0 '
+                . 'OR INSTR(LOWER(i.email), LOWER(:email)) > 0 ' . $phone
+                . "OR EXISTS (SELECT 1 FROM $lines item WHERE item.inquiry_id = i.id AND ("
+                . 'INSTR(LOWER(item.title), LOWER(:title)) > 0 OR INSTR(LOWER(item.sku), LOWER(:sku)) > 0)))';
+        }
+
+        // One row per inquiry. A match on one line must still count every line on that inquiry.
         return $this->all(
-            'SELECT i.public_id, i.locale, i.contact_name, i.email, i.phone, '
-            . 'i.message, i.created_at, COUNT(l.id) AS line_count FROM '
-            . $this->tables->table('inquiries') . ' i LEFT JOIN '
-            . $this->tables->table('inquiry_lines') . ' l '
-            . 'ON l.inquiry_id = i.id GROUP BY i.id, i.public_id, i.locale, '
-            . 'i.contact_name, i.email, i.phone, i.message, i.created_at '
-            . 'ORDER BY i.created_at DESC, i.id DESC' . $this->limit($page)
+            'SELECT i.public_id, i.locale, i.contact_name, i.email, i.phone, i.created_at, '
+            . $replyColumn . "(SELECT COUNT(*) FROM $lines l WHERE l.inquiry_id = i.id) AS line_count FROM "
+            . $this->tables->table('inquiries') . ' i ' . $replyJoin
+            . ($filters === [] ? '' : 'WHERE ' . implode(' AND ', $filters) . ' ')
+            . 'ORDER BY i.created_at DESC, i.id DESC' . $this->limit($page),
+            $params
         );
     }
 

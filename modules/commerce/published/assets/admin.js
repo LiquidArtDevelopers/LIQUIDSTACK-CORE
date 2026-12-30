@@ -3,33 +3,35 @@
     'use strict';
     const root = document.querySelector('.webadminShell-main');
     if (!root) return;
+    const eu = document.documentElement.lang === 'eu';
+    const text = (es, basque) => eu ? basque : es;
     const product = '[data-commerce-product]';
     const flashKey = 'commerce:after-save';
     const notices = {
-        create: 'Borrador guardado. El producto aún no está publicado.',
-        save: 'Producto guardado.',
-        archived: 'Producto archivado. Ya no aparece en el catálogo.',
-        active: 'Producto guardado y activo.',
-        inactive: 'Producto guardado y retirado del catálogo.',
-        category: 'Clasificación guardada.',
-        photos: 'Imágenes guardadas.',
-        attribute: 'Característica guardada.',
-        taxonomy: 'Cambios guardados.'
+        create: text('Borrador guardado. El producto aún no está publicado.', 'Zirriborroa gordeta. Produktua ez dago oraindik argitaratuta.'),
+        save: text('Producto guardado.', 'Produktua gordeta.'),
+        archived: text('Producto archivado. Ya no aparece en el catálogo.', 'Produktua artxibatuta. Jada ez da katalogoan agertzen.'),
+        active: text('Producto guardado y activo.', 'Produktua gordeta eta aktibo.'),
+        inactive: text('Producto guardado y retirado del catálogo.', 'Produktua gordeta eta katalogotik kenduta.'),
+        category: text('Clasificación guardada.', 'Sailkapena gordeta.'),
+        photos: text('Imágenes guardadas.', 'Irudiak gordeta.'),
+        attribute: text('Característica guardada.', 'Ezaugarria gordeta.'),
+        taxonomy: text('Cambios guardados.', 'Aldaketak gordeta.')
     };
     const errors = {
-        invalid: 'Revisa los campos obligatorios y el formato de los datos.',
-        sku: 'Esa referencia ya está en uso. Elige otra o déjala en blanco.',
-        category: 'Guarda primero la categoría principal en Clasificación.',
-        availability: 'Para publicarlo, elige Disponible o Reservado. Si ya no está en venta, retíralo del catálogo.',
-        media: 'Revisa la portada y el texto alternativo de cada imagen en los idiomas de la ficha.',
-        duplicate: 'Esa dirección web ya está en uso. Cambia la última parte para distinguirla.',
-        code: 'Ese código ya existe. Escribe otro diferente.',
-        cycle: 'Una categoría no puede depender de sí misma ni de una de sus subcategorías.',
-        taxonomy: 'Ya existe otro elemento con estos datos. Revisa el nombre, la dirección o el código.',
-        stale: 'Esta ficha ha cambiado en otra sesión. Copia lo que quieras conservar y vuelve a abrirla antes de guardar.',
-        missing: 'Este elemento ya no está disponible. Comprueba el catálogo antes de continuar.',
-        forbidden: 'Comprueba tu sesión y tus permisos. Puedes copiar los cambios antes de volver a entrar.',
-        unavailable: 'No se pudo confirmar el guardado. Comprueba el listado antes de volver a intentarlo.'
+        invalid: text('Revisa los campos obligatorios y el formato de los datos.', 'Egiaztatu nahitaezko eremuak eta datuen formatua.'),
+        sku: text('Esa referencia ya está en uso. Elige otra o déjala en blanco.', 'Erreferentzia hori erabilita dago. Aukeratu beste bat edo utzi hutsik.'),
+        category: text('Guarda primero la categoría principal en Clasificación.', 'Lehenik, gorde kategoria nagusia Sailkapena atalean.'),
+        availability: text('Para publicarlo, elige Disponible o Reservado. Si ya no está en venta, retíralo del catálogo.', 'Argitaratzeko, aukeratu «Eskuragarri» edo «Erreserbatuta». Jada salgai ez badago, kendu katalogotik.'),
+        media: text('Revisa la portada y el texto alternativo de cada imagen en los idiomas de la ficha.', 'Egiaztatu azala eta irudi bakoitzaren ordezko testua fitxaren hizkuntza guztietan.'),
+        duplicate: text('Esa dirección web ya está en uso. Cambia la última parte para distinguirla.', 'Web-helbide hori erabilita dago. Aldatu azken zatia bereizteko.'),
+        code: text('Ese código ya existe. Escribe otro diferente.', 'Kode hori lehendik dago. Idatzi beste bat.'),
+        cycle: text('Una categoría no puede depender de sí misma ni de una de sus subcategorías.', 'Kategoria batek ezin du bere burua edo bere azpikategoria bat izan guraso.'),
+        taxonomy: text('Ya existe otro elemento con estos datos. Revisa el nombre, la dirección o el código.', 'Badago datu horiek dituen beste elementu bat. Egiaztatu izena, helbidea edo kodea.'),
+        stale: text('Esta ficha ha cambiado en otra sesión. Copia lo que quieras conservar y vuelve a abrirla antes de guardar.', 'Fitxa hau beste saio batean aldatu da. Kopiatu gorde nahi duzuna eta ireki berriro fitxa gorde aurretik.'),
+        missing: text('Este elemento ya no está disponible. Comprueba el catálogo antes de continuar.', 'Elementu hau jada ez dago eskuragarri. Egiaztatu katalogoa jarraitu aurretik.'),
+        forbidden: text('Comprueba tu sesión y tus permisos. Puedes copiar los cambios antes de volver a entrar.', 'Egiaztatu saioa eta baimenak. Berriro sartu aurretik aldaketak kopia ditzakezu.'),
+        unavailable: text('No se pudo confirmar el guardado. Comprueba el listado antes de volver a intentarlo.', 'Ezin izan da baieztatu aldaketak gorde direnik. Begiratu zerrenda berriro saiatu aurretik.')
     };
 
     function action(text, tone = '') {
@@ -53,7 +55,7 @@
         title.textContent = message;
         const buttons = document.createElement('div');
         buttons.className = 'webadminCommerce-actions';
-        const keep = action('Seguir editando');
+        const keep = action(text('Seguir editando', 'Jarraitu editatzen'));
         const ok = action(accept, 'danger');
         buttons.append(keep, ok);
         dialog.append(title, buttons);
@@ -91,14 +93,15 @@
         const area = editor || root.querySelector('.webadminCommerce');
         if (!area) return;
         if (editor) {
-            const panel = saved.code === 'create' ? (editor.querySelector('[data-webadmin-panel="Clasificación"]') ? 'Clasificación' : 'Venta')
-                : saved.code === 'photos' ? 'Imágenes' : 'Clasificación';
-            goTo(editor, panel);
+            const section = saved.code === 'create' && !editor.querySelector('[data-commerce-section="classification"]')
+                ? 'sale' : saved.code === 'photos' ? 'images' : 'classification';
+            goTo(editor, section);
         }
         notice(area, notices[saved.code]);
     }
 
-    function goTo(editor, panel) {
+    function goTo(editor, section) {
+        const panel = editor.querySelector('[data-commerce-section="' + section + '"]')?.dataset.webadminPanel;
         const buttons = editor.querySelectorAll(':scope > .webadminSwitch button');
         Array.from(buttons).find(b => b.textContent === panel)?.click();
     }
@@ -146,10 +149,10 @@
             if (key === 'price') field.value = priceValue(field.value);
             if (field.validity.patternMismatch) {
                 const suggestion = {
-                    price: 'Escribe un precio como 12500,50, sin símbolo de moneda y con un máximo de dos decimales.',
-                    slug: 'Usa letras minúsculas sin tildes, números y guiones entre palabras.',
-                    code: 'Empieza por una letra. Usa hasta 64 minúsculas, números o guiones bajos.',
-                    currency: 'Escribe tres letras, por ejemplo EUR para euros.'
+                    price: text('Escribe un precio como 12500,50, sin símbolo de moneda y con un máximo de dos decimales.', 'Idatzi prezioa moneta-ikurrik gabe eta gehienez bi hamartarrekin, adibidez 12500,50.'),
+                    slug: text('Usa letras minúsculas sin tildes, números y guiones entre palabras.', 'Erabili letra xeheak azenturik gabe, zenbakiak eta marratxoak hitzen artean.'),
+                    code: text('Empieza por una letra. Usa hasta 64 minúsculas, números o guiones bajos.', 'Hasi letra batekin. Erabili gehienez 64 letra xehe, zenbaki edo azpimarra.'),
+                    currency: text('Escribe tres letras, por ejemplo EUR para euros.', 'Idatzi hiru letra, adibidez EUR euroetarako.')
                 };
                 if (Object.hasOwn(suggestion, key)) {
                     reveal(field, suggestion[key]);
@@ -166,11 +169,11 @@
                 return false;
             }
             if (field.required && !field.value.trim()) {
-                reveal(field, 'Escribe un valor para este campo.');
+                reveal(field, text('Escribe un valor para este campo.', 'Bete eremu hau.'));
                 return false;
             }
             if (Object.hasOwn(limits, key) && new TextEncoder().encode(field.value).length > limits[key]) {
-                reveal(field, 'El texto es demasiado largo. Acórtalo un poco para poder guardarlo.');
+                reveal(field, text('El texto es demasiado largo. Acórtalo un poco para poder guardarlo.', 'Testua luzeegia da. Laburtu pixka bat gorde ahal izateko.'));
                 return false;
             }
         }
@@ -183,7 +186,7 @@
         if (choices.length > 6) {
             const filter = document.createElement('input');
             filter.type = 'search';
-            filter.placeholder = 'Buscar imagen por nombre';
+            filter.placeholder = text('Buscar imagen por nombre', 'Bilatu irudia izenaren arabera');
             filter.setAttribute('aria-label', filter.placeholder);
             const count = document.createElement('small');
             count.setAttribute('role', 'status');
@@ -197,7 +200,7 @@
                         && !fold(row.querySelector('summary span').textContent).includes(query);
                     if (!row.hidden) shown++;
                 }
-                count.textContent = shown ? shown + ' de ' + choices.length : 'Sin coincidencias';
+                count.textContent = shown ? shown + ' / ' + choices.length : text('Sin coincidencias', 'Ez dago emaitzarik');
             };
             filter.addEventListener('keydown', event => {
                 if (event.key === 'Enter') event.preventDefault();
@@ -238,12 +241,12 @@
             const covers = roles.filter(r => r.value === 'cover');
             const gallery = roles.filter(r => r.value === 'gallery');
             if (covers.length > 1) {
-                reveal(covers[1], 'Ya hay una portada. Cambia el uso de una de las dos imágenes.');
+                reveal(covers[1], text('Ya hay una portada. Cambia el uso de una de las dos imágenes.', 'Badago azal bat. Aldatu bi irudietako baten erabilera.'));
                 return false;
             }
             const max = Number(photos.dataset.commerceImages);
             if (gallery.length > max) {
-                reveal(gallery[max], 'La galería admite hasta ' + max + ' imágenes.');
+                reveal(gallery[max], text('La galería admite hasta ' + max + ' imágenes.', 'Galerian gehienez ' + max + ' irudi sar daitezke.'));
                 return false;
             }
             return true;
@@ -256,34 +259,39 @@
         const [first, second] = bar.querySelectorAll('button');
         const save = form.querySelector('button[type=submit]');
         const cancel = form.querySelector('[data-webadmin-dialog-close]');
-        const next = action('Siguiente', 'primary');
-        const previous = action('Atrás');
+        const next = action(text('Siguiente', 'Hurrengoa'), 'primary');
+        const previous = action(text('Atrás', 'Atzera'));
         save.before(previous);
         cancel.after(next);
         const step = document.createElement('p');
         step.className = 'commerceProgress';
         step.setAttribute('role', 'status');
+        step.tabIndex = -1;
         bar.replaceWith(step);
+        function focusStep(control) {
+            // Let touch users choose a field without opening a keyboard over the next step.
+            (matchMedia('(pointer:coarse)').matches ? step : control).focus();
+        }
         function show(firstPage) {
             (firstPage ? first : second).click();
-            step.textContent = firstPage ? 'Paso 1 de 2 · Ficha' : 'Paso 2 de 2 · Venta';
+            step.textContent = firstPage ? text('Paso 1 de 2 · Ficha', '1/2 urratsa · Fitxa') : text('Paso 2 de 2 · Venta', '2/2 urratsa · Salmenta');
             save.hidden = previous.hidden = firstPage;
             next.hidden = cancel.hidden = !firstPage;
         }
         function advance() {
-            if (!validText(form, form.querySelector('[data-webadmin-panel="Ficha"]'))) return;
+            if (!validText(form, form.querySelector('[data-commerce-section="product"]'))) return;
             show(false);
-            form.elements.price.focus();
+            focusStep(form.elements.canonical || form.elements.price);
         }
         next.onclick = advance;
-        previous.onclick = () => { show(true); form.elements.title.focus(); };
+        previous.onclick = () => { show(true); focusStep(form.elements.title); };
         form.addEventListener('submit', event => {
             if (!save.hidden) return;
             event.preventDefault();
             advance();
         });
         form.addEventListener('invalid', event => {
-            show(event.target.closest('[data-webadmin-panel]')?.dataset.webadminPanel === 'Ficha');
+            show(event.target.closest('[data-webadmin-panel]')?.dataset.commerceSection === 'product');
         }, true);
         show(true);
     }
@@ -294,11 +302,11 @@
         const save = form.querySelector('button[type=submit]');
         const caption = editor.querySelector('[data-commerce-visibility]');
         const labels = {
-            draft: 'El borrador no aparece en el catálogo.',
-            inactive: 'Se ocultará hasta que vuelvas a activarlo.',
-            archived: 'Se retirará del catálogo y conservará sus datos.',
+            draft: text('El borrador no aparece en el catálogo.', 'Zirriborroa ez da katalogoan agertzen.'),
+            inactive: text('Se ocultará hasta que vuelvas a activarlo.', 'Ezkutuan geratuko da berriro aktibatu arte.'),
+            archived: text('Se retirará del catálogo y conservará sus datos.', 'Katalogotik kenduko da eta datuak gordeko dira.'),
             active: caption.hasAttribute('data-store-closed')
-                ? 'Producto activo. El catálogo público está desactivado.' : 'Visible en el catálogo.'
+                ? text('Producto activo. El catálogo público está desactivado.', 'Produktua aktibo dago. Katalogo publikoa desaktibatuta dago.') : text('Visible en el catálogo.', 'Katalogoan ikusgai.')
         };
         const restricted = form.querySelector('[data-commerce-restricted]');
         let autoRetired = false;
@@ -311,9 +319,9 @@
             save.disabled = status.value === caption.dataset.restricted;
             if (restricted) restricted.hidden = !save.disabled;
             save.textContent = status.value === 'archived' && status.value !== status.dataset.initial
-                ? 'Archivar producto' : active && status.dataset.initial !== 'active'
-                    ? 'Activar producto' : !active && status.dataset.initial === 'active'
-                        ? 'Retirar del catálogo' : 'Guardar producto';
+                ? text('Archivar producto', 'Artxibatu produktua') : active && status.dataset.initial !== 'active'
+                    ? text('Activar producto', 'Aktibatu produktua') : !active && status.dataset.initial === 'active'
+                        ? text('Retirar del catálogo', 'Kendu katalogotik') : text('Guardar producto', 'Gorde produktua');
         }
         status.dataset.initial = status.value;
         status.addEventListener('change', () => { autoRetired = false; update(); });
@@ -386,9 +394,9 @@
             primary.value = id;
             primary.dispatchEvent(new Event('change', {bubbles: true}));
             close();
-            primary.focus();
-            notice(form, 'Categoría creada. ' + (extras
-                ? 'Guarda la clasificación para asignarla al producto.' : 'Se asignará al guardar el borrador.'));
+            if (!matchMedia('(pointer:coarse)').matches) primary.focus();
+            notice(form, text('Categoría creada. ', 'Kategoria sortuta. ') + (extras
+                ? text('Guarda la clasificación para asignarla al producto.', 'Gorde sailkapena produktuari esleitzeko.') : text('Se asignará al guardar el borrador.', 'Zirriborroa gordetzean esleituko da.')));
         });
     }
 
@@ -411,7 +419,7 @@
         const initial = new Map(Array.from(editor.querySelectorAll('form'), f => [f, serialize(f)]));
         const dirty = except => Array.from(initial).find(([f, state]) => f !== except && state !== serialize(f));
         function sectionName(item) {
-            return item === form ? 'Ficha y Venta' : item.closest('[data-webadmin-panel]')?.dataset.webadminPanel;
+            return item === form ? text('Ficha y Venta', 'Fitxa eta Salmenta') : item.closest('[data-webadmin-panel]')?.dataset.webadminPanel;
         }
         // Ficha and Venta share one form. Other panels are saved independently.
         // Never allow two dirty forms to block one another or silently lose data.
@@ -423,8 +431,10 @@
                 .find(panel => panel.dataset.webadminPanel === button.textContent);
             if (!target || target.closest('form') === pending[0]) return;
             event.stopImmediatePropagation();
-            confirmAction(editor, 'Hay cambios sin guardar en ' + sectionName(pending[0]) + '. ¿Quieres descartarlos?',
-                'Descartar y continuar', () => {
+            const section = sectionName(pending[0]);
+            confirmAction(editor, text('Hay cambios sin guardar en ' + section + '. ¿Quieres descartarlos?',
+                'Gorde gabeko aldaketak daude «' + section + '» atalean. Baztertu nahi dituzu?'),
+                text('Descartar y continuar', 'Baztertu eta jarraitu'), () => {
                     for (const item of initial.keys()) {
                         item.reset();
                         for (const field of item.elements) {
@@ -455,7 +465,7 @@
         editor.addEventListener('webadmin:dialog-before-close', event => {
             if (event.target !== editor || (!busy && !dirty())) return;
             event.preventDefault();
-            if (!busy) confirmAction(editor, '¿Descartar los cambios sin guardar?', 'Descartar cambios', () => outer.close());
+            if (!busy) confirmAction(editor, text('¿Descartar los cambios sin guardar?', 'Gorde gabeko aldaketak baztertu nahi dituzu?'), text('Descartar cambios', 'Baztertu aldaketak'), () => outer.close());
         });
         editor.addEventListener('click', event => {
             const link = event.target.closest('a');
@@ -464,7 +474,7 @@
             if (busy) { event.preventDefault(); return; }
             if (dirty()) {
                 event.preventDefault();
-                confirmAction(editor, '¿Salir sin guardar los cambios?', 'Descartar y salir', () => {
+                confirmAction(editor, text('¿Salir sin guardar los cambios?', 'Aldaketak gorde gabe irten nahi duzu?'), text('Descartar y salir', 'Baztertu eta irten'), () => {
                     leaving = true;
                     location.assign(link.href);
                 });
@@ -479,12 +489,12 @@
             if (sending === form && sending.querySelector('[type=submit]').disabled) return;
             if (sending === form && status?.value === 'active') {
                 if (['sold', 'unavailable'].includes(form.elements.availability.value)) {
-                    goTo(editor, 'Venta');
+                    goTo(editor, 'sale');
                     notice(sending, errors.availability, true);
                     return;
                 }
                 if (category && !category.elements.canonical.value) {
-                    goTo(editor, 'Venta');
+                    goTo(editor, 'sale');
                     status.value = status.dataset.initial;
                     status.dispatchEvent(new Event('change'));
                     notice(sending, errors.category, true);
@@ -504,12 +514,12 @@
             };
             const pending = dirty(sending);
             if (pending) {
-                confirmAction(editor, 'Si guardas este apartado se perderán los cambios de los demás. ¿Quieres continuar?',
-                    'Guardar solo este apartado', save);
+                confirmAction(editor, text('Si guardas este apartado se perderán los cambios de los demás. ¿Quieres continuar?', 'Atal hau gordetzen baduzu, beste ataletako aldaketak galduko dira. Jarraitu nahi duzu?'),
+                    text('Guardar solo este apartado', 'Gorde atal hau bakarrik'), save);
             } else if (sending === form && status?.value === 'archived' && status.dataset.initial !== 'archived') {
-                confirmAction(editor, '¿Archivar este producto y retirarlo del catálogo?', 'Archivar producto', save);
+                confirmAction(editor, text('¿Archivar este producto y retirarlo del catálogo?', 'Produktu hau artxibatu eta katalogotik kendu nahi duzu?'), text('Archivar producto', 'Artxibatu produktua'), save);
             } else if (sending === form && status?.dataset.initial === 'active' && status.value !== 'active') {
-                confirmAction(editor, '¿Retirar este producto del catálogo público?', 'Retirar del catálogo', save);
+                confirmAction(editor, text('¿Retirar este producto del catálogo público?', 'Produktu hau katalogo publikotik kendu nahi duzu?'), text('Retirar del catálogo', 'Kendu katalogotik'), save);
             } else save();
         });
     }
@@ -539,7 +549,7 @@
         const holder = form.closest('dialog') || owner;
         holder.inert = true;
         owner.setAttribute('aria-busy', 'true');
-        if (submit) submit.textContent = 'Guardando…';
+        if (submit) submit.textContent = text('Guardando…', 'Gordetzen…');
         let error = 'unavailable';
         try {
             const res = await fetch(url, {method: 'POST', mode: 'same-origin', cache: 'no-store',
@@ -555,8 +565,13 @@
             const expected = code === 'taxonomy' ? base + '/taxonomies'
                 : ['create','category','attribute','photos'].includes(code) ? base + '/products/edit' : base;
             if (!quickCategory && res.ok && res.redirected && dest.origin === location.origin && dest.pathname === expected) {
-                // Editing in the list dialog should keep the search and page.
-                if (expected === base && location.pathname === base) dest.search = location.search;
+                // Keep only catalog filters, never an arbitrary redirect target or a product identifier.
+                if (code !== 'taxonomy') {
+                    const filters = new URLSearchParams(location.search);
+                    for (const key of ['q', 'page']) {
+                        if (filters.get(key)) dest.searchParams.set(key, filters.get(key));
+                    }
+                }
                 try {
                     sessionStorage.setItem(flashKey, JSON.stringify({
                         code, to: dest.pathname + dest.search, at: Date.now()
@@ -608,7 +623,7 @@
         detail.addEventListener('webadmin:dialog-before-close', event => {
             if (event.target !== detail || (!busy && !dirty())) return;
             event.preventDefault();
-            if (!busy) confirmAction(detail, '¿Descartar la respuesta sin enviar?', 'Descartar respuesta', () => dialog.close());
+            if (!busy) confirmAction(detail, text('¿Descartar la respuesta sin enviar?', 'Erantzuna bidali gabe baztertu nahi duzu?'), text('Descartar respuesta', 'Baztertu erantzuna'), () => dialog.close());
         });
         cancel.hidden = false;
         cancel.onclick = () => {
@@ -620,7 +635,7 @@
                 panel.open = false;
                 panel.querySelector('summary').focus();
             };
-            if (dirty()) confirmAction(detail, '¿Descartar la respuesta sin enviar?', 'Descartar respuesta', discard);
+            if (dirty()) confirmAction(detail, text('¿Descartar la respuesta sin enviar?', 'Erantzuna bidali gabe baztertu nahi duzu?'), text('Descartar respuesta', 'Baztertu erantzuna'), discard);
             else discard();
         };
         panel.addEventListener('toggle', () => {
@@ -629,19 +644,19 @@
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (busy || done) return;
-            if (!subject.value.trim()) return reveal(subject, 'Escribe un asunto.');
+            if (!subject.value.trim()) return reveal(subject, text('Escribe un asunto.', 'Idatzi gaia.'));
             if (new TextEncoder().encode(subject.value.trim()).length > 255) {
-                return reveal(subject, 'Acorta el asunto para poder enviarlo.');
+                return reveal(subject, text('Acorta el asunto para poder enviarlo.', 'Laburtu gaia bidali ahal izateko.'));
             }
-            if (!message.value.trim()) return reveal(message, 'Escribe la respuesta.');
+            if (!message.value.trim()) return reveal(message, text('Escribe la respuesta.', 'Idatzi erantzuna.'));
             const body = new URLSearchParams(new FormData(form));
             const abort = new AbortController();
             const timeout = setTimeout(() => abort.abort(), 20000);
             busy = true;
             form.inert = true;
             form.setAttribute('aria-busy', 'true');
-            submit.textContent = 'Encolando…';
-            let error = 'No se pudo confirmar el envío. Reintenta desde este formulario para evitar duplicados.';
+            submit.textContent = text('Encolando…', 'Ilaran jartzen…');
+            let error = text('No se pudo confirmar el envío. Reintenta desde este formulario para evitar duplicados.', 'Ezin izan da bidalketa baieztatu. Saiatu berriro inprimaki honetatik mezuak ez bikoizteko.');
             try {
                 const res = await fetch(form.action, {method: 'POST', mode: 'same-origin', cache: 'no-store',
                     headers: {Accept: 'application/json'}, body, signal: abort.signal});
@@ -651,12 +666,12 @@
                     error = errors.forbidden;
                 } else if (res.status === 409) {
                     error = res.headers.get('X-Commerce-Error') === 'reply_failed'
-                        ? 'El envío de la respuesta falló. Vuelve a abrir la solicitud para redactar otra respuesta.'
-                        : 'Ya se tramitó otra respuesta desde este formulario. Vuelve a abrir la solicitud.';
+                        ? text('El envío de la respuesta falló. Vuelve a abrir la solicitud para redactar otra respuesta.', 'Ezin izan da erantzuna bidali. Ireki berriro eskaera beste erantzun bat idazteko.')
+                        : text('Ya se tramitó otra respuesta desde este formulario. Vuelve a abrir la solicitud.', 'Inprimaki honetatik beste erantzun bat bidali da dagoeneko. Ireki berriro eskaera.');
                 } else if (res.status === 404) {
                     error = errors.missing;
                 } else if ([400,422].includes(res.status)) {
-                    error = 'Revisa el asunto y el mensaje. Mantén el asunto en una sola línea.';
+                    error = text('Revisa el asunto y el mensaje. Mantén el asunto en una sola línea.', 'Egiaztatu gaia eta mezua. Idatzi gaia lerro bakarrean.');
                 }
             } catch { /* Retry with the same operation ID, including after a timeout. */ }
             finally {
@@ -664,11 +679,22 @@
                 busy = false;
                 form.inert = false;
                 form.removeAttribute('aria-busy');
-                submit.textContent = 'Enviar respuesta';
+                submit.textContent = text('Enviar respuesta', 'Bidali erantzuna');
             }
             if (!done) return notice(form, error, true);
             form.reset();
             panel.hidden = true;
+            const badge = Array.from(root.querySelectorAll('[data-commerce-reply-status]'))
+                .find(item => item.dataset.commerceReplyStatus === form.elements.inquiry.value);
+            if (badge) {
+                badge.className = 'webadminCommerce-badge webadminCommerce-badge--pending';
+                badge.textContent = text('En cola', 'Ilaran');
+                const status = root.querySelector('#commerce-reply-filter');
+                if (status && status.value && status.value !== 'pending') {
+                    // The updated row is outside this filter. Refill the page when the dialog closes.
+                    dialog?.addEventListener('close', () => location.reload(), {once: true});
+                }
+            }
             receipt.textContent = receipt.dataset.confirmation;
             receipt.tabIndex = -1;
             receipt.focus();
@@ -708,7 +734,7 @@
         const forms = Array.from(event.target.querySelectorAll('form'));
         if (!forms.some(changed)) return;
         event.preventDefault();
-        confirmAction(event.target, '¿Descartar los cambios sin guardar?', 'Descartar cambios', () => {
+        confirmAction(event.target, text('¿Descartar los cambios sin guardar?', 'Gorde gabeko aldaketak baztertu nahi dituzu?'), text('Descartar cambios', 'Baztertu aldaketak'), () => {
             for (const form of forms) {
                 form.reset();
                 for (const field of form.elements) {
@@ -728,8 +754,8 @@
         if (scope.hasAttribute('aria-busy') || !validText(form)) return;
         const save = () => persist(form, scope).then(dest => { if (dest) location.assign(dest); });
         if (Array.from(originals.keys()).some(other => other !== form && changed(other))) {
-            confirmAction(form, 'Si guardas este apartado se perderán los cambios de los demás. ¿Quieres continuar?',
-                'Guardar solo este apartado', save);
+            confirmAction(form, text('Si guardas este apartado se perderán los cambios de los demás. ¿Quieres continuar?', 'Atal hau gordetzen baduzu, beste ataletako aldaketak galduko dira. Jarraitu nahi duzu?'),
+                text('Guardar solo este apartado', 'Gorde atal hau bakarrik'), save);
         } else save();
     });
     showReceipt();

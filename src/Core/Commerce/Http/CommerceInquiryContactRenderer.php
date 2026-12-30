@@ -6,6 +6,7 @@ namespace App\Core\Commerce\Http;
 
 use App\Core\Commerce\CommerceInput;
 use App\Core\Commerce\CommerceInquiryPhone;
+use App\Core\WebAdmin\Http\WebAdminUi;
 
 final class CommerceInquiryContactRenderer
 {
@@ -24,7 +25,7 @@ final class CommerceInquiryContactRenderer
         $channels = '';
         if ($targets['tel'] !== null) {
             $channels .= '<a class="webadminAction" href="tel:' . $targets['tel'] . '">'
-                . self::icon('phone') . 'Llamar</a>';
+                . self::icon('phone') . WebAdminUi::text('Llamar', 'Deitu') . '</a>';
         }
         if ($targets['whatsapp'] !== null) {
             $channels .= '<a class="webadminAction" href="https://wa.me/' . $targets['whatsapp']
@@ -33,6 +34,7 @@ final class CommerceInquiryContactRenderer
         }
         $reply = '';
         if ($csrf !== null && $id !== '' && $email !== '') {
+            // The suggested subject belongs to the customer, independently of the operator's panel.
             $subject = match (strtolower(explode('-', $locale, 2)[0])) {
                 'eu' => 'Zure kontsultaren erantzuna',
                 'fr' => 'Réponse à votre demande',
@@ -40,16 +42,20 @@ final class CommerceInquiryContactRenderer
                 default => 'Respuesta a tu consulta',
             };
             $reply = '<details class="commerceReply"><summary class="webadminAction webadminAction--primary">'
-                . self::icon('mail') . 'Responder por correo</summary>'
+                . self::icon('mail') . WebAdminUi::text('Responder por correo', 'Erantzun posta elektronikoz') . '</summary>'
                 . '<form data-commerce-reply method="post" action="' . self::escape(rtrim($basePath, '/') . '/inquiries/reply') . '">'
                 . '<input type="hidden" name="csrf" value="' . self::escape($csrf) . '">'
                 . '<input type="hidden" name="inquiry" value="' . self::escape($id) . '">'
                 . '<input type="hidden" name="operation" value="' . CommerceInput::newUuid() . '">'
-                . '<p>Para <strong>' . self::escape($email) . '</strong></p>'
-                . '<label>Asunto<input type="text" name="subject" required maxlength="180" value="' . $subject . '"></label>'
-                . '<label>Mensaje<textarea name="message" rows="6" required maxlength="10000"></textarea></label>'
-                . '<div class="webadminCommerce-actions"><button class="webadminAction" type="button" data-commerce-reply-cancel hidden>Cancelar</button>'
-                . '<button class="webadminAction webadminAction--primary" type="submit">Enviar respuesta</button></div>'
+                . '<p>' . WebAdminUi::text('Para', 'Hartzailea') . ' <strong>' . self::escape($email) . '</strong></p>'
+                . '<label>' . WebAdminUi::text('Asunto', 'Gaia')
+                . '<input type="text" name="subject" required maxlength="180" value="' . self::escape($subject) . '"></label>'
+                . '<label>' . WebAdminUi::text('Mensaje', 'Mezua')
+                . '<textarea name="message" rows="6" required maxlength="10000"></textarea></label>'
+                . '<div class="webadminCommerce-actions"><button class="webadminAction" type="button" data-commerce-reply-cancel hidden>'
+                . WebAdminUi::text('Cancelar', 'Utzi') . '</button>'
+                . '<button class="webadminAction webadminAction--primary" type="submit">'
+                . WebAdminUi::text('Enviar respuesta', 'Bidali erantzuna') . '</button></div>'
                 . '</form></details>';
         }
         if ($reply === '' && $channels === '') {
@@ -57,14 +63,18 @@ final class CommerceInquiryContactRenderer
         }
 
         $status = match ($lastStatus) {
-            'pending' => 'Última respuesta en cola.',
-            'processing' => 'Enviando la última respuesta.',
-            'sent' => 'Última respuesta enviada.',
-            'failed' => 'Falló el envío de la última respuesta. Revisa el correo antes de volver a intentarlo.',
+            'pending' => WebAdminUi::text('Última respuesta en cola.', 'Azken erantzuna ilaran dago.'),
+            'processing' => WebAdminUi::text('Enviando la última respuesta.', 'Azken erantzuna bidaltzen ari da.'),
+            'sent' => WebAdminUi::text('Última respuesta enviada.', 'Azken erantzuna bidali da.'),
+            'failed' => WebAdminUi::text(
+                'Falló el envío de la última respuesta. Revisa el correo antes de volver a intentarlo.',
+                'Ezin izan da azken erantzuna bidali. Egiaztatu helbide elektronikoa berriro saiatu aurretik.'
+            ),
             default => '',
         };
+        $confirmation = WebAdminUi::text('Respuesta en cola para ' . $email . '.', 'Erantzuna ilaran dago (' . $email . ').');
         $receipt = $reply === '' ? '' : '<p class="commerceNotice commerceQueued" id="reply-queued" role="status"'
-            . ' data-confirmation="Respuesta en cola para ' . self::escape($email) . '.">' . $status . '</p>';
+            . ' data-confirmation="' . self::escape($confirmation) . '">' . $status . '</p>';
         return '<div class="commerceContactActions">' . $reply . $channels . $receipt . '</div>';
     }
 

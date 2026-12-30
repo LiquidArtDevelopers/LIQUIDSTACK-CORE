@@ -12,6 +12,7 @@ use App\Core\Commerce\CommerceValidationException;
 use App\Core\Http\Request;
 use App\Core\Http\Response;
 use App\Core\WebAdmin\Http\WebAdminHttpRequestPolicy;
+use App\Core\WebAdmin\Http\WebAdminUi;
 
 /** One reply to the stored contact. The browser never supplies a recipient. */
 final class CommerceAdminInquiryReplyAction
@@ -95,22 +96,47 @@ final class CommerceAdminInquiryReplyAction
     public function error(int $status, bool $deliveryFailed = false): Response
     {
         [$code, $message] = match ($status) {
-            400 => ['invalid', 'Vuelve a abrir la solicitud para responder. El formulario no es válido.'],
-            403 => ['forbidden', 'Revisa tu sesión y los permisos para responder a esta solicitud.'],
-            404 => ['missing', 'La solicitud ya no existe. Vuelve a la lista de solicitudes.'],
+            400 => ['invalid', WebAdminUi::text(
+                'Vuelve a abrir la solicitud para responder. El formulario no es válido.',
+                'Ireki berriro eskaera erantzuteko. Inprimakia ez da baliozkoa.'
+            )],
+            403 => ['forbidden', WebAdminUi::text(
+                'Revisa tu sesión y los permisos para responder a esta solicitud.',
+                'Egiaztatu saioa eta eskaera honi erantzuteko baimenak.'
+            )],
+            404 => ['missing', WebAdminUi::text(
+                'La solicitud ya no existe. Vuelve a la lista de solicitudes.',
+                'Eskaera ez dago jada. Itzuli eskaeren zerrendara.'
+            )],
             409 => $deliveryFailed
-                ? ['reply_failed', 'El envío de la respuesta falló. Vuelve a abrir la solicitud para redactar otra respuesta.']
-                : ['conflict', 'Ya se usó este formulario para otra respuesta. Vuelve a abrir la solicitud.'],
-            422 => ['invalid', 'Vuelve atrás y revisa el asunto y el mensaje. Escribe un asunto de hasta 180 caracteres'
-                . ' (255 bytes) en una sola línea y un mensaje de hasta 10.000 caracteres.'],
-            503 => ['unavailable', 'No se ha podido confirmar la respuesta. Vuelve atrás e inténtalo más tarde.'],
+                ? ['reply_failed', WebAdminUi::text(
+                    'El envío de la respuesta falló. Vuelve a abrir la solicitud para redactar otra respuesta.',
+                    'Ezin izan da erantzuna bidali. Ireki berriro eskaera beste erantzun bat idazteko.'
+                )]
+                : ['conflict', WebAdminUi::text(
+                    'Ya se usó este formulario para otra respuesta. Vuelve a abrir la solicitud.',
+                    'Inprimaki hau beste erantzun baterako erabili da. Ireki berriro eskaera.'
+                )],
+            422 => ['invalid', WebAdminUi::text(
+                'Vuelve atrás y revisa el asunto y el mensaje. Escribe un asunto de hasta 180 caracteres'
+                    . ' (255 bytes) en una sola línea y un mensaje de hasta 10.000 caracteres.',
+                'Itzuli eta berrikusi gaia eta mezua. Idatzi gaia lerro bakarrean, gehienez 180 karaktererekin'
+                    . ' (255 byte). Mezuak gehienez 10.000 karaktere izan ditzake.'
+            )],
+            503 => ['unavailable', WebAdminUi::text(
+                'No se ha podido confirmar la respuesta. Vuelve atrás e inténtalo más tarde.',
+                'Ezin izan da erantzuna baieztatu. Itzuli eta saiatu berriro geroago.'
+            )],
         };
         $headers = $this->headers + ['X-Commerce-Error' => $code];
         if ($this->wantsJson()) {
             return new Response($status, json_encode(['queued' => false, 'error' => $code], JSON_THROW_ON_ERROR),
                 $headers + ['Content-Type' => 'application/json; charset=utf-8']);
         }
-        return new Response($status, $message, $headers + ['Content-Type' => 'text/plain; charset=utf-8']);
+        return new Response($status, $message, $headers + [
+            'Content-Type' => 'text/plain; charset=utf-8',
+            'Content-Language' => WebAdminUi::language(),
+        ]);
     }
 
     private function wantsJson(): bool

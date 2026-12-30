@@ -132,7 +132,17 @@ final class CommerceAdminHttpTest extends TestCase
             ['/admin/commerce/products/new', ['tab' => 'tags'], 400],
             ['/admin/commerce/taxonomies', ['page' => '1'], 400],
             ['/admin/commerce/settings', ['q' => 'x'], 400],
-            ['/admin/commerce/inquiries', ['q' => 'x'], 400],
+            ['/admin/commerce', ['status' => 'sent'], 400],
+            ['/admin/commerce/inquiries', ['q' => '', 'status' => ''], 303],
+            ['/admin/commerce/inquiries', ['q' => str_repeat('ñ', 240), 'status' => 'pending', 'page' => '2'], 303],
+            ['/admin/commerce/inquiries', ['q' => str_repeat('ñ', 241)], 400],
+            ['/admin/commerce/inquiries', ['q' => "bad\nvalue"], 400],
+            ['/admin/commerce/inquiries', ['q' => ['a']], 400],
+            ['/admin/commerce/inquiries', ['status' => ['sent']], 400],
+            ['/admin/commerce/inquiries', ['status' => 'processing'], 400],
+            ['/admin/commerce/inquiries', ['status' => 'unknown'], 400],
+            ['/admin/commerce/inquiries', ['status' => 'sent', 'extra' => '1'], 400],
+            ['/admin/commerce/inquiries', ['status' => 'sent', 'page' => '0'], 400],
         ] as [$path, $query, $status]) {
             self::assertSame($status, $this->routes->dispatch($this->get($path, $query))?->status(), $path);
         }

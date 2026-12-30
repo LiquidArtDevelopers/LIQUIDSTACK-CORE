@@ -5,20 +5,26 @@ declare(strict_types=1);
 namespace App\Core\Commerce\Http;
 
 use App\Core\WebAdmin\Http\WebAdminShellContext;
+use App\Core\WebAdmin\Http\WebAdminUi;
 
 /** Catalogue destinations come from the already authorized navigation. */
 final class CommerceAdminWorkspace
 {
-    private const SECTIONS = [
-        'catalog' => ['Catálogo', ''],
-        'categories' => ['Categorías', '/taxonomies'],
-        'tags' => ['Etiquetas', '/taxonomies?tab=tags'],
-        'attributes' => ['Atributos', '/taxonomies?tab=attributes'],
-    ];
+    /** @return array<string,array{string,string}> */
+    private static function sections(): array
+    {
+        return [
+            'catalog' => [WebAdminUi::text('Catálogo', 'Katalogoa'), ''],
+            'categories' => [WebAdminUi::text('Categorías', 'Kategoriak'), '/taxonomies'],
+            'tags' => [WebAdminUi::text('Etiquetas', 'Etiketak'), '/taxonomies?tab=tags'],
+            'attributes' => [WebAdminUi::text('Atributos', 'Atributuak'), '/taxonomies?tab=attributes'],
+        ];
+    }
 
     public static function header(string $title, string $help, string $actions = ''): string
     {
-        return '<header class="commerceHeading"><p class="commerceEyebrow">Contenido · Comercio</p>'
+        return '<header class="commerceHeading"><p class="commerceEyebrow">'
+            . WebAdminUi::text('Contenido · Comercio', 'Edukia · Denda') . '</p>'
             . '<div class="webadminHelpHeading"><h1>' . $title . '</h1>' . $help . '</div>'
             . ($actions === '' ? '' : '<div class="webadminCommerce-actions">' . $actions . '</div>')
             . '</header>';
@@ -32,7 +38,7 @@ final class CommerceAdminWorkspace
         }
 
         $tabs = [];
-        foreach (self::SECTIONS as $key => [$title, $suffix]) {
+        foreach (self::sections() as $key => [$title, $suffix]) {
             $destination = $key === 'catalog' ? '/commerce' : '/commerce/taxonomies';
             if (!isset($allowed[$destination])) {
                 continue;
@@ -43,7 +49,7 @@ final class CommerceAdminWorkspace
         }
 
         return count($tabs) > 1
-            ? '<nav class="commerceTabs" aria-label="Secciones de Productos">' . implode('', $tabs) . '</nav>'
+            ? '<nav class="commerceTabs" aria-label="' . WebAdminUi::text('Secciones de Productos', 'Produktuen atalak') . '">' . implode('', $tabs) . '</nav>'
             : '';
     }
 }

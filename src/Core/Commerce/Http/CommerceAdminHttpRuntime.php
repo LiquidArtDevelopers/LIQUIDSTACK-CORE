@@ -16,12 +16,17 @@ use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
 use App\Core\WebAdmin\Authorization\WebAdminMutationActorGate;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
+use App\Core\WebAdmin\Profile\PdoWebAdminProfileRepository;
+use App\Core\WebAdmin\Profile\WebAdminPublicProfile;
 use App\Core\WebAdmin\Support\ClockInterface;
 use DateTimeImmutable;
 use PDO;
 use Throwable;
 
-final class CommerceAdminHttpRuntime implements CommerceAdminVersionedMediaRuntimeInterface, CommerceAdminInquiryReplyRuntimeInterface
+final class CommerceAdminHttpRuntime implements
+    CommerceAdminVersionedMediaRuntimeInterface,
+    CommerceAdminInquiryReplyRuntimeInterface,
+    CommerceAdminProfileHttpRuntimeInterface
 {
     /** @param list<string> $languages */
     public function __construct(
@@ -38,7 +43,8 @@ final class CommerceAdminHttpRuntime implements CommerceAdminVersionedMediaRunti
         private readonly ClockInterface $clock,
         private readonly ?CommerceAdminMediaRepository $media = null,
         private readonly ?CommerceAdminTaxonomyRepository $taxonomy = null,
-        private readonly ?CommerceAdminInquiryReplyService $replies = null
+        private readonly ?CommerceAdminInquiryReplyService $replies = null,
+        private readonly ?PdoWebAdminProfileRepository $profiles = null
     ) {
     }
 
@@ -52,6 +58,15 @@ final class CommerceAdminHttpRuntime implements CommerceAdminVersionedMediaRunti
     public function navigation(): WebAdminNavigationCatalog { return $this->navigation; }
     public function now(): DateTimeImmutable { return $this->clock->now(); }
     public function mediaReady(): bool { return $this->media instanceof CommerceAdminMediaRepository; }
+
+    public function profileForSession(#[\SensitiveParameter] string $sessionToken): ?WebAdminPublicProfile
+    {
+        if ($this->profiles === null) {
+            return null;
+        }
+        $session = $this->authentication->resolveAuthenticatedSession($sessionToken);
+        return $session === null ? null : $this->profiles->liveByPublicId($session->userPublicId());
+    }
 
     public function inquiryRepliesReady(): bool
     {

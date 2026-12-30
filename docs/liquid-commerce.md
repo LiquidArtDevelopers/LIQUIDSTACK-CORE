@@ -130,6 +130,19 @@ portada. El correo nunca expone la ruta privada del almacenamiento de Media.
 
 ### Responder a una solicitud desde WebAdmin
 
+En **Solicitudes** se puede buscar por nombre, correo, teléfono, título del
+producto y referencia. La búsqueda usa los datos de la solicitud original.
+Los filtros se aplican antes de paginar. El listado y el detalle muestran
+la hora en la zona del perfil de WebAdmin y usan UTC si falta esa preferencia.
+La interfaz sigue el idioma del panel. Para habilitar el selector se usa la
+configuración de WebAdmin del proyecto.
+
+El estado de respuesta está disponible cuando el perfil puede responder y
+la instalación admite respuestas. Corresponde al último correo gestionado
+desde Commerce. «En cola» incluye los envíos en curso en el filtro.
+«Enviada» indica que el transporte aceptó el mensaje. Las llamadas, las
+conversaciones de WhatsApp y las respuestas externas quedan fuera del registro.
+
 En **Solicitudes → Ver solicitud**, el equipo puede escribir una respuesta
 individual al correo que figura en la consulta. Para habilitar el formulario,
 aplica la migración aditiva `0004_commerce_inquiry_replies` y configura el

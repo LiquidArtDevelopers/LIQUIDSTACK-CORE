@@ -88,6 +88,44 @@ final class WebAdminUiTest extends TestCase
         self::assertSame(['ls_wa_lang=es; Path=/admin; HttpOnly; SameSite=Lax; Secure'], $response->headerValues('Set-Cookie'));
     }
 
+    public function testCommerceLanguageLinksKeepOnlyTheExpectedIdentifiersOnEachPrivateRoute(): void
+    {
+        $this->configure(['eu', 'es']);
+        $routes = $this->routes();
+        $routes->claimChildPrefix('commerce', 'webadmin', '/panel', '/panel/commerce',
+            static fn () => new Response(404), static fn () => new Response(405));
+        foreach (['/products/edit', '/inquiries/detail', '/taxonomies', '/inquiries'] as $path) {
+            $routes->add('commerce', 'GET', '/panel/commerce' . $path, static fn () => new Response(200, WebAdminUi::switcher()));
+        }
+        $uuid = '10000000-0000-4000-8000-000000000001';
+        foreach ([
+            '/panel/commerce/products/edit?product=' . $uuid . '&locale=eu&q=A%20%26%20B&page=2',
+            '/panel/commerce/inquiries/detail?inquiry=' . $uuid,
+            '/panel/commerce/inquiries?q=Ane&status=pending&page=2',
+            '/panel/commerce/taxonomies?tab=categories',
+            '/panel/commerce/taxonomies?tab=tags',
+            '/panel/commerce/taxonomies?tab=attributes',
+        ] as $uri) {
+            $html = $routes->dispatch($this->request($uri, 'eu'))->body();
+            self::assertStringContainsString($uri . '&wa_lang=es', html_entity_decode($html, ENT_QUOTES, 'UTF-8'));
+            $switch = $routes->dispatch($this->request($uri . '&wa_lang=es', 'eu'));
+            self::assertSame(303, $switch->status());
+            self::assertSame([$uri], $switch->headerValues('Location'));
+        }
+        foreach ([
+            '/panel/commerce/products/edit?product=secret',
+            '/panel/commerce/inquiries/detail?inquiry[]=secret',
+            '/panel/commerce/inquiries/detail?inquiry=' . $uuid . '&token=secret',
+            '/panel/commerce/inquiries/detail?product=' . $uuid,
+            '/panel/commerce/taxonomies?tab=secret',
+            '/panel/blog?tab=tags',
+            '/panel/blog?inquiry=' . $uuid,
+        ] as $uri) {
+            $switch = $routes->dispatch($this->request($uri . '&wa_lang=es', 'eu'));
+            self::assertSame(['/panel'], $switch->headerValues('Location'), $uri);
+        }
+    }
+
     public function testDeclaredChildUsesTheParentPreferenceAndKeepsContentLocaleAndSearch(): void
     {
         $this->configure(['eu', 'es']);

@@ -4,6 +4,15 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.58.0] - 2026-12-30
+
+### Comercio en WebAdmin
+
+- Solicitudes permite buscar por contacto, producto o referencia. El equipo con permiso de respuesta puede filtrar por el último envío. Las fechas respetan la zona del perfil, con UTC como valor de reserva.
+- El editor de productos conserva la búsqueda y la página al cambiar de idioma y al guardar con JavaScript. Al avanzar, ofrece primero la categoría si está disponible y evita abrir el teclado en pantallas táctiles.
+- Comercio utiliza el idioma configurado en WebAdmin para la interfaz en castellano y euskera. El idioma de la ficha y el del mensaje al cliente siguen siendo independientes.
+- Actualizar el paquete y sincronizar los recursos gestionados de los módulos activos. No hay migraciones nuevas. Ver los [recorridos de comprobación](docs/commerce-webadmin-qa.md).
+
 ## [1.57.0] - 2026-12-30
 
 ### Actualización de páginas abiertas

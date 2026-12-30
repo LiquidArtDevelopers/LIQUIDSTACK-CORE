@@ -60,6 +60,7 @@ final class WebAdminUi
                 && ($query['scope'] === '' || \App\Core\WebAdmin\Calendar\Public\CalendarPublicConfig::validSlug($query['scope']));
             if (array_diff(array_keys($query), [
                 ...($calendarScope ? ['scope'] : []),
+                ...self::commerceKeys($request->path(), $prefix, $query),
                 'post', 'locale', 'page', 'q', 'search', 'filter', 'status', 'sort', 'order', 'view',
                 'category', 'tag', 'id', 'pick', 'user', 'role', 'type', 'month', 'year', 'event', 'date',
             ])) $url = $prefix;
@@ -80,6 +81,25 @@ final class WebAdminUi
                 self::$current = $previous;
             }
         };
+    }
+
+    /** @param array<string,mixed> $query @return list<string> */
+    private static function commerceKeys(string $path, string $prefix, array $query): array
+    {
+        // Keep identifiers scoped to their screens, even when Commerce is not installed.
+        if ($path === $prefix . '/commerce/taxonomies') {
+            return in_array($query['tab'] ?? null, ['categories', 'tags', 'attributes'], true) ? ['tab'] : [];
+        }
+        $key = match ($path) {
+            $prefix . '/commerce/products/edit' => 'product',
+            $prefix . '/commerce/inquiries/detail' => 'inquiry',
+            default => null,
+        };
+        if ($key === null || !is_string($query[$key] ?? null)) {
+            return [];
+        }
+        return preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', $query[$key]) === 1
+            ? [$key] : [];
     }
 
     public static function language(string $fallback = 'es'): string

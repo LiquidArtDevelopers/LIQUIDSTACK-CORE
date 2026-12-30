@@ -25,7 +25,9 @@ use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Http\WebAdminPageAssets;
 use App\Core\WebAdmin\Http\WebAdminShellContext;
 use App\Core\WebAdmin\Http\WebAdminShellContextFactory;
+use App\Core\WebAdmin\Http\WebAdminUi;
 use App\Core\WebAdmin\Media\MediaService;
+use App\Core\WebAdmin\Profile\WebAdminPublicProfile;
 use Throwable;
 
 final class CommerceAdminHttpController
@@ -254,7 +256,9 @@ final class CommerceAdminHttpController
                 false,
                 $editor,
                 $canUseTaxonomies,
-                $canUseMedia
+                $canUseMedia,
+                trim((string) $request->query('q', '')),
+                (int) $request->query('page', '1')
             ));
         } catch (CommerceValidationException) {
             return $this->plain(422, 'Unprocessable content');
@@ -935,7 +939,7 @@ final class CommerceAdminHttpController
 
     public function inquiries(Request $request): Response
     {
-        if (!$this->policy->acceptsListing($request)) {
+        if (!$this->policy->acceptsInquiryListing($request)) {
             return $this->plain(400, 'Bad request');
         }
         $context = $this->authorized($request, CommerceCapabilities::INQUIRIES_VIEW);
@@ -944,17 +948,47 @@ final class CommerceAdminHttpController
         }
         try {
             $page = (int) $request->query('page', '1');
-            $items = $this->runtime->reads()->inquiries($page);
+            $search = trim((string) $request->query('q', ''));
+            $status = (string) $request->query('status', '');
+            $canSeeReplies = $this->canManageInquiryReplies($context['session']);
+            if (!$canSeeReplies && $status !== '') {
+                return $this->plain(403, 'Forbidden');
+            }
+            $items = $this->runtime->reads()->inquiries($page, $search, $status, $canSeeReplies);
             return $this->htmlForRequest($request, $this->renderer->inquiries(
                 array_slice($items, 0, CommerceAdminReadRepository::PAGE_SIZE),
                 $this->shell($context, '/commerce/inquiries'),
                 $this->basePath(),
                 $page,
-                count($items) > CommerceAdminReadRepository::PAGE_SIZE
+                count($items) > CommerceAdminReadRepository::PAGE_SIZE,
+                $search,
+                $status,
+                $canSeeReplies,
+                $this->viewerProfile($context['session'])
             ));
         } catch (CommerceException) {
             return $this->plain(503, 'Service unavailable');
         }
+    }
+
+    private function viewerProfile(#[\SensitiveParameter] string $session): ?WebAdminPublicProfile
+    {
+        if (!$this->runtime instanceof CommerceAdminProfileHttpRuntimeInterface) {
+            return null;
+        }
+        try {
+            return $this->runtime->profileForSession($session);
+        } catch (Throwable) {
+            // A missing or unreadable preference should only affect how dates are displayed.
+            return null;
+        }
+    }
+
+    private function canManageInquiryReplies(#[\SensitiveParameter] string $session): bool
+    {
+        return $this->runtime instanceof CommerceAdminInquiryReplyRuntimeInterface
+            && $this->runtime->inquiryRepliesReady()
+            && $this->runtime->authorization()->hasCapability($session, CommerceCapabilities::INQUIRIES_MANAGE);
     }
 
     public function inquiryDetail(Request $request): Response
@@ -967,11 +1001,7 @@ final class CommerceAdminHttpController
             return $context;
         }
         try {
-            $canReply = $this->runtime instanceof CommerceAdminInquiryReplyRuntimeInterface
-                && $this->runtime->inquiryRepliesReady()
-                && $this->runtime->authorization()->hasCapability(
-                    $context['session'], CommerceCapabilities::INQUIRIES_MANAGE
-                );
+            $canReply = $this->canManageInquiryReplies($context['session']);
             $inquiry = $this->runtime->reads()->inquiry(
                 (string) $request->query('inquiry'), $canReply
             );
@@ -990,7 +1020,8 @@ final class CommerceAdminHttpController
                 $canViewMedia,
                 $this->shell($context, '/commerce/inquiries'),
                 $canReply ? $context['csrf'] : null,
-                $this->runtime->commerceConfig()->phoneRegion()
+                $this->runtime->commerceConfig()->phoneRegion(),
+                $this->viewerProfile($context['session'])
             ));
         } catch (CommerceException) {
             return $this->plain(503, 'Service unavailable');
@@ -1183,7 +1214,7 @@ final class CommerceAdminHttpController
         return new Response(200, $request->method() === 'HEAD' ? '' : $body, $this->headers(
             "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; "
             . "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
-        ) + ['Content-Type' => 'text/html; charset=utf-8', 'Content-Language' => 'es']);
+        ) + ['Content-Type' => 'text/html; charset=utf-8', 'Content-Language' => WebAdminUi::language()]);
     }
 
     private function plain(int $status, string $body): Response

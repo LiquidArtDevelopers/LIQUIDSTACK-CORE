@@ -425,9 +425,11 @@
             "sha256:8ad671c20ce95534bda20339f4baa88608368e3a4097a5aff077762ce2914e44"
         ],
         "modules/commerce/published/assets/admin.css": [
-            "sha256:b64590e5920dcd7d075566a41f6b46d8ffcc72cfe0386ae0bcd42281624c88e3"
+            "sha256:b64590e5920dcd7d075566a41f6b46d8ffcc72cfe0386ae0bcd42281624c88e3",
+            "sha256:cd78e7cb68bec92bbaceef01a1783bbfa38780f4d7f8f6f00fc131d40873cf3b"
         ],
         "modules/commerce/published/assets/admin.js": [
+            "sha256:1b7614c53223b9a1d032d253508ee9f55206075ebc0cac20b1bac68eac8bb69f",
             "sha256:bbe7fe7776e96fc756a54c71618d5e593ae85dce9ec90ed8dbae9a7dea7508ba"
         ],
         "modules/commerce/resources/project/App/app/_moduleCommercePublic.php": [

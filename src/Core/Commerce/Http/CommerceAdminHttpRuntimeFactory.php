@@ -20,6 +20,7 @@ use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleRuntimeContext;
 use App\Core\Modules\WebAdmin\WebAdminHttpSchemaGate;
 use App\Core\Modules\WebAdmin\WebAdminMediaHttpSchemaGate;
+use App\Core\Modules\WebAdmin\WebAdminProfileHttpSchemaGate;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationRepository;
 use App\Core\WebAdmin\Authentication\WebAdminAuthenticationService;
 use App\Core\WebAdmin\Authorization\WebAdminAuthorizationService;
@@ -29,6 +30,7 @@ use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 use App\Core\WebAdmin\Mail\WebAdminMailConfigurationLoader;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalogFactory;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\Profile\PdoWebAdminProfileRepository;
 use App\Core\WebAdmin\Security\ExceptionTraceGuard;
 use App\Core\WebAdmin\Security\InvalidSecurityKey;
 use App\Core\WebAdmin\Security\PasswordHasher;
@@ -232,7 +234,9 @@ final class CommerceAdminHttpRuntimeFactory implements CommerceAdminHttpRuntimeF
                     $commerceTables,
                     $mutationGate
                 ),
-                $replies
+                $replies,
+                (new WebAdminProfileHttpSchemaGate())->isReady($pdo, $registry, $scopes)
+                    ? new PdoWebAdminProfileRepository($pdo, $webAdminTables) : null
             );
         } catch (CommerceAdminHttpRuntimeException $exception) {
             throw $exception;

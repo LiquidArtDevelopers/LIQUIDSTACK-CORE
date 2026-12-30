@@ -29,6 +29,7 @@ use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
 use App\Core\WebAdmin\Navigation\WebAdminNavigationItem;
 use App\Core\WebAdmin\Media\MediaService;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\WebAdmin\Profile\PdoWebAdminProfileRepository;
 use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\SecureTokenGenerator;
 use App\Core\WebAdmin\Security\SecurityKey;
@@ -38,6 +39,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/CommerceProductEditorScenarios.php';
 require_once __DIR__ . '/CommerceInquiryReplyScenarios.php';
+require_once __DIR__ . '/CommerceInquiryListingScenarios.php';
 
 final class CommerceAdminTestClock implements ClockInterface
 {
@@ -51,6 +53,7 @@ final class CommerceAdminControllerTest extends TestCase
 {
     use CommerceProductEditorScenarios;
     use CommerceInquiryReplyScenarios;
+    use CommerceInquiryListingScenarios;
 
     private PDO $pdo;
     private CommerceAdminHttpController $controller;
@@ -163,7 +166,8 @@ final class CommerceAdminControllerTest extends TestCase
                 $commerceTables,
                 $mutationGate
             ),
-            new CommerceAdminInquiryReplyService($this->pdo, $commerceTables, $mutationGate)
+            new CommerceAdminInquiryReplyService($this->pdo, $commerceTables, $mutationGate),
+            new PdoWebAdminProfileRepository($this->pdo, $webTables)
         );
         $this->runtime = $runtime;
         $this->controller = new CommerceAdminHttpController($runtime);
@@ -191,6 +195,19 @@ final class CommerceAdminControllerTest extends TestCase
         self::assertStringContainsString('rel="prev"', $second);
         self::assertStringNotContainsString('rel="next"', $second);
         self::assertStringContainsString('Serie Norte 1<', $second);
+        self::assertSame(1, preg_match('~href="/admin/commerce/products/edit\?([^"]+)"~', $second, $match));
+        parse_str(html_entity_decode($match[1]), $params);
+        self::assertSame('serie norte', $params['q']);
+        self::assertSame('2', $params['page']);
+        $edit = fn (array $query) => $this->controller->edit($this->get('/admin/commerce/products/edit', 'GET', $query));
+        $editor = $edit($params);
+        self::assertSame(200, $editor->status());
+        self::assertStringContainsString('data-webadmin-return href="/admin/commerce?q=serie%20norte&amp;page=2"', $editor->body());
+        self::assertStringContainsString('data-webadmin-dialog-close href="/admin/commerce?q=serie%20norte&amp;page=2"', $editor->body());
+        self::assertStringContainsString('&amp;locale=eu&amp;q=serie%20norte&amp;page=2"', $editor->body());
+        foreach (['page' => '0', 'q' => "a\nb", 'return' => '/admin', 'status' => 'sent'] as $key => $value) {
+            self::assertSame(400, $edit([$key => $value] + $params)->status(), $key);
+        }
         self::assertStringContainsString('Serie Norte 1<', $list(['q' => ' s-1 ']));
         self::assertStringContainsString('No hay productos que coincidan', $list(['q' => '%_']));
         $invalid = $list(['q' => '"><img src=x>']);

@@ -1,10 +1,39 @@
 /* Scoped to Commerce and its dashboard editor. Keep the shared shell controls. */
 .webadmin .commerceWorkspace .webadminCommerce-badge { white-space: nowrap; }
+.webadmin [data-commerce-inquiries] .webadminCommerce-search select {
+    width: auto;
+    max-width: 100%;
+}
+.webadmin [data-commerce-inquiries] .webadminCommerce-badge--failed {
+    color: var(--ls-webadmin-danger);
+    background-color: color-mix(in srgb, currentColor 8%, transparent);
+}
+.webadmin [data-commerce-inquiries] th[scope=row] small,
+.webadmin [data-commerce-inquiries] time small {
+    display: block;
+    overflow-wrap: anywhere;
+}
+@container commerce (max-width: 42rem) {
+    .webadmin [data-commerce-inquiries] tbody td:has([data-commerce-reply-status]) {
+        flex-wrap: wrap;
+    }
+    .webadmin [data-commerce-inquiries] [data-commerce-reply-status] {
+        margin-inline-start: auto;
+        white-space: normal;
+    }
+    .webadmin [data-commerce-inquiries] .commercePanel .webadminCommerce-search :is(input, select) {
+        flex: 1 1 100%;
+        max-width: 100%;
+        width: 100%;
+    }
+    .webadmin [data-commerce-inquiries] .webadminCommerce-search .webadminAction {
+        flex: 1 1 auto;
+    }
+}
 @container commerce (min-width: 50.01rem) {
     .webadmin [data-commerce-list] tbody td { white-space: nowrap; }
     .webadmin [data-commerce-inquiries] tbody td:nth-child(n+3) { white-space: nowrap; }
     .webadmin [data-commerce-inquiries] tbody th { width: 25%; }
-    .webadmin [data-commerce-inquiries] tbody td:nth-child(2) { width: 30%; }
     .webadmin .webadminCommerce--taxonomy tbody td:nth-child(2) { overflow-wrap: normal; }
     .webadmin .webadminCommerce--taxonomy tbody td:nth-child(2):has(code) { overflow-wrap: anywhere; }
 }
@@ -164,7 +193,7 @@
     margin: 0;
     flex: 0 1 auto;
 }
-.webadmin [data-commerce-product] [data-webadmin-panel=Venta] .commerceCategoryPicker { margin-bottom: 1rem; }
+.webadmin [data-commerce-product] [data-commerce-section=sale] .commerceCategoryPicker { margin-bottom: 1rem; }
 .webadmin .webadminDialog.commerceQuickCategory {
     width: min(29rem, calc(100% - 1.5rem));
     padding: 1.5rem;
@@ -253,7 +282,7 @@
 .webadmin [data-commerce-product] .webadminCommerce-copy > summary::marker {
     color: var(--ls-webadmin-accent);
 }
-.webadmin [data-commerce-product] [data-webadmin-panel=Venta] > .webadminHelpHeading {
+.webadmin [data-commerce-product] [data-commerce-section=sale] > .webadminHelpHeading {
     font-size: .875rem;
     color: var(--ls-webadmin-muted);
 }
@@ -362,7 +391,7 @@
         text-align: center;
         min-height: 2.75rem;
     }
-    .webadmin [data-commerce-product] [data-webadmin-panel=Venta] > .webadminHelpHeading {
+    .webadmin [data-commerce-product] [data-commerce-section=sale] > .webadminHelpHeading {
         flex-wrap: nowrap;
     }
 }

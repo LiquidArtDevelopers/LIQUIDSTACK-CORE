@@ -171,7 +171,7 @@ final class CommerceRouteProvider implements ModuleRouteProviderInterface
     {
         return match ($operation) {
             'index' => $this->requestPolicy->acceptsListing($request, true),
-            'inquiries' => $this->requestPolicy->acceptsListing($request),
+            'inquiries' => $this->requestPolicy->acceptsInquiryListing($request),
             'taxonomies' => $this->requestPolicy->acceptsTaxonomyTab($request),
             'newProduct', 'settings' =>
                 $this->requestPolicy->acceptsIndex($request),
