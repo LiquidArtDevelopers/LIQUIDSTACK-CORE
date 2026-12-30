@@ -23,6 +23,7 @@ final class BlogDocument
      *   template: string,
      *   header?: array{hero: ?string, h1_module: string},
      *   show_index?: bool,
+     *   redaction?: array<string, mixed>,
      *   blocks: list<array<string, mixed>>
      * } $data
      */
@@ -66,6 +67,12 @@ final class BlogDocument
         return $this->data['show_index'] ?? true;
     }
 
+    /** @return array{width: int, toc_width: int, rows: list<array{widths: list<int>, gap: ?int, cells: list<string>}>, photos?: list<array{id: string, width: int}>}|null */
+    public function redaction(): ?array
+    {
+        return $this->data['redaction'] ?? null;
+    }
+
     /** @return list<array<string, mixed>> */
     public function blocks(): array
     {
@@ -88,6 +95,7 @@ final class BlogDocument
      *   template: string,
      *   header?: array{hero: ?string, h1_module: string},
      *   show_index?: bool,
+     *   redaction?: array<string, mixed>,
      *   blocks: list<array<string, mixed>>
      * }
      */

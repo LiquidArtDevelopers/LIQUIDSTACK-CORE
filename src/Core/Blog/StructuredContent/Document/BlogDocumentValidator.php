@@ -110,6 +110,8 @@ final class BlogDocumentValidator
     private readonly BlogCustomTextHtmlSanitizer $customTextHtml;
     private readonly BlogCustomTextCssSanitizer $customTextCss;
     private readonly BlogHeadingLevelPolicy $headingLevels;
+    /** Set only on the short-lived validator for a Redaction section. */
+    private bool $redactionCell = false;
 
     public function __construct(
         ?BlogDocumentTemplateRegistry $templates = null,
@@ -164,6 +166,7 @@ final class BlogDocumentValidator
      *   template: string,
      *   header?: array{hero: ?string, h1_module: string},
      *   show_index?: bool,
+     *   redaction?: array<string, mixed>,
      *   blocks: list<array<string, mixed>>
      * }
      */
@@ -171,6 +174,10 @@ final class BlogDocumentValidator
     {
         $hasHeader = array_key_exists('header', $document);
         $expectedKeys = ['schema', 'version', 'template', 'blocks'];
+        if (($document['version'] ?? null) === BlogDocument::LAYOUT_VERSION
+            && array_key_exists('redaction', $document)) {
+            $expectedKeys[] = 'redaction';
+        }
         if (($document['version'] ?? null) === BlogDocument::LAYOUT_VERSION
             && array_key_exists('show_index', $document)) {
             if (!is_bool($document['show_index'])) {
@@ -270,6 +277,9 @@ final class BlogDocumentValidator
      *   schema: string,
      *   version: int,
      *   template: string,
+     *   header?: array{hero: ?string, h1_module: string},
+     *   show_index?: bool,
+     *   redaction?: array<string, mixed>,
      *   blocks: list<array<string, mixed>>
      * }
      */
@@ -317,6 +327,10 @@ final class BlogDocumentValidator
             $position = 1;
         }
 
+        $isRedaction = array_key_exists('redaction', $document);
+        if ($isRedaction && count($rawBlocks) !== $position + 1) {
+            throw new BlogDocumentException(BlogDocumentException::INVALID_DOCUMENT);
+        }
         for ($count = count($rawBlocks); $position < $count; ++$position) {
             $raw = $rawBlocks[$position];
             if (!is_array($raw) || ($raw['type'] ?? null) !== 'section') {
@@ -327,7 +341,8 @@ final class BlogDocumentValidator
             $blocks[] = $this->layoutSection(
                 $raw,
                 $seenIds,
-                $nodeCount
+                $nodeCount,
+                $isRedaction
             );
         }
         if (!$this->allowIncompleteLayout && ($blocks === [] || (
@@ -354,6 +369,12 @@ final class BlogDocumentValidator
         if (($document['show_index'] ?? true) === false) {
             $normalized['show_index'] = false;
         }
+        if ($isRedaction) {
+            $normalized['redaction'] = $this->redactionLayout(
+                $document['redaction'],
+                $blocks
+            );
+        }
         $normalized['blocks'] = $blocks;
         $expectedCoverCount = BlogDocumentTemplateRegistry::hasCover($template)
             ? 1 : 0;
@@ -365,6 +386,149 @@ final class BlogDocumentValidator
         $this->assertCanonicalSize($normalized);
 
         return $normalized;
+    }
+
+    /**
+     * Bind every measurement to its validated V2 row. The original modules
+     * remain the only source of content for Media, text and HTML projections.
+     *
+     * @param list<array<string, mixed>> $blocks
+     * @return array{width: int, toc_width: int, rows: list<array{widths: list<int>, gap: ?int, cells: list<string>}>, photos?: list<array{id: string, width: int}>}
+     */
+    private function redactionLayout(mixed $value, array $blocks): array
+    {
+        $invalid = BlogDocumentException::INVALID_DOCUMENT;
+        if (!is_array($value)) {
+            throw new BlogDocumentException($invalid);
+        }
+        $hasPhotos = array_key_exists('photos', $value);
+        $keys = ['width', 'toc_width', 'rows'];
+        if ($hasPhotos) {
+            $keys[] = 'photos';
+        }
+        $this->assertExactKeys($value, $keys, $invalid);
+        $divisions = $blocks[array_key_last($blocks)]['children'];
+        $images = array_fill_keys(array_column($blocks, 'media_asset_public_id'), true);
+        $width = $value['width'];
+        $toc = $value['toc_width'];
+        if (!is_int($width) || $width < 680 || $width > 1120 || $width % 20 !== 0
+            || !is_int($toc) || $toc < 164 || $toc > 360
+            || !is_array($value['rows']) || !array_is_list($value['rows'])
+            || count($value['rows']) !== count($divisions)) {
+            throw new BlogDocumentException($invalid);
+        }
+
+        $rows = [];
+        foreach ($divisions as $index => $division) {
+            $row = $value['rows'][$index];
+            if (!is_array($row)) {
+                throw new BlogDocumentException($invalid);
+            }
+            $this->assertExactKeys($row, ['widths', 'gap', 'cells'], $invalid);
+            $layout = $division['layout'];
+            $columns = $layout['columns'];
+            $count = count($columns);
+            $preset = [1 => '1', 2 => '2-50-50', 3 => '3'][$count] ?? null;
+            $gap = $row['gap'];
+            if ($layout['preset'] !== $preset
+                || !is_array($row['widths']) || !array_is_list($row['widths'])
+                || count($row['widths']) !== $count
+                || !is_array($row['cells']) || !array_is_list($row['cells'])
+                || count($row['cells']) !== $count
+                || ($gap !== null && (!is_int($gap) || $gap < 16 || $gap > 128))) {
+                throw new BlogDocumentException($invalid);
+            }
+            foreach ($columns as $i => $column) {
+                $track = $row['widths'][$i];
+                if (!is_int($track) || $track < 1800 || $track > 10000) {
+                    throw new BlogDocumentException($invalid);
+                }
+                $this->assertRedactionCell($row['cells'][$i], $column['children']);
+                foreach (array_column($column['children'], 'media_asset_public_id') as $assetId) {
+                    $images[$assetId] = true;
+                }
+            }
+            if (array_sum($row['widths']) !== 10000) {
+                throw new BlogDocumentException($invalid);
+            }
+            $rows[] = ['widths' => $row['widths'], 'gap' => $gap, 'cells' => $row['cells']];
+        }
+
+        $normalized = ['width' => $width, 'toc_width' => $toc, 'rows' => $rows];
+        if ($hasPhotos) {
+            $normalized['photos'] = $this->redactionPhotos($value['photos'], $images);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Editor hints cannot create extra Media references or select a public image URL.
+     * @param array<string, true> $images
+     * @return list<array{id: string, width: int}>
+     */
+    private function redactionPhotos(mixed $photos, array $images): array
+    {
+        $invalid = BlogDocumentException::INVALID_DOCUMENT;
+        if (!is_array($photos) || !array_is_list($photos) || count($photos) > 200) {
+            throw new BlogDocumentException($invalid);
+        }
+        $normalized = [];
+        foreach ($photos as $photo) {
+            if (!is_array($photo)) {
+                throw new BlogDocumentException($invalid);
+            }
+            $this->assertExactKeys($photo, ['id', 'width'], $invalid);
+            $id = $this->uuid($photo['id'], $invalid);
+            $width = $photo['width'];
+            if (!isset($images[$id]) || !is_int($width) || $width < 1 || $width > 2560) {
+                throw new BlogDocumentException($invalid);
+            }
+            unset($images[$id]);
+            $normalized[] = ['id' => $id, 'width' => $width];
+        }
+
+        return $normalized;
+    }
+
+    /** @param list<array<string, mixed>> $modules */
+    private function assertRedactionCell(mixed $kind, array $modules): void
+    {
+        $types = match ($kind) {
+            'rich' => ['paragraph', 'image'],
+            'img' => ['image'],
+            'video' => ['video'],
+            default => throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK),
+        };
+        if ($modules === [] || ($kind !== 'rich' && count($modules) !== 1)) {
+            throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK);
+        }
+        $hasContent = false;
+        foreach ($modules as $module) {
+            if (!in_array($module['type'], $types, true)
+                || ($module['type'] === 'image' && $module['display'] !== 'content')) {
+                throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK);
+            }
+            if ($module['type'] !== 'paragraph') {
+                $hasContent = true;
+                continue;
+            }
+            if (!isset($module['content']) || $module['content'] === []) {
+                throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK);
+            }
+            foreach ($module['content'] as $flow) {
+                if (!in_array($flow['type'], ['paragraph', 'heading', 'list'], true)
+                    || ($flow['type'] === 'heading' && !in_array($flow['level'], [2, 3], true))) {
+                    throw new BlogDocumentException(BlogDocumentException::INVALID_INLINE);
+                }
+                if ($flow['type'] !== 'paragraph' || $flow['content'] !== []) {
+                    $hasContent = true;
+                }
+            }
+        }
+        if (!$this->allowIncompleteLayout && !$hasContent) {
+            throw new BlogDocumentException(BlogDocumentException::INVALID_INLINE);
+        }
     }
 
     /** @return array{hero: ?string, h1_module: string} */
@@ -406,7 +570,8 @@ final class BlogDocumentValidator
     private function layoutSection(
         array $node,
         array &$seenIds,
-        int &$nodeCount
+        int &$nodeCount,
+        bool $isRedaction
     ): array {
         $hasPresentation = array_key_exists('presentation', $node);
         $this->assertExactKeys(
@@ -418,6 +583,7 @@ final class BlogDocumentValidator
         );
         if (
             $node['type'] !== 'section'
+            || ($isRedaction && $hasPresentation)
             || !is_array($node['children'])
             || !array_is_list($node['children'])
             || $node['children'] === []
@@ -428,6 +594,22 @@ final class BlogDocumentValidator
         }
         $this->incrementLayoutNode($nodeCount);
         $id = $this->structuralId($node['id'], $seenIds);
+
+        // Only this one-section form can start with ordinary text or an image.
+        if ($isRedaction) {
+            $validator = clone $this;
+            $validator->redactionCell = true;
+            $rows = [];
+            foreach ($node['children'] as $row) {
+                if (!is_array($row) || ($row['type'] ?? null) !== 'div'
+                    || array_key_exists('presentation', $row)) {
+                    throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK);
+                }
+                $rows[] = $validator->layoutDivision($row, $seenIds, $nodeCount, 1, false);
+            }
+
+            return ['id' => $id, 'type' => 'section', 'children' => $rows];
+        }
 
         $first = $node['children'][0] ?? null;
         if (!is_array($first) || array_is_list($first)) {
@@ -1240,7 +1422,9 @@ final class BlogDocumentValidator
                 BlogDocumentException::INVALID_INLINE
             );
         }
-        if (!$allowIncomplete) {
+        // Redaction admits blank lines between paragraphs or around an image.
+        // Its completeness is checked across all the modules of a single cell.
+        if (!$allowIncomplete && !$this->redactionCell) {
             $layoutVersion && $this->isTextFlowContent($content)
                 ? $this->assertTextFlowMeaningful($content)
                 : $this->assertMeaningful($content);
@@ -1321,6 +1505,10 @@ final class BlogDocumentValidator
                     ['type', 'content'],
                     BlogDocumentException::INVALID_INLINE
                 );
+                if ($this->redactionCell && $flowNode['content'] === []) {
+                    $normalized[] = ['type' => 'paragraph', 'content' => []];
+                    continue;
+                }
                 $content = $this->inlineContent(
                     $flowNode['content'],
                     true,

@@ -53,6 +53,7 @@
             "sha256:6b53ff1720edf44b4af7c574b8e38a43f71ad91e26d8125708ba84ce6d376670",
             "sha256:7bc4b30a678c219d583d0cfb25e3868347e7b1fa6db518b0ec4773158e8c3123",
             "sha256:8392525368cbe5329af359d6cbdab24fbd46036734419a1049491b4629ad1746",
+            "sha256:8694ed8dbe9a43851c77d256439b93eb315c743dab0f574a1cba9a1fc7c0298f",
             "sha256:92a77523516d87cd0e88ed70484b2ae651758e0738f5a20a25178020ecb95999",
             "sha256:b378f96ab5f601146737aeff83e9b61d478f097e93a1e07cc32884050fe4450d",
             "sha256:b948933db8b38609a49ae53ff0bbd638155b31dc077ac30e39a8b8e0b54f5b30",
@@ -78,6 +79,7 @@
             "sha256:60fbd4177bcead6e8c39e57bb8deda3a0bb3fa42445dd194c104a9fcc9b89240",
             "sha256:83c5efa30778a10fa3856ede12c624580b30418c2edd1aa37ce6ebd9e33996e4",
             "sha256:9c9e24f13769b4c3dee66f877b3938f0bb1f296e8f8e37668a7628542ceb246d",
+            "sha256:9f0c7993a303cc152d37aa9e8bded61e31c7c19e4296a23148594dd37e008dff",
             "sha256:a2b6e19ff593063a25858dca1e716d25a486244f371de236deaa9a5fb95c6075",
             "sha256:b6415394eef011279f5f717330e798f61ec6e37dbf65d704a0b8e0edfa0db71c",
             "sha256:bce2008a1a9b08939e9ef2538b523a3943f6d654ce83aea383e8ca157a7ff941",
@@ -93,6 +95,7 @@
             "sha256:5aa511643d18bd8667e21fe18d073fd3dd7421b0e3ffcb54bb936f4711ecdfbe",
             "sha256:6c596d1575965db994d00e2fdb97d087cae7cf5af69be51452c9447f6900f85d",
             "sha256:8007c59a0a99160e3fee6d395de49eca814d2e5097410cdaa97ad21701990ca9",
+            "sha256:80a27a7e02e5f25d38869f7e33aeb392e211cb31bc88d94136277cc5c5c9ddeb",
             "sha256:af4e43bf33fc453ec61812415bfbfbfc513331f76d607a58a1331a63c9ad6bec",
             "sha256:b6319de54947243fa8c02c094d78a63ea1fef30ae54cbceda002cd506f77302f",
             "sha256:c4406c85d35479fc7ba0b77bb2f98d5cc7c427b43fd19bb57eabbc6eff2ad55b",
@@ -105,6 +108,9 @@
             "sha256:b35a2ca59c777833e5af6e20a09a2700ddedf425ca0ef776301d17690e60a2f4",
             "sha256:d12f5a86f938f851d2bc56f6faf5ef95a2397185b72c82d748a321fc411cf372",
             "sha256:dd8571eb476dcde05e8e79bead852b4c943331df0a84bcc593534aaa40149d6a"
+        ],
+        "modules/blog/published/assets/blog-redaction.js": [
+            "sha256:75651ca3508154c1caa204212256d95ef78b4c1c00c68b3a4c476df953f0c8cd"
         ],
         "modules/blog/published/assets/flags/LICENSE.flag-icons.txt": [
             "sha256:b6aada829d8622b282611e41985bf17a0cb0035a06bdf20934444279522f1c56",
@@ -128,6 +134,18 @@
         ],
         "modules/blog/published/assets/icons/position-right.svg": [
             "sha256:23e75cc99b040d549d053f993adc363a17e46287e9311e340e8e55ff67ccc331"
+        ],
+        "modules/blog/published/assets/redaction/bundle.js": [
+            "sha256:26044f0365d7d50900163f5ff05fd1f27338d22d05b82ef8a33e6406d7d1f564"
+        ],
+        "modules/blog/published/assets/redaction/editor.css": [
+            "sha256:9ec0022a1dc9478c804fbab8a1d83582e17ec22436d859e113028a76b8c33baa"
+        ],
+        "modules/blog/published/assets/redaction/index.html": [
+            "sha256:09adcc080a6b6ba8eaeb827903aef5d56bdd160e9d3e82ebcb7f2b887cabc269"
+        ],
+        "modules/blog/published/assets/redaction/picker.css": [
+            "sha256:c714310309113ba1fac054f8d5c190c014ef816bb682ee97ef4d8770f8cec830"
         ],
         "modules/blog/resources/project/App/app/_moduleBlogPublicArticle.php": [
             "sha256:1aa92444b484a0e0061b3e6acaedfdf564d70784195ea808f82362360c57b86f",
@@ -332,6 +350,7 @@
             "sha256:144d86244b69326c573901bed1bd1cee03f52911f046d3e39bfca68b9d83b1e6",
             "sha256:5fac98ea5b515f29172e191ccac4e45653927c9efd69fd630950326be9dfc0b4",
             "sha256:628f0ee1ec551a6b2aba81c12be7a2f6a049f014c246a0219ea4e589bb3b3ee0",
+            "sha256:6f3b07bea8fd090037f9cf91fd0fdd2bd9b64ec39d85d80de3f8fb00c4fa0a5e",
             "sha256:6f6d341185e093e5c93d353ec3745128a22a2fa5960bdd28c46533082a7fa77b",
             "sha256:71d8e2bcffe374b2ce1eef03378e38f99e6b5253197a505ed40f95ec3c6aa518",
             "sha256:856aa3e7a8287d82940f0a3a41f7bc8ab5783e82af2813f05a2e4827684f1f02",

@@ -181,6 +181,7 @@ final class BlogOperationalDoctorTest extends TestCase
             'public/assets/modules/blog/blog-editor.js',
             'public/assets/modules/blog/blog-public.css',
             'public/assets/modules/blog/blog-public.js',
+            'public/assets/modules/blog/blog-redaction.js',
             'public/assets/modules/blog/flags/LICENSE.flag-icons.txt',
             'public/assets/modules/blog/flags/es-pv.svg',
             'public/assets/modules/blog/flags/es.svg',
@@ -188,6 +189,10 @@ final class BlogOperationalDoctorTest extends TestCase
             'public/assets/modules/blog/icons/position-center.svg',
             'public/assets/modules/blog/icons/position-left.svg',
             'public/assets/modules/blog/icons/position-right.svg',
+            'public/assets/modules/blog/redaction/bundle.js',
+            'public/assets/modules/blog/redaction/editor.css',
+            'public/assets/modules/blog/redaction/index.html',
+            'public/assets/modules/blog/redaction/picker.css',
             'src/js/modules/blog/blogCollectionLoader.js',
         ], $blog['assets']['required']);
         self::assertTrue($blog['readiness']['blog_ready']);
@@ -484,6 +489,7 @@ final class BlogOperationalDoctorTest extends TestCase
             'public/assets/modules/blog/blog-editor.js',
             'public/assets/modules/blog/blog-public.css',
             'public/assets/modules/blog/blog-public.js',
+            'public/assets/modules/blog/blog-redaction.js',
             'public/assets/modules/blog/flags/LICENSE.flag-icons.txt',
             'public/assets/modules/blog/flags/es-pv.svg',
             'public/assets/modules/blog/flags/es.svg',
@@ -491,6 +497,10 @@ final class BlogOperationalDoctorTest extends TestCase
             'public/assets/modules/blog/icons/position-center.svg',
             'public/assets/modules/blog/icons/position-left.svg',
             'public/assets/modules/blog/icons/position-right.svg',
+            'public/assets/modules/blog/redaction/bundle.js',
+            'public/assets/modules/blog/redaction/editor.css',
+            'public/assets/modules/blog/redaction/index.html',
+            'public/assets/modules/blog/redaction/picker.css',
             'src/js/modules/blog/blogCollectionLoader.js',
         ], $blog['assets']['required']);
         self::assertTrue($blog['readiness']['blog_ready']);

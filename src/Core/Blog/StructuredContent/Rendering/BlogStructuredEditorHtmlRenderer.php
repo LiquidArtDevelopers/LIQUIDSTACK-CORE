@@ -203,6 +203,8 @@ final class BlogStructuredEditorHtmlRenderer
             . ($readOnly ? 'true' : 'false')
             . '" data-blog-layout-editor-ready="'
             . ($layoutEditorReady ? 'true' : 'false')
+            . '" data-blog-redaction-root="' . $this->path((substr($basePath, 0, -strlen('/blog')) ?: '/admin') . '/media')
+            . '" data-blog-redaction-lang="' . WebAdminUi::language()
             . '" data-blog-heading-presets="'
             . $this->jsonAttribute(
                 $this->headingPresetCatalog->toSafeArray()
@@ -294,6 +296,7 @@ final class BlogStructuredEditorHtmlRenderer
                 WebAdminMediaPickerHtmlRenderer::STYLESHEET_PATH,
             ], $editorStylesheets),
             [
+                '/assets/modules/blog/blog-redaction.js',
                 self::SCRIPT_PATH,
                 WebAdminMediaPickerHtmlRenderer::SCRIPT_PATH,
             ]

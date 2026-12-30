@@ -3752,7 +3752,8 @@
         seen,
         depth,
         counter,
-        allowIncomplete
+        allowIncomplete,
+        redaction
     ) {
         var incomplete = allowIncomplete === true;
         if (!trackV2Id(seen, container.id)) {
@@ -3777,15 +3778,9 @@
             )
                 && Array.isArray(container.children)
                 && (
-                    incomplete
-                        ? (
-                            container.children.length === 0
-                            || v2SectionHeadingModule(container.children[0])
-                        )
-                        : (
-                            container.children.length >= 1
-                            && v2SectionHeadingModule(container.children[0])
-                        )
+                    redaction === true
+                    || (incomplete && container.children.length === 0)
+                    || (container.children.length > 0 && v2SectionHeadingModule(container.children[0]))
                 )
                 && validV2Children(
                     container.children,
@@ -3877,7 +3872,7 @@
             !requiredAndOptionalKeys(
                 documentValue,
                 ['schema', 'version', 'template', 'blocks'],
-                ['header', 'show_index']
+                ['header', 'show_index', 'redaction']
             )
             || documentValue.schema !== SCHEMA
             || documentValue.version !== VERSION
@@ -3912,6 +3907,10 @@
             return false;
         }
 
+        var redaction = Object.prototype.hasOwnProperty.call(documentValue, 'redaction');
+        if (redaction && !globalThis.BlogRedactionBridge?.valid(documentValue, offset)) {
+            return false;
+        }
         for (var index = offset; index < documentValue.blocks.length; index += 1) {
             counter.value += 1;
             if (
@@ -3924,7 +3923,8 @@
                     seen,
                     0,
                     counter,
-                    incomplete
+                    incomplete,
+                    redaction
                 )
             ) {
                 return false;
@@ -19120,6 +19120,13 @@
     }
 
     function refreshV2Canvas(context) {
+        if (context.redaction) {
+            if (context.h1Input && context.redaction.api) {
+                try { context.redaction.api.setTitle(context.h1Input.value); }
+                catch { /* The entry validator reports invalid titles on save. */ }
+            }
+            return;
+        }
         context.blockList.replaceChildren();
         var post = element('div', 'blogEditor__postPreview blogEditor__builder');
         post.setAttribute('role', 'document');
@@ -23959,14 +23966,18 @@
             });
             button.addEventListener('keydown', function (event) {
                 var next = null;
+                var available = tabs.filter(function (tab) {
+                    return tab.dataset.blogInspectorTab !== 'block' || !context.redaction;
+                });
+                var current = available.indexOf(button);
                 if (event.key === 'ArrowRight') {
-                    next = (tabIndex + 1) % tabs.length;
+                    next = (current + 1) % available.length;
                 } else if (event.key === 'ArrowLeft') {
-                    next = (tabIndex - 1 + tabs.length) % tabs.length;
+                    next = (current - 1 + available.length) % available.length;
                 } else if (event.key === 'Home') {
                     next = 0;
                 } else if (event.key === 'End') {
-                    next = tabs.length - 1;
+                    next = available.length - 1;
                 }
                 if (next === null) {
                     return;
@@ -23974,9 +23985,9 @@
                 event.preventDefault();
                 activateInspectorTab(
                     context,
-                    tabs[next].dataset.blogInspectorTab || 'entry'
+                    available[next].dataset.blogInspectorTab || 'entry'
                 );
-                tabs[next].focus();
+                available[next].focus();
             });
         });
         activateInspectorTab(context, 'entry');
@@ -24326,6 +24337,7 @@
     }
 
     function v2DocumentCanBeSaved(context) {
+        if (context.redaction && (!context.redaction.api || context.redaction.error)) return false;
         sync(context);
         if (
             !context.layoutEditorReady
@@ -24746,7 +24758,7 @@
                     throw v2SaveError('save-invalid-response');
                 }
                 sync(context);
-                var unchangedSinceSubmit = editorialFormFingerprint(
+                var unchangedSinceSubmit = !context.redaction?.error && editorialFormFingerprint(
                     context.form
                 ) === submittedFingerprint;
                 if (unchangedSinceSubmit) {
@@ -25029,6 +25041,7 @@
     }
 
     function v2DocumentNeedsSave(context) {
+        if (context.redaction?.error) return true;
         sync(context);
         return editorialFormFingerprint(context.form)
             !== context.initialFingerprint;
@@ -25785,6 +25798,132 @@
         return base + '/' + (slug || '…') + (slug && identity.dataset.blogTrailingSlash === '1' ? '/' : '');
     }
 
+    function bindRedactionFocus(context, state, child, bar) {
+        const workspace = context.form.closest('.blogEditor');
+        const inert = [];
+        function setExpanded(expanded) {
+            if (state.expanded === expanded) return;
+            state.expanded = expanded;
+            if (expanded) {
+                state.returnScroll = window.scrollY;
+                for (let node = workspace; node && node !== document.body; node = node.parentElement) {
+                    for (const other of node.parentElement.children) {
+                        if (other !== node && other instanceof HTMLElement && !other.inert
+                            && !other.matches('dialog,script,style,link,[role="alert"],[role="status"]')) {
+                            other.inert = true;
+                            inert.push(other);
+                        }
+                    }
+                }
+            } else {
+                inert.splice(0).forEach(node => { node.inert = false; });
+            }
+            workspace.classList.toggle('blogEditor--focus',expanded);
+            if (!expanded) window.scrollTo({top:state.returnScroll,behavior:'instant'});
+            state.fit();
+            child.dispatchEvent(new CustomEvent('liquidstack:blog-focus-state',{detail:expanded}));
+        }
+        child.addEventListener('liquidstack:blog-focus-toggle',() => setExpanded(!state.expanded));
+        document.addEventListener('keydown',event => {
+            if (event.key === 'Escape' && state.expanded && !event.defaultPrevented
+                && !document.querySelector('dialog[open]')) {
+                event.preventDefault();
+                setExpanded(false);
+            }
+        });
+        // Restore the inspector when validation needs a field outside the canvas.
+        state.restore = () => { if (state.expanded) setExpanded(false); };
+    }
+
+    function startRedaction(context) {
+        const path = context.form.dataset.blogRedactionRoot;
+        if (!path) return;
+        const bridge = globalThis.BlogRedactionBridge;
+        const fallback = () => {
+            if (context.documentValue.redaction) {
+                disableSubmission(context.form, context.status, editorText(
+                    'No se pudo iniciar la redacción. Recarga la página para volver a intentarlo.',
+                    'Ezin izan da idazketa ireki. Kargatu orria berriro.'
+                ));
+                return;
+            }
+            context.redaction = null;
+            context.form.dataset.composer = 'classic';
+            refreshV2Canvas(context);
+            context.blockList.prepend(element('p','blogEditor__compatibility',editorText(
+                'Este artículo utiliza opciones avanzadas. Conservamos el editor clásico para respetar su diseño.',
+                'Artikulu honek aukera aurreratuak ditu. Jatorrizko diseinua mantentzeko, editore klasikoa erabiliko duzu.'
+            )));
+        };
+        const converter = bridge?.codec({generateUuid,defaultPresentation,media:context.media});
+        if (!converter) { fallback(); return; }
+        const frame = element('iframe','blogEditor__redaction');
+        const state = {frame,api:null,error:false};
+        context.redaction = state;
+        frame.title = editorText('Redacción del artículo','Artikulua idatzi');
+        frame.referrerPolicy = 'same-origin';
+        const params = new URLSearchParams({
+            embedded:'1',lang:context.form.dataset.blogRedactionLang,contentLanguage:context.locale,
+            readonly:context.readOnly ? '1' : '0',mediaRoot:path, v:bridge.version
+        });
+        frame.src = '/assets/modules/blog/redaction/index.html?' + params;
+        frame.addEventListener('load', function () {
+            if (context.redaction !== state) return;
+            try {
+                const child = frame.contentWindow;
+                const api = child.LiquidStackBlogRedaction;
+                api.loadDraft(converter.read(context.documentValue,context.h1Input?.value || ''));
+                state.api = api;
+                state.error = false;
+                context.form.dataset.composer = 'redaction';
+                // Keep all modal actions above the fixed WebAdmin save bar.
+                const bar = context.form.closest('.blogEditor')?.querySelector('.blogEditor__actionBar');
+                if (bar && !state.resize) {
+                    const resize = state.fit = () => {
+                        if (state.expanded) {
+                            frame.style.height = context.form.clientHeight + 'px';
+                            return;
+                        }
+                        const top = frame.getBoundingClientRect().top + window.scrollY;
+                        const height = Math.floor(window.innerHeight - top - bar.offsetHeight - 12);
+                        frame.style.height = Math.max(360, height) + 'px';
+                    };
+                    state.resize = new ResizeObserver(resize);
+                    state.resize.observe(bar);
+                    bindRedactionFocus(context,state,child,bar);
+                    window.addEventListener('resize',resize);
+                    resize();
+                }
+                if (context.readOnly) return;
+                child.addEventListener('liquidstack:blog-change', function () {
+                    if (state.api !== api || context.redaction !== state || context.readOnly) return;
+                    try {
+                        const snapshot = api.readDraft();
+                        const next = converter.write(context.documentValue,snapshot);
+                        if (!validV2DraftDocument(next)) throw new Error('Invalid article');
+                        state.error = false;
+                        context.documentValue = next;
+                        sync(context);
+                        if (context.indexControl) context.indexControl.checked = snapshot.document.toc;
+                        if (context.h1Input && context.h1Input.value !== snapshot.document.title) {
+                            context.h1Input.value = snapshot.document.title;
+                            context.h1Input.dispatchEvent(new Event('input',{bubbles:true}));
+                        }
+                        context.documentInput.dispatchEvent(new Event('input',{bubbles:true}));
+                    } catch {
+                        state.error = true;
+                        announce(context, editorText(
+                            'Hay contenido que no se puede guardar. Revisa el último cambio o deshazlo.',
+                            'Eduki hori ezin da gorde. Berrikusi azken aldaketa edo desegin.'
+                        ),true);
+                    }
+                });
+            } catch { fallback(); }
+        });
+        context.blockList.replaceChildren(frame);
+    }
+
+
     function initV2Editor(context, slugInput, entryIdentity, publicUrl) {
         context.selectedNodeId = null;
         context.inspectorMode = 'edit';
@@ -25881,6 +26020,7 @@
         v2BindImmersivePreview(context);
         v2BindInternalNavigation(context);
         initSeoAnalysis(context);
+        startRedaction(context);
         renderV2(context);
         context.initialFingerprint = editorialFormFingerprint(context.form);
         context.form.dataset.blogEditorEnhanced = 'true';

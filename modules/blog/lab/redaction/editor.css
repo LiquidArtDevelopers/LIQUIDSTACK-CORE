@@ -193,7 +193,7 @@ article :is(h2,h3,p,li)[contenteditable]{min-height:1.2em}
 .ProseMirror :is(ul,ol),.rich :is(ul,ol){white-space:normal}
 .ProseMirror li{position:relative;white-space:pre-wrap}
 .ProseMirror img.ProseMirror-separator{display:inline!important;border:none!important;margin:0!important;width:0!important;height:0!important}
-.ProseMirror p:only-child:has(>br:only-child)::before{position:absolute;color:var(--hint);opacity:.8;pointer-events:none;content:var(--empty-phrase,'Escribe o pega el texto aquí…')}
+.ProseMirror:has(>p:only-child>br:only-child)::before{position:absolute;inset:0;color:var(--hint);pointer-events:none;content:attr(data-placeholder)}
 .rich :is(p,h2,h3,ul,ol,figure){scroll-margin-top:calc(var(--bar) + 22px)}
 .rich :is(p,h2,h3,ul,ol,figure)+:is(p,h2,h3,ul,ol,figure){margin-top:.7em}
 .rich :is(p,ol,ul,figure)+:is(h2,h3){margin-top:1em}
@@ -215,7 +215,7 @@ article :is(h2,h3,p,li)[contenteditable]{min-height:1.2em}
 .ProseMirror-hideselection *::selection{background:transparent}
 #pasteArea{padding:10px 12px;border:1px solid #b8c5d5;border-radius:9px;margin:6px 0 12px;max-height:42vh;overflow:auto}
 #pasteArea:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px var(--soft)}
-#pasteArea .ProseMirror{min-height:145px;--empty-phrase:'Pega el texto completo aquí…'}
+#pasteArea .ProseMirror{min-height:145px}
 #pasteArea :is(p,h2,h3,ol,ul){margin:0 0 .45em}
 #pasteArea :is(h2,h3){color:var(--green)}
 #format [data-type=em]{font:italic 700 16px Georgia,serif}
@@ -249,7 +249,7 @@ article :is(h2,h3,p,li)[contenteditable]{min-height:1.2em}
  #measure{grid-area:3/1/4/-1;border-left:none;padding:0;gap:10px}
  #width{min-width:0;flex:1;height:26px}
 }
-@media(min-width:520px) and (max-width:720px){
+@media(min-width:570px) and (max-width:720px){
  #tools #history{grid-area:1/1}
  #tools :is(#format,#arrange){grid-area:1/2/2/-1;justify-self:start}
  #tools #insert{grid-area:2/1/3/2}
@@ -305,9 +305,75 @@ article :is(h2,h3,p,li)[contenteditable]{min-height:1.2em}
  #fields .ytPosition select{max-width:100%}
  #tools #index,#tools #insert button,#tools #history button{white-space:nowrap;min-width:24px;padding-inline:4px}
 }
-@media(max-width:405px){
+@media(max-width:445px){
  #tools #insert #new{font-size:0;gap:0}#tools #insert #new svg{display:block}
  #tools{gap:3px}
 }
 
 footer{flex-wrap:wrap;gap:.5rem}footer button{border-color:var(--line);background:#fff;font-weight:700}
+
+html[lang=eu] .ProseMirror figure[data-photo]:hover:not(:has(.edit-media:hover)):after,
+html[lang=eu] .ProseMirror-selectednode:after{content:'Banandu edo kendu argazkia'}
+html[data-embedded] .top{grid-template-columns:1fr auto 1fr;padding:5px 10px;min-height:0}
+html[data-embedded] .switch{grid-area:1/2}
+html[data-embedded] .right{grid-area:1/3}
+html[data-embedded] main{margin-top:24px;padding-bottom:24px}
+html[data-embedded] .heading{padding-bottom:14px;margin-bottom:24px}
+html[data-embedded] h1{font-size:clamp(28px,4vw,46px);margin-top:0}
+#devices{display:flex;justify-content:center;gap:4px;padding:5px;border-bottom:1px solid var(--line)}
+#devices button{padding:5px 8px;min-height:34px}
+[data-mode=preview][data-device=tablet] main{max-width:704px}
+[data-mode=preview][data-device=phone] main{max-width:350px}
+[data-mode=preview]:is([data-device=phone],[data-device=tablet]) main{margin-inline:auto}
+[data-mode=preview]:is([data-device=phone],[data-device=tablet]) #reading:has(#toc:not([hidden])){display:block}
+[data-mode=preview]:is([data-device=phone],[data-device=tablet]) #toc{position:static;max-height:none;margin-bottom:30px}
+[data-mode=preview]:is([data-device=phone],[data-device=tablet]) #toc details{max-height:none;overflow:visible}
+[data-mode=preview][data-device=phone] .row{grid-template-columns:minmax(0,1fr);gap:22px}
+[data-mode=preview][data-device=phone] article{font-size:17px}
+[data-mode=preview][data-device=phone] h1{font-size:28px}
+[data-mode=preview][data-device=phone] h2{font-size:26px}
+[data-mode=preview][data-device=phone] h3{font-size:22px}
+[contenteditable]:focus-visible{outline:2px solid #9dbbe4;outline-offset:4px;border-radius:4px}
+#title[contenteditable]:empty::before{color:var(--hint)}
+@media(max-width:720px){
+ [data-mode=preview]:is([data-device=phone],[data-device=tablet]) main{width:calc(100% - 34px)}
+ html[data-embedded] .top{display:flex;gap:4px;padding:4px 6px}
+ html[data-embedded] .switch{min-width:0;flex:1}
+ html[data-embedded] .right button{min-width:32px;padding:6px}
+}
+@media(max-width:445px){
+ #devices button{font-size:12px;padding:5px;gap:3px}
+ #devices svg{display:none}
+ #tools #format #paste{font-size:0;gap:0}
+ #tools #format #paste svg{display:block}
+}
+@media(max-width:345px){
+ #tools #index{font-size:0;gap:0}
+ #tools #index svg{display:block}
+ html[data-embedded] .top{padding-inline:3px;gap:1px}
+ html[data-embedded] .switch button{font-size:11px;padding-inline:0}
+}
+@media(max-width:390px){
+ .cap h2{font-size:20px;overflow-wrap:anywhere}
+ dialog:not(.libraryDialog){padding:15px}
+ #fields select{min-width:0}
+}
+
+#focusMode{color:var(--blue)}
+#focusMode[aria-pressed=true]{background:var(--soft)}
+@media(max-width:980px){#focusMode span{display:none}}
+@media(max-width:420px){
+ html[data-embedded] .right{gap:0}
+ html[data-embedded] .right button{min-width:30px;padding:4px}
+ html[data-embedded] .switch button{padding-inline:1px;font-size:12px}
+}
+@media(max-width:330px){
+ html[data-embedded] .switch button{font-size:11px;letter-spacing:-.3px}
+}
+
+@media(max-width:300px){
+ #tools{padding-inline:1px}
+ #tools #format{gap:1px}
+ #tools #format button{min-width:24px;padding-inline:3px}
+ #tools #measure input{min-width:0}
+}

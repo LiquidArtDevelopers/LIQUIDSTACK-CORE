@@ -19,13 +19,14 @@ use IntlDateFormatter;
  */
 final class BlogArticleReadingLayout
 {
-    /** @var array<string, string> */
+    /** @var array<string, array{label: string, step: string, nested: bool}> */
     private array $headings = [];
     /** @var array{string,string,string,string} */
     private readonly array $labels;
     private int $minutes = 0;
     private string $lead = '';
     private bool $enabled = false;
+    private string $redactionId = '';
 
     public function __construct(
         private readonly string $main,
@@ -58,10 +59,12 @@ final class BlogArticleReadingLayout
             return;
         }
         $query = new DOMXPath($tree);
+        $this->redactionId = $tree->getElementsByTagName('div')->item(0)?->getAttribute('data-blog-redaction') ?? '';
         // Text width and alignment are relative to the reading column. A single
         // narrower paragraph must not expand the rest of the article to the viewport.
         // Keep custom containers, media and multi-track compositions on their native canvas.
-        foreach ($tree->getElementsByTagName('*') as $node) {
+        // Redaction tracks are validated explicitly, including three-column rows.
+        foreach ($this->redactionId === '' ? $tree->getElementsByTagName('*') : [] as $node) {
             $class = $node->getAttribute('class');
             if (preg_match(
                 '/\bblogDocument__(?:layout--(?![12](?:-|\b))|image--(?:wide|cover)\b'
@@ -84,6 +87,8 @@ final class BlogArticleReadingLayout
             return;
         }
         $links = [];
+        $major = 0;
+        $minor = 0;
         foreach ($query->query('//h2[@id] | //h3[@id]') as $node) {
             if (!$node instanceof DOMElement) {
                 continue;
@@ -91,10 +96,17 @@ final class BlogArticleReadingLayout
             $id = $node->getAttribute('id');
             $title = self::normalize($node->textContent);
             if ($title !== '' && preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]*\z/D', $id)) {
-                $links[$id] = $title;
+                $nested = $this->redactionId !== '' && $node->tagName === 'h3' && $major > 0;
+                if ($nested) {
+                    $step = $major . '.' . ++$minor;
+                } else {
+                    $step = sprintf('%02d', ++$major);
+                    $minor = 0;
+                }
+                $links[$id] = ['label' => $title, 'step' => $step, 'nested' => $nested];
             }
         }
-        if (count($links) >= 2) {
+        if (count($links) >= ($this->redactionId === '' ? 2 : 1)) {
             $this->headings = $links;
         }
     }
@@ -105,16 +117,18 @@ final class BlogArticleReadingLayout
             return $this->main;
         }
         [$title, $enlarge, $close] = $this->labels;
-        $html = '<div class="artBlogArticle01-reading" data-blog-enlarge="'
+        $html = '<div class="artBlogArticle01-reading"'
+            . ($this->redactionId === '' ? '' : ' data-blog-redaction="' . self::escape($this->redactionId) . '"')
+            . ' data-blog-enlarge="'
             . self::escape($enlarge) . '" data-blog-close="' . self::escape($close) . '">';
         if ($this->headings !== []) {
             $html .= '<aside class="artBlogArticle01-side">'
                 . '<details class="artBlogArticle01-contents" open><summary>'
                 . self::escape($title) . '</summary><ol>';
-            $step = 0;
-            foreach ($this->headings as $id => $label) {
-                $html .= '<li><a href="#' . self::escape($id) . '" data-step="'
-                    . sprintf('%02d', ++$step) . '">' . self::escape($label) . '</a></li>';
+            foreach ($this->headings as $id => $heading) {
+                $html .= ($heading['nested'] ? '<li class="artBlogArticle01-subheading">' : '<li>')
+                    . '<a href="#' . self::escape($id) . '" data-step="'
+                    . $heading['step'] . '">' . self::escape($heading['label']) . '</a></li>';
             }
             $html .= '</ol></details></aside>';
         }

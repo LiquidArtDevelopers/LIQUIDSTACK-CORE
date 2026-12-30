@@ -717,6 +717,68 @@ final class BlogPrivateDraftPublicationIntegrationTest extends TestCase
         );
     }
 
+    public function testRedactionLayoutIsVersionedWithoutPublishingAWorkingCopy(): void
+    {
+        [, , $blog, $editor, $variant, $gate] = $this->importFixture();
+        $post = $variant->postPublicId();
+        $codec = new BlogDocumentCodec();
+        $raw = [
+            'schema' => BlogDocument::SCHEMA, 'version' => BlogDocument::LAYOUT_VERSION,
+            'template' => 'article-basic-01', 'show_index' => false,
+            'redaction' => ['width' => 900, 'toc_width' => 225, 'rows' => [[
+                'widths' => [5400, 4600], 'gap' => null, 'cells' => ['rich', 'rich'],
+            ]]],
+            'blocks' => [[
+                'id' => '42000000-0000-4000-8000-000000000001', 'type' => 'section', 'children' => [[
+                    'id' => '42000000-0000-4000-8000-000000000002', 'type' => 'div',
+                    'layout' => ['preset' => '2-50-50', 'columns' => []],
+                ]],
+            ]],
+        ];
+        $columns = &$raw['blocks'][0]['children'][0]['layout']['columns'];
+        foreach (['Primera columna', 'Segunda columna'] as $i => $text) {
+            $columns[] = [
+                'id' => '42000000-0000-4000-8000-00000000001' . $i,
+                'children' => [[
+                    'id' => '42000000-0000-4000-8000-00000000002' . $i,
+                    'type' => 'paragraph', 'presentation' => ['width' => 'full', 'align' => 'start'],
+                    'content' => [['type' => 'paragraph', 'content' => [
+                        ['type' => 'text', 'text' => $text, 'marks' => []],
+                    ]]],
+                ]],
+            ];
+        }
+        $draft = static fn (array $value): BlogStructuredDraft => new BlogStructuredDraft(
+            'Redacción', $codec->decodeDraft(json_encode($value, JSON_THROW_ON_ERROR)),
+            'redaccion', 'SEO', 'Descripción', 'Entradilla'
+        );
+        $variant = $editor->save($gate, $post, 'es', $variant->lockVersion(), $draft($raw));
+        $saved = $editor->loadEditor($post, 'es')->workingSnapshot();
+        self::assertSame($raw['redaction'], $saved?->document()->redaction());
+        $revisionId = $editor->listRevisions($post, 'es')[0]->revisionPublicId();
+        $variant = $editor->publishSaved($gate, $post, 'es', $variant->lockVersion(), 0);
+        $publicBody = $blog->loadPost($post, 'es')->draft()->bodyText();
+        self::assertSame("Primera columna\n\nSegunda columna", $publicBody);
+
+        $raw['redaction']['width'] = 1020;
+        $columns[1]['children'][0]['content'][0]['content'] = [];
+        $variant = $editor->save($gate, $post, 'es', $variant->lockVersion(), $draft($raw));
+        $pending = $editor->loadEditor($post, 'es')->workingSnapshot();
+        self::assertSame($raw['redaction'], $pending?->document()->redaction());
+        self::assertSame('Primera columna', $pending?->compatibilityDraft()->bodyText());
+        try {
+            $editor->publishSaved($gate, $post, 'es', $variant->lockVersion(), 0);
+            self::fail('An empty Redaction paragraph must not be published.');
+        } catch (BlogException $exception) {
+            self::assertSame(BlogException::PUBLISH_INCOMPLETE, $exception->issueCode());
+        }
+        self::assertSame($publicBody, $blog->loadPost($post, 'es')->draft()->bodyText());
+        $original = $editor->loadRevision($post, 'es', $revisionId)->snapshot();
+        self::assertSame($saved?->documentSha256(), $original->documentSha256());
+        self::assertSame(900, $original->document()->redaction()['width']);
+        self::assertFalse($original->document()->showIndex());
+    }
+
     public function testImportedPublicationPreservesContentDateWithoutFalsifyingAuditClock(): void
     {
         [$pdo, $scope, $blog, $editor, $variant, $gate, $audit] = $this->importFixture();

@@ -135,3 +135,45 @@ test('limits rows, node counts and UTF-8 bytes before accepting a composition', 
     reject((d, r, rich) => rich.content = Array(10001).fill({type: 'p'}));
     reject((d, r, rich) => rich.content[0].content[0].text = 'ñ'.repeat(150000));
 });
+
+test('WebAdmin keeps a single structured document across edits, columns, images, links and video', async () => {
+    await import('../../published/assets/blog-redaction.js');
+    const {codec,valid} = globalThis.BlogRedactionBridge;
+    const source = example();
+    const settings = {generateUuid:() => crypto.randomUUID(),media:[],
+        defaultPresentation:() => ({width:'full',align:'start',text_align:'start'})};
+    const adapter = codec(settings);
+    const cover = {id:crypto.randomUUID(),type:'image',display:'cover',media_asset_public_id:imageId};
+    const original = {schema:'liquidstack.blog.document',version:2,template:'article-cover-01',blocks:[cover]};
+    const saved = adapter.write(original,{document:source});
+    assert.equal(valid(saved,1),true);
+    assert.deepEqual(original.blocks,[cover]);
+    assert.deepEqual(saved.blocks[0],cover);
+    assert.deepEqual(saved.redaction.photos,[{id:imageId,width:1280}]);
+    const opened = codec(settings);
+    const draft = opened.read(structuredClone(saved),source.title);
+    const composition = validateComposition(draft.document);
+    assert.deepEqual(composition.sections[0].rows.map(row => row.items.map(i => i.value)),
+        source.sections[0].rows.map(row => row.items.map(i => i.value)));
+    assert.deepEqual(opened.write(saved,draft),saved);
+    assert.deepEqual(adapter.write(saved,{document:source}),saved);
+    composition.toc = false;
+    composition.sections[0].rows[0].widths = [66.66666666666667,33.33333333333333];
+    const changed = opened.write(saved,{document:composition});
+    assert.equal(changed.show_index,false);
+    assert.deepEqual(changed.redaction.rows[0].widths,[6667,3333]);
+    changed.redaction.rows[0].widths = [1700,8300];
+    assert.equal(valid(changed,1),false);
+});
+
+test('WebAdmin declines advanced layouts instead of deleting unsupported content', async () => {
+    await import('../../published/assets/blog-redaction.js');
+    const {codec} = globalThis.BlogRedactionBridge;
+    const adapter = codec({generateUuid:() => crypto.randomUUID(),media:[],defaultPresentation:() => ({})});
+    const old = {blocks:[{type:'section',id:crypto.randomUUID(),children:[
+        {type:'embed',id:crypto.randomUUID(),html:'<div>Keep this</div>'}
+    ]}]};
+    const before = structuredClone(old);
+    assert.throws(() => adapter.read(old,'H1'));
+    assert.deepEqual(old,before);
+});

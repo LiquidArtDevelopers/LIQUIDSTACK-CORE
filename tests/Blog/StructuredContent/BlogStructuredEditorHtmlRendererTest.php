@@ -288,9 +288,17 @@ final class BlogStructuredEditorHtmlRendererTest extends TestCase
             $html
         );
         self::assertDoesNotMatchRegularExpression('/\s(?:style|on[a-z]+)=/i', $html);
-        self::assertSame(3, substr_count($html, '<script '));
+        self::assertStringContainsString('data-blog-redaction-root="/admin/media"', $html);
+        self::assertStringContainsString('data-blog-redaction-lang="es"', $html);
+        self::assertStringContainsString(
+            '<script src="/assets/modules/blog/blog-redaction.js?v='
+                . substr(hash_file('sha256', dirname(__DIR__, 3) . '/modules/blog/published/assets/blog-redaction.js'), 0, 12)
+                . '" defer></script><script src="/assets/modules/blog/blog-editor.js?v=',
+            $html
+        );
+        self::assertSame(4, substr_count($html, '<script '));
         self::assertSame(
-            3,
+            4,
             preg_match_all(
                 '/<script src="[^"]+" defer><\/script>/',
                 $html

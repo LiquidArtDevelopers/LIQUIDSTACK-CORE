@@ -1949,7 +1949,7 @@ h6.blogDocument__module--size-xl {
     }
 }
 
-.blogArticleHero--hero07, .artBlogArticle01, main:has(> .artBlogArticle01-reading) {
+.blogArticleHero--basic, .blogArticleHero--hero07, .artBlogArticle01, main:has(> .artBlogArticle01-reading) {
     --ls-blog-reading-width: 42.5rem;
     --ls-blog-reading-gutter: clamp(1.25rem, 4vw, 2.25rem);
     --ls-blog-reading-section: 1.8rem;
@@ -1963,6 +1963,19 @@ h6.blogDocument__module--size-xl {
 }
 
 /* Blog reading layout. Shared with blog-public.css by tools/sync-blog-reading-css.php. */
+/* The title modules default to light text over a photograph. Without a
+   cover the title and its intro sit directly on the article paper. */
+.blogArticleHero--basic > .blogArticleHero-heading:is(.moduleH1Type03, .moduleH1Type04) {
+    box-sizing: border-box;
+    margin-inline: auto;
+    padding-block-start: clamp(2rem, 4vw, 3.25rem);
+    color: var(--ls-blog-reading-ink);
+
+    > :is(h1, p, .moduleH1Type03-eyebrow, .moduleH1Type04-eyebrow) {
+        color: inherit;
+    }
+}
+
 /* Reserve space once, on the same wrapper that a site uses for its header.
    The standalone preview and sites without this fixed menu need no offset. */
 body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
@@ -2672,6 +2685,89 @@ dialog.blogArticlePhoto {
         height: 3rem;
         padding: 0;
         cursor: pointer;
+    }
+}
+/* Redaction's canvas includes the optional contents rail. Dimensions are
+   emitted as scoped numeric properties with the document's CSP nonce. */
+.artBlogArticle01-reading[data-blog-redaction] {
+    width: min(calc(100% - 2 * var(--ls-blog-reading-gutter)), var(--ls-blog-redaction-width, 900px));
+
+    @media (min-width: 891px) {
+        &:has(> .artBlogArticle01-side) {
+            display: grid;
+            align-items: start;
+            grid-template-columns: max(164px, min(var(--ls-blog-redaction-toc, 225px), 38%, calc(100% - 440px))) minmax(0, 1fr);
+            gap: 68px;
+        }
+    }
+
+    .artBlogArticle01-side {
+        overflow-wrap: anywhere;
+
+        a {
+            grid-template-columns: minmax(1.7rem, max-content) minmax(0, 1fr);
+        }
+
+        .artBlogArticle01-subheading a {
+            padding-block: .3rem .55rem;
+            padding-inline-start: .625rem;
+        }
+    }
+}
+
+.blogDocument[data-blog-redaction] > .blogDocument__section {
+    display: block;
+    padding: 0;
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    .blogDocument__textParagraph:empty {
+        min-height: 1lh;
+    }
+
+    .blogDocument__video {
+        margin: 0;
+        min-width: 0;
+    }
+
+    .blogDocument__liteYoutube {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    }
+
+    .blogDocument__videoTrigger,
+    .blogDocument__videoPlay {
+        max-height: 100%;
+        max-width: 100%;
+    }
+
+    > .blogDocument__layout {
+        grid-template-columns: var(--ls-blog-redaction-columns, minmax(0, 1fr));
+        align-items: start;
+        gap: 54px;
+        margin-block: 0;
+        padding: 0;
+
+        @media (max-width: 720px) {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 22px;
+        }
+    }
+
+    > .blogDocument__layout + .blogDocument__layout {
+        margin-top: var(--ls-blog-redaction-gap, 22px);
+
+        &:has(h2) {
+            margin-top: var(--ls-blog-redaction-gap, 38px);
+        }
+
+        &:has(h3) {
+            margin-top: var(--ls-blog-redaction-gap, 31px);
+        }
     }
 }
 /* End Blog reading layout. */

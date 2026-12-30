@@ -1,6 +1,5 @@
 
 /* Selector de imágenes de Media */
-html[data-media-root=""] #photo{display:none}
 dialog.libraryDialog{width:min(1120px,96vw);padding:0;max-height:94dvh;overflow:hidden}
 .libraryDialog form{display:flex;flex-direction:column;max-height:94dvh}
 .libraryDialog .cap,.libraryDialog .foot{margin:0;padding:16px 24px;gap:12px}
@@ -37,8 +36,11 @@ dialog.libraryDialog{width:min(1120px,96vw);padding:0;max-height:94dvh;overflow:
 .drop{position:relative;border:1px dashed #88a6cc;border-radius:14px;background:#f6faff;min-height:240px;padding:24px;flex-direction:column;justify-content:center;text-align:center}
 .drop.over{border-color:var(--blue);background:var(--soft)}
 .drop>svg{width:34px;height:34px;color:var(--blue)}
-.drop input{max-width:100%;font:inherit;font-size:14px}
-.drop input::file-selector-button{border:1px solid var(--line);border-radius:8px;background:white;color:var(--blue);font:inherit;font-weight:800;padding:10px 15px;cursor:pointer;margin-right:10px}
+.libraryDialog #fields .fileTrigger{position:relative;max-width:100%;overflow:hidden;margin:0;border:1px solid var(--line);border-radius:8px;background:white;color:var(--blue);font-weight:800;padding:10px 15px;cursor:pointer}
+.fileTrigger:focus-within{outline:2px solid var(--blue);outline-offset:2px}
+.fileTrigger input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#transfer #fileName{max-width:100%;overflow-wrap:anywhere}
+#fileName:empty{display:none}
 #localPreview{display:block;max-height:clamp(130px,26vh,270px);max-width:100%;border-radius:9px;margin-top:12px;object-fit:contain}
 #transfer :is(p,span){font-size:14px;color:var(--hint)}
 .libraryDialog #apply{flex-shrink:0}
@@ -71,4 +73,9 @@ dialog.libraryDialog{width:min(1120px,96vw);padding:0;max-height:94dvh;overflow:
  .sources button,#uploadTab{padding-inline:5px;font-size:13px;gap:3px}
  .libraryDialog .cap h2{font-size:20px}
  .drop{padding:12px}
+ .libraryDialog .foot{flex-wrap:wrap;gap:5px}
+ .libraryDialog .foot #mediaStatus:empty{display:none}
+ .libraryDialog .foot #apply{max-width:100%}
+ #pages{flex-wrap:wrap;gap:4px}
+ #pages button{padding-inline:4px}
 }

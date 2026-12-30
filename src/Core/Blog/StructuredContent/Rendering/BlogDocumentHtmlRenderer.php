@@ -272,7 +272,7 @@ final class BlogDocumentHtmlRenderer
     /** Sanitized stylesheet projection for a nonce-bearing public shell. */
     public function renderScopedCss(BlogDocument $document): string
     {
-        $css = '';
+        $css = $this->redactionScopedCss($document);
         foreach ((new BlogDocumentWalker())->modules($document) as $module) {
             if (($module['type'] ?? null) === 'image') {
                 $css .= $this->imageScopedCss($module);
@@ -400,6 +400,30 @@ final class BlogDocumentHtmlRenderer
         return $html . '</div>';
     }
 
+    /** Numeric values and unique structural IDs only, in the existing nonce-bound sheet. */
+    private function redactionScopedCss(BlogDocument $document): string
+    {
+        $layout = $document->redaction();
+        if ($layout === null) {
+            return '';
+        }
+        $blocks = $document->blocks();
+        $section = $blocks[array_key_last($blocks)];
+        $css = '[data-blog-redaction="' . $this->containerId($section['id']) . '"]{'
+            . '--ls-blog-redaction-width:' . $layout['width'] . 'px;'
+            . '--ls-blog-redaction-toc:' . $layout['toc_width'] . 'px;}';
+        foreach ($section['children'] as $i => $division) {
+            $row = $layout['rows'][$i];
+            $tracks = array_map(static fn (int $width): string => 'minmax(0,' . $width . 'fr)', $row['widths']);
+            $css .= '#' . $this->containerId($division['id']) . '{'
+                . '--ls-blog-redaction-columns:' . implode(' ', $tracks) . ';'
+                . ($row['gap'] === null ? '' : '--ls-blog-redaction-gap:' . $row['gap'] . 'px;')
+                . '}';
+        }
+
+        return $css;
+    }
+
     private function renderLayoutBody(
         BlogDocument $document,
         string $templateClass,
@@ -413,8 +437,12 @@ final class BlogDocumentHtmlRenderer
         ) {
             array_shift($nodes);
         }
+        $isRedaction = $document->redaction() !== null;
         $html = '<div class="blogDocument ' . $templateClass
             . ' blogDocument--layout blogDocument--background-white"'
+            . ($isRedaction
+                ? ' data-blog-redaction="' . $this->containerId($nodes[array_key_last($nodes)]['id']) . '"'
+                : '')
             . ' data-blog-canvas="white">';
         foreach ($nodes as $node) {
             $type = $node['type'] ?? null;
@@ -431,7 +459,7 @@ final class BlogDocumentHtmlRenderer
             $heading = is_array($children) ? ($children[0] ?? null) : null;
             $headingId = is_array($heading)
                 ? $this->firstHeadingId($heading) : null;
-            if ($headingId === null) {
+            if ($headingId === null && !$isRedaction) {
                 throw new BlogRenderingException(
                     BlogRenderingException::INVALID_RENDER_STATE
                 );
@@ -440,8 +468,9 @@ final class BlogDocumentHtmlRenderer
                 $this->containerPresentationProjection($node);
             $html .= '<section id="' . $this->containerId($node['id'])
                 . '" class="blogDocument__section' . $backgroundClass
-                . '"' . $backgroundAttributes . ' aria-labelledby="'
-                . $headingId . '">';
+                . '"' . $backgroundAttributes
+                . ($headingId === null ? '' : ' aria-labelledby="' . $headingId . '"')
+                . '>';
             foreach ($children as $child) {
                 $html .= $this->renderLayoutNode($child, true);
             }

@@ -1,66 +1,72 @@
 <!doctype html>
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Redacción del blog</title>
+<title data-eu="Blogeko idazketa">Redacción del blog</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="picker.css"><script type="module" src="bundle.js"></script></head>
-<body data-mode="write">
+<body data-mode="write" hidden>
 <header id="bar">
  <div class="top">
-  <div class="brand"><div><strong>Blog</strong> <span> / Redacción</span><small id="saved">Borrador en memoria</small></div></div>
-  <div class="switch" aria-label="Modo" role="group">
-   <button id="write" data-icon="pencil" aria-pressed="true">Escribir</button>
-   <button id="layout" data-icon="move" aria-pressed="false">Ordenar</button>
-   <button id="preview" data-icon="eye" aria-pressed="false">Vista previa</button>
+  <div class="brand" hidden><div><strong data-eu="Bloga">Blog</strong> <span data-eu=" / Idazketa"> / Redacción</span><small id="saved" data-eu="Zirriborroa memorian">Borrador en memoria</small></div></div>
+  <div class="switch" aria-label="Modo" data-eu-label="Modua" role="group">
+   <button id="write" data-icon="pencil" aria-pressed="true" data-eu="Idatzi">Escribir</button>
+   <button id="layout" data-icon="move" aria-pressed="false" data-eu="Antolatu">Ordenar</button>
+   <button id="preview" data-icon="eye" aria-pressed="false" data-eu="Aurrebista">Vista previa</button>
   </div>
   <div class="right">
-   <button id="help" data-icon="help" title="Cómo usar el editor" aria-label="Cómo usar el editor"></button>
+   <button type="button" id="focusMode" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path/></svg><span></span></button>
+   <button id="help" data-icon="help" title="Cómo usar el editor" data-eu-title="Nola erabili editorea" aria-label="Cómo usar el editor" data-eu-label="Nola erabili editorea"></button>
   </div>
  </div>
+ <div id="devices" hidden role="group" aria-label="Tamaño de lectura" data-eu-label="Irakurketaren tamaina">
+  <button data-device="auto" data-icon="desktop" aria-pressed="true" data-eu="Zabalera osoa">Ancho disponible</button>
+  <button data-device="tablet" data-icon="tablet" aria-pressed="false" data-eu="Tableta">Tableta</button>
+  <button data-device="phone" data-icon="phone" aria-pressed="false" data-eu="Mugikorra">Móvil</button>
+ </div>
  <div id="tools">
-   <div id="history" role="group" aria-label="Historial">
-   <button id="undo" data-icon="undo" title="Deshacer" aria-label="Deshacer" disabled></button>
-   <button id="redo" data-icon="redo" title="Rehacer" aria-label="Rehacer" disabled></button>
+   <div id="history" role="group" aria-label="Historial" data-eu-label="Historia">
+   <button id="undo" data-icon="undo" title="Deshacer" data-eu-title="Desegin" aria-label="Deshacer" data-eu-label="Desegin" disabled></button>
+   <button id="redo" data-icon="redo" title="Rehacer" data-eu-title="Berregin" aria-label="Rehacer" data-eu-label="Berregin" disabled></button>
    </div>
-   <div id="format" role="group" aria-label="Formato de la selección">
-     <button id="paste" data-icon="paste" title="Pegar texto con formato" aria-label="Pegar texto">Pegar texto</button>
-     <i></i><button data-type="p" title="Párrafo">Texto</button>
-     <button data-type="h2" title="Título de sección">H2</button><button data-type="h3" title="Subtítulo">H3</button>
-     <i></i><button data-type="strong" title="Negrita" aria-label="Negrita"><b>N</b></button>
-     <button data-type="em" title="Cursiva" aria-label="Cursiva"><em>K</em></button>
-     <button data-type="underline" title="Subrayado" aria-label="Subrayado"><u>S</u></button>
-     <i></i><button data-type="ul" data-icon="list" aria-label="Lista de puntos" title="Lista de puntos"></button><button data-type="ol" data-icon="numbers" aria-label="Lista numerada" title="Lista numerada"></button>
+   <div id="format" role="group" aria-label="Formato de la selección" data-eu-label="Hautatutako testuaren formatua">
+     <button id="paste" data-icon="paste" title="Pegar texto con formato" data-eu-title="Itsatsi testua formatuarekin" aria-label="Pegar texto" data-eu-label="Itsatsi testua" data-eu="Itsatsi testua">Pegar texto</button>
+     <i></i><button data-type="p" title="Párrafo" data-eu-title="Paragrafoa" data-eu="Testua">Texto</button>
+     <button data-type="h2" title="Título de sección" data-eu-title="Atalaren izenburua">H2</button><button data-type="h3" title="Subtítulo" data-eu-title="Azpititulua">H3</button>
+     <i></i><button data-type="strong" title="Negrita" data-eu-title="Lodia" aria-label="Negrita" data-eu-label="Lodia"><b data-eu="L">N</b></button>
+     <button data-type="em" title="Cursiva" data-eu-title="Etzana" aria-label="Cursiva" data-eu-label="Etzana"><em data-eu="E">K</em></button>
+     <button data-type="underline" title="Subrayado" data-eu-title="Azpimarratua" aria-label="Subrayado" data-eu-label="Azpimarratua"><u data-eu="A">S</u></button>
+     <i></i><button data-type="ul" data-icon="list" aria-label="Lista de puntos" data-eu-label="Buletdun zerrenda" title="Lista de puntos" data-eu-title="Buletdun zerrenda"></button><button data-type="ol" data-icon="numbers" aria-label="Lista numerada" data-eu-label="Zenbakidun zerrenda" title="Lista numerada" data-eu-title="Zenbakidun zerrenda"></button>
    </div>
-   <div id="arrange"><span data-icon="drag">Arrastra para colocar. Doble clic en los puntos para elegir destino.</span></div>
-   <div id="insert"><button id="new" aria-label="Nuevo texto" data-icon="plus" title="Añadir texto debajo de la fila seleccionada">Nuevo texto</button><button id="photo" data-icon="photo" title="Añadir una foto debajo de la fila seleccionada o elegir otra posición">Foto</button><button id="video" data-icon="video" title="Añadir un vídeo de YouTube debajo de la fila seleccionada o elegir otra posición">Vídeo</button>
-     <button id="more" aria-controls="options" aria-expanded="false" aria-label="Opciones del elemento" title="Opciones del elemento">•••</button></div>
-   <button id="index" data-icon="index" aria-pressed="false">Índice</button>
-   <label id="measure">Ancho <input type="range" min="680" max="1120" step="20" value="900" aria-label="Ancho máximo del artículo" id="width"><output for="width" id="readout">900 px</output></label>
+   <div id="arrange"><span data-icon="drag" data-eu="Arrastatu kokatzeko. Egin klik bikoitza puntuetan helmuga aukeratzeko.">Arrastra para colocar. Doble clic en los puntos para elegir destino.</span></div>
+   <div id="insert"><button id="new" aria-label="Nuevo texto" data-eu-label="Testu berria" data-icon="plus" title="Añadir texto debajo de la fila seleccionada" data-eu-title="Gehitu testua hautatutako errenkadaren azpian" data-eu="Testu berria">Nuevo texto</button><button id="photo" data-icon="photo" title="Añadir una foto debajo de la fila seleccionada o elegir otra posición" data-eu-title="Gehitu argazkia hautatutako errenkadaren azpian edo aukeratu beste kokapen bat" data-eu="Argazkia">Foto</button><button id="video" data-icon="video" title="Añadir un vídeo de YouTube debajo de la fila seleccionada o elegir otra posición" data-eu-title="Gehitu YouTubeko bideoa hautatutako errenkadaren azpian edo aukeratu beste kokapen bat" data-eu="Bideoa">Vídeo</button>
+     <button id="more" aria-controls="options" aria-expanded="false" aria-label="Opciones del elemento" data-eu-label="Elementuaren aukerak" title="Opciones del elemento" data-eu-title="Elementuaren aukerak">•••</button></div>
+   <button id="index" data-icon="index" aria-pressed="false" data-eu="Aurkibidea">Índice</button>
+   <label id="measure"><span data-eu="Zabalera">Ancho</span> <input type="range" min="680" max="1120" step="20" value="900" aria-label="Ancho máximo del artículo" data-eu-label="Artikuluaren gehieneko zabalera" id="width"><output for="width" id="readout">900 px</output></label>
  </div>
 </header>
 <main>
  <article>
-  <div class="heading"><span id="kicker">Blog</span>
-   <h1 id="title" aria-label="Título del artículo" contenteditable="plaintext-only" spellcheck="false"></h1></div>
-  <div id="reading"><nav aria-label="Índice del artículo" id="toc" hidden></nav><div id="flow"></div></div>
+  <div class="heading"><span id="kicker" data-eu="Bloga">Blog</span>
+   <h1 id="title" aria-label="Título del artículo" data-eu-label="Artikuluaren izenburua" contenteditable="plaintext-only" spellcheck="false"></h1></div>
+  <div id="reading"><nav aria-label="Índice del artículo" data-eu-label="Artikuluaren aurkibidea" id="toc" hidden></nav><div id="flow"></div></div>
  </article>
 </main>
-<footer>
- <span>El borrador se pierde al cerrar esta pestaña si no descargas una copia.</span>
+<footer hidden>
+ <span data-eu="Kopiarik deskargatu ezean, zirriborroa galduko duzu fitxa hau ixtean.">El borrador se pierde al cerrar esta pestaña si no descargas una copia.</span>
  <input id="draftFile" type="file" accept=".json,application/json" hidden>
- <button id="openDraft">Abrir borrador</button>
- <button id="download">Descargar borrador</button>
- <button id="reset" data-icon="reset">Vaciar</button>
+ <button id="openDraft" data-eu="Ireki zirriborroa">Abrir borrador</button>
+ <button id="download" data-eu="Deskargatu zirriborroa">Descargar borrador</button>
+ <button id="reset" data-icon="reset" data-eu="Hustu">Vaciar</button>
 </footer>
 <div id="target" hidden><span></span></div><div id="floating" hidden></div>
 <div role="status" id="note" hidden></div>
-<div id="options" hidden role="group" aria-label="Acciones del elemento">
- <button id="reposition" data-icon="move">Mover a…</button>
- <button id="duplicate" data-icon="copy">Duplicar</button>
- <button id="remove" data-icon="trash">Eliminar</button>
+<div id="options" hidden role="group" aria-label="Acciones del elemento" data-eu-label="Elementuaren ekintzak">
+ <button id="reposition" data-icon="move" data-eu="Eraman hona…">Mover a…</button>
+ <button id="duplicate" data-icon="copy" data-eu="Bikoiztu">Duplicar</button>
+ <button id="remove" data-icon="trash" data-eu="Ezabatu">Eliminar</button>
 </div>
 <dialog id="dialog" aria-labelledby="modalName"><form id="form">
- <div class="cap"><h2 id="modalName"></h2><button id="close" type="button" aria-label="Cerrar" data-icon="x"></button></div>
+ <div class="cap"><h2 id="modalName"></h2><button id="close" type="button" aria-label="Cerrar" data-eu-label="Itxi" data-icon="x"></button></div>
  <div id="fields"></div><div class="foot"><button id="apply" type="submit"></button></div>
 </form></dialog>
 </body></html>

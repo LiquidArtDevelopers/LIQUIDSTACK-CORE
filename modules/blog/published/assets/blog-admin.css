@@ -8789,3 +8789,82 @@
         font-size: .82rem;
     }
 }
+
+/* Keep the article viewport outside the original builder's selection chrome. */
+.webadmin .blogEditor__redaction {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 9.5rem);
+    height: calc(100dvh - 9.5rem);
+    min-height: 26rem;
+    background: white;
+    border: 0;
+}
+.webadmin:has([data-composer="redaction"]) [data-blog-inspector-tab="block"],
+.webadmin:has([data-composer="redaction"]) fieldset:has([data-blog-show-index]),
+.webadmin [data-composer="redaction"] .blogEditor__canvasHelp {
+    display: none;
+}
+.webadmin:has([data-composer="redaction"]) .blogEditor__inspectorTabs {
+    grid-template-columns: repeat(2, minmax(0,1fr));
+}
+.webadmin .blogEditor__compatibility {
+    margin: .75rem;
+    font-size: .9rem;
+}
+
+.webadmin .blogEditor:has([data-composer="redaction"]) {
+    gap: .75rem;
+}
+.webadmin .blogEditor:has([data-composer="redaction"]) .blogEditor__workspaceHeader,
+.webadmin [data-composer="redaction"] #blog-editor-document-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+.webadmin .webadminShell-main:has([data-composer="redaction"]) {
+    padding-block: .75rem;
+}
+
+html:has(.blogEditor--focus) {
+    overflow: hidden;
+}
+.webadmin .blogEditor.blogEditor--focus:has([data-composer="redaction"]) {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    height: 100dvh;
+    background: var(--ls-webadmin-surface, white);
+    isolation: isolate;
+}
+.webadmin .blogEditor.blogEditor--focus .blogEditor__form {
+    margin-block: 0;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+.webadmin .blogEditor--focus .blogEditor__redaction {
+    min-height: 0;
+}
+.webadmin .blogEditor--focus .blogEditor__actionBar {
+    position: static;
+    flex-shrink: 0;
+    margin: 0;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--ls-webadmin-border);
+    box-shadow: none;
+    padding: .5rem max(.75rem, calc((100% - 70rem) / 2));
+}
+.webadmin .blogEditor--focus > p {
+    margin: 0;
+}

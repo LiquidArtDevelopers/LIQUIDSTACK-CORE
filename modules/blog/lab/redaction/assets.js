@@ -1,3 +1,4 @@
+import {mediaPath,t} from './ui.js';
 const shapes={
 video:'M4 5h10a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V7a2 2 0 012-2ZM16 10l6-4v12l-6-4Z',
 play:'M22 12a10 10 0 11-20 0 10 10 0 1120 0ZM10 8l6 4-6 4Z',
@@ -17,7 +18,7 @@ export const icon=(name)=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="non
 // Resolve the host's mount point only in the browser. Document validation also runs in Node.
 export function mediaRoot(){
  if(typeof document==='undefined')return '/admin/media';
- const raw=document.documentElement.dataset.mediaRoot ?? '/admin/media';
+ const raw=mediaPath;
  if(!raw || !/^(?:\/(?!\/)|https?:\/\/)/i.test(raw)
     || /[\\?#%\s]/.test(raw) || /(?:^|\/)\.{1,2}(?:\/|$)/.test(raw))return '';
  try{
@@ -43,7 +44,7 @@ export function isPhoto(k){
   && k.alt.trim()!=='' && !/[<>]/.test(k.title+k.alt);
 }
 export function photoData(k){
- if(!isPhoto(k))throw Error('Imagen desconocida');
+ if(!isPhoto(k))throw Error(t('Imagen desconocida','Irudi ezezaguna'));
  return k;
 }
 export function photo(k){

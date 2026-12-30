@@ -1,3 +1,4 @@
+import {t,lang} from './ui.js';
 // Local editor only. Keep the requested index width across viewport changes.
 export function measurements({reading,read,commit}){
  const toc=reading.querySelector('#toc');
@@ -14,12 +15,12 @@ export function measurements({reading,read,commit}){
   div.setAttribute('role','slider');div.setAttribute('aria-label',label);
   div.setAttribute('aria-orientation',vertical?'vertical':'horizontal');
   div.setAttribute('aria-valuemin',min);div.setAttribute('aria-valuemax',max);
-  div.title=label+' · Arrastra o usa las flechas. Doble clic para restablecer.';
-  div.lang='es';return div;
+  div.title=label+t(' · Arrastra o usa las flechas. Doble clic para restablecer.',' · Arrastatu edo erabili geziak. Egin klik bikoitza berrezartzeko.');
+  div.lang=lang;return div;
  };
  function value(el,px){
   if(!el)return;
-  el.setAttribute('aria-valuenow',px);el.setAttribute('aria-valuetext',px+' píxeles');
+  el.setAttribute('aria-valuenow',px);el.setAttribute('aria-valuetext',px+t(' píxeles',' pixel'));
   el.dataset.px=px+' px';
  }
  function fitIndex(preferred=read().tocWidth){
@@ -37,7 +38,7 @@ export function measurements({reading,read,commit}){
   if(toc.hidden)return;
   if(editing){
    const {min,max}=tocBounds();
-   const grip=rail('indexRail','Ancho del índice',false,min,max);
+   const grip=rail('indexRail',t('Ancho del índice','Aurkibidearen zabalera'),false,min,max);
    grip.id='tocRail';grip.setAttribute('aria-controls','toc');
    toc.append(grip);
   }
@@ -57,7 +58,7 @@ export function measurements({reading,read,commit}){
   if(!n)return;
   const base=row.querySelector('h3')?31:row.querySelector('h2')?38:22;
   if(show){
-   const grip=rail('gapRail','Separación entre las filas '+n+' y '+(n+1),true,gapMin,gapMax);
+   const grip=rail('gapRail',t('Separación entre las filas '+n+' y '+(n+1),n+'. eta '+(n+1)+'. errenkaden arteko tartea'),true,gapMin,gapMax);
    grip.dataset.base=base;
    row.append(grip);
   }

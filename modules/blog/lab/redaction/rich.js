@@ -1,3 +1,4 @@
+import {t} from './ui.js';
 import {Schema, DOMParser as ModelParser, DOMSerializer, Fragment, Slice} from 'prosemirror-model';
 import {EditorState, TextSelection, Selection} from 'prosemirror-state';
 import {EditorView} from 'prosemirror-view';
@@ -18,7 +19,7 @@ const schema=new Schema({
   doc:{content:'block+'},
   p:block('p'),h2:block('h2',['h2','h1']),h3:block('h3',['h3','h4','h5','h6']),
   ul:list('ul'),ol:list('ol'),li:{content:'inline*',parseDOM:[{tag:'li'}],toDOM:()=>['li',0]},
-  photo:{group:'block',atom:true,draggable:false,attrs:{key:{validate:k=>{if(!isPhoto(k))throw Error('Imagen desconocida')}}},
+  photo:{group:'block',atom:true,draggable:false,attrs:{key:{validate:k=>{if(!isPhoto(k))throw Error(t('Imagen desconocida','Irudi ezezaguna'))}}},
    toDOM:n=>photoDOM(n.attrs.key)},
   text:{group:'inline'},br:{inline:true,group:'inline',selectable:false,parseDOM:[{tag:'br'}],toDOM:()=>['br']},
  },
@@ -26,7 +27,7 @@ const schema=new Schema({
   strong:tagMark('strong',[{tag:'b',getAttrs:n=>n.style.fontWeight==='normal'?false:null},{style:'font-weight',getAttrs:v=>/^(bold(er)?|[6-9]00)$/.test(v)?null:false}]),
   em:tagMark('em',[{tag:'i'},{style:'font-style=italic'}]),
   underline:tagMark('u',[{style:'text-decoration',getAttrs:v=>v.includes('underline')?null:false},{style:'text-decoration-line=underline'}]),
-  link:{attrs:{href:{validate:v=>{if(!safeLink(v))throw Error('Enlace inválido')}}},inclusive:false,
+  link:{attrs:{href:{validate:v=>{if(!safeLink(v))throw Error(t('Enlace inválido','Esteka baliogabea'))}}},inclusive:false,
    parseDOM:[{tag:'a[href]',getAttrs:n=>{const href=safeLink(n.getAttribute('href'));return href?{href}:false}}],
    toDOM:m=>['a',{href:safeLink(m.attrs.href),rel:'noreferrer noopener'},0]}
  }
@@ -162,7 +163,7 @@ export function takePhoto(view,figure){
  const tr=view.state.tr.delete(pos,pos+node.nodeSize);
  return {key:node.attrs.key,value:tr.doc.toJSON()};
 }
-export function editor(el,json,onChange,onSelect,placeholder='Escribe o pega el texto aquí…',photoControl){
+export function editor(el,json,onChange,onSelect,placeholder=t('Escribe o pega el texto aquí…','Idatzi edo itsatsi testua hemen…'),photoControl){
  const enter=(state,dispatch,view)=>{
   const p=state.selection.$from.parent;
   if(p.type.name==='li'&&!p.content.size){format(view,'p');return true}
@@ -181,7 +182,7 @@ export function editor(el,json,onChange,onSelect,placeholder='Escribe o pega el 
    dom.append(button);
    return {dom,stopEvent:event=>button.contains(event.target)};
   }}:{},
-  state,attributes:{'aria-label':'Texto del artículo','role':'textbox','aria-multiline':'true',spellcheck:'false','data-placeholder':placeholder},
+  state,attributes:{'aria-label':t('Texto del artículo','Artikuluaren testua'),'role':'textbox','aria-multiline':'true',spellcheck:'false','data-placeholder':placeholder},
   handleDOMEvents:{paste,drop:(v,e)=>{e.preventDefault();return true}},
   dispatchTransaction(tr){
    const next=this.state.apply(tr);
