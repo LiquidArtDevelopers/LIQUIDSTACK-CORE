@@ -403,7 +403,14 @@ window.addEventListener('resize',()=>closeMenu());
 window.addEventListener('scroll',()=>closeMenu());
 $('#reposition').onclick=()=>{closeMenu(true);moveDialog()};
 $('#duplicate').onclick=()=>{
- const next=structuredClone(doc),i=active(next),rows=all(next),copy=node(i.type,structuredClone(i.value));
+ const item=active(doc);
+ if(item.type==='rich'&&item.value.content.some(n=>n.type==='preserved')){
+  closeMenu(true);
+  say(t('Este bloque conserva su formato original. Puedes moverlo, pero no duplicarlo.',
+   'Bloke honek jatorrizko formatua gordetzen du. Mugitu dezakezu, baina ezin duzu bikoiztu.'));
+  return;
+ }
+ const next=structuredClone(doc),rows=all(next),copy=node(item.type,structuredClone(item.value));
  rows.splice(rows.indexOf(findRow(next))+1,0,line([copy]));
  selectAfter(next,copy.id);say(t('Copia creada debajo de la fila.','Kopia errenkadaren azpian sortu da.'));
 };

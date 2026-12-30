@@ -4,6 +4,11 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.58.1] - 2026-12-30
+
+- Redacción abre entradas antiguas con introducción sin H2, secciones espaciadas, texto centrado, artículos anidados y columnas desiguales. Conserva los títulos H2–H6, las citas y los destacados. Los botones, separadores y otros elementos especiales se pueden recolocar como fichas protegidas. Mantiene el editor clásico si no existe una conversión segura.
+- Actualizar el paquete y sincronizar los recursos de Blog con Composer. No requiere migraciones ni volver a guardar noticias.
+
 ## [1.58.0] - 2026-12-30
 
 ### Redacción de artículos en WebAdmin

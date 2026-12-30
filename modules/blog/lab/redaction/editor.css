@@ -32,10 +32,13 @@ main{width:min(var(--reading-width,900px),100% - 104px);margin:clamp(35px,5vh,68
 article{color:#363e44;font-size:18px;line-height:1.65;font-weight:500;overflow-wrap:anywhere}
 .heading{border-bottom:1px solid #205f4c30;padding-bottom:24px;margin-bottom:32px}
 #kicker,#toc summary{color:var(--green);font:800 13px/1.5 var(--blog-body-font,system-ui),sans-serif;text-transform:uppercase;letter-spacing:.08em}
-article :is(h1,h2,h3){font-family:var(--blog-heading-font,system-ui),sans-serif;color:var(--green);line-height:1.14;font-weight:750;margin:0}
+article :is(h1,h2,h3,h4,h5,h6){font-family:var(--blog-heading-font,system-ui),sans-serif;color:var(--green);line-height:1.14;font-weight:750;margin:0}
 article h1{font-size:clamp(34px,4.2vw,55px);margin-top:7px;letter-spacing:-.02em}
 article h2{font-size:clamp(26px,3.2vw,35px)}
 article h3{font-size:clamp(22px,2.4vw,27px)}
+article h4{font-size:clamp(20px,2vw,23px)}
+article h5{font-size:clamp(18px,1.8vw,20px)}
+article h6{font-size:1.05rem}
 article :is(ul,ol,p,figure){margin:0}
 article :is(ul,ol){padding-left:1.45em}
 article li::marker{font-weight:900;color:var(--green)}
@@ -163,8 +166,8 @@ dialog::backdrop{background:#0f223e64}
 #options button{display:flex;justify-content:flex-start;gap:12px;width:100%;min-height:42px}
 #remove{color:#ae3d2c}
 
-article :is(h1,h2,h3,p,li){white-space:pre-wrap}
-article :is(h2,h3,p,li)[contenteditable]{min-height:1.2em}
+article :is(h1,h2,h3,h4,h5,h6,p,li){white-space:pre-wrap}
+article :is(h2,h3,h4,h5,h6,p,li)[contenteditable]{min-height:1.2em}
 
 @media(max-width:1230px){
  #measure{gap:5px;padding-left:9px}#tools{gap:5px}#tools i{margin:0 2px}
@@ -194,10 +197,22 @@ article :is(h2,h3,p,li)[contenteditable]{min-height:1.2em}
 .ProseMirror li{position:relative;white-space:pre-wrap}
 .ProseMirror img.ProseMirror-separator{display:inline!important;border:none!important;margin:0!important;width:0!important;height:0!important}
 .ProseMirror:has(>p:only-child>br:only-child)::before{position:absolute;inset:0;color:var(--hint);pointer-events:none;content:attr(data-placeholder)}
-.rich :is(p,h2,h3,ul,ol,figure){scroll-margin-top:calc(var(--bar) + 22px)}
-.rich :is(p,h2,h3,ul,ol,figure)+:is(p,h2,h3,ul,ol,figure){margin-top:.7em}
-.rich :is(p,ol,ul,figure)+:is(h2,h3){margin-top:1em}
+.rich :is(p,h2,h3,h4,h5,h6,ul,ol,figure){scroll-margin-top:calc(var(--bar) + 22px)}
+.rich :is(p,h2,h3,h4,h5,h6,ul,ol,figure)+:is(p,h2,h3,h4,h5,h6,ul,ol,figure){margin-top:.7em}
+.rich :is(p,ol,ul,figure)+:is(h2,h3,h4,h5,h6){margin-top:1em}
 .rich p+p{margin-top:.3em}
+.rich :is(.richQuote,.richCallout){margin:1.4rem 0;overflow-wrap:anywhere;scroll-margin-top:calc(var(--bar) + 22px)}
+.rich :is(.richQuote,.richCallout)>p{margin:0;font-size:clamp(1rem,.95rem + .24vw,1.1rem);line-height:1.67}
+.rich .richQuote{padding:.35rem 0 .35rem clamp(1rem,3vw,1.5rem);border-inline-start:.2rem solid var(--green)}
+.rich .richQuote>p{font-style:italic}
+.rich .richQuote[data-preset=accent]{padding:.9rem 1.15rem;border-inline-start:.28rem solid var(--green);background:color-mix(in srgb,var(--green) 6%,var(--paper))}
+.rich .richAttribution{display:flex;flex-wrap:wrap;gap:.15rem .6rem;margin-block-start:.55rem;font:400 .9rem/1.5 var(--blog-body-font,system-ui),sans-serif}
+.rich .richAttribution span{font-weight:600}
+.rich .richCallout{padding:clamp(1rem,3vw,1.5rem);border-radius:.65rem;background:color-mix(in srgb,var(--ink) 5%,var(--paper))}
+.rich .richCallout[data-tone=info]{border-inline-start:.2rem solid var(--green);background:color-mix(in srgb,var(--green) 8%,var(--paper))}
+.rich .richPreserved{padding:1rem;border:1px solid var(--line);border-radius:.65rem;background:var(--soft);color:var(--ink);font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.rich .richPreserved:not(:first-child){margin-block-start:1rem}
+.rich .richPreserved:not(:last-child){margin-block-end:1rem}
 .cell figure{position:relative}
 .edit-media{
  position:absolute;top:8px;right:8px;z-index:1;min-width:36px;min-height:36px;
@@ -216,8 +231,8 @@ article :is(h2,h3,p,li)[contenteditable]{min-height:1.2em}
 #pasteArea{padding:10px 12px;border:1px solid #b8c5d5;border-radius:9px;margin:6px 0 12px;max-height:42vh;overflow:auto}
 #pasteArea:focus-within{border-color:var(--blue);box-shadow:0 0 0 2px var(--soft)}
 #pasteArea .ProseMirror{min-height:145px}
-#pasteArea :is(p,h2,h3,ol,ul){margin:0 0 .45em}
-#pasteArea :is(h2,h3){color:var(--green)}
+#pasteArea :is(p,h2,h3,h4,h5,h6,ol,ul){margin:0 0 .45em}
+#pasteArea :is(h2,h3,h4,h5,h6){color:var(--green)}
 #format [data-type=em]{font:italic 700 16px Georgia,serif}
 #format [data-type=strong] b{font-weight:950}
 #format [data-type=underline] u{text-underline-offset:3px}

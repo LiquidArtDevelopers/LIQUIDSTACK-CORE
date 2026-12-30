@@ -78,6 +78,7 @@
             "sha256:56619bb9e6d39b88e36a60d9715f09b98f6612ce304ec17da0dde24aa8b95187",
             "sha256:60fbd4177bcead6e8c39e57bb8deda3a0bb3fa42445dd194c104a9fcc9b89240",
             "sha256:83c5efa30778a10fa3856ede12c624580b30418c2edd1aa37ce6ebd9e33996e4",
+            "sha256:9afe5d3fe1bc1ca2c142e32051f0cc957c02f2d850024708793a88be25b9ed91",
             "sha256:9c9e24f13769b4c3dee66f877b3938f0bb1f296e8f8e37668a7628542ceb246d",
             "sha256:9f0c7993a303cc152d37aa9e8bded61e31c7c19e4296a23148594dd37e008dff",
             "sha256:a2b6e19ff593063a25858dca1e716d25a486244f371de236deaa9a5fb95c6075",
@@ -110,6 +111,7 @@
             "sha256:dd8571eb476dcde05e8e79bead852b4c943331df0a84bcc593534aaa40149d6a"
         ],
         "modules/blog/published/assets/blog-redaction.js": [
+            "sha256:18273a6448670e0300de3896c34efb7ba240439a0edc6084498b0c79134512c9",
             "sha256:75651ca3508154c1caa204212256d95ef78b4c1c00c68b3a4c476df953f0c8cd"
         ],
         "modules/blog/published/assets/flags/LICENSE.flag-icons.txt": [
@@ -136,13 +138,16 @@
             "sha256:23e75cc99b040d549d053f993adc363a17e46287e9311e340e8e55ff67ccc331"
         ],
         "modules/blog/published/assets/redaction/bundle.js": [
-            "sha256:26044f0365d7d50900163f5ff05fd1f27338d22d05b82ef8a33e6406d7d1f564"
+            "sha256:26044f0365d7d50900163f5ff05fd1f27338d22d05b82ef8a33e6406d7d1f564",
+            "sha256:822849f7fda6c9524c149a6f97058db98f37f7190dfd0837fb468bb1ceaab243"
         ],
         "modules/blog/published/assets/redaction/editor.css": [
-            "sha256:9ec0022a1dc9478c804fbab8a1d83582e17ec22436d859e113028a76b8c33baa"
+            "sha256:9ec0022a1dc9478c804fbab8a1d83582e17ec22436d859e113028a76b8c33baa",
+            "sha256:acc8a6b4911d802eadd2186ab0aaa27a704ebcbca15afe30d9fc94cb89306728"
         ],
         "modules/blog/published/assets/redaction/index.html": [
-            "sha256:09adcc080a6b6ba8eaeb827903aef5d56bdd160e9d3e82ebcb7f2b887cabc269"
+            "sha256:09adcc080a6b6ba8eaeb827903aef5d56bdd160e9d3e82ebcb7f2b887cabc269",
+            "sha256:5b8c76c1621c0efc1930c3f296a1ab31edf772ea0f3beed69f6e8aa98eaa52a9"
         ],
         "modules/blog/published/assets/redaction/picker.css": [
             "sha256:c714310309113ba1fac054f8d5c190c014ef816bb682ee97ef4d8770f8cec830"

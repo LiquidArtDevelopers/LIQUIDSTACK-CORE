@@ -72,6 +72,11 @@ function richText(doc, budget) {
             fields(node, ['type', 'attrs']);
             fields(node.attrs, ['key']);
             photo(node.attrs.key);
+        } else if (node.type === 'preserved') {
+            fields(node, ['type', 'attrs']);
+            fields(node.attrs, ['id', 'label']);
+            check(!budget.preserved.has(node.attrs.id));
+            budget.preserved.add(node.attrs.id);
         } else if (node.type === 'text' || node.type === 'br') {
             if (node.type === 'text') {
                 fields(node, ['type', 'text'], ['marks']);
@@ -81,8 +86,13 @@ function richText(doc, budget) {
             } else fields(node, ['type'], ['marks']);
             if (Object.hasOwn(node, 'marks')) marks(node.marks);
         } else {
-            fields(node, ['type'], ['content']);
-            check(['doc', 'p', 'h2', 'h3', 'ol', 'ul', 'li'].includes(node.type));
+            if (node.type === 'quote' || node.type === 'callout') {
+                fields(node, ['type', 'attrs'], ['content']);
+                fields(node.attrs, node.type === 'quote' ? ['author', 'source', 'preset'] : ['tone']);
+            } else {
+                fields(node, ['type'], ['content']);
+                check(['doc', 'p', 'h2', 'h3', 'h4', 'h5', 'h6', 'ol', 'ul', 'li'].includes(node.type));
+            }
             if (Object.hasOwn(node, 'content')) {
                 list(node.content, 0, budget.nodes);
                 for (const child of node.content) inspect(child, depth + 1);
@@ -109,7 +119,7 @@ export function validateComposition(value) {
     check(owner.id === 'owner');
     list(owner.rows, 1, maxRows);
     const ids = new Set([owner.id]);
-    const budget = { nodes: 10000, characters: maxBytes };
+    const budget = { nodes: 10000, characters: maxBytes, preserved: new Set() };
     function register(id) {
         check(typeof id === 'string' && /^[a-z0-9][a-z0-9_-]{0,95}$/i.test(id) && !ids.has(id));
         ids.add(id);

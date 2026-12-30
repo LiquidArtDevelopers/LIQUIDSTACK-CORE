@@ -3,7 +3,7 @@
  * literal angle brackets. Render them with textContent or a form field.
  *
  * @param {string} text
- * @returns {Array<{type: 'p'|'h2'|'h3'|'ul'|'ol', value: string}>}
+ * @returns {Array<{type: 'p'|'h2'|'h3'|'h4'|'h5'|'h6'|'ul'|'ol', value: string}>}
  */
 export function parsePaste(text) {
     const blocks = [];
@@ -34,9 +34,9 @@ export function parsePaste(text) {
         finishList();
         if (!line) continue;
 
-        const heading = /^(#+)\s+(.+)$/u.exec(line);
+        const heading = /^(#{1,6})\s+(.+)$/u.exec(line);
         if (heading) {
-            blocks.push({ type: heading[1].length < 3 ? 'h2' : 'h3', value: heading[2] });
+            blocks.push({ type: 'h' + Math.max(2, heading[1].length), value: heading[2] });
         } else {
             blocks.push({ type: 'p', value: line });
         }

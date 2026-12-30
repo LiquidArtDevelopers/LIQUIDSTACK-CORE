@@ -15,12 +15,15 @@ test('ignores empty lines and handles Windows, Unix, Mac and Unicode line breaks
     ]);
 });
 
-test('only explicit headings become H2 or H3', () => {
-    assert.deepEqual(parsePaste('#   Albisteak\n## Ekainak 9\n### Arratsaldean\n######\tAmaiera\nTEXTO SIN MARCA'), [
+test('explicit headings retain levels 2 to 6 and reserve H1 for the article title', () => {
+    assert.deepEqual(parsePaste('#   Albisteak\n## Ekainak 9\n### Arratsaldean\n#### Jolasa\n##### Abestia\n######\tAmaiera\n####### Testua\nTEXTO SIN MARCA'), [
         { type: 'h2', value: 'Albisteak' },
         { type: 'h2', value: 'Ekainak 9' },
         { type: 'h3', value: 'Arratsaldean' },
-        { type: 'h3', value: 'Amaiera' },
+        { type: 'h4', value: 'Jolasa' },
+        { type: 'h5', value: 'Abestia' },
+        { type: 'h6', value: 'Amaiera' },
+        { type: 'p', value: '####### Testua' },
         { type: 'p', value: 'TEXTO SIN MARCA' },
     ]);
 });

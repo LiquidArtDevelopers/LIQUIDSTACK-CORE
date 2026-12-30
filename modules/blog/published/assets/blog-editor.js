@@ -4051,8 +4051,14 @@
         )) || focusElement(context.templateSelect);
     }
 
-    function sync(context) {
+    function sync(context, explicitSave) {
         var serialized = JSON.stringify(context.documentValue);
+        // A flat article may have no H2. Its temporary Redaction projection
+        // belongs only to the canvas until an edit or an explicit save.
+        if (context.initialLegacyProjection) {
+            if (!explicitSave && serialized === context.initialLegacyProjection) return true;
+            context.initialLegacyProjection = null;
+        }
         context.documentInput.value = serialized;
         return bytes(serialized) <= MAX_JSON_BYTES;
     }
@@ -5406,6 +5412,51 @@
         }
         normalizeUnifiedTextModules(converted);
         return headerOnly || validV2Document(converted) ? converted : null;
+    }
+
+    // Unlike a classic v2 section, Redaction can start with ordinary content.
+    // Keep an unrepresentable v1 article in its original editor. In particular,
+    // standalone links, calls to action and list item IDs have no lossless mapping.
+    function legacyIntroToRedaction(documentValue, media) {
+        var bridge = globalThis.BlogRedactionBridge;
+        if (!bridge || !validLegacyDocument(documentValue)) return null;
+        var offset = templateHasCover(documentValue.template) ? 1 : 0;
+        var body = documentValue.blocks.slice(offset);
+        if (!body.length || body[0].type === 'heading' || !body.every(function (block) {
+            if (block.type === 'image') {
+                return !block.decorative && block.display === 'content'
+                    && !/[<>]/u.test(block.alt + (block.title || ''))
+                    && !/[\p{Zl}\p{Zp}]/u.test(block.alt + (block.title || '') + (block.caption || ''));
+            }
+            if (block.type === 'video') return !/[<>]/u.test(block.title);
+            return (block.type === 'paragraph'
+                || (block.type === 'heading' && [2, 3].includes(block.level)))
+                && block.content.every(function (node) {
+                    return node.type !== 'link' || (node.title === null && node.target === 'same'
+                        && !node.href.startsWith('tel:') && !/\p{Cc}/u.test(node.href));
+                });
+        })) return null;
+
+        try {
+            var reserved = allStructuralIds(documentValue);
+            var blocks = offset ? [moduleForV2(documentValue.blocks[0], {
+                width: 'full', align: 'center', text_align: 'start'
+            })] : [];
+            blocks.push({
+                id: nextUuid(reserved),
+                type: 'section',
+                children: body.map(function (block) { return moduleForV2(block); })
+            });
+            // This intermediate structure is never submitted. Let the same
+            // bridge used for edits create the canonical rows and Media widths.
+            var source = {schema: SCHEMA, version: VERSION, template: documentValue.template, blocks};
+            normalizeUnifiedTextModules(source);
+            var codec = bridge.codec({generateUuid, defaultPresentation, media});
+            var projected = codec.write(source, codec.read(source, ''));
+            return projected.redaction && validV2Document(projected) ? projected : null;
+        } catch {
+            return null;
+        }
     }
 
     function freshColumn(context, reserved) {
@@ -24709,6 +24760,7 @@
         );
         submitters.forEach(function (button) { button.disabled = true; });
         announce(context, editorText('Guardando cambios\u2026', 'Aldaketak gordetzen…'), false);
+        if (context.initialLegacyProjection) sync(context, true);
         var submittedFingerprint = editorialFormFingerprint(context.form);
         var submittedBody = editorFormBody(context.form);
 
@@ -26177,11 +26229,18 @@
             return;
         }
 
+        var initialLegacyProjection = null;
         if (layoutEditorReady && documentValue.version === LEGACY_VERSION) {
             var convertedDocument = legacyDocumentToV2(documentValue);
             if (convertedDocument !== null) {
                 documentValue = convertedDocument;
                 documentInput.value = JSON.stringify(documentValue);
+            } else if (form.dataset.blogRedactionRoot) {
+                var projected = legacyIntroToRedaction(documentValue, readMedia(mediaCatalog));
+                if (projected) {
+                    documentValue = projected;
+                    initialLegacyProjection = JSON.stringify(projected);
+                }
             }
         }
         var unifiedTextNormalized = documentValue.version === VERSION
@@ -26211,6 +26270,7 @@
             mediaUploadPending: false,
             mediaUploadAbort: null,
             documentValue: documentValue,
+            initialLegacyProjection: initialLegacyProjection,
             heroCatalog: heroCatalog,
             h1ModuleCatalog: h1ModuleCatalog,
             headerSelection: Object.assign({}, headerSelection),

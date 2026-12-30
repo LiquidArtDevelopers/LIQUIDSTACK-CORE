@@ -177,3 +177,95 @@ test('WebAdmin declines advanced layouts instead of deleting unsupported content
     assert.throws(() => adapter.read(old,'H1'));
     assert.deepEqual(old,before);
 });
+
+test('WebAdmin opens padded sections and previous centred widths without rewriting a copy edit', async () => {
+    await import('../../published/assets/blog-redaction.js');
+    const {codec,valid} = globalThis.BlogRedactionBridge;
+    const generateUuid = () => crypto.randomUUID();
+    const defaultPresentation = () => ({width:'full',align:'start',text_align:'start',spacing_after:'none'});
+    const settings = {generateUuid,media:[],defaultPresentation};
+    const text = value => ({type:'text',text:value,marks:[]});
+    const line = (heading, width) => ({
+        type:'paragraph',id:generateUuid(),presentation:{...defaultPresentation(),width,
+            align:width === 'full' ? 'start' : 'center'},
+        content:[{...(heading ? {type:'heading',level:2} : {type:'paragraph'}),content:[text('Testua')]}]
+    });
+    const section = width => ({id:generateUuid(),type:'section',children:[line(true,width),line(false,width)],
+        ...(width === 'full' ? {presentation:{padding:'l'}} : {})});
+    const cover = {id:generateUuid(),type:'image',display:'cover',media_asset_public_id:imageId};
+    for (const width of ['full','60','40','80']) {
+        const adapter = codec(settings);
+        const old = {schema:'liquidstack.blog.document',version:2,template:'article-cover-01',
+            blocks:[cover,section(width),section(width)]};
+        const before = structuredClone(old);
+        const draft = adapter.read(old,'H1');
+        const doc = draft.document = validateComposition(draft.document);
+        assert.equal(doc.width,{full:900,'40':680,'60':680,'80':720}[width]);
+        if (width === 'full') assert.equal(doc.sections[0].rows[2].gapBefore,128);
+        assert.deepEqual(adapter.write(old,draft),before);
+        doc.sections[0].rows[1].items[0].value.content[0].content[0].text = 'Berria';
+        const edited = adapter.write(old,draft);
+        const expected = structuredClone(before);
+        expected.blocks[1].children[1].content[0].content[0].text = 'Berria';
+        assert.deepEqual(edited,expected);
+        doc.width = 1000;
+        const changed = adapter.write(edited,draft);
+        assert.equal(valid(changed,1),true);
+        assert.equal(changed.redaction.width,1000);
+        const again = codec(settings).read(changed,'H1');
+        assert.equal(again.document.sections[0].rows[1].items[0].value.content[0].content[0].text,'Berria');
+        doc.width = width === 'full' ? 900 : width === '80' ? 720 : 680;
+        assert.deepEqual(adapter.write(changed,draft),expected);
+        doc.sections[0].rows[0].items[0].value.content[0] = {type:'p',content:[text('Testua')]};
+        assert.equal(valid(adapter.write(edited,draft),1),true);
+        assert.deepEqual(old,before);
+    }
+    const advanced = section('full');
+    advanced.presentation.background = 'accent';
+    assert.throws(() => codec(settings).read({blocks:[advanced]},'H1'));
+    const mixed = section('60');
+    mixed.children[0].presentation.width = '40';
+    assert.throws(() => codec(settings).read({blocks:[mixed]},'H1'));
+});
+
+test('Redaction keeps article columns, credits and actions on text edits and layout changes', async () => {
+    await import('../../published/assets/blog-redaction.js');
+    const {codec,valid} = globalThis.BlogRedactionBridge;
+    const generateUuid = () => crypto.randomUUID();
+    const defaultPresentation = () => ({width:'full',align:'start',text_align:'start'});
+    const settings = {generateUuid,media:[],defaultPresentation};
+    const copy = text => [{type:'text',text,marks:[]}];
+    const module = (...content) => ({id:generateUuid(),type:'paragraph',content,presentation:defaultPresentation()});
+    const column = (...children) => ({id:generateUuid(),children});
+    const heading = level => ({type:'heading',level,content:copy('Atala')});
+    const cta = {id:generateUuid(),type:'cta',label:'Jarraitu',href:'/berriak/',target:'same',title:null,
+        variant:'primary',presentation:defaultPresentation()};
+    const quote = {type:'quote',preset:'accent',author:'Ane',source:null,content:copy('Gaur')};
+    const article = {id:generateUuid(),type:'article',layout:{preset:'2-40-60',columns:[
+        column(module(heading(3)),module(heading(4),quote)),
+        column(cta,module({type:'callout',tone:'info',content:copy('Bihar')}))
+    ]}};
+    const old = {schema:'liquidstack.blog.document',version:2,template:'article-basic-01',
+        blocks:[{id:generateUuid(),type:'section',children:[module(heading(2)),article]}]};
+    const adapter = codec(settings);
+    const draft = adapter.read(old,'Izenburua');
+    const doc = draft.document = validateComposition(draft.document);
+    const rows = doc.sections[0].rows;
+    assert.deepEqual(rows[1].widths,[40,60]);
+    assert.deepEqual(adapter.write(old,draft),old);
+    rows[2].items[0].value.content[1].content[0].text = 'Gero';
+    const amended = adapter.write(old,draft);
+    assert.equal(amended.blocks[0].children[1].layout.columns[0].children[1].content[1].content[0].text,'Gero');
+    assert.equal(quote.content[0].text,'Gaur');
+    doc.width = 1000;
+    const changed = adapter.write(amended,draft);
+    assert.ok(valid(changed,0));
+    const reopened = validateComposition(codec(settings).read(changed,'H1').document);
+    assert.deepEqual(reopened.sections[0].rows[2].items[0].value.content[1].attrs,
+        {author:'Ane',source:null,preset:'accent'});
+    assert.deepEqual(changed.blocks[0].children[1].layout.columns[1].children[0],cta);
+    const atom = rows[1].items[1].value.content[0];
+    assert.equal(atom.type,'preserved');
+    atom.attrs.id = generateUuid();
+    assert.throws(() => adapter.write(amended,draft));
+});

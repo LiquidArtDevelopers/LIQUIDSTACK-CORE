@@ -7,6 +7,8 @@
     const between = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
     const keys = (value, names) => value && typeof value === 'object'
         && Object.keys(value).length === names.length && names.every(k => Object.hasOwn(value,k));
+    const preservedTypes = ['link','cta','separator'];
+    const richTypes = ['paragraph','image', ...preservedTypes];
     const presets = [null,'1','2-50-50','3'];
     const check = ok => { if (!ok) throw new Error('Unsupported article structure'); };
 
@@ -36,7 +38,7 @@
                 && columns.every((column,j) => {
                     const cell = row.cells[j], children = column?.children;
                     if (!types.includes(cell) || !Array.isArray(children) || !children.length) return false;
-                    if (cell === 'rich') return children.every(child => ['paragraph','image'].includes(child?.type));
+                    if (cell === 'rich') return children.every(child => richTypes.includes(child?.type));
                     return children.length === 1 && children[0]?.type === (cell === 'img' ? 'image' : 'video');
                 });
         });
@@ -53,13 +55,20 @@
         return {type:'text',text:node.text,...(formats.length ? {marks:formats} : {})};
     }
     function readLine(line) {
+        if (line.type === 'quote' || line.type === 'callout') {
+            const quote = line.type === 'quote';
+            check(quote ? !line.preset || ['default','accent'].includes(line.preset) : ['neutral','info'].includes(line.tone));
+            const attrs = quote ? {author:line.author ?? null,source:line.source ?? null,preset:line.preset ?? 'default'}
+                : {tone:line.tone};
+            return {type:line.type,attrs,content:line.content.map(readInline)};
+        }
         if (line.type === 'list') {
             check(!line.marker || line.marker === (line.ordered ? 'decimal' : 'disc'));
             return {type:line.ordered ? 'ol' : 'ul',content:line.items.map(li =>
                 ({type:'li',content:li.content.map(readInline)}))};
         }
         if (line.type === 'break') return {type:'p'};
-        check(line.type === 'paragraph' || (line.type === 'heading' && [2,3].includes(line.level)
+        check(line.type === 'paragraph' || (line.type === 'heading' && [2,3,4,5,6].includes(line.level)
             && (!line.preset || ['base','default'].includes(line.preset))));
         return {type:line.type === 'heading' ? 'h'+line.level : 'p',
             content:line.content.filter(n => n.text !== '').map(readInline)};
@@ -73,6 +82,9 @@
     }
     function writeLine(line) {
         const content = line.content || [];
+        if (line.type === 'quote' || line.type === 'callout') {
+            return {type:line.type,content:content.map(writeInline),...line.attrs};
+        }
         if (['ol','ul'].includes(line.type)) return {type:'list',ordered:line.type === 'ol',
             items:content.map(li => ({content:(li.content || []).map(writeInline)}))};
         const inline = content.map(writeInline);
@@ -83,12 +95,47 @@
     function codec({generateUuid, defaultPresentation, media}) {
         // Keep identifiers stable during typing, sorting, undo and repeated saves.
         const ids = new Map();
+        let originalFlow;
+        const originals = new Map(), protectedModules = new Map();
+        const textOf = node => (node.content || []).map(n => n.text || textOf(n)).join(' ');
+        function preserved(module) {
+            check(uuid.test(module.id));
+            protectedModules.set(module.id,module);
+            const eu = root.document?.documentElement?.lang === 'eu';
+            const name = ({
+                separator:eu ? 'Bereizlea' : 'Separador',cta:eu ? 'Botoia' : 'Botón',
+                link:eu ? 'Esteka' : 'Enlace', image:eu ? 'Irudia' : 'Imagen',
+                paragraph:eu ? 'Testu aurreratua' : 'Texto avanzado'
+            })[module.type];
+            check(name);
+            const text = module.label || module.alt || textOf(module).trim();
+            const label = Array.from(text ? name+' · '+text : name).slice(0,175).join('');
+            return {type:'preserved',attrs:{id:module.id,label}};
+        }
+        // The previous editor created centred text at 60% and optional section
+        // padding. Keep these exact styles for copy edits. Only a layout change
+        // should convert the article to Redaction's single responsive column.
+        function shape(input) {
+            return JSON.stringify([input.width,input.tocWidth,input.sections[0].rows.map(row =>
+                [row.id,row.gapBefore,row.widths,row.items.map(item => [item.id,item.type])])]);
+        }
         function id(key, original) {
             if (!ids.has(key)) ids.set(key, uuid.test(original) ? original : generateUuid());
             return ids.get(key);
         }
         function read(doc,title) {
             const meta = doc.redaction;
+            originalFlow = null;
+            const sections = doc.blocks.filter(b => b.type === 'section');
+            originals.clear();
+            protectedModules.clear();
+            const legacy = !meta && sections.length > 0;
+            const hasLayout = sections.some(s => s.children.some(m => m.layout));
+            const sectionNodes = sections.flatMap(s => s.children);
+            const widths = new Set(sectionNodes.map(m => m.presentation?.width ?? 'full'));
+            const uniform = legacy && widths.size === 1 && sectionNodes.every(m =>
+                (m.presentation?.width ?? 'full') === 'full' || m.presentation?.align === 'center');
+            const oldWidth = uniform && ({'40':680,'60':680,'80':720})[sectionNodes[0]?.presentation?.width];
             const photos = new Map((meta?.photos || []).map(p => [p.id,p.width]));
             function photo(image) {
                 check(!image.decorative && image.display === 'content');
@@ -101,54 +148,107 @@
             function cell(column,kind) {
                 const modules = column.children;
                 const single = modules.length === 1 && modules[0];
-                const type = kind || (single?.type === 'image' ? 'img' : single?.type === 'video' ? 'video' : 'rich');
+                let type = kind || (single?.type === 'image' ? 'img' : single?.type === 'video' ? 'video' : 'rich');
                 const key = id('column:'+column.id,column.id);
                 modules.forEach((module,i) => {
                     id('child:'+key+':'+i,module.id);
                     const defaults = defaultPresentation(module.type);
                     check(Object.entries(module.presentation || {}).every(([k,v]) =>
-                        defaults[k] === v || (k === 'size' && v === 'default')));
+                        defaults[k] === v || (k === 'size' && v === 'default')
+                        || (k === 'align' && v === 'center')
+                        || (k === 'width' && (oldWidth || (meta && module.presentation.align === 'center'
+                            && ['40','60','80'].includes(v))))
+                        || (hasLayout && ['spacing_before','spacing_after'].includes(k))
+                        || preservedTypes.includes(module.type)));
                 });
                 let value;
-                if (type === 'img') value = photo(single);
-                else if (type === 'video') {
+                if (type === 'img') {
+                    try { value = photo(single); }
+                    catch (error) {
+                        if (!hasLayout) throw error;
+                        type='rich'; value={type:'doc',content:[preserved(single)]};
+                    }
+                } else if (type === 'video') {
                     const {provider,video_id,title,start_seconds} = single;
                     value = {provider,video_id,title,start_seconds};
                 } else {
                     const content = modules.flatMap(module => {
-                        if (module.type === 'image') return [{type:'photo',attrs:{key:photo(module)}}];
-                        check(module.type === 'paragraph');
-                        return module.content.map(readLine);
+                        check(richTypes.includes(module.type));
+                        if (module.type === 'image') {
+                            try { return [{type:'photo',attrs:{key:photo(module)}}]; }
+                            catch { return [preserved(module)]; }
+                        }
+                        if (module.type !== 'paragraph' || !Array.isArray(module.content)) return [preserved(module)];
+                        try { return module.content.map(readLine); }
+                        catch { return [preserved(module)]; }
                     });
                     value = {type:'doc',content:content.length ? content : [{type:'p'}]};
                 }
+                if (legacy && single) originals.set(key,{module:single,value:JSON.stringify(value)});
                 return {id:key,type,value};
             }
             const rows = [];
+            let bottom = 0;
+            function append(rowId,columns,gap,split) {
+                const layout = meta?.rows[rows.length];
+                const items = columns.map((col,i) => cell(col,layout?.cells[i]));
+                const widths = layout ? layout.widths.map(n => n / 100) : split || items.map(() => 100/items.length);
+                const gapBefore = layout?.gap ?? gap;
+                rows.push({id:rowId,items,widths,...(gapBefore ? {gapBefore} : {})});
+            }
             for (const section of doc.blocks) {
                 if (section.type === 'image' && section.display === 'cover') continue;
-                check(section.type === 'section' && !section.presentation);
+                check(section.type === 'section');
+                const padding = {none:0,s:20,m:32,l:64}[section.presentation?.padding ?? 'none'];
+                if (section.presentation) {
+                    check(legacy && keys(section.presentation,['padding']) && Number.isInteger(padding));
+                }
+                const sectionGap = rows.length && (padding + bottom);
+                bottom = padding;
                 id('section',section.id);
                 for (const module of section.children) {
-                    const layout = meta?.rows[rows.length];
-                    const div = module.type === 'div';
-                    if (div) check(!module.presentation);
-                    const columns = div ? module.layout.columns : [{id:generateUuid(),children:[module]}];
-                    const items = columns.map((col,i) => cell(col,layout?.cells[i]));
-                    if (div && !layout) check(module.layout.preset === presets[items.length]);
-                    const widths = layout ? layout.widths.map(n => n / 100) : items.map(() => 100/items.length);
-                    rows.push({id:div ? module.id : generateUuid(),items,widths,
-                        ...(layout?.gap ? {gapBefore:layout.gap} : {})});
+                    const gap = module === section.children[0] ? sectionGap : 0;
+                    if (!module.layout) {
+                        append(generateUuid(),[{id:generateUuid(),children:[module]}],gap);
+                        continue;
+                    }
+                    check(['div','article'].includes(module.type));
+                    if (module.presentation) {
+                        const {width,align} = module.presentation;
+                        check(keys(module.presentation,['width','align'])
+                            && (width === 'full' || oldWidth) && ['start','center'].includes(align));
+                    }
+                    const columns = module.layout.columns;
+                    if (!legacy) { append(module.id,columns,gap); continue; }
+                    const preset = module.layout.preset;
+                    const split = columns.length === 2 && /^2-(?:30-70|40-60|60-40|70-30)$/.test(preset)
+                        ? preset.split('-').slice(1).map(Number) : null;
+                    check(split || preset === presets[columns.length]);
+                    // A legacy column can contain several independently movable
+                    // modules. Zip their vertical positions into native rows.
+                    const count = Math.max(...columns.map(c => c.children.length));
+                    for (let i=0;i<count;i++) {
+                        const cells = columns.filter(c => c.children[i]).map(c =>
+                            ({id:i === 0 ? c.id : generateUuid(),children:[c.children[i]]}));
+                        append(i === 0 ? module.id : generateUuid(),cells,i === 0 ? gap : 0,
+                            cells.length === columns.length ? split : null);
+                    }
                 }
             }
             if (!rows.length) rows.push({id:generateUuid(),widths:[100],
                 items:[cell({id:generateUuid(),children:[]},'rich')]});
-            return {schema:'liquidstack.blog.redaction',version:1,document:{title,toc:doc.show_index !== false,
-                width:meta?.width ?? 900,tocWidth:meta?.toc_width ?? 225,sections:[{id:'owner',rows}]}};
+            const document = {title,toc:doc.show_index !== false,
+                width:meta?.width ?? (oldWidth || 900),tocWidth:meta?.toc_width ?? 225,sections:[{id:'owner',rows}]};
+            if (legacy && (hasLayout || sections.some(s => s.presentation
+                || s.children.some(m => m.presentation?.align === 'center')))) {
+                originalFlow = {shape:shape(document),sections};
+            }
+            return {schema:'liquidstack.blog.redaction',version:1,document};
         }
         function write(doc,snapshot) {
             const input = snapshot.document;
             const photos = new Map(), rows = [];
+            const updated = new Map();
             function column(item) {
                 const key = id('column:'+item.id,item.id);
                 const children = [];
@@ -168,10 +268,32 @@
                     const flush = () => { if (flow.length) add('paragraph',{content:flow}); flow=[]; };
                     for (const line of item.value.content || []) {
                         if (line.type === 'photo') { flush(); image(line.attrs.key); }
-                        else flow.push(writeLine(line));
+                        else if (line.type === 'preserved') {
+                            flush();
+                            const saved = protectedModules.get(line.attrs.id);
+                            check(saved);
+                            children.push({...saved,id:id('child:'+key+':'+children.length)});
+                        } else flow.push(writeLine(line));
                     }
                     flush();
                     if (!children.length) add('paragraph',{content:[{type:'paragraph',content:[]}]});
+                }
+                const original = originals.get(key);
+                if (original && children.length === 1 && children[0].type === original.module.type) {
+                    const before = original.module, after = children[0];
+                    if (JSON.stringify(item.value) === original.value) updated.set(before.id,before);
+                    else if (before.type === 'paragraph' && Array.isArray(before.content)) {
+                        const content = after.content.map((line,i) => {
+                            const prev = before.content[i];
+                            if (!prev || prev.type !== line.type) return line;
+                            if (line.type === 'list' && prev.items.length === line.items.length
+                                && prev.ordered === line.ordered) {
+                                return {...prev,items:line.items.map((li,j) => ({...prev.items[j],...li}))};
+                            }
+                            return {...prev,...line};
+                        });
+                        updated.set(before.id,{...before,content});
+                    } else updated.set(before.id,{...after,id:before.id,presentation:before.presentation});
                 }
                 return {id:key,children};
             }
@@ -186,6 +308,23 @@
             const output = {...doc,blocks:[...cover,{id:id('section'),type:'section',children}],
                 redaction:{width:input.width ?? 900,toc_width:input.tocWidth ?? 225,rows,
                     photos:Array.from(photos,([id,width]) => ({id,width}))}};
+            if (originalFlow && shape(input) === originalFlow.shape) {
+                let compatible = updated.size === originals.size;
+                const restore = module => {
+                    if (module.layout) return {...module,layout:{...module.layout,columns:
+                        module.layout.columns.map(col => ({...col,children:col.children.map(restore)}))}};
+                    const saved = updated.get(module.id);
+                    if (module.content?.[0]?.type === 'heading' &&
+                        (saved?.content?.[0]?.type !== 'heading'
+                         || saved.content[0].level !== module.content[0].level)) compatible = false;
+                    return saved;
+                };
+                const sections = originalFlow.sections.map(s => ({...s,children:s.children.map(restore)}));
+                if (compatible) {
+                    output.blocks = [...cover,...sections];
+                    delete output.redaction;
+                }
+            }
             if (input.toc) delete output.show_index;
             else output.show_index = false;
             return output;
@@ -193,5 +332,5 @@
         return {read,write};
     }
 
-    root.BlogRedactionBridge = Object.freeze({codec,valid,version:'09adcc080a6b6ba8'});
+    root.BlogRedactionBridge = Object.freeze({codec,valid,version:'5b8c76c1621c0efc'});
 })(globalThis);

@@ -419,6 +419,7 @@ final class BlogDocumentValidator
         }
 
         $rows = [];
+        $hasContent = false;
         foreach ($divisions as $index => $division) {
             $row = $value['rows'][$index];
             if (!is_array($row)) {
@@ -443,7 +444,9 @@ final class BlogDocumentValidator
                 if (!is_int($track) || $track < 1800 || $track > 10000) {
                     throw new BlogDocumentException($invalid);
                 }
-                $this->assertRedactionCell($row['cells'][$i], $column['children']);
+                if ($this->validateRedactionCell($row['cells'][$i], $column['children'])) {
+                    $hasContent = true;
+                }
                 foreach (array_column($column['children'], 'media_asset_public_id') as $assetId) {
                     $images[$assetId] = true;
                 }
@@ -454,6 +457,9 @@ final class BlogDocumentValidator
             $rows[] = ['widths' => $row['widths'], 'gap' => $gap, 'cells' => $row['cells']];
         }
 
+        if (!$this->allowIncompleteLayout && !$hasContent) {
+            throw new BlogDocumentException(BlogDocumentException::INVALID_INLINE);
+        }
         $normalized = ['width' => $width, 'toc_width' => $toc, 'rows' => $rows];
         if ($hasPhotos) {
             $normalized['photos'] = $this->redactionPhotos($value['photos'], $images);
@@ -491,11 +497,17 @@ final class BlogDocumentValidator
         return $normalized;
     }
 
-    /** @param list<array<string, mixed>> $modules */
-    private function assertRedactionCell(mixed $kind, array $modules): void
+    /**
+     * layoutModule has validated each original module, including custom HTML and CSS.
+     * A separator can occupy its own cell without making an empty article publishable.
+     *
+     * @param list<array<string, mixed>> $modules
+     * @return bool Whether the cell contributes content to the article.
+     */
+    private function validateRedactionCell(mixed $kind, array $modules): bool
     {
         $types = match ($kind) {
-            'rich' => ['paragraph', 'image'],
+            'rich' => ['paragraph', 'image', 'link', 'cta', 'separator'],
             'img' => ['image'],
             'video' => ['video'],
             default => throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK),
@@ -504,31 +516,36 @@ final class BlogDocumentValidator
             throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK);
         }
         $hasContent = false;
+        $hasSeparator = false;
         foreach ($modules as $module) {
             if (!in_array($module['type'], $types, true)
                 || ($module['type'] === 'image' && $module['display'] !== 'content')) {
                 throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK);
             }
-            if ($module['type'] !== 'paragraph') {
+            if ($module['type'] === 'separator') {
+                $hasSeparator = true;
+                continue;
+            }
+            if ($module['type'] !== 'paragraph' || array_key_exists('html', $module)) {
                 $hasContent = true;
                 continue;
             }
-            if (!isset($module['content']) || $module['content'] === []) {
+            // The normal V2 flow validator has already enforced heading levels,
+            // presets, tones, links and inline marks, including preserved modules.
+            if ($module['content'] === [] || !$this->isTextFlowContent($module['content'])) {
                 throw new BlogDocumentException(BlogDocumentException::INVALID_BLOCK);
             }
             foreach ($module['content'] as $flow) {
-                if (!in_array($flow['type'], ['paragraph', 'heading', 'list'], true)
-                    || ($flow['type'] === 'heading' && !in_array($flow['level'], [2, 3], true))) {
-                    throw new BlogDocumentException(BlogDocumentException::INVALID_INLINE);
-                }
-                if ($flow['type'] !== 'paragraph' || $flow['content'] !== []) {
+                if ($flow['type'] !== 'break' && ($flow['type'] !== 'paragraph' || $flow['content'] !== [])) {
                     $hasContent = true;
                 }
             }
         }
-        if (!$this->allowIncompleteLayout && !$hasContent) {
+        if (!$this->allowIncompleteLayout && !$hasContent && !$hasSeparator) {
             throw new BlogDocumentException(BlogDocumentException::INVALID_INLINE);
         }
+
+        return $hasContent;
     }
 
     /** @return array{hero: ?string, h1_module: string} */
