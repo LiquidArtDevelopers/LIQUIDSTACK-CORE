@@ -4,6 +4,10 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.61.4] - 2026-12-31
+
+- Cursos evita consultar las referencias de una opción antes de asignarle un identificador. Se elimina el aviso de PHP 8.5 al crear categorías, ubicaciones, salas y tipos de curso. Se mantienen los controles sobre las opciones ya utilizadas. La actualización por Composer no requiere migraciones ni cambios en los recursos públicos.
+
 ## [1.61.3] - 2026-12-31
 
 - Blog reconoce títulos con numeración de autor en el índice para evitar dos números seguidos. Mantiene los textos, los identificadores y los enlaces existentes.

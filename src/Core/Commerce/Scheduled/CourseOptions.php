@@ -154,7 +154,7 @@ final class CourseOptions
             if (($id !== null || $action === 'options.delete') && ($old['kind'] ?? null) !== $kind) {
                 throw new DomainException('options_changed');
             }
-            $groups = $state['references'][$id] ?? [];
+            $groups = $id === null ? [] : ($state['references'][$id] ?? []);
             if ($action === 'options.delete') {
                 if ($groups || in_array($id, array_column($state['items'], 'parent_id'), true)) {
                     throw new DomainException('options_used');

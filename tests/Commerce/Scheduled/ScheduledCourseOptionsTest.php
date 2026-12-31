@@ -62,6 +62,18 @@ final class ScheduledCourseOptionsTest extends TestCase
         }
     }
 
+    public function testNewOptionsStartWithoutGroupReferencesWithOrWithoutAnIdField(): void
+    {
+        foreach ([[], ['id'=>null]] as $i=>$fields) {
+            $created = $this->options->change('options.save', $fields + [
+                'kind'=>'category', 'label'=>'Curso '.($i + 1), 'revision'=>$this->state()['revision'],
+            ], 7);
+            $items = array_column($this->state()['items'], null, 'id');
+            self::assertSame(0, $items[$created['id']]['used']);
+            self::assertFalse($items[$created['id']]['locked']);
+        }
+    }
+
     public function testManagerPermissionsValidationAndRoomOwnership(): void
     {
         $this->allowed = false;
