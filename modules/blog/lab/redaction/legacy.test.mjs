@@ -170,6 +170,7 @@ test('simple legacy quotes are projected as editable lines; untouched text and u
     const html = '<h2>Izenburua</h2>\n\n<p>Testu\nbat</p>\n<blockquote class="wp-block-quote">' +
         '<p>Hau <strong>bai</strong></p></blockquote>\n<blockquote>\n<p><em>Bestea</em></p>\n</blockquote>';
     const doc = advancedDocument(html);
+    doc.show_index = true;
     const original = structuredClone(doc);
     let parsed;
     const text = (value,...marks) => ({type:'text',text:value,marks});

@@ -298,7 +298,7 @@
             if (legacy && (hasAdvancedText || hasLayout || sections.some(s => s.presentation
                 || s.children.some(m => m.presentation?.align === 'center'
                     || (mediaBlock(m) && m.presentation?.width && m.presentation.width !== 'full'))))) {
-                originalFlow = {shape:shape(document),sections};
+                originalFlow = {shape:shape(document),sections,showIndex:doc.show_index};
             }
             return {schema:'liquidstack.blog.redaction',version:1,document};
         }
@@ -382,8 +382,9 @@
                     delete output.redaction;
                 }
             }
-            if (input.toc) delete output.show_index;
-            else output.show_index = false;
+            if (!input.toc) output.show_index = false;
+            else if (originalFlow?.showIndex === true) output.show_index = true;
+            else delete output.show_index;
             return output;
         }
         return {read,write};
