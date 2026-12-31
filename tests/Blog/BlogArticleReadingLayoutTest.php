@@ -223,6 +223,42 @@ final class BlogArticleReadingLayoutTest extends TestCase
         self::assertSame($main, (new BlogArticleReadingLayout($main, 'en', $css . '[data-ls-blog-custom="other"]{}'))->html());
     }
 
+    public function testAuthorNumberingReplacesOnlyTheGeneratedIndexCounters(): void
+    {
+        foreach (['.', ')'] as $mark) {
+            $main = '<div class="blogDocument blogDocument--layout"><h2 id="intro">Introducción</h2>'
+                . '<h3 id="one">1' . $mark . ' Primer <strong>paso</strong></h3>'
+                . '<h3 id="two">2' . $mark . ' Segundo &amp; final</h3><h2 id="end">Resumen</h2></div>';
+            $html = (new BlogArticleReadingLayout($main, 'es'))->html();
+            self::assertStringContainsString($main, $html);
+            self::assertSame(4, substr_count($html, '<a href="#'));
+            self::assertStringContainsString('href="#one">1' . $mark . ' Primer paso</a>', $html);
+            self::assertStringContainsString('href="#two">2' . $mark . ' Segundo &amp; final</a>', $html);
+            self::assertStringNotContainsString('data-step=', $html);
+        }
+    }
+
+    public function testDatesAndIsolatedNumbersKeepTheGeneratedIndexCounters(): void
+    {
+        foreach ([
+            ['2025. Datos', '2026. Datos'],
+            ['1.2.2026', '2.2.2026'],
+            ['1. Inicio', '3. Fin'],
+            ['1. Inicio', 'Cierre'],
+            ['1. Inicio', '2) Otra lista'],
+        ] as [$first, $second]) {
+            $main = '<div class="blogDocument blogDocument--layout"><h2 id="one">' . $first
+                . '</h2><h2 id="two">' . $second . '</h2></div>';
+            $html = (new BlogArticleReadingLayout($main, 'es'))->html();
+            self::assertStringContainsString('data-step="01">' . $first . '</a>', $html);
+            self::assertStringContainsString('data-step="02">' . $second . '</a>', $html);
+        }
+
+        $main = '<div class="blogDocument blogDocument--layout"><h2 id="one">1. Tema</h2>'
+            . '<h3 id="two">2. Subtema</h3></div>';
+        self::assertSame(2, substr_count((new BlogArticleReadingLayout($main, 'es'))->html(), 'data-step="'));
+    }
+
     public function testNarrowCenteredTextPreservesReadingColumnForWholeArticle(): void
     {
         foreach (['40', '60', '80', 'full'] as $width) {

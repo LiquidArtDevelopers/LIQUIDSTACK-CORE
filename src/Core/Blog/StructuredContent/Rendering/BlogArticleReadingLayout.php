@@ -28,6 +28,7 @@ final class BlogArticleReadingLayout
     private bool $enabled = false;
     private string $redactionId = '';
     private bool $legacyColumn = false;
+    private bool $authorNumbering = false;
 
     public function __construct(
         private readonly string $main,
@@ -105,6 +106,7 @@ final class BlogArticleReadingLayout
             return;
         }
         $links = [];
+        $firstStep = null;
         $major = 0;
         $minor = 0;
         foreach ($query->query('//h2[@id] | //h3[@id]') as $node) {
@@ -114,6 +116,14 @@ final class BlogArticleReadingLayout
             $id = $node->getAttribute('id');
             $title = self::normalize($node->textContent);
             if ($title !== '' && preg_match('/\A[a-zA-Z][a-zA-Z0-9_-]*\z/D', $id)) {
+                // Only a consecutive 1./2. or 1)/2) pair at the same level wins
+                // over generated counters. Never strip digits from the labels.
+                if (!$this->authorNumbering) {
+                    $this->authorNumbering = preg_match('/\A0?2([.)])\s+\S/u', $title, $number)
+                        && $firstStep === [$node->tagName, $number[1]];
+                    $firstStep = preg_match('/\A0?1([.)])\s+\S/u', $title, $number)
+                        ? [$node->tagName, $number[1]] : null;
+                }
                 $nested = $this->redactionId !== '' && $node->tagName === 'h3' && $major > 0;
                 if ($nested) {
                     $step = $major . '.' . ++$minor;
@@ -170,8 +180,9 @@ final class BlogArticleReadingLayout
                 . self::escape($title) . '</summary><ol>';
             foreach ($this->headings as $id => $heading) {
                 $html .= ($heading['nested'] ? '<li class="artBlogArticle01-subheading">' : '<li>')
-                    . '<a href="#' . self::escape($id) . '" data-step="'
-                    . $heading['step'] . '">' . self::escape($heading['label']) . '</a></li>';
+                    . '<a href="#' . self::escape($id) . '"'
+                    . ($this->authorNumbering ? '' : ' data-step="' . $heading['step'] . '"')
+                    . '>' . self::escape($heading['label']) . '</a></li>';
             }
             $html .= '</ol></details></aside>';
         }

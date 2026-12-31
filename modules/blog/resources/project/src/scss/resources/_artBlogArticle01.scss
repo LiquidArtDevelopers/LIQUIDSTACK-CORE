@@ -2047,7 +2047,11 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero, > .hero
             text-decoration: none;
             overflow-wrap: anywhere;
 
-            &::before {
+            &:not([data-step]) {
+                display: block;
+            }
+
+            &[data-step]::before {
                 content: attr(data-step);
                 font: 500 .76rem/1.78 var(--ls-blog-reading-font);
                 font-variant-numeric: tabular-nums;
