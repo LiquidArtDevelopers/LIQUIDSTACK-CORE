@@ -80,6 +80,11 @@ final class CampaignQueue
             SQL);
     }
 
+    public function workspace(): CommunicationStore
+    {
+        return new CommunicationStore($this->db);
+    }
+
     private function install(): void
     {
         // A concurrent first request may have finished setup before BEGIN IMMEDIATE.
@@ -153,7 +158,7 @@ final class CampaignQueue
         self::text($actorId, 160);
         $subject = self::text($campaign['subject'] ?? null, 255);
         $payload = json_encode($campaign, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, 16);
-        if (strlen($payload) > 131072 || !$recipients || count($recipients) > self::MAX_RECIPIENTS) {
+        if (strlen($payload) > (isset($campaign['versions']) ? 786432 : 131072) || !$recipients || count($recipients) > self::MAX_RECIPIENTS) {
             throw new InvalidArgumentException('Invalid campaign size.');
         }
         $request = hash('sha256', $actorId . "\0" . $requestId);
@@ -176,6 +181,9 @@ final class CampaignQueue
                 'INSERT INTO campaigns (request_hash, actor_id, subject, payload, created_at) VALUES (?, ?, ?, ?, ?)'
             )->execute([$request, $actorId, $subject, $payload, $now]);
             $id = (int) $this->db->lastInsertId();
+            if (isset($campaign['assets'])) {
+                $this->workspace()->link('campaign', (string)$id, array_keys($campaign['assets']));
+            }
             $add = $this->db->prepare(<<<'SQL'
                 INSERT INTO deliveries (campaign_id, account_id, email, label, eligibility, due_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -385,7 +393,7 @@ final class CampaignQueue
             $payload->execute([$id]);
             $summary['campaign'] = json_decode($payload->fetchColumn(), true, 16, JSON_THROW_ON_ERROR);
             $items = $this->db->prepare(<<<'SQL'
-                SELECT email, label, status, attempts, reason, updated_at AS updatedAt
+                SELECT account_id AS id, email, label, status, attempts, reason, updated_at AS updatedAt
                 FROM deliveries WHERE campaign_id = ? ORDER BY id
                 SQL);
             $items->execute([$id]);

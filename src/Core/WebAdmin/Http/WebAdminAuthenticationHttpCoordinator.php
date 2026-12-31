@@ -66,12 +66,13 @@ final class WebAdminAuthenticationHttpCoordinator
         }
 
         // Only a registered, fixed WebAdmin destination is eligible for a return after sign-in.
-        if ($request->cookie('LS_PRESS_RETURN') === '1') {
+        foreach (['LS_PODCAST_RETURN' => ['/podcast', 'podcast'], 'LS_PRESS_RETURN' => ['/schoolpress', 'webadmin']] as $marker => [$suffix, $module]) {
+            if ($request->cookie($marker) !== '1') continue;
             foreach ($this->runtime->navigation()->items() as $item) {
-                if ($item->module() === 'webadmin' && $item->suffix() === '/schoolpress') {
+                if ($item->module() === $module && $item->suffix() === $suffix) {
                     $base = $this->runtime->config()->basePath();
                     return $this->responses->redirect($base . $item->suffix())
-                        ->withAddedHeader('Set-Cookie', 'LS_PRESS_RETURN=; Path=' . $base
+                        ->withAddedHeader('Set-Cookie', $marker . '=; Path=' . $base
                             . '; Max-Age=0; HttpOnly; SameSite=Lax' . ($request->isSecureTransport() ? '; Secure' : ''));
                 }
             }

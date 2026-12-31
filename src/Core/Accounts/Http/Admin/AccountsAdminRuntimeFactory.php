@@ -67,7 +67,7 @@ final class AccountsAdminRuntimeFactory implements AccountsAdminRuntimeFactoryIn
                     return $loader->service($project, new AccountsRepository($pdo, $project->config()->tablePrefix()), $loader->policy($project));
                 };
             }
-            $categories = new AccountsCategories(new AccountsProfileRepository($pdo, $accounts->tablePrefix(), $roles), $catalog->categories());
+            $categories = new AccountsCategories(new AccountsProfileRepository($pdo, $accounts->tablePrefix(), $roles, $tables), $catalog->categories());
             return new AccountsAdminRuntime($config, $accounts, new AccountsRoleService($roles, $catalog->codes()), new WebAdminAccountsAccess($config, $authentication, $authorization, $mutationGate, $navigation), $catalog, $invitations, $categories, new \App\Core\Communications\MailActivity($pdo, $tables));
         } catch (Throwable) { throw new RuntimeException('accounts.admin.runtime_unavailable'); }
     }

@@ -4,6 +4,14 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.61.0] - 2026-12-31
+
+- WebAdmin incorpora avisos y noticias privadas, redacción bilingüe de correo, adjuntos, firma gráfica, borradores y reutilización de envíos. Véase [Comunicaciones](docs/communications.md).
+- Accounts guarda el catálogo en el estado de WebAdmin y admite edición por lotes e idioma de comunicación por cuenta. Los [documentos privados](docs/webadmin-school-documents.md) admiten entregas y revocaciones individuales, con separación de categorías de acceso y presentación. Sin migración SQL adicional.
+- [SchoolPress](docs/schoolpress.md) incorpora críticas y libros ilustrados, álbum, corrección ortográfica local y turnos de maquetación. La actualización del aula respalda el fichero anterior antes de migrar.
+- [Podcast](docs/podcast.md) es opcional, con estudio para WebAdmin, grabación por fragmentos, revisión docente, catálogo y fuente de episodios. Activa `liquidstack/podcast` y configura su integración escolar por separado.
+
+
 ## [1.60.0] - 2026-12-31
 
 - Commerce incorpora Cursos con planificación, catálogos de ubicaciones y tipologías, grupos, bloqueos de aforo, inscripciones, bajas, traslados, comunicaciones y simulación de pagos. La activación es opcional, con Commerce, Accounts, WebAdmin y configuración específica.

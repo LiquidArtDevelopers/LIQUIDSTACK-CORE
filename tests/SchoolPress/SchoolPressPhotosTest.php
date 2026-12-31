@@ -254,6 +254,97 @@ final class SchoolPressPhotosTest extends TestCase
         self::assertSame(404, $request($pupil, query: $query)->status());
     }
 
+    public function testV2UpgradePreservesSelectionPublicationAndOnlyCreatesOneBackup(): void
+    {
+        $this->publish();
+        $dir = $this->root . '/schoolpress';
+        $db = new PDO('sqlite:' . $dir . '/schoolpress.sqlite');
+        $db->exec("DROP TABLE story_inline_photos; DROP TABLE layout_turns; DROP TABLE spelling_languages;
+            DROP TABLE album_topics; DROP TABLE published_book_indexes; DROP INDEX chapters_by_book;
+            ALTER TABLE stories DROP COLUMN bookId; ALTER TABLE stories DROP COLUMN inlineImages;
+            ALTER TABLE photos DROP COLUMN grantId; DROP TABLE books; PRAGMA user_version=2");
+        self::assertSame([self::PHOTO], $this->room->publication(1)['photos']);
+        self::assertSame([], SchoolPress::selectedPhotos($this->context, fn()=>$this->media));
+        self::assertSame(2, $db->query('PRAGMA user_version')->fetchColumn());
+        $this->room->request($this->pupil);
+        $after = $this->room->request($this->pupil);
+        self::assertSame(3, $db->query('PRAGMA user_version')->fetchColumn());
+        self::assertSame([self::PHOTO, self::OTHER], $after['photos']);
+        self::assertSame([self::PHOTO], $this->room->publication(1)['photos']);
+        self::assertCount(1, glob($dir . '/backups/v2-*'));
+        self::assertSame([], $db->query('PRAGMA foreign_key_check')->fetchAll());
+        self::assertCount(2, SchoolPress::selectedPhotos($this->context, fn()=>$this->media));
+    }
+
+    public function testSchoolStoriesRevokePicturesAcrossAlbumBooksAndPastIssues(): void
+    {
+        $key = self::PHOTO['key'];
+        $album = $this->teach($this->album([self::PHOTO]))['album'];
+        $grant = fn()=>SchoolPress::selectedPhotos($this->context, fn()=>$this->media)[$key]['grantId'];
+        $active = $grant();
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $active);
+        $topics = ['action'=>'album', 'topics'=>$album['topics'], 'revision'=>$album['revision'], 'assignments'=>[$key=>['books']]];
+        $this->denied(fn()=>$this->write($topics), 403);
+        $this->teach($topics);
+        $this->denied(fn()=>$this->teach($topics), 409);
+        self::assertSame(['books'], $this->room->request($this->pupil)['album']['images'][$key]);
+        $this->teach($this->album([self::PHOTO], 1));
+        self::assertSame($active, $grant());
+        $inline = [['image'=>$key, 'after'=>0, 'align'=>'left']];
+        $chapter = ['kind'=>'chapter', 'createId'=>bin2hex(random_bytes(16)), 'image'=>'', 'inlineImages'=>$inline, 'bookTitle'=>'Ipuina'] + self::STORY;
+        $story = ['action'=>'save', 'story'=>$chapter];
+        $saved = $this->write($story);
+        $id = $saved['savedId'];
+        self::assertSame($id, $this->write($story)['savedId']);
+        self::assertCount(1, $saved['books']);
+        $this->denied(fn()=>$this->write(['action'=>'save', 'story'=>['bookId'=>$saved['bookId'], 'createId'=>bin2hex(random_bytes(16))] + $chapter]), 403);
+        $this->write(['action'=>'submit', 'id'=>$id, 'version'=>1]);
+        $approved = $this->teach(['action'=>'review','id'=>$id,'version'=>2,'approve'=>true,'note'=>'']);
+        self::assertSame($inline, $approved['books'][0]['chapters'][0]['inlineImages']);
+        self::assertArrayNotHasKey('books', $this->room->publication(null));
+        $this->write(['action'=>'layout','issueId'=>1,'layoutVersion'=>1,'pages'=>[[$id]]]);
+        $this->write(['action'=>'submitIssue','issueId'=>1,'layoutVersion'=>2]);
+        $this->teach(['action'=>'publishIssue','issueId'=>1,'layoutVersion'=>3]);
+        self::assertSame([self::PHOTO], $this->room->publication(null)['photos']);
+        self::assertSame($inline, $this->room->publication(1)['books'][0]['chapters'][0]['inlineImages']);
+        $archive = $this->press->reader($this->get('/egunkaria/'))->body();
+        self::assertStringContainsString('data-library', $archive);
+        self::assertStringNotContainsString($active, $archive);
+        $this->teach($this->album([], 2));
+        $this->teach($this->album([self::PHOTO], 3));
+        self::assertNotSame($active, $grant());
+        self::assertSame([], $this->room->request($this->pupil)['album']['images'][$key]);
+        self::assertSame([], $this->room->request($this->pupil)['books'][0]['chapters'][0]['inlineImages']);
+        self::assertSame([], $this->room->publication(1)['stories'][0]['inlineImages']);
+        self::assertSame([], $this->room->publication(null)['books'][0]['chapters'][0]['inlineImages']);
+        self::assertStringNotContainsString(self::ONE, $this->press->reader($this->get('/egunkaria/'))->body());
+    }
+
+    public function testCultureImagesLanguageAndLayoutLockRespectTheClassroom(): void
+    {
+        $this->teach($this->album([self::PHOTO]));
+        $photo = ['image'=>self::PHOTO['key'], 'after'=>1, 'align'=>'right'];
+        $save = fn($images)=>$this->write(['action'=>'save','story'=>['kind'=>'culture','body'=>"A\nB",'inlineImages'=>$images]+self::STORY]);
+        $this->denied(fn()=>$save([['image'=>self::OTHER['key']] + $photo]), 422);
+        $this->denied(fn()=>$save([['after'=>2] + $photo]), 422);
+        $this->denied(fn()=>$save(array_fill(0,4,$photo)), 422);
+        $saved = $save([$photo]);
+        self::assertSame([$photo], $saved['stories'][0]['inlineImages']);
+        $this->teach(['action'=>'languages','studentLanguages'=>['eu','es'], 'spellingLanguages'=>['eu']]);
+        self::assertSame(['eu'], $this->room->request($this->pupil)['spellingLanguages']);
+        $this->denied(fn()=>$this->teach(['action'=>'languages','studentLanguages'=>['eu'], 'spellingLanguages'=>['es']]), 422);
+        $turn = ['action'=>'layoutTurn','mode'=>'take','issueId'=>1,'tab'=>bin2hex(random_bytes(16))];
+        $other = ['tab'=>bin2hex(random_bytes(16))] + $turn;
+        self::assertTrue($this->write($turn)['turn']['mine']);
+        self::assertFalse($this->teach($other)['turn']['mine']);
+        self::assertSame([], $this->room->watch($this->pupil, 1, '')['stories']);
+        $this->denied(fn()=>$this->teach(['action'=>'layout','issueId'=>1,'layoutVersion'=>1,'pages'=>[[]]]), 409);
+        $this->write(['mode'=>'release'] + $turn);
+        self::assertTrue($this->teach($other)['turn']['mine']);
+        $this->teach(['action'=>'access','open'=>false]);
+        $this->denied(fn()=>$this->room->watch($this->pupil,1,''), 401);
+    }
+
     private function publish(): void
     {
         $this->teach($this->album([self::PHOTO,self::OTHER]));
@@ -388,7 +479,10 @@ final class SchoolPressPhotosTest extends TestCase
     {
         $dir = $this->root . '/schoolpress';
         $old = new PDO('sqlite:' . $dir . '/schoolpress.sqlite');
-        $old->exec("DROP TABLE issue_photos; DROP TABLE story_photos; DROP TABLE photos;
+        $old->exec("DROP TABLE story_inline_photos; DROP TABLE layout_turns; DROP TABLE spelling_languages;
+            DROP TABLE album_topics; DROP TABLE published_book_indexes; DROP INDEX chapters_by_book;
+            ALTER TABLE stories DROP COLUMN bookId; ALTER TABLE stories DROP COLUMN inlineImages; DROP TABLE books;
+            DROP TABLE issue_photos; DROP TABLE story_photos; DROP TABLE photos;
             CREATE TABLE settings_v1 (id INTEGER PRIMARY KEY, access_open INTEGER NOT NULL);
             INSERT INTO settings_v1 SELECT id,access_open FROM settings;
             DROP TABLE settings; ALTER TABLE settings_v1 RENAME TO settings;
@@ -399,7 +493,7 @@ final class SchoolPressPhotosTest extends TestCase
         self::assertSame([], $this->room->publication(null)['issues']);
         self::assertSame(1, $old->query('PRAGMA user_version')->fetchColumn());
         $state = $this->room->request($this->pupil);
-        self::assertSame(2, $old->query('PRAGMA user_version')->fetchColumn());
+        self::assertSame(3, $old->query('PRAGMA user_version')->fetchColumn());
         self::assertSame([], $state['photos']);
         self::assertSame('garden', $state['stories'][0]['image']);
         $edit = ['id'=>'old','version'=>1,'image'=>'garden'] + self::STORY;

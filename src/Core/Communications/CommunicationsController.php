@@ -39,6 +39,13 @@ final class CommunicationsController
             $audience = $service->audience($this->runtime);
             $queue = $service->queue();
             $this->canConfigure = $service->senderEnabled && $this->runtime->activity->managesSender($actor);
+            $view = $request->query('view', 'desk');
+            if (($request->method()==='POST' && CampaignDraft::isDeskAction($request->form('action')))
+                || ($request->method()==='GET' && in_array($view,['desk','record','file','activity'],true))) {
+                if (!$actor->publicId) throw new AccountsAdminDenied();
+                return (new CommunicationDesk($this->runtime,$this->context,$this->responses,$this->path))
+                    ->handle($request,$actor,$service,$audience,$queue,$this->canConfigure);
+            }
             $editingSender = $request->method() === 'POST'
                 ? in_array($request->form('action'), ['saveSender','resetSender'], true)
                 : $request->query('view') === 'sender';
@@ -105,8 +112,10 @@ final class CommunicationsController
                 $queue->control($id, $action, $request->form('revision'));
                 return $id;
             });
+            if ($request->header('accept')==='application/json') return $this->json(['saved'=>true]);
             return $this->responses->redirect($this->path . '?view=detail&id=' . $id);
         } catch (\DomainException $e) {
+            if ($request->header('accept')==='application/json') return $this->json(['error'=>$e->getMessage()],422);
             $detail = $queue->detail($id);
             if (!$detail) return $this->responses->plain(404, WebAdminUi::text('Comunicado no disponible.', 'Jakinarazpena ez dago erabilgarri.'));
             return $this->page($actor, ['view'=>'detail', 'detail'=>$detail,'error'=>$e->getMessage(), 'quota'=>$queue->quotaResumesAt()]);
@@ -133,9 +142,13 @@ final class CommunicationsController
                     });
                     return 1;
                 });
+                if ($request->header('accept')==='application/json') {
+                    return $this->json(['form'=>SenderView::render($this->path,$actor->csrfToken(),$sender->current())]);
+                }
                 return $this->responses->redirect($this->path . '?view=sender&saved=1');
             } catch (\DomainException $e) {
                 $error = $e->getMessage();
+                if ($request->header('accept')==='application/json') return $this->json(['error'=>$error],422);
             }
         }
         return $this->page($actor, [
@@ -202,6 +215,11 @@ final class CommunicationsController
     private function compose(AccountsAdminActor $actor, CampaignAudience $audience, array $draft, string $error = '', array $changes = []): Response
     {
         return $this->page($actor, ['view'=>'compose','directory'=>$audience->directory()] + compact('draft','error','changes'));
+    }
+
+    private function json(array $data, int $status=200): Response
+    {
+        return $this->responses->plain($status,json_encode($data,JSON_THROW_ON_ERROR),['Content-Type'=>'application/json; charset=utf-8']);
     }
 
     private function page(AccountsAdminActor $actor, array $vm): Response

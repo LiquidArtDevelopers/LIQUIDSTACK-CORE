@@ -100,17 +100,21 @@ final class PhotoAlbum
         // Revoke only the links. A later selection cannot silently restore old authorizations.
         $remove = $this->db->prepare('DELETE FROM photos WHERE photo=?');
         foreach (array_diff($previous, array_keys($chosen)) as $key) $remove->execute([$key]);
-        $save = $this->db->prepare('INSERT INTO photos (photo,title,alt,position) VALUES (?,?,?,?)
+        $save = $this->db->prepare('INSERT INTO photos (photo,title,alt,position,grantId) VALUES (?,?,?,?,lower(hex(randomblob(16))))
             ON CONFLICT(photo) DO UPDATE SET title=excluded.title, alt=excluded.alt, position=excluded.position');
         foreach ($chosen as $row) $save->execute($row);
         $this->db->exec('UPDATE settings SET photos_revision=photos_revision+1 WHERE id=1');
     }
 
     /** Filter both the album and the references in a response. Never modify the stored texts or snapshots. */
-    public function project(array &$stories, bool $manager = false, ?int $issueId = null): array
+    public function project(array &$stories, bool $manager = false, ?int $issueId = null, ?array &$books = null): array
     {
+        $inline = $links = [];
         if ($issueId === null) {
-            $rows = $this->db->query('SELECT photo AS key, title, alt FROM photos ORDER BY position')->fetchAll();
+            foreach ($this->db->query('SELECT story_id,photo FROM story_inline_photos') as $row) {
+                $inline[$row['story_id']][$row['photo']] = true;
+            }
+            $rows = $this->db->query('SELECT photo AS key, title, alt, grantId FROM photos ORDER BY position')->fetchAll();
             $links = $this->db->query('SELECT story_id,photo FROM story_photos')->fetchAll(PDO::FETCH_KEY_PAIR);
         } else {
             $select = $this->db->prepare('SELECT photo AS key, title, alt FROM issue_photos WHERE issue_id=?');
@@ -128,14 +132,24 @@ final class PhotoAlbum
         foreach ($rows as $item) {
             if (isset($assets[substr($item['key'], 6)])) $photos[$item['key']] = $item;
         }
-        foreach ($stories as &$story) {
+        $filter = static function (array &$story) use ($photos, $issueId, $links, $inline): void {
+            if (isset($story['inlineImages'])) {
+                $story['inlineImages'] = array_values(array_filter($story['inlineImages'],
+                    static fn(array $item): bool => isset($photos[$item['image']])
+                        && ($issueId !== null || isset($inline[$story['id']][$item['image']]))
+                ));
+            }
             $key = $story['image'];
             if (str_starts_with($key, 'media:') && (!isset($photos[$key])
                 || ($issueId === null && ($links[$story['id']] ?? null) !== $key))) {
                 $story['image'] = '';
             }
+        };
+        array_walk($stories, $filter);
+        if ($books !== null) {
+            foreach ($books as &$book) array_walk($book['chapters'], $filter);
+            unset($book);
         }
-        unset($story);
         $data = ['photos' => array_values($photos)];
         if ($issueId === null) {
             $data['photosRevision'] = $this->revision();
@@ -143,7 +157,7 @@ final class PhotoAlbum
             $data['canManagePhotos'] = $manager && !$unavailable;
             if ($data['canManagePhotos']) {
                 $published = $this->db->query('SELECT DISTINCT photo FROM issue_photos')->fetchAll(PDO::FETCH_COLUMN);
-                $data['photosUsed'] = array_values(array_intersect(array_keys($photos), [...$links, ...$published]));
+                $data['photosUsed'] = array_values(array_intersect(array_keys($photos), [...$links, ...$published, ...$this->db->query('SELECT DISTINCT photo FROM story_inline_photos')->fetchAll(PDO::FETCH_COLUMN)]));
             }
         }
         return $data;
@@ -172,12 +186,27 @@ final class PhotoAlbum
         }
     }
 
+    public function attachInline(string $storyId, ?string $images): void
+    {
+        $this->db->prepare('DELETE FROM story_inline_photos WHERE story_id=?')->execute([$storyId]);
+        if ($images === null) return;
+        $insert = $this->db->prepare('INSERT INTO story_inline_photos (story_id, photo) VALUES (?, ?)');
+        $items = json_decode($images, true, 4, JSON_THROW_ON_ERROR);
+        foreach (array_unique(array_column($items, 'image')) as $key) {
+            $this->validate($key, null);
+            $insert->execute([$storyId, $key]);
+        }
+    }
+
     /** Freeze only the approved descriptions. The foreign key keeps withdrawal effective on old issues. */
     public function publish(int $issueId, array &$stories): void
     {
         $data = $this->project($stories);
         if ($data['photosUnavailable']) throw new RequestError('photos', 503);
         $used = array_fill_keys(array_column($stories, 'image'), true);
+        foreach ($stories as $story) {
+            foreach ($story['inlineImages'] ?? [] as $item) $used[$item['image']] = true;
+        }
         $save = $this->db->prepare('INSERT INTO issue_photos (issue_id,photo,title,alt) VALUES (?,?,?,?)');
         foreach ($data['photos'] as $item) {
             if (isset($used[$item['key']])) $save->execute([$issueId, $item['key'], $item['title'], $item['alt']]);

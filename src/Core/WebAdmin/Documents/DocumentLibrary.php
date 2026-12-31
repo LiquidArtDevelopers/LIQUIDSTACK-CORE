@@ -72,12 +72,12 @@ final class DocumentLibrary
      * No mezcla los dos orígenes, amplía permisos ni interpreta el curso como fecha.
      * @param list<array<string,mixed>> $files
      */
-    public static function render(array $files, string $locale, string $id = 'documents', bool $viewer = false): string
+    public static function render(array $files, string $locale, string $id = 'documents', bool $viewer = false, bool $personal = false): string
     {
         $locale = $locale === 'eu' ? 'eu' : 'es';
         $text = self::TEXT[$locale];
         if (!preg_match('/\A[A-Za-z][A-Za-z0-9_-]*\z/', $id)) $id = 'documents';
-        $fixed = $dated = [];
+        $fixed = $mine = $dated = [];
         foreach ($files as $file) {
             $placement = self::placement($file);
             if ($placement === null) continue;
@@ -90,19 +90,24 @@ final class DocumentLibrary
                 'href' => $file['open'], 'open_label' => $text['open'], 'pdf_viewer' => $viewer,
                 'download_href' => $file['download'], 'download_label' => $text['download'],
             ];
-            if ($placement === 'fixed') {
+            if ($personal && !empty($file['directed'])) {
+                $mine[] = $item;
+            } elseif ($placement === 'fixed') {
                 $fixed[] = $item;
             } else {
                 $dated[$file['date']][] = $item;
             }
         }
-        if (!$fixed && !$dated) return '';
+        if (!$mine && !$fixed && !$dated) return '';
 
         $columns = '';
-        if ($fixed) {
-            $columns .= self::column($id, 'fixed', $text['reference'], [
-                ['title' => $text['fixed'], 'open' => true, 'periods' => self::periods('', ['' => $fixed])],
-            ]);
+        if ($fixed || $mine) {
+            $blocks = [];
+            if ($mine) $blocks[] = ['title' => $locale === 'eu' ? 'Niretzat' : 'Para mí', 'open' => true,
+                'periods' => self::periods('', ['' => $mine])];
+            if ($fixed) $blocks[] = ['title' => $personal ? $text['reference'] : $text['fixed'], 'open' => true,
+                'periods' => self::periods('', ['' => $fixed])];
+            $columns .= self::column($id, 'fixed', $personal ? ($locale === 'eu' ? 'Nire dokumentuak' : 'Mis documentos') : $text['reference'], $blocks);
         }
         if ($dated) {
             krsort($dated, SORT_STRING);
@@ -125,7 +130,7 @@ final class DocumentLibrary
             $columns .= self::column($id, 'archive', $text['archive'], $archive);
         }
         $pager = htmlspecialchars(json_encode($text['pager'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
-        return '<div class="documentLibrary sectionDocumentArchive01" data-language-ssr-region id="' . $id . '" lang="' . $locale . '" data-pager="' . $pager . '">'
+        return '<div class="documentLibrary sectionDocumentArchive01' . ($personal ? ' documentLibrary--personal' : '') . '" data-language-ssr-region id="' . $id . '" lang="' . $locale . '" data-pager="' . $pager . '">'
             . $columns . '</div>';
     }
 

@@ -26,6 +26,7 @@ final class AccountsAdminHtmlRenderer
             . '<div class="accountsAdmin-layout' . ($invite === '' ? ' accountsAdmin-layout--single' : '') . '">'
             . $invite . '<section class="accountsAdmin-directory" aria-labelledby="accounts-list">'
             . '<div class="accountsAdmin-bar"><h2 id="accounts-list" tabindex="-1">' . WebAdminUi::text('Cuentas', 'Kontuak') . '</h2>'
+            . (isset($directory['catalog_revision']) ? $this->catalog($runtime, $actor, $directory, $items) : '')
             . '<span class="accountsAdmin-count" role="status">' . $total
             . ($total === 1 ? WebAdminUi::text(' cuenta encontrada', ' kontu aurkitu da') : WebAdminUi::text(' cuentas encontradas', ' kontu aurkitu dira'))
             . '</span></div>'
@@ -75,7 +76,7 @@ final class AccountsAdminHtmlRenderer
                     . '<span>' . $this->e($item['email']) . '</span>'
                     . ($alias !== '' && $name !== $alias ? '<small>' . WebAdminUi::text('Alias · ', 'Ezizena · ') . $this->e($alias) . '</small>' : '')
                     . ($track && $item['roles'] ? '<small>' . WebAdminUi::text('Roles · ', 'Rolak · ') . $this->e(implode(', ', $item['roles'])) . '</small>' : '')
-                    . ($directory === null ? '' : '<a class="accountsAdmin-categoryLink" href="' . $url . '#accounts-categories">'
+                    . ($directory === null ? '' : '<a class="accountsAdmin-categoryLink" data-group-account="' . $this->e($item['id']) . '" href="' . $url . '#accounts-categories">'
                         . '<span class="webadminShell-visuallyHidden">' . WebAdminUi::text('Editar categorías de ', 'Kategoriak editatu · ')
                         . $this->e($item['email']) . ' </span>'
                         . ($groups === '' ? WebAdminUi::text('Añadir categoría', 'Kategoria gehitu') : $this->e($groups)) . '</a>')
@@ -160,7 +161,7 @@ final class AccountsAdminHtmlRenderer
         }
         $html .= '<h3>' . WebAdminUi::text('Accesos efectivos', 'Indarrean dauden sarbideak') . '</h3>'
             . $this->permissionSummary($runtime->catalog, $state['effective_permissions']) . '</section>';
-        if (isset($state['categories'])) $html .= $this->categories($base, $actor, $id, $state['categories'], $input);
+        if (isset($state['categories'])) $html .= $this->categories($base, $actor, $id, $state['categories'], $input, $runtime->accounts->locales());
         if ($account['status'] === 'pending') $html .= $this->invitation($runtime, $actor, ['email' => $account['email']], true);
         $html .= '<details class="accountsAdmin-fold"' . (isset($input['roles']) ? ' open' : '') . '><summary>' . $this->icon('users')
             . WebAdminUi::text('Roles de la cuenta', 'Kontuaren rolak') . '</summary>';
@@ -435,7 +436,53 @@ final class AccountsAdminHtmlRenderer
         }
         return $html . '</details>';
     }
-    private function categories(string $base, AccountsAdminActor $actor, string $id, array $directory, array $input): string
+    private function mailLanguage(array $languages, string $locale): string
+    {
+        $html = '<label>' . WebAdminUi::text('Idioma de los comunicados', 'Jakinarazpenen hizkuntza')
+            . '<select name="mail_locale"><option value="">' . WebAdminUi::text('Predeterminado', 'Lehenetsia') . '</option>';
+        foreach ($languages as $code) {
+            $name = ['es' => 'Castellano', 'eu' => 'Euskara'][$code] ?? strtoupper($code);
+            $html .= '<option value="' . $this->e($code) . '"' . ($locale === $code ? ' selected' : '') . '>' . $this->e($name) . '</option>';
+        }
+        return $html . '</select></label>';
+    }
+
+    private function catalog(AccountsAdminRuntime $runtime, AccountsAdminActor $actor, array $directory, array $items): string
+    {
+        $t = WebAdminUi::text(...);
+        $info = [];
+        foreach ($items as $item) {
+            $info[$item['id']] = $directory['accounts'][$item['id']] + ['name' => ($item['admin_alias'] ?? '') ?: ($item['display_name'] ?: $item['email'])];
+        }
+        $title = $t('Categorías', 'Kategoriak');
+        $csrf = $this->hidden('csrf', $actor->csrfToken());
+        $cancel = '<button type="button" class="webadminAction" data-group-back>' . $t('Volver', 'Itzuli') . '</button>';
+        $save = '<button type="submit" class="webadminAction webadminAction--primary">' . $t('Guardar', 'Gorde') . '</button>';
+        $base = $this->e($runtime->basePath());
+        return '<button hidden type="button" class="webadminAction" data-groups-open>' . $title . ' · ' . count($directory['labels']) . '</button>'
+            . '<dialog class="accountsAdmin-groups" aria-labelledby="accounts-groups-title" data-people="' . $this->e(json_encode($info, JSON_THROW_ON_ERROR))
+            . '" data-labels="' . $this->e(json_encode($directory['labels'], JSON_THROW_ON_ERROR)) . '">'
+            . '<div class="accountsAdmin-bar"><h2 id="accounts-groups-title">' . $title . '</h2><button type="button" class="webadminAction" data-group-close aria-label="'
+            . $t('Cerrar', 'Itxi') . '">×</button></div><div data-group-list><div class="accountsAdmin-bar">'
+            . '<input type="search" aria-label="' . $title . '" placeholder="' . $t('Buscar categoría', 'Bilatu kategoria') . '">'
+            . '<button type="button" class="webadminAction webadminAction--primary" data-create>+ ' . $t('Nueva categoría', 'Kategoria berria')
+            . '</button></div><div class="accountsAdmin-groupRows"></div><div class="accountsAdmin-bar">'
+            . '<button type="button" class="webadminAction" data-prev>' . $t('Anterior', 'Aurrekoa') . '</button><output aria-live="polite"></output>'
+            . '<button type="button" class="webadminAction" data-next>' . $t('Siguiente', 'Hurrengoa') . '</button></div></div>'
+            . '<form hidden class="accountsAdmin-form" data-accounts-admin-form data-group-save method="post" action="' . $base . '/users/catalog">'
+            . $csrf . $this->hidden('revision', (string)$directory['catalog_revision']) . $this->hidden('category', '')
+            . '<label>' . $t('Nombre de la categoría', 'Kategoriaren izena') . '<input name="label" required maxlength="60"></label>'
+            . '<fieldset><legend>' . $t('Cuentas de esta página', 'Orri honetako kontuak') . '</legend><div class="accountsAdmin-groupItems"></div></fieldset>'
+            . '<details><summary>' . $t('Eliminar categoría', 'Ezabatu kategoria') . '</summary><label class="accountsAdmin-check">'
+            . '<input type="checkbox" name="confirm" value="delete">' . $t('Eliminar de todas las cuentas al guardar. Se perderán las entregas del grupo.', 'Gordetzean kontu guztietatik kendu. Taldeko bidalketak galduko dira.') . '</label></details>'
+            . $this->formFeedback() . '<div class="accountsAdmin-bar">' . $cancel . $save . '</div></form>'
+            . '<form hidden class="accountsAdmin-form" data-accounts-admin-form data-group-save method="post" action="' . $base . '/users/categories">'
+            . $csrf . $this->hidden('revision', '') . $this->hidden('id', '') . $this->hidden('new_category', '')
+            . $this->mailLanguage($runtime->accounts->locales(), '') . '<div class="accountsAdmin-groupItems"></div>'
+            . $this->formFeedback() . '<div class="accountsAdmin-bar">' . $cancel . $save . '</div></form></dialog>';
+    }
+
+    private function categories(string $base, AccountsAdminActor $actor, string $id, array $directory, array $input, array $languages): string
     {
         $current = $directory['accounts'][$id];
         $editing = isset($input['new_category']);
@@ -451,6 +498,7 @@ final class AccountsAdminHtmlRenderer
             . '</p>'
             . '<form class="accountsAdmin-form" data-accounts-admin-form method="post" action="' . $this->e($base . '/users/categories') . '">'
             . $this->hidden('csrf', $actor->csrfToken()) . $this->hidden('id', $id) . $this->hidden('revision', (string)$revision);
+        $html .= $this->mailLanguage($languages, $input['mail_locale'] ?? $current['locale'] ?? '');
         if ($directory['labels']) {
             $html .= '<fieldset><legend>' . WebAdminUi::text('Categorías de esta cuenta', 'Kontu honen kategoriak')
                 . '</legend><div class="accountsAdmin-categoryList">';

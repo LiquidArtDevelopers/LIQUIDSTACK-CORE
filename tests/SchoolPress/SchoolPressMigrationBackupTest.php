@@ -34,7 +34,10 @@ final class SchoolPressMigrationBackupTest extends TestCase
 
     private function useV1(): void
     {
-        $this->db->exec("DROP TABLE issue_photos; DROP TABLE story_photos; DROP TABLE photos;
+        $this->db->exec("DROP TABLE story_inline_photos; DROP TABLE layout_turns; DROP TABLE spelling_languages;
+            DROP TABLE album_topics; DROP TABLE published_book_indexes; DROP INDEX chapters_by_book;
+            ALTER TABLE stories DROP COLUMN bookId; ALTER TABLE stories DROP COLUMN inlineImages; DROP TABLE books;
+            DROP TABLE issue_photos; DROP TABLE story_photos; DROP TABLE photos;
             CREATE TABLE settings_v1 (id INTEGER PRIMARY KEY, access_open INTEGER NOT NULL);
             INSERT INTO settings_v1 SELECT id,access_open FROM settings;
             DROP TABLE settings; ALTER TABLE settings_v1 RENAME TO settings;
@@ -76,7 +79,7 @@ final class SchoolPressMigrationBackupTest extends TestCase
         self::assertDirectoryDoesNotExist($this->dir . '/backups');
 
         $this->room->request($this->session);
-        self::assertSame(2, $this->db->query('PRAGMA user_version')->fetchColumn());
+        self::assertSame(3, $this->db->query('PRAGMA user_version')->fetchColumn());
         self::assertCount(1, $this->snapshots());
         $path = $this->snapshots()[0];
         self::assertSame(['schoolpress.sqlite', 'weather.json'], array_values(array_diff(scandir($path), ['.', '..'])));
@@ -114,7 +117,7 @@ final class SchoolPressMigrationBackupTest extends TestCase
         $path = $this->snapshots()[0];
         self::assertFileDoesNotExist($path . '/weather.json');
         $this->room->request($this->session);
-        self::assertSame(2, $this->db->query('PRAGMA user_version')->fetchColumn());
+        self::assertSame(3, $this->db->query('PRAGMA user_version')->fetchColumn());
         self::assertSame([$path], $this->snapshots());
         self::assertSame([], glob($this->dir . '/backups/.pending-*') ?: []);
     }

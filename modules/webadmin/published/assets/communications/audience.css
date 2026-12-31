@@ -1,0 +1,93 @@
+.cx .cx-audience { display: grid; gap: .65rem; container-type: inline-size; }
+.cx .cx-address-summary, .cx [data-audience-summary], .cx .cx-selection, .cx [data-others] > div,
+.cx [data-resolved] > div, .cx [data-recipient-review] li {
+    display: flex; align-items: center; justify-content: space-between; gap: .4rem .8rem;
+}
+.cx .cx-address-summary, .cx [data-audience-summary] { flex-wrap: wrap; }
+.webadmin .cx .cx-address-summary [data-audience-summary] { padding: 0; color: var(--quiet); font-size: .85rem; }
+.cx [data-audience-summary] strong { color: var(--blue); font-size: 1rem; }
+.cx .cx-audience .cx-pick { grid-template-columns: repeat(4, minmax(0,1fr)); gap: .45rem; }
+.cx .cx-audience .cx-pick label { padding: .5rem .65rem; font-size: .89rem; }
+.cx .cx-audience .cx-pick input { flex: none; }
+.cx .cx-address-filters, .cx .cx-address-external { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.cx .cx-address-external { grid-template-columns: minmax(0,1fr) 10rem auto; margin-block-start: .5rem; align-items: start; }
+.cx .cx-address-list, .cx [data-others], .cx [data-recipient-review] ul {
+    display: grid; gap: .4rem; margin: .55rem 0 0; padding: .25rem;
+    max-height: 15rem; overflow: auto;
+}
+.cx .cx-address-list { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.cx .cx-address-list:is([data-tags],[data-accounts]) { max-height: 12.7rem; }
+.cx .cx-address-list:is([data-tags],[data-accounts]) label { scroll-margin-block: .3rem; }
+.cx .cx-address-list label {
+    display: flex; align-items: center; cursor: pointer; min-height: 2.75rem;
+    padding: .4rem .65rem; border: 1px solid var(--line); border-radius: .55rem; font-size: .875rem;
+}
+.cx .cx-address-list label:hover, .cx .cx-audience .cx-pick label:hover { border-color: #9eb9e1; }
+.cx .cx-address-list label:has(:checked) { background: var(--soft); border-color: #9eb9e1; color: var(--blue); }
+.webadmin .cx .cx-body .cx-address-list input[type=checkbox] {
+    flex: none; width: 1rem; height: 1rem; min-height: 0; padding: 0; margin: 0 .25rem 0 0;
+    accent-color: var(--blue); appearance: auto; cursor: inherit;
+}
+.cx .cx-address-list small, .cx [data-others] small, .cx [data-recipient-review] small {
+    margin-inline-start: auto; color: var(--quiet); font-size: .8rem; flex: none;
+}
+.cx .cx-selection { min-height: 2rem; color: var(--quiet); font-size: .84rem; }
+.cx .cx-selection button { flex-shrink: 0; }
+.cx .cx-audience details, .cx [data-recipient-review] { border-block-start: 1px solid var(--line); }
+.cx .cx-audience summary, .cx [data-recipient-review] summary {
+    cursor: pointer; color: var(--blue); font-size: .93rem; padding: .7rem .25rem; font-weight: 650;
+}
+.cx .cx-audience summary:hover, .cx [data-recipient-review] summary:hover { background-color: var(--soft); }
+.cx .cx-audience summary:focus-visible, .cx [data-recipient-review] summary:focus-visible { outline: 3px solid #3476cf; }
+.cx .cx-audience .cx-badge { margin-inline-start: .3rem; font-size: .8rem; }
+.cx .cx-address-list[data-resolved] { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.cx [data-others] > div, .cx [data-resolved] > div, .cx [data-recipient-review] li {
+    padding: .2rem .55rem; background: #f3f6fb; border-radius: .55rem; font-size: .875rem;
+}
+.cx [data-recipient-review] li { min-height: 2.6rem; }
+.webadmin .cx .cx-audience :is([data-others],[data-resolved]) button {
+    flex: none; min-height: 2.5rem; padding: .2rem .65rem; font-size: .85rem;
+}
+.cx .cx-audience > *, .cx [data-other-panel], .cx .cx-address-external > * { min-width: 0; }
+.cx #cx-address-help { max-width: none; font-size: .87rem; }
+.cx [data-others] { display: flex; flex-wrap: wrap; gap: .5rem; scroll-margin-block-end: .5rem; }
+.cx [data-others] > div { max-width: 100%; gap: .1rem; padding: 0; overflow-wrap: anywhere; color: var(--ink); }
+.cx [data-others] > [data-issue=invalid] { background: #ffebeb; color: #aa1d2b; }
+.cx [data-others] > :is([data-issue=outside],[data-issue=directory]) { background: #fff3da; color: #814900; }
+.webadmin .cx .cx-audience [data-others] button {
+    min-height: 2.75rem; background: transparent; border: 0; color: inherit;
+}
+.webadmin .cx .cx-audience [data-others] button:hover { background: #182b4910; }
+.webadmin .cx .cx-audience [data-others] [data-edit-external] {
+    flex: 1; min-width: 0; text-align: left; justify-content: flex-start; font-weight: 550; white-space: normal;
+}
+.cx [data-others] [data-edit-external] small { color: inherit; font-size: .75rem; font-weight: 700; }
+.webadmin .cx .cx-audience [data-others] [data-remove-external] { width: 2.75rem; font-size: 1.3rem; }
+.cx [data-other-panel] .cx-selection { margin-block-start: .6rem; }
+.cx [data-other-panel] [data-convert-panel] { color: #814900; }
+.webadmin .cx [data-duplicates]:not(:empty) { margin-top: .5rem; padding: 0; color: var(--quiet); font-size: .84rem; }
+.cx [data-resolved] span, .cx [data-recipient-review] span { overflow-wrap: anywhere; }
+.cx .cx-omitted span { text-decoration: line-through; color: var(--quiet); }
+.webadmin .cx [data-audience-problem], .webadmin .cx [data-audience-warning] { color: #983d0b; margin: 0; padding: 0; }
+.cx [data-audience-problem]:empty, .cx [data-others]:empty { display: none; }
+@media (min-height: 38rem) {
+    .cx .cx-address-summary { position: sticky; top: 0; z-index: 1; background: white; padding-block: .4rem; }
+    .cx .cx-audience :is(input,textarea,summary,button,select) { scroll-margin-block-start: 5.5rem; }
+}
+@container (max-width: 46rem) {
+    .cx .cx-audience .cx-pick, .cx .cx-address-list { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .cx .cx-address-list[data-resolved] { grid-template-columns: 1fr; }
+}
+@container (max-width: 33rem) {
+    .cx .cx-address-summary, .cx [data-audience-summary] { position: static; gap: .2rem .4rem; }
+    .cx [data-others] { max-height: min(15rem, 27dvh); }
+    .cx [data-others] > div { width: 100%; }
+    .cx [data-other-panel] .cx-selection { flex-wrap: nowrap; gap: .5rem; }
+    .webadmin .cx [data-other-panel] .cx-selection button { padding-inline: .5rem; font-size: .8rem; }
+    .webadmin .cx [data-others] [data-edit-external] { padding-inline: .5rem; gap: .3rem; }
+    .cx .cx-audience .cx-pick label { font-size: .83rem; padding-inline: .45rem; }
+    .cx .cx-address-filters, .cx .cx-address-list { grid-template-columns: 1fr; }
+    .cx .cx-address-external { grid-template-columns: 1fr auto; }
+    .cx .cx-address-external textarea { grid-column: 1 / -1; }
+    .cx .cx-selection { flex-wrap: wrap; }
+}

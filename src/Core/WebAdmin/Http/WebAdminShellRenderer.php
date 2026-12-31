@@ -258,6 +258,7 @@ final class WebAdminShellRenderer
             $suffix === '/display/calendar', str_starts_with($suffix, '/calendar') => 'calendar',
             $suffix === '/blog/settings/presentation' => 'type',
             in_array($suffix, ['/school-documents', '/display/categories', '/display/documents'], true) => 'folder',
+            $suffix === '/podcast' => 'microphone',
             $suffix === '/schoolpress', str_starts_with($suffix, '/blog') => 'article',
             str_starts_with($suffix, '/media') => 'image',
             str_starts_with($suffix, '/forms') => 'form',
@@ -276,6 +277,7 @@ final class WebAdminShellRenderer
     private function icon(string $name): string
     {
         $paths = match ($name) {
+            'microphone' => '<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/>',
             'folder' => '<path d="M3 8V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Zm0 2h18"/>',
             'dashboard' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
             'article' => '<path d="M8 3h9a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M9 7h6M9 11h6M9 15h4M3 3h2v13"/>',
@@ -312,6 +314,7 @@ final class WebAdminShellRenderer
             'Blog' => 'Bloga', 'Configuraci&oacute;n' => 'Ezarpenak', 'Estilo editorial' => 'Argitalpen-estiloa',
             'Calendario' => 'Egutegia', 'Usuarios web y accesos' => 'Webguneko erabiltzaileak eta sarbideak',
             'Herramientas' => 'Tresnak', 'Formularios' => 'Inprimakiak', 'Comunicados' => 'Jakinarazpenak',
+            'Comunicaciones' => 'Komunikazioak',
             'Redes sociales' => 'Sare sozialak', 'Documentos' => 'Dokumentuak',
             'Calendarios en la web' => 'Egutegiak webgunean', 'Categorías de documentos' => 'Dokumentuen kategoriak',
             'Documentos en la web' => 'Dokumentuak webgunean',

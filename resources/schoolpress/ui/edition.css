@@ -1,5 +1,22 @@
 /* Mesa de maquetación y lectura compartida del número. */
 .edition .arrange{gap:.65rem}
+.edition .layout-turn{
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.45rem .8rem;
+  padding:.55rem .85rem;margin:.5rem auto;max-width:fit-content;
+  background:#e3eedfd9;border-radius:1.55rem 1rem 1.8rem 1.2rem;color:var(--green)
+}
+.edition .layout-turn[data-turn=busy]{background:#e2eef2}
+.edition .layout-turn strong{font:700 1.55rem/1.1 var(--hand)}
+.edition .layout-turn .portrait{width:3.1rem;height:3.1rem;flex:none}
+.edition .layout-turn>span:not(.portrait){font-size:.92rem;color:var(--ink)}
+.edition .layout-turn button{padding-inline:1rem}
+.edition .layout-turn small:empty{display:none}
+@media(max-width:600px){
+  .edition .layout-turn{gap:.32rem .6rem;padding:.45rem;text-align:center}
+  .edition .layout-turn>span:not(.portrait){order:3;flex:0 0 100%}
+  .edition .layout-turn strong{font-size:1.38rem}
+  .edition .layout-turn .portrait{width:2.4rem;height:2.4rem}
+}
 .edition .arrange :is(.primary,.secondary){padding-inline:1rem}
 .edition .arrange .saved{min-width:auto}
 .edition .arrange .saved.unsaved{color:var(--red)}
@@ -150,7 +167,9 @@
   outline:2px solid currentColor;outline-offset:1px;transform:rotate(-1deg)
 }
 .edition .add-strip button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.edition .shelf-fold{display:grid;grid-template-columns:minmax(0,1fr);overflow:clip;overflow-anchor:none}
 .edition :is(.widget-shelf,.work-shelf){
+  grid-area:1/1;align-self:start;width:100%;min-width:0;
   background:#e2edde;margin:0 auto 1.15rem;position:relative;
   padding:.65rem clamp(.8rem,2.1vw,1.35rem) 1.25rem;border-radius:12px 15px 9px 16px
 }
@@ -162,7 +181,44 @@
 .edition .shelf-heading small{font-weight:850;font-variant-numeric:tabular-nums}
 .edition .shelf-heading p,.edition .widget-shelf>p{font-size:.92rem}
 .edition .shelf-heading .round{margin-inline-start:auto}
-.edition .shelf-items{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(.6rem,1.25vw,1rem)}
+.edition .tray-rail{
+  position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  margin:-.5rem;container-type:inline-size
+}
+.edition .tray-viewport{
+  grid-column:2;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;
+  padding:.65rem;scroll-padding-inline:.65rem
+}
+.edition .tray-viewport::-webkit-scrollbar{display:none}
+.edition .tray-proxy{position:absolute;inset:0 auto auto 0;visibility:hidden;pointer-events:none}
+.edition .tray-step{
+  display:grid;place-items:center;min-height:44px;min-width:44px;background:transparent;color:var(--green)
+}
+.edition .tray-step .page-arrow{width:clamp(38px,5vw,56px)}
+.edition .tray-step[aria-disabled=true]{opacity:.35;cursor:default}
+.edition .tray-step.back[aria-disabled=false]:hover .page-arrow{translate:-3px}
+.edition .tray-step.next[aria-disabled=false]:hover .page-arrow{translate:3px}
+.edition :is(.shelf-items,.work-items){
+  --gap:clamp(.85rem,1.25vw,1rem);
+  display:grid;grid-auto-flow:column;gap:var(--gap);margin-inline:auto;
+  width:calc((100% + var(--gap)) / var(--slots) * var(--cards) - var(--gap));
+  grid-auto-columns:minmax(0,1fr)
+}
+.edition .shelf-items{--slots:5}
+.edition .work-items{--slots:3}
+@container(max-width:900px){.edition .work-items{--slots:2}}
+@container(max-width:800px){.edition .shelf-items{--slots:4}}
+@container(max-width:650px){
+  .edition .work-items{--slots:1}
+  .edition .shelf-items{--slots:3}
+}
+@container(max-width:490px){.edition .shelf-items{--slots:2}}
+@container(max-width:390px){
+  .edition .work-items .icon{display:none}
+  .edition .work-items button{padding-inline:.4rem}
+  .edition .work-items .work-photo{flex-basis:27%}
+}
+@container(max-width:330px){.edition .shelf-items{--slots:1}}
 .edition .shelf-items button,.edition .shelf-dragging{
   display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.33rem;
   min-width:0;background:var(--sheet);color:var(--green);box-shadow:1px 3px 4px #42311922;
@@ -185,9 +241,6 @@
   content:"";position:absolute;inset:-.65rem 0 auto;height:5px;border-radius:50%;
   background:var(--gold);pointer-events:none
 }
-@media(max-width:830px){
-  .edition .shelf-items{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
 @media(max-width:610px){
   .edition .shelf-heading{gap:.15rem .5rem}
   .edition .shelf-heading p{order:1;width:100%;font-size:.86rem}
@@ -197,11 +250,6 @@
 }
 
 /* Fotos y titulares de los textos aún disponibles en el número. */
-.edition .work-items{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;
-  margin:-.5rem;padding:.65rem;overflow:auto;max-height:min(37svh,24rem);
-  scrollbar-color:#79967a transparent;scrollbar-width:thin
-}
 .edition .work-items button,.edition .story-ghost{
   display:flex;flex-direction:row;align-items:center;gap:.77rem;min-height:6rem;text-align:start;
   padding:.65rem .6rem .65rem .7rem;background:var(--sheet);color:var(--ink);
@@ -218,7 +266,8 @@
 }
 .edition .work-photo+span{min-width:0;flex:1}
 .edition .work-items small,.edition .story-ghost small{
-  display:block;color:var(--red);font-size:.72rem;text-transform:uppercase;letter-spacing:.085em;margin-bottom:.3rem
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+  color:var(--red);font-size:.72rem;text-transform:uppercase;letter-spacing:.085em;margin-bottom:.3rem
 }
 .edition .work-items strong,.edition .story-ghost strong{
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;
@@ -232,7 +281,6 @@
 @media(max-width:980px){
   .edition .add-strip{flex-wrap:wrap;row-gap:.52rem}
   .edition .add-strip strong{width:100%;text-align:center}
-  .edition .work-items{grid-template-columns:repeat(2,minmax(0,1fr))}
   .edition .grid>[data-piece],.edition .grid :is(button,input){scroll-margin-top:8.3rem}
 }
 @media(max-width:675px){
@@ -246,14 +294,13 @@
   .edition .add-strip .select b{padding:.12em .22em;min-width:1.38em}
   .edition .weather-add:disabled .sky{width:22px;height:22px}
   .edition .weather-add small{font-size:.68rem}
-  .edition .work-items{grid-template-columns:1fr;gap:.68rem;max-height:min(41svh,21rem)}
   .edition .work-items button{min-height:5rem;gap:.68rem}
   .edition .work-photo{max-width:4.7rem}
   .edition .work-items strong{font-size:1.03rem}
   .edition .work-items small{font-size:.66rem}
 }
 @media(pointer:coarse){
-  /* Deslizar los titulares permite recorrer una lista larga. Se arrastra desde la foto. */
+  /* Se puede desplazar la página desde el título y arrastrar a la hoja desde la foto. */
   .edition .work-items button{touch-action:pan-y}
 }
 @media(max-height:500px){

@@ -204,7 +204,7 @@
 
   // La bandeja es una fuente de piezas. No se mueve el botón original ni se
   // añade una copia al periódico hasta soltar sobre la hoja.
-  function mountShelf(tray, page, insert) {
+  function mountShelf(tray, page, insert, slide) {
     const events=new AbortController();
     const {signal}=events;
     const source=event=>event.target.closest('[data-story-add]:enabled,[data-widget-add]:enabled');
@@ -267,7 +267,7 @@
       const button=source(event);
       if(!button || unavailable(button) || event.button!==0 || !event.isPrimary || active)return;
       swallow=false;
-      active={button,pointerId:event.pointerId,x:event.clientX,y:event.clientY};
+      active={button,start:event,pointerId:event.pointerId,x:event.clientX,y:event.clientY};
       button.setPointerCapture(event.pointerId);
     },{signal});
     tray.addEventListener('pointermove',event=>{
@@ -276,6 +276,9 @@
       if(!ghost){
         if(Math.hypot(active.x-x,active.y-y)<7)return;
         swallow=true;
+        // El gesto horizontal recorre fichas. Arrastrar hacia la hoja conserva
+        // el gesto de colocación, incluso al pasar después por otra columna.
+        if(Math.abs(active.x-x)>1.25*Math.abs(active.y-y) && slide?.(active.start,event))return cancel();
         ghost=document.createElement('span');
         ghost.className='shelf-dragging';
         if(active.button.hasAttribute('data-story-add'))ghost.classList.add('story-ghost');

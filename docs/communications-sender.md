@@ -10,11 +10,11 @@
 
 ## Guardar y comprobar
 
-En **Comunicados → Cuenta remitente**, indica el nombre y la dirección que el proveedor permite usar. «Responder a» es opcional. La firma admite hasta 1000 caracteres de texto plano, incluidos los saltos de línea. Vaciarla elimina la firma personalizada.
+En **Comunicaciones → Envío de correos → Configurar correo → Cuenta remitente**, indica el nombre y la dirección que el proveedor permite usar. «Responder a» es opcional. La firma admite hasta 1000 caracteres de texto plano, incluidos los saltos de línea. Vaciarla elimina la firma de texto. En **Firma de correo** se configura además una firma gráfica común con formato, enlaces y un logotipo. Cuando se activa, esta firma se usa en lugar de la firma de texto. Cada lote conserva la versión revisada aunque se modifique después.
 
 - Para conservar el servidor y la cuenta, deja la contraseña en blanco. La identidad se guarda sin copiar la contraseña de WebAdmin.
 - Para cambiar de cuenta, servidor, puerto o cifrado, introduce la contraseña de la cuenta elegida. Las combinaciones admitidas son 465 con SMTPS y 587 con STARTTLS.
-- Al introducir una contraseña, el servidor comprueba la conexión TLS, el certificado y la autenticación SMTP antes de guardar. Usa una dirección IPv4 pública verificada y conserva el nombre del servidor para la validación del certificado. Hay un máximo de cinco comprobaciones por proyecto en diez minutos. La comprobación no envía mensajes. Para confirmar que el proveedor acepta el remitente y que llega al buzón, realiza un envío de prueba autorizado por separado.
+- Al introducir una contraseña, el servidor comprueba la conexión TLS, el certificado y la autenticación SMTP antes de guardar. Usa una dirección IPv4 pública verificada y conserva el nombre del servidor para la validación del certificado. Hay un máximo de cinco comprobaciones por proyecto en diez minutos. La comprobación no envía mensajes. Para confirmar que el proveedor acepta el remitente y que llega al buzón, realiza un envío autorizado con **Prueba de envío** a una o dos direcciones y comprueba la recepción con sus destinatarios. El estado «Aceptado» refleja solo la confirmación del servidor SMTP.
 - Con captura local, se mantiene el buzón de desarrollo configurado en WebAdmin. El formulario solo permite editar la identidad y la firma. No se intenta conectar con un proveedor externo.
 - Espera a que termine el trabajo pendiente antes de modificar la cuenta o seleccionar **Volver a la cuenta del panel**. Cada cambio comprueba la versión del formulario. Si otra persona ha editado la cuenta, recarga la página y revisa sus cambios.
 

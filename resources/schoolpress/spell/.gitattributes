@@ -1,0 +1,5 @@
+# Conservar los bytes y avisos originales de los paquetes externos.
+hunspell.js binary linguist-vendored
+*.aff binary linguist-vendored
+*.dic binary linguist-vendored
+licenses/** -text -whitespace linguist-vendored

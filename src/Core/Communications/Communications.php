@@ -17,6 +17,7 @@ final class Communications
     private readonly string $directory;
     private readonly string $permission;
     private readonly int $batch;
+    public readonly string $language;
     public readonly bool $senderEnabled;
     private readonly ?string $workerFile;
     private readonly array $smtpHosts;
@@ -33,6 +34,8 @@ final class Communications
         }
         $this->permission = $permission;
         $this->batch = $batch;
+        $locale = $options['default_language'] ?? WebAdminBrand::forProject($context->projectRoot())?->locale;
+        $this->language = $locale === 'eu' ? 'eu' : 'es';
         $this->senderEnabled = ($options['manage_sender'] ?? false) === true;
         $media = $context->environment()['LIQUIDSTACK_WEBADMIN_MEDIA_STORAGE_ROOT'] ?? null;
         $root = realpath($context->projectRoot());
@@ -48,6 +51,11 @@ final class Communications
         $this->workerFile = is_string($file) && preg_match('/\A[a-z0-9_-]+\.json\z/', $file)
             ? $parent . DIRECTORY_SEPARATOR . $file : null;
         $this->smtpHosts = $options['smtp_hosts'] ?? [];
+    }
+
+    public function permission(): string
+    {
+        return $this->permission;
     }
 
     public function sender(): CampaignSender
@@ -85,14 +93,22 @@ final class Communications
         return new CampaignQueue($this->directory);
     }
 
+    public function publications(): CommunicationStore
+    {
+        return $this->queue()->workspace();
+    }
+
     public function audience(AccountsAdminRuntime $runtime): CampaignAudience
     {
-        return new CampaignAudience($runtime, $this->permission);
+        return new CampaignAudience($runtime, $this->permission, $this->language);
     }
 
     public function message(array $campaign, array $recipient): WebAdminMailMessage
     {
         $brand = WebAdminBrand::forProject($this->context->projectRoot());
+        if (isset($campaign['versions'])) {
+            return RichDelivery::message($this->publications(), $campaign, $recipient, $brand?->name ?? '');
+        }
         $name = $brand?->name ?? '';
         $lang = $brand?->locale === 'eu' ? 'eu' : 'es';
         $escape = static fn(string $text): string => htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

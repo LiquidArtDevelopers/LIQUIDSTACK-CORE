@@ -15,7 +15,7 @@ final class FamilyDocumentView
     private const PAGE_SIZE = 10;
 
     /** A null type retains the legacy document and timetable form. */
-    public function __construct(private readonly bool $public = false, private readonly ?string $type = null)
+    public function __construct(private readonly bool $public = false, private readonly ?string $type = null, private readonly array $people = [], private readonly array $filter = [])
     {
     }
 
@@ -25,6 +25,16 @@ final class FamilyDocumentView
         $items = $this->type === 'document' ? $records
             : array_values(array_filter($records, static fn(array $r): bool => $r['year'] === $year));
         usort($items, static fn(array $a, array $b) => [$b['saved'], $b['id']] <=> [$a['saved'], $a['id']]);
+        $all = $items;
+        $query = $this->filter['search'] ?? '';
+        $where = $this->filter['placement'] ?? '';
+        if ($this->type === 'document' && ($query !== '' || $where !== '')) {
+            $items = array_values(array_filter($items, static function ($row) use ($query, $where) {
+                $placement = isset($row['audience']) ? 'personal' : ($row['placement'] ?? 'fixed');
+                return (!$where || $where === $placement) && ($query === '' ||
+                    mb_stripos(implode(' ', $row['title']) . ' ' . ($row['date'] ?? ''), $query) !== false);
+            }));
+        }
         $pages = max(1, (int) ceil(count($items) / self::PAGE_SIZE));
         $page = max(1, min($pages, $page));
         $prefix = $this->public ? 'library-' : 'family-';
@@ -42,7 +52,20 @@ final class FamilyDocumentView
             $html = View::dialog($button, $button, $this->form($path . '/' . $prefix . 'save',
                 $common . View::hidden('year', (string) $year), $store, $labels, null, $new), 'primary', (bool) $new);
         }
+        if ($write && $this->people && $this->type === 'document') {
+            $html .= $this->preview($store, $all);
+        }
         $html .= '</div>';
+        if ($this->type === 'document' && $all) {
+            $html .= '<form class="waDocs-filter" method="get" action="' . $path . '">' . View::hidden('view', $this->public ? 'public' : 'private')
+                . '<input type="search" name="search" maxlength="75" aria-label="' . Ui::text('Buscar', 'Bilatu') . '" placeholder="'
+                . Ui::text('Título o fecha', 'Izenburua edo data') . '" value="' . View::escape($query) . '"><select name="placement" aria-label="' . Ui::text('Ubicación','Kokapena') . '">';
+            foreach (self::sections() as $key => $text) {
+                if ($this->public && $key === 'personal') continue;
+                $html .= '<option value="' . $key . '"' . ($where === $key ? ' selected' : '') . '>' . $text . '</option>';
+            }
+            $html .= '</select><button class="webadminAction">' . Ui::text('Buscar','Bilatu') . '</button></form>';
+        }
         if (!$items && $this->type === 'timetable') {
             return $html . '<div class="waDocs-empty">' . View::icon() . '<h3>'
                 . Ui::text('Sin horarios para este curso', 'Ez dago ikasturte honetako ordutegirik') . '</h3><p>'
@@ -72,6 +95,8 @@ final class FamilyDocumentView
             if (!$this->public) {
                 $tags = $target ? array_map(static fn(string $key) => $labels[$key] ?? Ui::text('Categoría', 'Kategoria'), $target['categories'])
                     : [Ui::text('Todas las cuentas', 'Kontu guztiak')];
+                if (!empty($target['individual'])) $tags[] = Ui::text('Individual', 'Banakakoa');
+                if (!empty($row['denied'])) $tags[] = Ui::text('Con excepciones', 'Salbuespenekin');
                 $html .= '<div class="waDocs-tags">';
                 foreach (array_unique($tags) as $tag) $html .= '<span>' . View::escape($tag) . '</span>';
                 $html .= '</div>';
@@ -97,7 +122,10 @@ final class FamilyDocumentView
                         '<form method="post" class="waDocs-form" action="' . $path . '/family-access">'
                         . $fields . View::hidden('confirm', '1') . $this->choices($labels, $access ? $input : [
                             'scope' => $target ? 'categories' : 'all', 'categories' => $target['categories'] ?? [],
-                        ]) . '<p>' . Ui::text('Se actualizarán los accesos y dejarán de funcionar los enlaces anteriores.',
+                            'match' => $target['match'] ?? 'any',
+                            'individual' => array_keys(array_filter($this->people, static fn($id) =>
+                                isset($target['individual'][\App\Core\WebAdmin\Documents\DocumentAudience::person($id)]), ARRAY_FILTER_USE_KEY)),
+                        ], $row['denied'] ?? []) . '<p>' . Ui::text('Se actualizarán los accesos y dejarán de funcionar los enlaces anteriores.',
                             'Sarbideak eguneratuko dira eta aurreko estekek ez dute funtzionatuko.') . '</p>'
                         . View::submit(Ui::text('Actualizar acceso', 'Eguneratu sarbidea')) . '</form>', 'secondary', $access);
                 }
@@ -108,11 +136,15 @@ final class FamilyDocumentView
                     . View::withdraw($path . '/' . $prefix . 'remove', $fields, $label, $this->public, $this->public, $retry === $prefix . 'remove');
             }
             if ($write || $this->public) $html .= '</div>';
+            if ($write && $this->people && $store->audience) {
+                $html .= $this->access($store, $row, $labels, $fields, $path);
+            }
             $html .= '</article>';
         }
         if ($pages > 1) {
             $tab = $this->type === 'timetable' ? 'school' : ($this->public ? 'public' : 'private');
-            $url = $path . ($this->type === 'document' ? '?view=' : '?year=' . $year . '&amp;view=') . $tab . '&amp;page=';
+            $url = $path . ($this->type === 'document' ? '?view=' : '?year=' . $year . '&amp;view=') . $tab . ($query !== '' ? '&amp;search=' . rawurlencode($query) : '')
+                . ($where !== '' ? '&amp;placement=' . rawurlencode($where) : '') . '&amp;page=';
             $html .= '<nav class="waDocs-pages" aria-label="' . Ui::text('Páginas de documentos', 'Dokumentuen orriak') . '">';
             if ($page > 1) $html .= '<a class="webadminAction" href="' . $url . ($page - 1) . '">' . Ui::text('Anterior', 'Aurrekoa') . '</a>';
             $html .= '<span>' . $page . ' / ' . $pages . '</span>';
@@ -239,24 +271,86 @@ final class FamilyDocumentView
         return $html . '</div></fieldset>';
     }
 
-    private function choices(array $labels, array $values): string
+    private function choices(array $labels, array $values, array $denied = []): string
     {
+        $people = array_filter($this->people, static fn($id) =>
+            !isset($denied[\App\Core\WebAdmin\Documents\DocumentAudience::person($id)]), ARRAY_FILTER_USE_KEY);
         $scope = $values['scope'] ?? '';
         $html = '<fieldset class="waDocs-audience"><legend>' . Ui::text('¿Quién puede verlo?', 'Nork ikus dezake?') . '</legend>'
             . '<label class="waDocs-choice"><input type="radio" name="scope" value="all" required'
             . ($scope === 'all' ? ' checked' : '') . '>' . Ui::text('Todas las cuentas con acceso', 'Sarbidea duten kontu guztiek') . '</label>';
-        if ($labels) {
+        if ($labels || $people) {
             $html .= '<label class="waDocs-choice"><input type="radio" name="scope" value="categories" required'
-                . ($scope === 'categories' ? ' checked' : '') . '>' . Ui::text('Por categorías de cuentas', 'Kontuen kategorien arabera') . '</label>'
-                . '<div class="waDocs-categories"><p>' . Ui::text('Incluye las cuentas actuales de cualquiera de las categorías elegidas.',
-                    'Hautatutako kategorietako batean dauden kontuak hartzen ditu barne.') . '</p>';
+                . ($scope === 'categories' ? ' checked' : '') . '>' . Ui::text('Categorías y cuentas concretas', 'Kategoriak eta kontu jakinak') . '</label>'
+                . '<div class="waDocs-categories"><select name="match" aria-label="' . Ui::text('Coincidencia','Bat etortzea') . '">'
+                . '<option value="any">' . Ui::text('Cualquiera de las categorías','Kategorietako edozein') . '</option>'
+                . '<option value="all"' . (($values['match'] ?? '') === 'all' ? ' selected' : '') . '>'
+                . Ui::text('Todas las categorías elegidas','Hautatutako kategoria guztiak') . '</option></select>';
             $categories = is_array($values['categories'] ?? null) ? $values['categories'] : [];
             foreach ($labels as $key => $label) {
                 $html .= '<label class="waDocs-choice"><input type="checkbox" name="categories[]" value="' . View::escape($key)
                     . '"' . (in_array($key, $categories, true) ? ' checked' : '') . '>' . View::escape($label) . '</label>';
             }
+            if ($people) {
+                $html .= '<details><summary>' . Ui::text('Añadir cuentas individuales', 'Gehitu banakako kontuak') . '</summary><div class="waDocs-people">';
+                foreach ($people as $id => $person) {
+                    $html .= '<label class="waDocs-choice"><input type="checkbox" name="individual[]" value="' . View::escape($id)
+                        . '"' . (in_array($id, $values['individual'] ?? [], true) ? ' checked' : '') . '>' . View::escape($person['name']) . '</label>';
+                }
+                $html .= '</div></details>';
+            }
             $html .= '</div>';
         }
+        if ($people) $html .= '<details data-doc-review="' . View::escape(json_encode($people, JSON_THROW_ON_ERROR))
+            . '"><summary>' . Ui::text('Revisar destinatarios', 'Berrikusi hartzaileak') . ' <output></output></summary><ul class="waDocs-people"></ul></details>';
+        if ($denied) $html .= '<p>' . Ui::text('Se mantienen las revocaciones individuales.', 'Banakako ezeztapenei eutsiko zaie.') . '</p>';
         return $html . '</fieldset>';
+    }
+
+    private static function sections(): array
+    {
+        return ['' => Ui::text('Todas las ubicaciones', 'Kokaleku guztiak'), 'personal' => Ui::text('Para mí', 'Niretzat'),
+            'fixed' => Ui::text('Documentos de consulta','Kontsultarako dokumentuak'), 'dated' => Ui::text('Archivo por años','Artxiboa urteka')];
+    }
+
+    private function preview(FamilyDocumentStore $store, array $rows): string
+    {
+        $title = Ui::text('Ver biblioteca como…', 'Ikusi liburutegia honela…');
+        $content = '<label>' . Ui::text('Cuenta', 'Kontua') . '<select data-doc-preview><option value="">—</option>';
+        foreach ($this->people as $id => $person) $content .= '<option value="' . View::escape($id) . '">' . View::escape($person['name']) . '</option>';
+        $content .= '</select></label>';
+        $groups = [];
+        foreach ($rows as $row) {
+            $show = [];
+            foreach ($this->people as $id => $_) if ($store->audience->reasons($id, $row)) $show[] = $id;
+            $section = isset($row['audience']) ? 'personal' : ($row['placement'] ?? 'fixed');
+            $groups[$section][] = '<li hidden data-doc-ids="' . View::escape(implode(' ', $show)) . '">'
+                . View::escape(trim(($row['date'] ?? '') . ' ' . $row['title'][Ui::language()])) . '</li>';
+        }
+        foreach (self::sections() as $key => $name) if ($key) $content .= '<section hidden><h3>' . $name . '</h3><ul>'
+            . implode('', $groups[$key] ?? []) . '</ul></section>';
+        $content .= '<p hidden>' . Ui::text('Sin documentos disponibles.', 'Ez dago dokumenturik eskuragarri.') . '</p>';
+        return View::dialog($title, $title, '<div class="waDocs-preview">' . $content . '</div>');
+    }
+
+    private function access(FamilyDocumentStore $store, array $row, array $labels, string $fields, string $path): string
+    {
+        $names = $labels + ['general' => Ui::text('General', 'Orokorra'), 'individual' => Ui::text('Individual', 'Banakakoa')];
+        $people = '';
+        $total = 0;
+        foreach ($this->people as $id => $person) {
+            $why = $store->audience->reasons($id, $row);
+            if (!$why) continue;
+            $total++;
+            $who = View::escape($person['name']);
+            $reason = implode(' · ', array_map(static fn($key) => $names[$key] ?? '—', $why));
+            $people .= '<li><span>' . $who . ' · ' . View::escape($reason) . '</span><details><summary>'
+                . Ui::text('Retirar acceso','Kendu sarbidea') . '</summary><form method="post" action="' . $path . '/family-access">'
+                . $fields . View::hidden('confirm', '1') . View::hidden('scope', 'revoke') . View::hidden('revoke', $id)
+                . '<p>' . Ui::text('Esta cuenta dejará de ver el PDF incluso si vuelve a su grupo.', 'Kontu honek ez du PDFa ikusiko taldera itzuli arren.') . '</p>'
+                . View::submit(Ui::text('Confirmar retirada','Berretsi kentzea'),'danger') . '</form></details></li>';
+        }
+        return '<details class="waDocs-access"><summary>' . Ui::text('Ver accesos', 'Ikusi sarbideak') . ' · ' . $total
+            . '</summary><ul class="waDocs-people">' . $people . '</ul></details>';
     }
 }

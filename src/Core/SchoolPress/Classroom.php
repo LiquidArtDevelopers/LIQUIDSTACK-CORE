@@ -10,7 +10,7 @@ use Throwable;
 
 final class Classroom
 {
-    private const SCHEMA_VERSION = 2;
+    private const SCHEMA_VERSION = 3;
     private const PUPIL_IDLE_SECONDS = 900;
 
     // El primer idioma es el principal y siempre está disponible.
@@ -23,6 +23,9 @@ final class Classroom
     ];
 
     private PDO $db;
+    private Books $books;
+    private AlbumTopics $album;
+    private LayoutTurns $turns;
     private Issues $issues;
     private Identity $identity;
     private PupilAttempts $attempts;
@@ -42,7 +45,10 @@ final class Classroom
         $this->db->exec('PRAGMA busy_timeout = 3000');
         $this->db->exec('PRAGMA foreign_keys = ON');
         $this->photos = new PhotoAlbum($this->db, $media);
-        $this->issues = new Issues($this->db, $this->photos);
+        $this->books = new Books($this->db);
+        $this->album = new AlbumTopics($this->db);
+        $this->turns = new LayoutTurns($this->db);
+        $this->issues = new Issues($this->db, $this->photos, $this->books);
         $this->identity = new Identity($this->db, $identity);
         $this->attempts = new PupilAttempts($this->db);
         $this->audit = new EditorialAudit($this->db);
@@ -55,7 +61,7 @@ final class Classroom
     public static function pendingReviews(string $dir): ?array
     {
         $db = self::readOnly($dir);
-        if (!$db || !in_array((int) $db->query('PRAGMA user_version')->fetchColumn(), [1, self::SCHEMA_VERSION], true)) return null;
+        if (!$db || !in_array((int) $db->query('PRAGMA user_version')->fetchColumn(), [1, 2, self::SCHEMA_VERSION], true)) return null;
         [$stories, $issues] = $db->query(
             "SELECT (SELECT COUNT(*) FROM stories WHERE status='sent'),
                     (SELECT COUNT(*) FROM issue WHERE status='review')"
@@ -71,11 +77,21 @@ final class Classroom
         if (!$db) throw new RuntimeException('Photo usage unavailable');
         $version = (int) $db->query('PRAGMA user_version')->fetchColumn();
         if ($version === 1) return []; // No album before v2. Never migrate on a media lookup.
-        if ($version !== self::SCHEMA_VERSION) throw new RuntimeException('Unexpected SchoolPress schema');
+        if (!in_array($version, [2, self::SCHEMA_VERSION], true)) throw new RuntimeException('Unexpected SchoolPress schema');
         $query = $db->prepare('SELECT substr(photo,7) FROM photos WHERE photo IN ('
             . implode(',', array_fill(0, count($ids), '?')) . ')');
         $query->execute(array_map(static fn(string $id): string => 'media:' . $id, $ids));
         return $query->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    /** Catalog for optional modules. No installation or migration through a read-only request. */
+    public static function selectedPhotos(string $dir, \Closure $media): array
+    {
+        $db = self::readOnly($dir);
+        if (!$db || (int) $db->query('PRAGMA user_version')->fetchColumn() !== self::SCHEMA_VERSION) return [];
+        $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $stories = [];
+        return array_column((new PhotoAlbum($db, $media))->project($stories)['photos'], null, 'key');
     }
 
     private static function readOnly(string $dir): ?PDO
@@ -105,14 +121,31 @@ final class Classroom
         if ($version === self::SCHEMA_VERSION) return;
         if ($version === 0) {
             $this->install();
-        } elseif ($version === 1) {
+        } elseif ($version === 1 || $version === 2) {
             // BEGIN IMMEDIATE already excludes competing writers. Keep that lock
             // from the first read through the verified copy and the schema change.
-            ClassroomMigrationBackup::beforePhotoAlbum($this->dir, self::openReader($this->dir . '/schoolpress.sqlite'));
+            ClassroomMigrationBackup::beforeMigration($this->dir, self::openReader($this->dir . '/schoolpress.sqlite'), $version);
         } else {
             throw new RuntimeException('Unexpected SchoolPress schema');
         }
-        $this->photos->install();
+        if ($version < 2) $this->photos->install();
+        $this->books->install();
+        $this->album->install();
+        $this->db->exec(<<<'SQL'
+            ALTER TABLE photos ADD COLUMN grantId TEXT;
+            UPDATE photos SET grantId=lower(hex(randomblob(16)));
+            ALTER TABLE stories ADD COLUMN inlineImages TEXT;
+            CREATE TABLE story_inline_photos (
+                story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+                photo TEXT NOT NULL REFERENCES photos(photo) ON DELETE CASCADE, PRIMARY KEY(story_id, photo)
+            );
+            CREATE INDEX story_inline_photos_photo ON story_inline_photos(photo);
+            CREATE TABLE layout_turns (
+                issue INTEGER PRIMARY KEY REFERENCES issue(id) ON DELETE CASCADE,
+                actor TEXT NOT NULL, owner TEXT NOT NULL, ticket TEXT NOT NULL, expires INTEGER NOT NULL
+            );
+            CREATE TABLE spelling_languages(code TEXT PRIMARY KEY);
+            SQL);
         $this->db->exec('PRAGMA user_version = ' . self::SCHEMA_VERSION);
     }
 
@@ -170,23 +203,32 @@ final class Classroom
     public function publication(?int $number): array
     {
         $version = (int) $this->db->query('PRAGMA user_version')->fetchColumn();
-        if (!in_array($version, [1, self::SCHEMA_VERSION], true)) {
+        if (!in_array($version, [1, 2, self::SCHEMA_VERSION], true)) {
             $this->transaction(static fn (): array => []);
         }
-        $publication = $this->issues->publication($number);
-        if ($number !== null) {
-            $publication['photos'] = $version === 1 ? [] : $this->photos->project(
-                $publication['stories'], issueId: $publication['issue']['id']
-            )['photos'];
+        $this->db->beginTransaction();
+        try {
+            $publication = $this->issues->publication($number);
+            $photos = [];
+            if ($number !== null && $version >= 2) {
+                $photos = $this->photos->project($publication['stories'], issueId: $publication['issue']['id'])['photos'];
+            }
+            if ($version === self::SCHEMA_VERSION) {
+                $books = $this->books->published($publication['stories'] ?? null, $this->photos, $photos);
+                if ($books) $publication['books'] = $books;
+            }
+            if ($number !== null || $photos) $publication['photos'] = $photos;
+            $publication['identity'] = $this->identity->current();
+            return $publication;
+        } finally {
+            $this->db->commit();
         }
-        $publication['identity'] = $this->identity->current();
-        return $publication;
     }
 
     /** El router sirve los bytes de la cabecera sin instalar el aula ni abrir sesión. */
     public function identityLogo(string $hash): ?string
     {
-        return in_array((int) $this->db->query('PRAGMA user_version')->fetchColumn(), [1, self::SCHEMA_VERSION], true)
+        return in_array((int) $this->db->query('PRAGMA user_version')->fetchColumn(), [1, 2, self::SCHEMA_VERSION], true)
             ? $this->identity->logo($hash)
             : null;
     }
@@ -194,7 +236,7 @@ final class Classroom
     /** A public image requires an active publication. A private image requires a live classroom session. */
     public function photo(string $key, string $size, ?array $session): ?string
     {
-        if ((int) $this->db->query('PRAGMA user_version')->fetchColumn() !== self::SCHEMA_VERSION) return null;
+        if (!in_array((int) $this->db->query('PRAGMA user_version')->fetchColumn(), [2, self::SCHEMA_VERSION], true)) return null;
         if ($session !== null && !$this->currentUser($session)) return null;
         return $this->photos->file($key, $size, $session === null);
     }
@@ -207,8 +249,45 @@ final class Classroom
             && ($session['activeAt'] ?? 0) > time() - self::PUPIL_IDLE_SECONDS && $this->accessOpen() ? $user : null;
     }
 
+    /** Lectura pasiva de una pestaña. Nunca renueva el acceso, cambia el número activo ni toma el turno. */
+    public function watch(array $session, int $id, string $known): array
+    {
+        if ($id < 1) throw new RequestError('invalid');
+        $this->db->beginTransaction();
+        try {
+            $user = $this->currentUser($session);
+            if (!$user) throw new RequestError('expired', 401);
+            if (!$this->teacher && !$user['layoutAllowed']) throw new RequestError('forbidden', 403);
+            $sql = $this->db->prepare('SELECT version,status FROM issue WHERE id=?');
+            $sql->execute([$id]);
+            $issue = $sql->fetch();
+            if (!$issue) throw new RequestError('invalid');
+            $stamp = $issue['version'] . '-' . $this->turns->approvedStamp();
+            $result = ['actor'=>$user['id'], 'turn'=>$this->turns->watch($id),'stamp'=>$stamp,'phase'=>$issue['status']];
+            if ($stamp !== $known) {
+                $state = $this->state($user,$id);
+                $result['issue'] = $state['issue'];
+                $result['pages'] = $state['pages'];
+                $result['stories'] = [];
+                foreach ($state['photos'] as &$photo) unset($photo['grantId']);
+                unset($photo);
+                foreach (['books','album','photos','photosRevision','photosUnavailable'] as $key) {
+                    $result[$key] = $state[$key];
+                }
+                foreach ($state['stories'] as $story) {
+                    if ($story['status'] !== 'approved') continue;
+                    $story['note'] = '';
+                    $result['stories'][] = $story;
+                }
+            }
+            return $result;
+        } finally {
+            $this->db->commit();
+        }
+    }
+
     /** GET sin datos. Un POST comprueba permisos y versiones y aplica la acción en una sola transacción. */
-    public function request(array &$session, ?array $post = null, string $csrf = ''): array
+    public function request(array &$session, ?array $post = null, string $csrf = '', bool $forPodcast = false): array
     {
         if ($post !== null && (!isset($session['csrf']) || !hash_equals($session['csrf'], $csrf))) {
             throw new RequestError('csrf', 403);
@@ -251,7 +330,17 @@ final class Classroom
                     if (!empty($session['actor'])) throw new RequestError('expired', 401);
                     throw new RequestError('forbidden', 403);
                 } else {
-                    $extra = $this->change($user, $action, $post, $issueId);
+                    if ($action === 'layoutTurn') {
+                        if (!$this->teacher && !$user['layoutAllowed']) throw new RequestError('forbidden',403);
+                        $extra['turn'] = $this->turns->change($post, $session['csrf'], $user['id']);
+                        $issueId = $post['issueId'];
+                    } else {
+                        if (in_array($action, ['layout','submitIssue','editIssue'], true) && ($this->teacher || $user['layoutAllowed'])) {
+                            $this->turns->ensure($post,$session['csrf'],$user['id']);
+                        }
+                        $extra = $this->change($user, $action, $post, $issueId);
+                        if ($action === 'submitIssue') $this->turns->clear($issueId);
+                    }
                     $this->audit->record($post, $issueId, $this->teacher, $user['id']);
                 }
             }
@@ -259,6 +348,7 @@ final class Classroom
                 || in_array($post['action'] ?? null, ['login', 'logout'], true));
             $token = $rotate ? bin2hex(random_bytes(24)) : ($session['csrf'] ?? bin2hex(random_bytes(24)));
             $response = $this->state($user, $rotate ? null : $issueId) + $extra + ['csrf' => $token];
+            if (($post['action'] ?? '') === 'layoutTurn' && ($post['mode'] ?? '')==='release') return [$response,$session];
             return [$response, [
                 'actor' => $user['id'] ?? null, 'epoch' => $user['epoch'] ?? null,
                 'csrf' => $token, 'issueId' => $response['issue']['id'] ?? null, 'activeAt' => time(),
@@ -266,6 +356,10 @@ final class Classroom
         });
         if ($result instanceof RequestError) throw $result;
         [$response, $session] = $result;
+        if (!$forPodcast && isset($response['photos'])) {
+            foreach ($response['photos'] as &$photo) unset($photo['grantId']);
+            unset($photo);
+        }
         return $response;
     }
 
@@ -302,26 +396,32 @@ final class Classroom
             ? $this->issues->selection($issueId)
             : ['layout' => [], 'pages' => [[]], 'layoutVersion' => 0];
         $stories = [];
+        if ($canLayout) $edition['approvedStamp'] = $this->turns->approvedStamp();
         if ($user !== null) {
-            foreach ($this->db->query('SELECT * FROM stories ORDER BY rowid DESC') as $story) {
-                if ($role !== 'teacher' && $story['owner'] !== $actor) {
-                    // La bandeja incluye textos aprobados aunque todavía no estén en ninguna página.
-                    if (!$canLayout || $story['status'] !== 'approved') {
-                        continue;
-                    }
-                    $story['note'] = '';
-                }
-                if ($story['kind'] === 'interview') {
-                    $story['pairs'] = Interview::read($story);
-                } else {
-                    unset($story['pairs'], $story['guest'], $story['farewell']);
-                }
-                $stories[] = $story;
+            $edition['books'] = $this->books->classroom($actor);
+            // Nire lanak usa los propios. Para maquetar se suman los aprobados del equipo,
+            // incluso sin colocar en una página, sin recuperar las correcciones privadas.
+            $visible = $this->db->prepare(<<<'SQL'
+                SELECT s.id, s.owner, s.kind, s.title, s.lead, s.body, s.image, s.fastener, s.status,
+                       CASE WHEN :teacher OR s.owner=:actor THEN s.note ELSE '' END AS note,
+                       s.version, s.pairs, s.guest, s.farewell, s.bookId, s.inlineImages, b.title AS bookTitle
+                FROM stories s LEFT JOIN books b ON b.id=s.bookId
+                WHERE :teacher OR s.owner=:actor OR (:layout AND s.status='approved')
+                ORDER BY s.rowid DESC
+                SQL);
+            $visible->execute(['teacher'=>(int) ($role === 'teacher'), 'actor'=>$actor, 'layout'=>(int) $canLayout]);
+            foreach ($visible as $story) {
+                $stories[] = StoryContent::read($story);
             }
-            $edition += $this->photos->project($stories, ($this->teacher['canManagePhotos'] ?? false) === true);
+            $edition += $this->photos->project($stories, ($this->teacher['canManagePhotos'] ?? false) === true, books: $edition['books']);
+            $edition['album'] = $this->album->current($edition['photos']);
         }
         $availableLanguages = self::AVAILABLE_LANGUAGES;
         $studentLanguages = $this->studentLanguages();
+        if ($user) {
+            $spelling = $this->db->query('SELECT code FROM spelling_languages')->fetchAll(PDO::FETCH_COLUMN);
+            $edition['spellingLanguages'] = array_values(array_intersect($studentLanguages,$spelling));
+        }
         $identity = $this->identity->current();
         if ($this->teacher) {
             $edition['audit'] = $this->audit->recent();
@@ -356,6 +456,7 @@ final class Classroom
                 $this->db->prepare('UPDATE settings SET access_open=? WHERE id=1')->execute([(int) $post['open']]);
                 // Ninguna sesión anterior vuelve a servir al abrir de nuevo el aula.
                 $this->db->exec('UPDATE profiles SET epoch=epoch+1');
+                $this->db->exec("DELETE FROM layout_turns WHERE actor<>'teacher'");
             }
         } elseif ($teacher && $action === 'profile') {
             $this->changeProfile($post);
@@ -368,8 +469,28 @@ final class Classroom
         } elseif ($teacher && $action === 'photos') {
             if (($this->teacher['canManagePhotos'] ?? false) !== true) throw new RequestError('forbidden', 403);
             $this->photos->change($post);
+            $this->album->selectionChanged();
+        } elseif ($teacher && $action === 'album') {
+            if (($this->teacher['canManagePhotos'] ?? false) !== true) throw new RequestError('forbidden', 403);
+            $this->album->save($post);
         } elseif ($teacher && $action === 'languages') {
             $this->changeLanguages($post['studentLanguages'] ?? null);
+            if (array_key_exists('spellingLanguages', $post)) {
+                $codes = $post['spellingLanguages'];
+                if (!is_array($codes) || !array_is_list($codes) || count($codes)>count($post['studentLanguages'])) {
+                    throw new RequestError('invalid');
+                }
+                $this->db->exec('DELETE FROM spelling_languages');
+                $store = $this->db->prepare('INSERT INTO spelling_languages VALUES (?)');
+                $seen = [];
+                foreach ($codes as $code) {
+                    if (!in_array($code, $post['studentLanguages'], true) || isset($seen[$code])) {
+                        throw new RequestError('invalid');
+                    }
+                    $store->execute([$code]);
+                    $seen[$code] = true;
+                }
+            }
         } elseif ($teacher && $action === 'review') {
             $this->review($post);
         } elseif ($teacher && $action === 'deleteStory') {
@@ -377,7 +498,7 @@ final class Classroom
         } elseif ($teacher && $action === 'importStory') {
             return $this->importStory($post);
         } elseif (!$teacher && $action === 'save' && is_array($post['story'] ?? null)) {
-            return ['savedId' => $this->save($user['id'], $post['story'])];
+            return $this->save($user['id'], $post['story']);
         } elseif (!$teacher && $action === 'submit') {
             $story = $this->story($post, $user['id'], 'sent');
             if ($story['status'] === 'sent') {
@@ -393,6 +514,8 @@ final class Classroom
             }
             $this->db->prepare("UPDATE stories SET status='sent', body=?, pairs=?, version=version+1 WHERE id=?")
                 ->execute([$story['body'], $story['pairs'], $story['id']]);
+        } elseif (($teacher || $user['layoutAllowed']) && $action === 'orderChapters') {
+            $this->books->order($post);
         } elseif ($teacher || $user['layoutAllowed']) {
             $issueId = $this->issues->change($post, $teacher, $this->studentLanguages());
         } else {
@@ -451,6 +574,7 @@ final class Classroom
         if (!$post['enabled'] || $pin !== '') $this->attempts->reset($profile['id']);
         $this->db->prepare('UPDATE profiles SET enabled=?, layoutAllowed=?, password=?, epoch=epoch+? WHERE id=?')
             ->execute([(int) $post['enabled'], (int) $layout, $hash, (int) (!$post['enabled'] || $pin !== ''), $profile['id']]);
+        if (!$post['enabled'] || !$layout || $pin !== '') $this->turns->forget($profile['id']);
     }
 
     private function deleteStory(array $post): void
@@ -459,7 +583,7 @@ final class Classroom
             throw new RequestError('invalid');
         }
         $id = self::text($post, 'id', 48);
-        $stmt = $this->db->prepare('SELECT id,title,version FROM stories WHERE id=?');
+        $stmt = $this->db->prepare('SELECT id,title,version,bookId FROM stories WHERE id=?');
         $stmt->execute([$id]);
         $story = $stmt->fetch();
         if (!$story || $story['version'] !== ($post['version'] ?? null)) {
@@ -469,6 +593,7 @@ final class Classroom
         $this->audit->storyChange('deleteStory', $story, $this->teacher);
         // La FK elimina el vínculo de la foto, nunca el archivo ni su autorización en el álbum.
         $this->db->prepare('DELETE FROM stories WHERE id=?')->execute([$id]);
+        if ($story['bookId'] !== null) $this->books->detach($story['bookId'], $id);
     }
 
     private function story(array $input, ?string $owner, ?string $retryStatus = null): array
@@ -537,7 +662,7 @@ final class Classroom
             $data['pairs'] = array_map(static fn(array $p): array =>
                 ['question'=>$p['question'], 'answer'=>$p['answer']], $pairs);
         }
-        $values = self::storyValues($data, null);
+        $values = $this->storyValues($data, null);
         if (!preg_match('/\S/u', $data['title']) || !preg_match('/\S/u', $values[3])) {
             throw new RequestError('incomplete');
         }
@@ -578,14 +703,15 @@ final class Classroom
     private function insertStory(string $id, string $owner, array $values, string $status = 'draft', string $note = ''): void
     {
         $this->db->prepare(
-            'INSERT INTO stories (kind, title, lead, body, pairs, guest, farewell, image, fastener, id, owner, status, note)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO stories (kind, title, lead, body, pairs, guest, farewell, image, fastener, bookId, inlineImages, id, owner, status, note)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         )->execute([...$values, $id, $owner, $status, $note]);
     }
 
-    private static function storyValues(array $data, ?array $previous): array
+    private function storyValues(array $data, ?array $previous, bool $retry = false): array
     {
-        if (!in_array($data['kind'] ?? null, ['news', 'interview'], true)
+        if (!in_array($data['kind'] ?? null, ['news', 'interview', 'culture', 'chapter'], true)
+            || ($previous && $data['kind'] !== $previous['kind'])
             || !is_string($data['image'] ?? null)
             || !in_array($data['fastener'] ?? null, ['tape', 'peg', 'pin', 'stitch'], true)) {
             throw new RequestError('invalid');
@@ -621,13 +747,22 @@ final class Classroom
         } else {
             $body = self::text($data, 'body', 6000);
         }
+        $bookId = $data['kind'] === 'chapter' ? $this->books->forChapter($data, $previous, $retry) : null;
+        $images = null;
+        if (in_array($data['kind'], ['culture','chapter'], true)) {
+            if ($previous && (!array_key_exists('inlineImages', $data) || ($data['keepInline'] ?? false) === true)) {
+                $images = $previous['inlineImages'];
+            } else {
+                $images = StoryContent::images($data['inlineImages'] ?? [], $body);
+            }
+        }
         return [
             $data['kind'], self::text($data, 'title', 140), self::text($data, 'lead', 500),
-            $body, $pairsJson, $guest, $farewell, $data['image'], $data['fastener'],
+            $body, $pairsJson, $guest, $farewell, $data['image'], $data['fastener'], $bookId, $images,
         ];
     }
 
-    private function save(string $owner, array $data): string
+    private function save(string $owner, array $data): array
     {
         $id = self::text($data, 'id', 48);
         $previous = $id === '' ? null : $this->story($data, $owner, 'draft');
@@ -637,11 +772,10 @@ final class Classroom
             // Media was unavailable in the editor. Save only the text, without granting a new link.
             $data['image'] = $previous['image'];
         }
-        $values = self::storyValues($data, $previous);
         if (!$keepPhoto) $this->photos->validate($data['image'], $previous);
         if ($previous !== null && $previous['version'] !== $data['version']) {
-            self::confirmRetry($previous, $values);
-            return $id;
+            self::confirmRetry($previous, $this->storyValues($data, $previous, true));
+            return ['savedId'=>$id, 'bookId'=>$previous['bookId']];
         }
         if ($id === '') {
             if (($data['version'] ?? null) !== 0) {
@@ -657,27 +791,32 @@ final class Classroom
                     if ($existing['owner'] !== $owner || $existing['status'] !== 'draft' || $existing['version'] !== 1) {
                         throw new RequestError('conflict', 409);
                     }
-                    self::confirmRetry($existing, $values);
-                    return $id;
+                    self::confirmRetry($existing, $this->storyValues($data, $existing, true));
+                    return ['savedId'=>$id, 'bookId'=>$existing['bookId']];
                 }
             } else {
                 $id = bin2hex(random_bytes(12));
             }
+            $values = $this->storyValues($data, $previous);
             $this->insertStory($id, $owner, $values);
         } else {
+            $values = $this->storyValues($data, $previous);
             $this->db->prepare(
-                "UPDATE stories SET kind=?, title=?, lead=?, body=?, pairs=?, guest=?, farewell=?, image=?, fastener=?, status='draft',
+                "UPDATE stories SET kind=?, title=?, lead=?, body=?, pairs=?, guest=?, farewell=?, image=?, fastener=?, bookId=?, inlineImages=?, status='draft',
                  version=version+1 WHERE id=?"
             )->execute([...$values, $id]);
         }
         if (!$keepPhoto) $this->photos->attach($id, $data['image']);
-        return $id;
+        if (!$previous || (array_key_exists('inlineImages', $data) && ($data['keepInline'] ?? false) !== true)) {
+            $this->photos->attachInline($id, $values[10]);
+        }
+        return ['savedId'=>$id, 'bookId'=>$values[9]];
     }
 
     private static function confirmRetry(array $row, array $values): void
     {
         if ([$row['kind'], $row['title'], $row['lead'], $row['body'], $row['pairs'], $row['guest'],
-            $row['farewell'], $row['image'], $row['fastener']] !== $values) {
+            $row['farewell'], $row['image'], $row['fastener'], $row['bookId'], $row['inlineImages']] !== $values) {
             throw new RequestError('conflict', 409);
         }
     }
@@ -694,5 +833,8 @@ final class Classroom
         }
         $this->db->prepare('UPDATE stories SET status=?, note=?, version=version+1 WHERE id=?')
             ->execute([$post['approve'] ? 'approved' : 'returned', $note, $story['id']]);
+        if ($post['approve'] && $story['kind'] === 'chapter') {
+            $this->books->approve($story['bookId'], $story['id']);
+        }
     }
 }

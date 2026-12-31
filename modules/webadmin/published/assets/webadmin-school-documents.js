@@ -16,6 +16,10 @@
                 titleFields[0].required = !titles.hidden && !titleFields.some(field => field.value.trim());
             }
         };
+        const review = scope?.querySelector('[data-doc-review]');
+        const people = review ? Object.entries(JSON.parse(review.dataset.docReview)) : [];
+        const proof = Object.assign(document.createElement('input'), {type:'hidden', name:'reviewed'});
+        if (review) review.append(proof);
         const sync = () => {
             const timetable = type?.value === 'timetable';
             if (location) {
@@ -28,9 +32,25 @@
                 if (categories) {
                     const active = form.elements.scope.value === 'categories';
                     categories.hidden = !active;
-                    const boxes = [...categories.querySelectorAll('input')];
+                    const boxes = [...categories.querySelectorAll('input[type=checkbox]')];
+                    categories.querySelector('select').disabled = !active;
                     boxes.forEach(box => { box.disabled = !active; });
-                    boxes[0].required = active && !boxes.some(box => box.checked);
+                    const selected = boxes.filter(box => box.checked);
+                    if (boxes.length && !review) boxes[0].required = active && !selected.length;
+                    if (review) {
+                        const groups = selected.filter(box => box.name === 'categories[]').map(box => box.value);
+                        const direct = new Set(selected.filter(box => box.name === 'individual[]').map(box => box.value));
+                        const mode = form.elements.match.value === 'all' ? 'every' : 'some';
+                        const who = people.filter(([id,person]) => !active || direct.has(id) ||
+                            (groups.length && groups[mode](key => person.categories.includes(key))));
+                        review.querySelector('output').textContent = ' · ' + who.length;
+                        proof.value = who.map(([id]) => id).sort().join(',');
+                        review.querySelector('ul').replaceChildren(...who.map(([,person]) =>
+                            Object.assign(document.createElement('li'), {textContent:person.name})));
+                        const first = scope.querySelector('input[type=radio]');
+                        first.setCustomValidity(!active || who.length ? '' : (document.documentElement.lang === 'eu'
+                            ? 'Hautatu sarbidea duen kontu bat.' : 'Elige al menos una cuenta con acceso.'));
+                    }
                 }
             }
             if (type && level && titles) {
@@ -51,3 +71,14 @@
         sync();
     });
 })();
+
+document.querySelectorAll('[data-doc-preview]').forEach(select => {
+    const view = select.closest('.waDocs-preview');
+    select.addEventListener('change', () => {
+        for (const item of view.querySelectorAll('[data-doc-ids]')) {
+            item.hidden = !select.value || !item.dataset.docIds.split(' ').includes(select.value);
+        }
+        for (const section of view.querySelectorAll('section')) section.hidden = !section.querySelector('li:not([hidden])');
+        view.querySelector('p').hidden = !select.value || !!view.querySelector('li:not([hidden])');
+    });
+});

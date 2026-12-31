@@ -1,6 +1,6 @@
 ---
 name: liquidstack-module-operations
-description: Activación, diagnóstico, actualización, desarrollo y cierre funcional seguro de WebAdmin, Blog, Calendar, Forms y Commerce de LiquidStack. Aplicar también al diseñar o modificar la interfaz compartida de administración, sus menús, listados, diálogos y formularios. Usar al conectar desarrollo con la base y Media de producción, ejecutar o revisar composer require/remove/update de selectores, configurar App/config/modules, comprobar /admin o superficies públicas modulares, interpretar liquidstack:doctor, preparar migraciones, validar adopción en un stack consumidor, modificar manifiestos/providers modulares o planificar y ejecutar QA exploratoria adversarial de recorridos de usuario sobre herramientas funcionales.
+description: Activación, diagnóstico, actualización, desarrollo y cierre funcional seguro de WebAdmin, Accounts, SchoolPress, Blog, Calendar, Forms y Commerce de LiquidStack. Aplicar también al diseñar o modificar la interfaz compartida de administración, sus menús, listados, diálogos y formularios. Usar al conectar desarrollo con la base y Media de producción, ejecutar o revisar composer require/remove/update de selectores, configurar App/config/modules, comprobar /admin o superficies públicas modulares, interpretar liquidstack:doctor, preparar migraciones, validar adopción en un stack consumidor, modificar manifiestos/providers modulares o planificar y ejecutar QA exploratoria adversarial de recorridos de usuario sobre herramientas funcionales.
 ---
 
 # Operar módulos LiquidStack
@@ -523,6 +523,54 @@ composer liquidstack:migrate --dry-run
   preservación de capabilities, self/protegidos, rollback de auditoría,
   lifecycle completo y carrera real sobre MariaDB aislada. El contrato
   detallado vive en `docs/webadmin-editor-management.md`.
+
+## Gestionar categorías de usuarios web
+
+- En **Usuarios web → Categorías** crear, buscar, renombrar y asignar grupos.
+  El catálogo pagina de ocho en ocho. Al editar una página de usuarios,
+  conservar las asignaciones de las demás. Eliminar un grupo afecta a
+  todas las páginas y requiere confirmación. Al borrar la categoría
+  filtrada, conservar la búsqueda y el estado y quitar categoría y página.
+- Para editar una cuenta, abrir sus categorías bajo el correo o usar la ficha.
+  El idioma de los comunicados se guarda por cuenta. Ofrecer los idiomas
+  de Accounts, incluidos `eu` y `es` si están configurados, y la opción
+  predeterminada. Validar también los textos del panel en ambos idiomas.
+- Mantener separados la pertenencia y el permiso efectivo de cada recurso.
+  Renombrar conserva las pertenencias. Dar de baja y volver a incluir a una
+  persona genera otra pertenencia. Comprobar que los documentos privados
+  destinados a la anterior siguen retirados para ella.
+- Conservar el perfil `accounts.distribution` y el catálogo en
+  `accounts.distribution.v1` dentro de la tabla `state` de WebAdmin, en
+  la misma conexión. Verificar CSRF, permisos y revisiones al escribir.
+  Probar en paralelo dos ediciones del mismo formulario y comprobar que la
+  segunda recibe un conflicto sin sobrescribir los cambios de la primera.
+- En Accounts sin WebAdmin conservar la API individual basada en perfiles.
+  Omitir el editor global si `catalog_revision` es nula. Consultar
+  `docs/accounts-roles-profiles.md` de CORE para detalles y pruebas.
+
+## Operar el periódico escolar opcional
+
+- Verificar WebAdmin, `App/config/schoolpress.php`, Media y el almacenamiento
+  privado de SchoolPress. Antes de abrir un aula existente v1 o v2, comprobar
+  espacio, permisos y soporte de `VACUUM INTO` y `fsync`. Verificar la copia
+  privada al migrar a v3. Consultar `docs/schoolpress.md` de CORE.
+- Probar que cada perfil del alumnado accede a sus propios borradores, que
+  solo los trabajos aprobados se pueden maquetar y que cerrar el aula
+  invalida las sesiones. Abrir el mismo número con dos perfiles. Verificar
+  los cambios en el segundo y la liberación del turno al salir o tras 30
+  segundos sin renovación. La observación pasiva respeta el plazo de sesión.
+- Autorizar fotos desde Media en la vista docente, organizarlas por temas
+  y comprobar búsqueda y paginación del álbum. Probar crítica y capítulo
+  con portada y hasta tres fotos interiores. Al retirar una foto, comprobar
+  también la hemeroteca. Verificar que la lectura pública del libro contiene
+  únicamente capítulos publicados y que retirar el número actualiza el libro.
+- Verificar el corrector local por idioma en **Equipo**, desactivado de inicio.
+  Compilar los recursos con `buildSchoolPressEntries` y comprobar la carga
+  de los diccionarios en la pestaña sin remitir textos del alumnado.
+- Comprobar el aula sin Podcast y, cuando se configure, el acceso al estudio
+  del profesorado y su habilitación independiente para el alumnado. Probar
+  la vuelta desde el estudio conservando la sesión vigente y la retirada
+  de permisos de una foto utilizada como portada.
 
 ## Operar la biblioteca de medios WebAdmin
 

@@ -34,7 +34,7 @@ final class FamilySchoolDocuments implements AccountsFileLocator
         foreach ($store->records() as $row) {
             if (!$store->visibleTo($principal, $row)) continue;
             $url = $prefix . $row['year'] . '-' . $row['id'] . '-' . $row['version'] . '-';
-            $list[] = FamilyDocumentStore::presentation($row) + ['open' => $url . 'open', 'download' => $url . 'download'];
+            $list[] = FamilyDocumentStore::presentation($row) + (isset($row['audience']) ? ['directed' => true] : []) + ['open' => $url . 'open', 'download' => $url . 'download'];
         }
         return $list;
     }

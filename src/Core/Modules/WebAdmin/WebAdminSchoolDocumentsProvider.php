@@ -130,7 +130,9 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
         if ($action === 'index') {
             $query = $request->queryParams();
             return !$request->formParams() && !$request->isMultipartFormData() && !$request->uploadedFiles()
-                && !array_diff(array_keys($query), ['year', 'done', 'page', 'view'])
+                && !array_diff(array_keys($query), ['year', 'done', 'page', 'view', 'search', 'placement'])
+                && (!isset($query['search']) || (is_string($query['search']) && strlen($query['search']) <= 300))
+                && (!isset($query['placement']) || in_array($query['placement'], ['', 'fixed', 'dated', 'personal'], true))
                 && (!isset($query['page']) || (is_string($query['page']) && preg_match('/\A[1-9]\d{0,4}\z/', $query['page'])))
                 && (!isset($query['view']) || in_array($query['view'], ['private', 'public', 'school'], true))
                 && (!isset($query['year']) || (is_string($query['year']) && preg_match('/\A20\d\d\z/', $query['year'])))
@@ -160,6 +162,17 @@ final class WebAdminSchoolDocumentsProvider implements ModuleProjectProviderInte
             }
         }
         if ($family && ($save || $action === 'family-access')) {
+            foreach (['match', 'revoke', 'reviewed'] as $name) if (isset($fields[$name])) $keys[] = $name;
+            if (isset($fields['match']) && !in_array($fields['match'], ['any','all'], true)) return false;
+            if (isset($fields['revoke']) && (!is_string($fields['revoke']) || $action !== 'family-access'
+                || !preg_match('/\A[a-f0-9-]{36}\z/', $fields['revoke']))) return false;
+            if (isset($fields['reviewed']) && (!is_string($fields['reviewed']) || strlen($fields['reviewed']) > 750000)) return false;
+            if (isset($fields['individual'])) {
+                $values = $fields['individual'];
+                if (!is_array($values) || !array_is_list($values) || count($values) > 400) return false;
+                foreach ($values as $id) if (!is_string($id) || !preg_match('/\A[a-f0-9-]{36}\z/', $id)) return false;
+                unset($fields['individual']);
+            }
             if (isset($fields['scope'])) $keys[] = 'scope';
             if (array_key_exists('categories', $fields)) {
                 $values = $fields['categories'];

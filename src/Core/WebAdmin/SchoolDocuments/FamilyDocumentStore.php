@@ -116,6 +116,7 @@ final class FamilyDocumentStore
     public function visibleTo(AccountPrincipal $account, array $row): bool
     {
         if ($this->publicLibrary || !$account->hasPermission($this->permission) || ($this->role && !$account->hasRole($this->role))) return false;
+        if (isset($row['denied'][DocumentAudience::person($account->id())])) return false;
         if (!array_key_exists('audience', $row)) return true;
         try {
             return $this->audience?->permits($account, $row['audience']) === true;
@@ -221,6 +222,13 @@ final class FamilyDocumentStore
         return ['root' => $root, 'inline' => $m[4] === 'open'] + $record;
     }
 
+    private static function validHashes(mixed $set): bool
+    {
+        if (!is_array($set)) return false;
+        foreach ($set as $hash => $flag) if (!preg_match('/\A[0-9a-f]{64}\z/', (string)$hash) || $flag !== true) return false;
+        return true;
+    }
+
     private function read(string $root, int $year, string $id): ?array
     {
         $path = $root . "/$year-$id.json";
@@ -231,12 +239,16 @@ final class FamilyDocumentStore
         // Even a misplaced private metadata file cannot enter the public catalogue.
         if ($this->publicLibrary && (($row['public_library'] ?? null) !== true
             || ($row['type'] ?? null) !== 'document' || ($row['level'] ?? null) !== 'general'
-            || array_key_exists('audience', $row))) return null;
+            || array_key_exists('audience', $row) || array_key_exists('denied', $row))) return null;
         if (!$this->publicLibrary && isset($row['public_library'])) return null;
         if (!is_array($row) || ($row['id'] ?? null) !== $id || ($row['year'] ?? null) !== $year
             || !in_array($row['level'] ?? null, [...self::LEVELS, 'general'], true)
+            || (array_key_exists('denied', $row) && !self::validHashes($row['denied']))
             || (array_key_exists('audience', $row) && (!is_array($row['audience']['categories'] ?? null)
-                || !$row['audience']['categories'] || !is_array($row['audience']['grants'] ?? null)
+                || (!$row['audience']['categories'] && empty($row['audience']['individual']))
+                || !in_array($row['audience']['match'] ?? 'any', ['any','all'], true)
+                || !self::validHashes($row['audience']['individual'] ?? [])
+                || !self::validHashes($row['audience']['grants'] ?? null)
                 || !is_int($row['audience']['count'] ?? null)
                 || count(array_filter($row['audience']['categories'], AccountsCategories::validKey(...))) !== count($row['audience']['categories'])))
             || (array_key_exists('content_categories', $row) && !DocumentMetadata::validSlugs($row['content_categories']))
@@ -280,7 +292,8 @@ final class FamilyDocumentStore
         if ($create && $type === 'timetable' && !in_array($level, $this->timetableLevels, true)) {
             throw new InvalidArgumentException(Ui::text('Este nivel no admite horarios nuevos.', 'Maila honetan ezin da ordutegi berririk igo.'));
         }
-        if (array_key_exists('audience', $fields)
+        if (array_key_exists('audience', $fields) || array_key_exists('denied', $fields)
+            || ((!$this->audience || $metadataOnly || (!$create && !$accessOnly)) && array_intersect(['individual','match','reviewed','revoke'], array_keys($fields)))
             || ($this->publicLibrary && (array_key_exists('scope', $fields) || array_key_exists('categories', $fields)))
             || ($metadataOnly && (array_key_exists('categories', $fields) || ($fields['scope'] ?? 'keep') !== 'keep'))) {
             throw new InvalidArgumentException(Ui::text('Selección no disponible.', 'Ezin da hautaketa hori egin.'));
@@ -307,14 +320,22 @@ final class FamilyDocumentStore
         $pdf = $upload ? SchoolPdf::fromUpload($upload) : null;
         $scope = $fields['scope'] ?? null;
         $audience = null;
+        // A changed record fails the version check under the lock below.
+        $denied = $accessOnly && ($existingRoot = $this->root(false)) ? ($this->read($existingRoot, $year, $id)['denied'] ?? []) : [];
         if ($upload || $accessOnly) {
             if (!$this->audience && ($scope !== null || isset($fields['categories']))) {
                 throw new InvalidArgumentException(Ui::text('Selección no disponible.', 'Ezin da hautaketa hori egin.'));
             }
             if ($this->audience) {
                 $replace = !$create && !$accessOnly;
-                if (!$replace && $scope === 'categories') {
-                    $audience = $this->audience->snapshot($fields['categories'] ?? []);
+                if ($accessOnly && $scope === 'revoke' && isset($fields['revoke'])) {
+                    if (!isset($this->audience->people()[$fields['revoke']])) throw new InvalidArgumentException(Ui::text('Cuenta no disponible.', 'Kontua ez dago erabilgarri.'));
+                } elseif (!$replace && $scope === 'categories') {
+                    $audience = $this->audience->snapshot($fields['categories'] ?? [], $fields['individual'] ?? [], $fields['match'] ?? 'any', $fields['reviewed'] ?? null, $denied);
+                } elseif (isset($fields['individual']) || isset($fields['match']) || isset($fields['revoke'])) {
+                    throw new InvalidArgumentException(Ui::text('Revisa la selección.', 'Berrikusi hautaketa.'));
+                } elseif ($scope === 'all' && !isset($fields['categories']) && isset($fields['reviewed']) && !$replace) {
+                    DocumentAudience::checkReview($fields['reviewed'], array_keys($this->audience->people($denied)));
                 } elseif ($scope !== ($replace ? 'keep' : 'all') || isset($fields['categories'])) {
                     throw new InvalidArgumentException(Ui::text('Revisa quién puede ver el PDF.', 'Berrikusi nork ikus dezakeen PDFa.'));
                 }
@@ -371,13 +392,19 @@ final class FamilyDocumentStore
                         $old['content_categories'] ?? $default);
                 }
                 if ($this->publicLibrary) $record['public_library'] = true;
-                if ($metadataOnly || $scope === 'keep') $audience = $old['audience'] ?? null;
+                if (isset($old['denied'])) $record['denied'] = $old['denied'];
+                if ($scope === 'revoke') {
+                    $record['denied'][DocumentAudience::person($fields['revoke'])] = true;
+                }
+                if ($metadataOnly || $scope === 'keep' || $scope === 'revoke') $audience = $old['audience'] ?? null;
                 if ($audience !== null) $record['audience'] = $audience;
                 $target = $root . '/files/' . $version . '.pdf';
                 $tmp = $root . '/.' . $version;
                 self::write($target, $pdf);
                 try {
-                    self::write($tmp, json_encode($record, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+                    $metadata = json_encode($record, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                    if (strlen($metadata) > 1500000) throw new InvalidArgumentException(Ui::text('Demasiados destinatarios.', 'Hartzaile gehiegi.'));
+                    self::write($tmp, $metadata);
                     if (!rename($tmp, $path)) {
                         throw new RuntimeException('school_documents.family_rename');
                     }

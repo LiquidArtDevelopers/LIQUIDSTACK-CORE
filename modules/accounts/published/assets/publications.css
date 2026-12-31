@@ -1,0 +1,16 @@
+.accountPosts {--post-accent:var(--private-accent,#1654a3);margin-block:1.75rem}
+.accountPosts-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin-top:1rem}
+.accountPosts-card {width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;text-align:start;gap:1rem;padding:1.2rem;border-radius:1rem;background:#fff;color:inherit;border:1px solid #d5e0e5;overflow-wrap:anywhere;cursor:pointer;font:inherit;font-weight:750}
+.accountPosts-card img {width:5.25rem;aspect-ratio:1.2;border-radius:.6rem;object-fit:cover}
+.accountPosts-card svg,.accountPosts-card span:last-child {color:var(--post-accent);font-size:1.8rem}
+.accountPosts--avisos .accountPosts-card {background:var(--private-notice,#fff0cf);border-color:transparent;font-size:1.2rem}
+.accountPosts-card:hover,.accountPosts-card:focus-visible {outline:2px solid var(--post-accent);outline-offset:3px}
+.accountPosts-reader {width:min(46rem,94vw);max-height:88dvh;overflow:auto;overscroll-behavior:contain;border:0;background:#fff;color:inherit;border-radius:1.25rem;padding:0 clamp(1.25rem,4vw,2.25rem) 2rem;line-height:1.6;overflow-wrap:anywhere;margin:auto}
+.accountPosts-reader::backdrop {background:#182c47a6;backdrop-filter:blur(4px)}
+.accountPosts-reader form {display:flex;justify-content:flex-end;position:sticky;top:0;background:white;padding-block:.8rem}
+.accountPosts-reader form button {padding:.6rem 1rem;cursor:pointer;color:var(--post-accent);font:inherit;background:white;border-radius:2rem;border:1px solid currentColor}
+.accountPosts-reader article img {max-width:100%;height:auto;display:block;margin:1rem auto;border-radius:.6rem}
+.accountPosts-reader article p,.accountPosts-reader article h2 {margin-bottom:1rem}
+.accountPosts-reader article :is(ul,ol) {padding-inline-start:1.5rem;list-style:revert}
+html:has(.accountPosts-reader[open]) {overflow:hidden}
+@media (prefers-reduced-motion:no-preference){.accountPosts-reader[open]{animation:openPublication .18s ease-out}@keyframes openPublication{from{opacity:0;transform:translateY(.7rem)}}}

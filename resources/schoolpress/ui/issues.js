@@ -17,8 +17,8 @@ const palette=`<svg class="icon" aria-hidden="true" focusable="false" viewBox="0
     <circle cx="21" cy="36" r="3.1" fill="#fffdf6"/></g>
 </svg>`;
 
-export function issueBar(issue,teacher){
-  const draft=issue.status==='draft';
+export function issueBar(issue,teacher,canEdit=true){
+  const draft=issue.status==='draft' && canEdit;
   return `<section class="issue-bar" aria-label="${L('Egunkariaren zenbakia','Número del periódico')}">
     <div class="issue-current">
       <button class="issue-switch" data-issue-action="list" aria-haspopup="dialog">
@@ -145,10 +145,10 @@ function confirmIssue(ctx,issue,action,pages,run,reviewedPages){
   });
 }
 
-export function bindIssues(ctx,issue,pages,flush,version,reviewedPages){
+export function bindIssues(ctx,issue,pages,flush,version,reviewedPages,tab){
   const run=async(action,fields={})=>{
     await flush();
-    const target=action==='createIssue'||action==='openIssue'?{}:{issueId:issue.id,layoutVersion:version()};
+    const target=action==='createIssue'||action==='openIssue'?{}:{issueId:issue.id,layoutVersion:version(),tab};
     await ctx.request({action,...target,...fields});
     await ctx.go('edition',{page:0});
     const note={

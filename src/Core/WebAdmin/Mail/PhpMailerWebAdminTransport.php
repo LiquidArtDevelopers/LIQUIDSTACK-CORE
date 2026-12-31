@@ -128,6 +128,12 @@ final class PhpMailerWebAdminTransport implements WebAdminMailTransportInterface
         $mailer->Body = $message->htmlBody();
         TransactionalEmail::embedLogo($mailer);
         $mailer->AltBody = $message->textBody();
+        foreach ($message->attachments() as $file) {
+            $added = $file['cid'] === ''
+                ? $mailer->addStringAttachment($file['bytes'], $file['name'], 'base64', $file['mime'])
+                : $mailer->addStringEmbeddedImage($file['bytes'], $file['cid'], $file['name'], 'base64', $file['mime']);
+            if (!$added) throw new WebAdminMailTransportException();
+        }
     }
 
     private function clearMessageState(PHPMailer $mailer): void

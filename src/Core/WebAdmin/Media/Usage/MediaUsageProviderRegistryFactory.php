@@ -63,6 +63,9 @@ final class MediaUsageProviderRegistryFactory
         if ($context && $registry->isEnabled('webadmin') && SchoolPressProvider::availableIn($context->projectRoot())) {
             $providers[] = new SchoolPressMediaUsage($context);
         }
+        if ($context && $registry->isEnabled('podcast') && \App\Core\Modules\Podcast\PodcastProvider::availableIn($context->projectRoot())) {
+            $providers[] = new \App\Core\Podcast\PodcastMediaUsage($context);
+        }
         return new MediaUsageProviderRegistry($providers, $complete);
     }
 }

@@ -47,6 +47,14 @@ final class SchoolPress
         return $dir;
     }
 
+    /** @return array<string,array{key:string,title:string,alt:string,grantId:string}> */
+    public static function selectedPhotos(ModuleRuntimeContext $context, \Closure $media): array
+    {
+        if (!$context->environmentIsUsable()) return [];
+        $dir = self::storage($context);
+        return $dir === null ? [] : Classroom::selectedPhotos($dir, $media);
+    }
+
     /** @param list<string> $ids @return list<string> */
     public static function photosInUse(ModuleRuntimeContext $context, array $ids): array
     {
@@ -204,6 +212,24 @@ final class SchoolPress
     public function api(Request $request, ?array $teacher = null): Response
     {
         try {
+            $podcast = $request->query('podcast') === '1';
+            $watch = array_key_exists('watch', $request->queryParams());
+            if (($podcast && !class_exists(\App\Core\Podcast\Podcast::class))
+                || ($podcast && $watch)
+                || (($podcast || $watch) && array_intersect(['photo', 'entry'], array_keys($request->queryParams())))) {
+                throw new RequestError('invalid', 400);
+            }
+            if ($watch) {
+                if ($request->method() !== 'GET') return self::response(405)->withAddedHeader('Allow', 'GET');
+                $dir = self::storage($this->context);
+                if (!$dir || !is_file($dir . '/schoolpress.sqlite')) throw new RequestError('expired', 401);
+                if (!$teacher) {
+                    if (!$request->cookie('SCHOOLPRESS')) throw new RequestError('expired', 401);
+                    $this->startSession($dir, $request, true);
+                }
+                $room = new Classroom($dir, $this->config['identity'], $teacher, $this->media);
+                return self::json($room->watch($teacher ?? $_SESSION ?? [], (int) $request->query('watch'), (string) $request->query('stamp')));
+            }
             if (array_key_exists('photo', $request->queryParams())) {
                 if ($request->method() !== 'GET') return self::response(405)->withAddedHeader('Allow', 'GET');
                 return $this->photo($request, $request->query('photo'), $request->query('size'), false, $teacher);
@@ -213,6 +239,8 @@ final class SchoolPress
                 if ($request->header('origin') !== $this->origin || $request->header('sec-fetch-site') === 'cross-site') {
                     throw new RequestError('csrf', 403);
                 }
+            }
+            if ($request->method() === 'POST' && !$podcast) {
                 if (strtolower(trim(explode(';', (string) $request->header('content-type'))[0])) !== 'application/json') {
                     throw new RequestError('invalid', 415);
                 }
@@ -225,15 +253,22 @@ final class SchoolPress
             }
             $dir = self::storage($this->context, true);
             $room = new Classroom($dir, $this->config['identity'], $teacher, $this->media);
+            $originalTeacher = $teacher;
             $csrf = (string) $request->header('X-CSRF');
             if ($teacher !== null) {
                 $idle = $teacher['idleSeconds'];
-                $data = $room->request($teacher, $post, $csrf);
+                $data = $room->request($teacher, $post, $csrf, $podcast);
                 $data['idleSeconds'] = $idle;
             } else {
                 $data = $this->pupil($dir, $request, $room, $post, $csrf);
             }
             $data['identity'] = $this->display($data['identity']);
+            if ($podcast) {
+                return \App\Core\Podcast\Podcast::school($this->context, $request, $data, $originalTeacher, $this->media);
+            }
+            if ($data['role'] !== 'guest' && class_exists(\App\Core\Podcast\Podcast::class)) {
+                $data['podcast'] = \App\Core\Podcast\Podcast::availableFor($this->context, $data['role']);
+            }
             return self::json($data);
         } catch (RequestError $e) {
             $error = self::json(['error' => $e->getMessage(), 'retryAfter' => $e->retryAfter], $e->getCode());
@@ -279,7 +314,7 @@ final class SchoolPress
         try {
             $before = $_SESSION['csrf'] ?? null;
             if ($post === null && isset($request->queryParams()['entry'])) $_SESSION = [];
-            $data = $room->request($_SESSION, $post, $csrf);
+            $data = $room->request($_SESSION, $post, $csrf, $request->query('podcast') === '1');
             if ($before !== null && $before !== $data['csrf'] && !session_regenerate_id(true)) {
                 $_SESSION = [];
                 throw new RuntimeException('Session rotation failed');

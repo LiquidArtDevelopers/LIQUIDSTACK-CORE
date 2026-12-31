@@ -141,11 +141,13 @@ final class SchoolDocumentController
 
         $labels = $canTarget && $view !== 'public' ? $this->families->audience->labels() : [];
         $shell = (new WebAdminShellContextFactory($base, $auth, $this->runtime->navigation()))->create(
-            $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'], ['/assets/modules/webadmin/webadmin-school-documents.js'], revision: 5)
+            $sid, $csrf, $path, assets: new WebAdminPageAssets(['/assets/modules/webadmin/webadmin-school-documents.css'], ['/assets/modules/webadmin/webadmin-school-documents.js'], revision: 6)
         );
         $html = (new SchoolDocumentView())->render(
             $shell, $this->store, $csrf, $year, $current, $canPublish, $message, $status >= 400, $this->families,
-            $view, $page, $canTarget, $labels, $status === 422 ? ['_action' => $action] + $request->formParams() : [], $this->library, $civilYear
+            $view, $page, $canTarget, $labels, $status === 422 ? ['_action' => $action] + $request->formParams() : [], $this->library, $civilYear,
+            ($canTarget && $canPublish && $view !== 'public') ? $this->families->audience->people() : [],
+            ['search' => trim((string)$request->query('search')), 'placement' => (string)$request->query('placement')]
         );
         return $this->responses->html($status, $html, ['Referrer-Policy' => 'same-origin']);
     }

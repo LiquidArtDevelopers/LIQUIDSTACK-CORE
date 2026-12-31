@@ -368,7 +368,7 @@ final class CommunicationsView
         return $html . '</ul>' . self::more() . '</section>';
     }
 
-    private static function controls(string $path, string $csrf, array $detail): string
+    public static function controls(string $path, string $csrf, array $detail): string
     {
         $form = '<form class="waComms-line" method="post" action="' . $path . '">' . self::hidden('csrf', $csrf)
             . self::hidden('id', (string) $detail['id']) . self::hidden('revision', $detail['revision']);
@@ -447,7 +447,26 @@ final class CommunicationsView
             . '<small data-wc-email' . (!$label || $label === $email ? ' hidden' : '') . '>' . $email . '</small></span>';
     }
 
-    private static function badge(string $status): string
+    public static function activity(array $rows): array
+    {
+        usort($rows, static fn(array $a, array $b) => strcmp($b['createdAt'], $a['createdAt']));
+        $items = [];
+        foreach ($rows as $item) {
+            $kind = self::TYPES[$item['kind'] ?? ''] ?? self::TYPES['incident'];
+            $status = self::STATES[$item['status'] ?? ''] ?? self::STATES['uncertain'];
+            $address = preg_replace('/^(.).*@/u', '$1…@', $item['email'] ?? '');
+            $items[] = ['kind'=>WebAdminUi::text(...$kind), 'status'=>WebAdminUi::text(...$status),
+                'time'=>$item['createdAt'], 'address'=>$address];
+        }
+        return $items;
+    }
+
+    public static function reason(string $code): string
+    {
+        return isset(self::REASONS[$code]) ? WebAdminUi::text(...self::REASONS[$code]) : '';
+    }
+
+    public static function badge(string $status): string
     {
         $style = match ($status) {
             'completed', 'sent' => 'success',

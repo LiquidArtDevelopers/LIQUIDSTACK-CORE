@@ -1,5 +1,6 @@
-import {applyLanguage,icon,L,watchPhotos} from './text.js';
+import {applyLanguage,icon,L,useAlbum,watchPhotos} from './text.js';
 import {edition} from './edition.js';
+import {mountLibrary} from './books.js';
 
 // El lector solo recibe la copia publicada. No consulta la sesión de la redacción.
 const data=JSON.parse(document.getElementById('issue-data').textContent);
@@ -10,7 +11,7 @@ function modal(content,style) {
   popup.className=style;
   popup.innerHTML=`<button type="button" class="round close" aria-label="${L('Itxi','Cerrar')}">${icon('close')}</button>${content}`;
   popup.querySelector('.close').onclick=()=>popup.close();
-  popup.showModal();
+  if(!popup.open)popup.showModal();
   popup.scrollTop=0;
   return popup;
 }
@@ -21,5 +22,8 @@ function notify(text) {
   setTimeout(()=>notice.className='',6500);
 }
 const main=document.getElementById('stage');
-edition({main,data,publicView:true,teacher:()=>false,modal,notify});
+const reader={main,data,publicView:true,teacher:()=>false,modal,notify};
+useAlbum(reader);
+if(data.issue)edition(reader);
+else mountLibrary(reader,main.querySelector('[data-library]'));
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});

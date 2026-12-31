@@ -107,8 +107,30 @@
 .press-access{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;border-block:1px dashed #898472;padding:1rem 0;margin:1.5rem 0}
 .press-access>div{flex:1 1 24rem}
 .press-access h2,.press-access p{margin:0}
-.press-access button{display:inline-flex;align-items:center;gap:.7rem;min-height:48px}
-.press-access button span{width:3.3rem;height:1.85rem;border:2px solid currentColor;border-radius:46% 52% 45% 50% / 80% 75% 82% 72%;display:flex;align-items:center;padding:2px}
-.press-access button span::before{content:"";width:1.25rem;height:1.25rem;background:currentColor;border-radius:52% 45% 49% 53%}
-.press-access button[aria-checked=true]{color:white;background:#225c4f}
-.press-access button[aria-checked=true] span{justify-content:flex-end}
+
+.press-access button{
+  display:grid;grid-template-columns:6.7rem 6rem;align-items:center;justify-items:center;gap:.2rem .65rem;
+  padding:.25rem .4rem;color:var(--green);background:transparent;box-shadow:none
+}
+.press-machine{grid-row:span 2;width:100%;height:auto;overflow:visible;filter:url(#azm-pencil-small)}
+.press-access button span{
+  width:4.7rem;height:2.55rem;border:2px solid #263d36;border-radius:49% 44% 46% 41% / 77% 79% 71% 75%;
+  align-self:end;display:flex;align-items:center;padding:3px;background:#d7cdb5;box-shadow:inset 1px 3px #35372a2b;rotate:-3deg
+}
+.press-access button span::before{
+  content:"";width:1.75rem;height:1.75rem;background:#fff9e9;border:1.8px solid #304037;
+  box-shadow:1px 2px #293e3459;border-radius:52% 45% 49% 53%;transition:transform .23s
+}
+.press-access button b{font:700 1.65rem/1 Caveat,cursive;align-self:start}
+.press-access button[aria-checked=true] span{background:#5db295}
+.press-access button[aria-checked=true] span::before{transform:translateX(1.95rem)}
+.press-access button[aria-checked=false] .press-machine{filter:grayscale(.85) url(#azm-pencil-small);opacity:.72}
+.press-access button[aria-checked=false] .press-sound{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+  .press-access [aria-checked=true] .press-wheel{transform-box:fill-box;transform-origin:center;animation:press-roll 2.8s linear infinite}
+  .press-access [aria-checked=true] :is(.press-page,.press-paper){animation:press-feed 1.65s ease-in-out infinite}
+  .press-access [aria-checked=true] .press-sound{animation:press-working 1.65s ease-in-out infinite}
+}
+@keyframes press-roll{to{transform:rotate(360deg)}}
+@keyframes press-feed{0%,100%{transform:translateY(-1px)}48%{transform:translateY(2.5px)}78%{transform:translateY(1px)}}
+@keyframes press-working{0%,100%{opacity:.18}48%{opacity:1}}

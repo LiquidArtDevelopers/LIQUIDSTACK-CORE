@@ -21,12 +21,12 @@ Registrar SchoolPress::sitemap como proveedor en App/config/sitemaps.php para /s
 
 La selección cuenta como uso en Media. El servidor comprueba cada referencia. La ruta privada de miniaturas del alumnado utiliza la sesión del aula y la ruta pública de imágenes requiere que la foto siga autorizada y aparezca en un número publicado. El catálogo completo se consulta con la sesión de WebAdmin. La biblioteca y el periódico siguen funcionando por separado si la selección está vacía.
 
-## Copia privada al actualizar el aula de v1 a v2
+## Copia privada al actualizar el aula desde v1 o v2 a v3
 
-La primera petición a la API del aula que encuentre una base v1 prepara una
-copia antes de cambiar el esquema. Una instalación nueva empieza en v2 sin
+La primera petición a la API del aula que encuentre una base v1 o v2 prepara una
+copia antes de cambiar el esquema. Una instalación nueva empieza en v3 sin
 crear una copia. La hemeroteca, la consulta de imágenes y el contador del
-panel pueden leer v1 sin iniciar la actualización.
+panel pueden leer v1 y v2 sin iniciar la actualización.
 
 1. Comprueba en el servidor que PDO SQLite admite `VACUUM INTO`, que PHP permite
    `fsync` y que hay espacio para una copia y el diario de la transacción.
@@ -34,21 +34,21 @@ panel pueden leer v1 sin iniciar la actualización.
 2. `Classroom` reserva la escritura con `BEGIN IMMEDIATE`. Con una segunda
    conexión de solo lectura, `ClassroomMigrationBackup` obtiene una instantánea
    SQLite coherente y verifica la versión, las tablas, la integridad y las
-   referencias antes de instalar el álbum de fotos.
-3. La copia se conserva en `schoolpress/backups/v1-<huella>/schoolpress.sqlite`.
+   referencias antes de instalar las tablas nuevas.
+3. La copia se conserva en `schoolpress/backups/v1-<huella>/schoolpress.sqlite` o en `v2-<huella>` según el esquema de origen.
    Las carpetas se crean con permisos 0700 y los ficheros con 0600 en sistemas
    POSIX. En Windows se heredan los permisos de la carpeta privada. La base
    incluye el logotipo. También se conserva `weather.json` cuando existe.
    Quedan fuera las sesiones, los temporales y los demás archivos del servidor.
    Los reintentos solo reutilizan una copia idéntica y verificada.
-4. Si la copia falla, la API responde 503 y conserva v1. Revisa permisos,
+4. Si la copia falla, la API responde 503 y conserva la versión anterior. Revisa permisos,
    espacio, disponibilidad de SQLite y posibles errores de integridad antes de
    reintentar. Las carpetas `.pending-*` no sirven para restaurar el aula.
 
-Para volver a v1, detén las escrituras y conserva primero una copia coherente
+Para volver a la versión anterior, detén las escrituras y conserva primero una copia coherente
 del estado actual. Revisa qué cambios se perderían desde la actualización.
 Comprueba en el servidor que la copia elegida devuelve `PRAGMA user_version`
-igual a 1, `PRAGMA integrity_check` igual a `ok` y ninguna fila para
+igual al esquema de origen (1 o 2), `PRAGMA integrity_check` igual a `ok` y ninguna fila para
 `PRAGMA foreign_key_check`. Con las conexiones cerradas, restaura esa copia
 en la ruta privada de la base, sin reutilizar diarios anteriores ni sesiones.
 Activa la versión compatible y comprueba la hemeroteca y el acceso docente
@@ -57,7 +57,7 @@ antes de reabrir el aula. La caché meteorológica es opcional.
 Esta copia contiene datos privados. Conserva los permisos y aplica la política
 de retención del centro. Mantén además las copias periódicas de la base del
 periódico, Media y sus metadatos. Los recursos de Media referenciados por el
-álbum de v2 permanecen en su almacén propio.
+álbum permanecen en su almacén propio.
 
 Para probar el cambio con datos ficticios ejecuta
 `php vendor/bin/phpunit --do-not-cache-result tests/SchoolPress/SchoolPressMigrationBackupTest.php`.
@@ -66,13 +66,22 @@ Para probar el cambio con datos ficticios ejecuta
 
 1. Entrar desde WebAdmin en Periódico escolar, con el permiso webadmin.access. Las cuentas de familias son independientes.
 2. En Taldea, asignar un PIN a cada animal, habilitarlo y elegir quién puede maquetar. Abrir la redacción con el interruptor de acceso. Cerrar la redacción invalida las sesiones de los alumnos.
-3. En /egunkaria/ikasleak/ el alumnado crea noticias y entrevistas, las envía para revisión y maqueta trabajos aprobados. Tres errores de acceso activan una espera. El docente puede consultar los fallos y desbloquear un animal.
+3. En /egunkaria/ikasleak/ el alumnado crea noticias, entrevistas, críticas culturales y capítulos, las envía para revisión y maqueta trabajos aprobados. Tres errores de acceso activan una espera. El docente puede consultar los fallos y desbloquear un animal.
 4. Pulsar **Berrikusi** para actualizar la bandeja de textos y números. **Bidali irakasleari** coloca el trabajo en esa bandeja interna. No envía un correo. El alumnado puede consultar las correcciones en **Nire lanak**.
 5. Revisar textos y composición. Solo el docente ratifica el ejemplar y lo publica. Retirarlo revoca la lectura pública y elimina la URL del mapa. El historial conserva las decisiones de revisión.
 
 El animal identifica un perfil persistente. Cambiar el PIN cierra sus sesiones y conserva los trabajos y las notas. Si otra persona necesita un espacio independiente, asignarle otro animal.
 
 Al cargar WebAdmin, el menú y el escritorio muestran los textos enviados y los números pendientes de revisión. Si no queda trabajo pendiente, el contador desaparece. Se consulta únicamente el recuento en modo lectura. La consulta no crea el periódico ni avisa por correo.
+
+## Libros, álbum y turnos
+
+- **Fotos → Categorías de las fotos** organiza la selección docente por temas bilingües. Se pueden crear hasta 24 y asignar varias a cada imagen. La selección de Media sigue siendo la única que autoriza fotos. Al desmarcarlas se retiran también del interior de críticas, capítulos y números publicados.
+- Las críticas y los capítulos admiten una portada y tres imágenes junto a los párrafos. Se pueden arrastrar o mover mediante los botones ilustrados. El selector muestra ocho por página y permite buscar o filtrar por tema.
+- Un libro se comparte a partir del primer capítulo aprobado. Los demás animales pueden continuarlo. Solo quien tenga permiso para maquetar o el profesorado puede ordenar los capítulos aprobados. Mientras se revisa el ejemplar se mantiene su orden. La hemeroteca reconstruye cada libro exclusivamente a partir de sus capítulos publicados.
+- El primer participante que abre un número en edición toma el turno. Los demás ven los cambios y pueden tomarlo al liberarse. La reserva caduca a los 30 segundos sin renovación. La observación pasiva mantiene los plazos originales de caducidad de sesión.
+- **Equipo** permite activar el corrector ortográfico por idioma habilitado. Funciona en la propia pestaña, sin enviar textos a proveedores. Es opcional y viene apagado. Requiere HTTPS o desarrollo en bucle local. La compilación de `buildSchoolPressEntries` instala el motor y sus diccionarios en `public/assets/egunkaria/spell`. Si el servidor adjunta CSP al worker, permite `'wasm-unsafe-eval'` solo para su respuesta. Véanse [paquetes y licencias](../resources/schoolpress/spell/README.md).
+- Con el módulo opcional Podcast configurado, la redacción ofrece un acceso directo al estudio cuando está disponible para ese perfil. El podcast escolar usa los permisos y las imágenes activas del aula. Cada autorización de foto tiene un identificador nuevo al volver a marcarla.
 
 ## Incorporar trabajos anteriores a la revisión privada
 

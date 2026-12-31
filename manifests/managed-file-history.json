@@ -4,6 +4,7 @@
     "files": {
         "modules/accounts/published/admin/accounts-admin.css": [
             "sha256:527f035538c93a90fb42707c75ba418710b7c05ffea41acfec6790620e7d49d6",
+            "sha256:a088c720aaf3f796625ba6470b7adcc89daa6c53c01898a1db16f94489140f18",
             "sha256:e4ef6819e16be369bb5a84d55f14893328e85d90b7e4e3c13b722af679ff7651",
             "sha256:f10adbf7bd16ba745a419c0a9bbedda84f75f81c0bdfe54d3856a16d92537d66",
             "sha256:f3a72da42625ff356266a6481b61bd80903773d77a2c3d6b91b30b39bd897e52"
@@ -13,6 +14,7 @@
             "sha256:5e5b0cccbf4540157c79be2d941a3edbad477857d64dda8ba58e1dbc7bebe623",
             "sha256:6f591e7a1210b69310d3c8d6b94374ff7b5e23197955b6e9ec7ec7ba81ab7cba",
             "sha256:8a07768777221921b26a23d2679027112ed6598b41878b9d2158a57c4d001875",
+            "sha256:b8a47e87513fe132adf792c2d16e2f29eaa63d0f10329bf5e923fd26baa66d92",
             "sha256:fba14615b79ba12491331a3b28463160fe37a28a456383ab8fdd496e57a9ec31"
         ],
         "modules/accounts/resources/project/App/app/_moduleAccountsLogin.php": [
@@ -702,6 +704,39 @@
             "sha256:65cf3c819aef36afa736e0cdfba8d733071786d9ad6bd6ca448be9bff691a3d2",
             "sha256:83cb3f28aa4ce31faae2c35d09479d304bb3d0f509996b9972a35876fee80464"
         ],
+        "modules/webadmin/published/assets/communications/audience.css": [
+            "sha256:ee230c395fc97fd9e078e3f7e21b3e08bf4ebf03b8edca0c57264257a6aa56a9"
+        ],
+        "modules/webadmin/published/assets/communications/audience.js": [
+            "sha256:435b21f4c8739bff86804a79d98d59ed093a139fea9a769e8dac6285b3bdb82c"
+        ],
+        "modules/webadmin/published/assets/communications/compose.js": [
+            "sha256:5a3c4661891a42127fd19a397bbc59da477b96736b98333c0d8cbd570b88c4b4"
+        ],
+        "modules/webadmin/published/assets/communications/composer.css": [
+            "sha256:53fa4932735cf0742d3f56f7703fb3708980bb119986bbac8a3e56824f0520c8"
+        ],
+        "modules/webadmin/published/assets/communications/desk.css": [
+            "sha256:b69aa2e6844a269fac5a0f2b12fd0f3563f8fd8cff3b6b9e2b103cc330b61ea5"
+        ],
+        "modules/webadmin/published/assets/communications/desk.js": [
+            "sha256:0d195effcc24bd14d4f6d181c7f68898c9a0baea0f0e8097d6fc69da7780a7fd"
+        ],
+        "modules/webadmin/published/assets/communications/dialog-motion.js": [
+            "sha256:1a30830e3d525d4aa51cef4f31514609945d1d78d76531d997fd89bb96678762"
+        ],
+        "modules/webadmin/published/assets/communications/dialog-water.js": [
+            "sha256:a705013c04111a88d7a54e22144ea9560a175ee969d5829db0eac485d40f4b61"
+        ],
+        "modules/webadmin/published/assets/communications/editor.js": [
+            "sha256:086e9ee4329903d768561c84d86bf1db63933f127e4a69da363cc9bbc8af77ff"
+        ],
+        "modules/webadmin/published/assets/communications/hero05-water.js": [
+            "sha256:1718fb38d9c43de27044fe994a6a77aaeb16fd7674114a1fa4044cc17704212b"
+        ],
+        "modules/webadmin/published/assets/communications/library.js": [
+            "sha256:a4765f69441b3419a63766ccf1877c214016ebc0514eca165084ea00b3b2f6bf"
+        ],
         "modules/webadmin/published/assets/forms-admin.css": [
             "sha256:1daa320270f0b8348747486f87e258f51c2efe6d1221d6cb2c876b3a3a231800",
             "sha256:2aebe45646d6ce0cf0f0a46c04da0ab55bb0abef748efe056d19e726fbf5ed27",
@@ -772,10 +807,12 @@
         ],
         "modules/webadmin/published/assets/webadmin-school-documents.css": [
             "sha256:4cc035e8e652b96ceaae0549899076da26d55ad40b1526ea1612710559f0d77a",
+            "sha256:5da2140b55d9418dda0f04e8b5d7f9049de503e350a6e0105870ceae10e9ae4e",
             "sha256:dca1fa2ca6fcf93c2e783d1db3dccab5308e4b88e154b228f377a21ccc4f2b1f"
         ],
         "modules/webadmin/published/assets/webadmin-school-documents.js": [
-            "sha256:b1958a4fbc254f823b76d1d39fbb72fef2ee56888047b205b174a222d6355d60"
+            "sha256:b1958a4fbc254f823b76d1d39fbb72fef2ee56888047b205b174a222d6355d60",
+            "sha256:c706bce71ddacca2c7ebf487617ef240c549efa981d0c2f674775754a3547427"
         ],
         "modules/webadmin/published/assets/webadmin-social.css": [
             "sha256:97f3a6d3db2a2c3a9e4355dd71aafba13113e88051d5f3163b12f4c2a90d302f"
@@ -1509,7 +1546,8 @@
             "sha256:791bc790a8fa798752f57b765e54418cb5f0fa6e41c1cd446551be8b52c3eba1"
         ],
         "resources/js/_sectionDocumentLibrary01.js": [
-            "sha256:1270cc9311be9717236fc3b3b44494d6331ae36f86da079944e8529bde37f074"
+            "sha256:1270cc9311be9717236fc3b3b44494d6331ae36f86da079944e8529bde37f074",
+            "sha256:280d582de3680c8bd19199f4798b3a1875f3d12e1966340486a09be357f70254"
         ],
         "resources/js/_sectionHScroll01.js": [
             "sha256:187e8dcd0aabe12cccb775ee08893234c7d17514564e89a8118ebc5dc607b593",
@@ -2148,6 +2186,7 @@
             "sha256:d01faf08ffaba6a5d4a447391b78765d64194c1f10b1720bf73e541c90763547"
         ],
         "resources/scss/_sectionDocumentLibrary01.scss": [
+            "sha256:64737eb38ad23344236b857b1f0af19efa69afdab638a67fdf6e073cbcc1c29d",
             "sha256:787e480a70c2b5654fe0f08ac6406cdecc6039f6fe65c069c243443ab19035a1",
             "sha256:8b3c2012fe438b861fb78ba147d1689a590c3c841271ec5d630859e3aa01c0f3"
         ],

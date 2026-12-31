@@ -1,0 +1,162 @@
+{
+  "horn": {
+    "author": "manofham",
+    "page": "https://freesound.org/people/manofham/sounds/700136/",
+    "license": "CC0-1.0",
+    "source_sha256": "9aaf73a670d1b6b88736c4fbbf1821eb653da66bef04bb38abcaccf734c49d85",
+    "start": 0,
+    "duration": 1.366,
+    "sha256": "2b086fe13e0681b134674eb962e1a6cd0661be0a27376ec09fed3b92365f9739"
+  },
+  "applause": {
+    "author": "Breviceps",
+    "page": "https://freesound.org/people/Breviceps/sounds/462362/",
+    "license": "CC0-1.0",
+    "source_sha256": "0297dc19883bf2ffd6ea2634101eb744c6d52acb588a7b8eab1760d6ebd543ba",
+    "start": 0,
+    "duration": 4.486,
+    "sha256": "4fd4365be9a3a9b3caf3d928f1985d469c70a9eb44607cd76846c66a18ac6ad9"
+  },
+  "scream": {
+    "author": "qubodup",
+    "page": "https://freesound.org/people/qubodup/sounds/813308/",
+    "license": "CC0-1.0",
+    "source_sha256": "e5828fc04c8f261592ae652e0e5171d5289be125a68f386f185ff467e8ab69af",
+    "start": 0,
+    "recording": "https://freesound.org/people/craigsmith/sounds/675810/",
+    "duration": 1.75,
+    "sha256": "b2cee28e23ba80ec42998142e2a27cad82e6d575c3578f840d7bd84e5963ae5a"
+  },
+  "boo": {
+    "author": "HowardV",
+    "page": "https://freesound.org/people/HowardV/sounds/264378/",
+    "license": "CC0-1.0",
+    "source_sha256": "7c091f19f3a5c9774de3c18ac82e4de59d29ac451a34795e52f5d78f15d710af",
+    "start": 0,
+    "duration": 3.3,
+    "sha256": "ed9a3df978ba3c3bbc8fd91790aab7fccb660403d74c20d49fd4a3be2f4332d0"
+  },
+  "siren": {
+    "author": "egomassive",
+    "page": "https://freesound.org/people/egomassive/sounds/536773/",
+    "license": "CC0-1.0",
+    "source_sha256": "417480fbc053390cb4e1ef4aad1e27e85c6994a3be3f858e4fd4eb75f19151f8",
+    "start": 0,
+    "credit": "Police Siren Yelp by MultiMax2121, edited by egomassive",
+    "duration": 0.924,
+    "sha256": "998758e9298e34b31e8e39a0a521a8e7577d87afc17ef1eeba4edcb5737073ca"
+  },
+  "bell": {
+    "author": "qubodup",
+    "page": "https://commons.wikimedia.org/wiki/File:Bell-ring.flac",
+    "license": "CC0-1.0",
+    "source_sha256": "f1a3a5aaa3dfc62e1bbe1045b1078e23a7ff65933493fd6d6a8ec01830f00b5a",
+    "start": 0,
+    "recording": "https://freesound.org/people/qubodup/sounds/168709/",
+    "duration": 1.3,
+    "sha256": "cb6ec89c2bb4ec1b974f0be5098d37d9766c562596db3e48f403522bfc679195"
+  },
+  "drum": {
+    "author": "Scheffler",
+    "page": "https://freesound.org/people/Scheffler/sounds/201211/",
+    "license": "CC0-1.0",
+    "source_sha256": "054cdfa4c1a43237c1773097dec2d487cdb9680e08ed009ae020ff74f547731a",
+    "start": 2.37,
+    "duration": 5.26,
+    "sha256": "69a075711bd020baf0f15cec724dce25cef61a7f58762d78ac5e49adfaaf0d39"
+  },
+  "rim": {
+    "author": "jmayoff",
+    "page": "https://freesound.org/people/jmayoff/sounds/256959/",
+    "license": "CC0-1.0",
+    "source_sha256": "62c78c33b68d9817f8b9bb832490f9d0f594e6bb5a08119c5632e2584ec40921",
+    "start": 0.074,
+    "duration": 1.866,
+    "sha256": "fbe960abc07c347aa14bf969d520f7bb23bf9cadf2c9007fe3081bb76d473ff8"
+  },
+  "crash": {
+    "author": "oneOddEgg",
+    "page": "https://freesound.org/people/oneOddEgg/sounds/369633/",
+    "license": "CC0-1.0",
+    "source_sha256": "224866ec5fdc4d6cab2c787055f01ae1632a3eb5f9a5aff0b539e261bd200ad1",
+    "start": 0.1,
+    "duration": 2.85,
+    "sha256": "6dbac37c344511b4a9b0d72c4b1cb15feed09315465c89683da876e6f1a17709"
+  },
+  "birds": {
+    "author": "tinga",
+    "page": "https://commons.wikimedia.org/wiki/File:Common_blackbird_singing_denoised.flac",
+    "license": "CC0-1.0",
+    "source_sha256": "0ae0d232c38d06511e15536b8444004f2063c6e79c8b8f44526558399f8e0d4f",
+    "start": 0,
+    "recording": "https://freesound.org/people/tinga/sounds/189522/",
+    "duration": 2.52,
+    "sha256": "cd4fc2945723c5c4e4cc35be4566f675726e4b906b406fc7e217e60df9fdad24"
+  },
+  "magic": {
+    "author": "Membeth",
+    "page": "https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg",
+    "license": "CC0-1.0",
+    "source_sha256": "1f8b33ad604ef9ff5ba1ad901401b6d182f9db94e28f62a5ed930ff2f281b741",
+    "start": 0.24,
+    "duration": 2.58,
+    "sha256": "a822a2df6f61a8b02ca835b6275d242d9e813242c5feb551a0925ce6830261d1"
+  },
+  "camera": {
+    "author": "phatcorns",
+    "page": "https://freesound.org/people/phatcorns/sounds/250105/",
+    "license": "CC0-1.0",
+    "source_sha256": "d23b4fa94fcfc0c53fbc7a375e8878ec4d2f99f55b50f8dd3233c2d5190dcfef",
+    "start": 0.025,
+    "duration": 0.665,
+    "sha256": "0af03b636dd1d23ae73f9718818941812962b3d2911c75bd4d9a90cba580c1bf"
+  },
+  "whistle": {
+    "author": "SpliceSound",
+    "page": "https://freesound.org/people/SpliceSound/sounds/218318/",
+    "license": "CC0-1.0",
+    "source_sha256": "7392e39a07d47ffbbf174677e7b82ab91fe936dbcf17a9c8d947ca763d1ad0b3",
+    "start": 0,
+    "duration": 1.51,
+    "sha256": "1f8cc8230c32f974595e09f96466638522109b35aa549ca586655647ef319c44"
+  },
+  "train": {
+    "author": "gadzooks",
+    "page": "https://freesound.org/people/gadzooks/sounds/188240/",
+    "license": "CC0-1.0",
+    "source_sha256": "be09816bd3220a24c69b9286877abeb39c35f6da149c83615a082385d893fd5f",
+    "start": 0,
+    "duration": 4.35,
+    "sha256": "b56e67956b55a26156dd2b87f2ba569fb3220712d701ad59bfd55f4f7db4e618"
+  },
+  "ouch": {
+    "author": "ryandeschamps",
+    "page": "https://freesound.org/people/ryandeschamps/sounds/332451/",
+    "license": "CC0-1.0",
+    "source_sha256": "0239fe88451581eeb1d5667b836a3a871c866a887eb848c82572a40f1c45b6bd",
+    "start": 0,
+    "duration": 2.74,
+    "sha256": "3da26fc36c1e910cc22a0afedb372ced063f2f69e02528e07b9e22115a32db5c"
+  },
+  "news": {
+    "author": "Sound",
+    "origin": "Original instrumental, 32 s. Podcast Aginaga, 2026-12-31",
+    "source_sha256": "933f0bb887d5d587cf0d4e1e088364bcdcc4ebcceaf1eb223361ba6afa850f0b",
+    "duration": 32.0,
+    "sha256": "b903dcf9b49505f470b032b301be8320f2ee02ac5d17accb5b8edb5a5a0639d8"
+  },
+  "warm": {
+    "author": "Sound",
+    "origin": "Original instrumental, 32 s. Podcast Aginaga, 2026-12-31",
+    "source_sha256": "5a72ba44629469d414f9bbf774ac31c452bb2beea6ff459d5508c128b78d6ff0",
+    "duration": 32.0,
+    "sha256": "ae2bee3ce03aa4e8773233a057f4ee9dcd9d34eeeb1239d457b4988ce8f0e3e2"
+  },
+  "mystery": {
+    "author": "Sound",
+    "origin": "Original instrumental, 32 s. Podcast Aginaga, 2026-12-31",
+    "source_sha256": "dbea62d5fb49ad3796b4c8cbf6b5496a56e066e9ea4b3d8d8e3f8da8b74c089a",
+    "duration": 32.0,
+    "sha256": "758e9384236fc362c7f391633948324536571ea982af3ebb5de5d6b4548cb612"
+  }
+}

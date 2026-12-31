@@ -42,7 +42,7 @@ final class Publication
             '<meta name="description" content="', $h(mb_substr($description, 0, 170)), '">',
             '<meta property="og:url" content="', $h($canonical), '">',
             '<meta property="og:title" content="', $h($title . ' · ' . $identity['name']), '">', '<title>', $h($title), ' · ', $h($identity['name']), '</title>';
-        if ($issue) {
+        if ($issue || !empty($data['books'])) {
             echo '<script type="module" src="/assets/egunkaria/reader.js"></script>';
         }
         echo explode('<div id="press">', $common, 2)[0];
@@ -64,6 +64,7 @@ final class Publication
                 <time datetime="<?= $h($issue['date']) ?>"><?= $h($issue['date']) ?></time>
                 <?php foreach ($data['stories'] as $s): ?>
                   <article>
+                    <?php if ($s['kind'] === 'chapter'): ?><strong><?= $h($s['bookTitle']) ?></strong><?php endif ?>
                     <h2><?= $h($s['title']) ?></h2>
                     <p><?= $h($s['lead']) ?></p>
                     <?php if ($s['kind'] === 'interview'): ?>
@@ -79,10 +80,6 @@ final class Publication
               </section>
               <noscript>Aktibatu JavaScript orriz aldatzeko eta jolasteko.</noscript>
             </main>
-            <script type="application/json" id="issue-data"><?= json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG |
-                JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
-            <dialog id="popup" aria-labelledby="modal-heading"></dialog>
-            <div id="notice" role="status" aria-live="polite"></div>
           <?php else: ?>
             <main id="stage" class="archive">
               <h1>Hemeroteka</h1>
@@ -103,6 +100,11 @@ final class Publication
                     </a>
                   <?php endforeach ?>
                 </div>
+                <?php if (!empty($data['books'])): ?>
+                  <section class="library-archive"><h2>Gure liburuak</h2><div data-library></div>
+                    <noscript>Aktibatu JavaScript liburuak irakurtzeko.</noscript>
+                  </section>
+                <?php endif ?>
               <?php else: ?>
                 <div class="archive-empty"><img src="/assets/egunkaria/art/notebook.svg" alt="">
                   <p>Laster ikusiko duzu hemen gure lehen zenbakia!</p>
@@ -110,6 +112,12 @@ final class Publication
                 </div>
               <?php endif ?>
             </main>
+          <?php endif ?>
+          <?php if ($issue || !empty($data['books'])): ?>
+            <script type="application/json" id="issue-data"><?= json_encode($data, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG |
+                JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_THROW_ON_ERROR) ?></script>
+            <dialog id="popup" aria-labelledby="modal-heading"></dialog>
+            <div id="notice" role="status" aria-live="polite"></div>
           <?php endif ?>
           <footer id="colophon"><span>LiquidStack · Liquid Art Developers</span><span><?= $h($identity['school']) ?></span></footer>
         </div>

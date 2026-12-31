@@ -1,4 +1,7 @@
 import {icon} from './sketch.js';
+let context;
+export function useAlbum(ctx) {context=ctx;}
+export const albumTopics=()=>context?.data?.album?.topics??[];
 export {icon};
 // El idioma de la interfaz es independiente de la lengua de cada artículo.
 export let locale = 'eu';
@@ -37,7 +40,7 @@ export function animal(id) { return L(...animals[id]); }
 export function face(id) {
   return `<span aria-hidden="true" class="portrait ${h(id)}"></span>`;
 }
-export function imageOptions(code=locale) {
+function examplesFor(code=locale) {
   const label=(eu,es)=>L(eu,es,code);
   return {
     bridge:['bridge.webp',label('Egurrezko zubia','Puente de madera')],
@@ -48,13 +51,21 @@ export function imageOptions(code=locale) {
     kite:['kite.svg',label('Kometa','Cometa')]
   };
 }
+// Solo el material autorizado por el profesorado está disponible para nuevas composiciones.
+export function imageOptions(code=locale,size='large') {
+  const topics=context?.data?.album?.images??{};
+  return Object.fromEntries((context?.data?.photos??[]).flatMap(item=>{
+    const img=storyImage(item.key,context,code,size);
+    return img?[[item.key,[img.src,img.alt,item.title,topics[item.key]??[]]]]:[];
+  }));
+}
 export function mounts() {
   return {pin:L('Txintxeta','Chincheta'),peg:L('Pintza','Pinza'),stitch:L('Josita','Cosido'),tape:L('Zeloa','Celo')};
 }
 // Las ilustraciones fijas solo se conservan para trabajos antiguos y el ejemplar de muestra.
-export function storyImage(key,ctx,code=locale,size='large') {
+export function storyImage(key,ctx=context,code=locale,size='large') {
   if (!key) return null;
-  const examples=imageOptions(code);
+  const examples=examplesFor(code);
   if(Object.hasOwn(examples,key)) {
     const [file,alt]=examples[key];
     return {src:'/assets/egunkaria/art/'+file,alt,style:file.endsWith('avif')?'photo':'illustration'};
@@ -86,7 +97,14 @@ export function stateLabel(value) {
   return ({draft:L('Zirriborroa','Borrador'),sent:L('Berrikusteko','En revisión'),
     returned:L('Zuzentzeko','Para corregir'),approved:L('Onartuta','Aprobado')})[value];
 }
-export const kindLabel = (kind,code=locale) => kind === 'news' ? L('Albistea','Noticia',code) : L('Elkarrizketa','Entrevista',code);
+const storyKinds={
+  news:['Albistea','Noticia','notebook'],
+  interview:['Elkarrizketa','Entrevista','mikroa'],
+  culture:['Kultura-kritika','Crítica cultural','culture'],
+  chapter:['Kapitulua','Capítulo','storybook']
+};
+export const kindLabel = (kind,code=locale) => L(storyKinds[kind][0],storyKinds[kind][1],code);
+export const kindArt = kind => storyKinds[kind][2]+'.svg';
 const badges={draft:'pen',sent:'send',returned:'undo',approved:'tick'};
 export const stateBadge = s => `<span class="badge ${s.status}">${icon(badges[s.status])} ${stateLabel(s.status)}</span>`;
 // Las ilustraciones originales solo se usan si representan el nombre configurado.
@@ -119,6 +137,7 @@ export const message = code => ({
   note:L('Idatzi zer hobetu behar den.','Explica qué hay que mejorar.'),
   password:L('Gakoak lau zenbaki behar ditu.','La clave debe tener cuatro cifras.'),
   layout:L('Berrikusi egunkariko orriak.','Revisa las páginas del periódico.'),
+    turn:L('Txanda amaitu da. Azken aldaketak ez dira gorde.','Ha terminado tu turno. Los últimos cambios no se han guardado.'),
   forbidden:L('Ez duzu baimenik. Sartu berriro.','Falta permiso para esta acción. Vuelve a entrar.'),
   csrf:L('Saioa aldatu da. Kargatu berriro orria.','La sesión ha cambiado. Recarga la página.')
 })[code] || L('Ezin izan gara konektatu. Saiatu berriro.','No se ha podido conectar. Inténtalo otra vez.');

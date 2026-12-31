@@ -122,6 +122,15 @@ final class SchoolPressProvider implements ModuleProjectProviderInterface, Modul
             $csrf = null;
             if (is_string($token) && (new SecureTokenGenerator())->hasValidFormat($token)) {
                 $admin = $this->factory->create($context, $config);
+                // Watching a colleague work is passive. Resolve the current capability on
+                // every read, without minting a token or touching WebAdmin idle expiry.
+                if ($action === 'teacher-api' && $request->method() === 'GET'
+                    && array_key_exists('watch', $request->queryParams())) {
+                    if (!$admin->authorization()->mayAccessWebAdmin($token)) {
+                        return SchoolPress::response(401, '{"error":"expired"}', 'application/json; charset=utf-8');
+                    }
+                    return $press->api($request, ['actor'=>'teacher']);
+                }
                 $auth = $admin->authentication();
                 $person = $auth->resolveAuthenticatedSession($token);
                 if ($person && $admin->authorization()->mayAccessWebAdmin($token)) {

@@ -13,10 +13,10 @@ final class ClassroomMigrationBackup
     private const FAILURE = 'SchoolPress backup unavailable';
     private const DATABASE = 'schoolpress.sqlite';
 
-    public static function beforePhotoAlbum(string $dir, PDO $reader): void
+    public static function beforeMigration(string $dir, PDO $reader, int $version): void
     {
         if (is_link($dir) || is_link($dir . '/' . self::DATABASE)
-            || (int) $reader->query('PRAGMA user_version')->fetchColumn() !== 1) {
+            || (int) $reader->query('PRAGMA user_version')->fetchColumn() !== $version || !in_array($version, [1,2], true)) {
             throw new RuntimeException(self::FAILURE);
         }
 
@@ -32,7 +32,7 @@ final class ClassroomMigrationBackup
             // the independent read-only connection and SQLite's consistent snapshot.
             $reader->prepare('VACUUM main INTO ?')->execute([$database]);
             $files = [self::DATABASE => self::seal($database)];
-            self::verify($database);
+            self::verify($database, $version);
 
             // The logo is a BLOB in SQLite. Never copy sessions or SQLite sidecars.
             $cache = $dir . '/weather.json';
@@ -48,7 +48,7 @@ final class ClassroomMigrationBackup
 
             // A rejected classroom request may roll back after a valid snapshot.
             // Retrying reuses only an identical verified copy, never overwriting it.
-            $target = $base . '/v1-' . hash('sha256', implode('', $files));
+            $target = $base . '/v' . $version . '-' . hash('sha256', implode('', $files));
             if (file_exists($target) || is_link($target)) {
                 self::privateDirectory($target);
                 foreach ($files as $name => $hash) {
@@ -94,11 +94,11 @@ final class ClassroomMigrationBackup
         return hash_file('sha256', $file) ?: throw new RuntimeException(self::FAILURE);
     }
 
-    private static function verify(string $file): void
+    private static function verify(string $file, int $version): void
     {
         $copy = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $copy->exec('PRAGMA query_only = ON');
-        if ((int) $copy->query('PRAGMA user_version')->fetchColumn() !== 1
+        if ((int) $copy->query('PRAGMA user_version')->fetchColumn() !== $version
             || $copy->query('PRAGMA integrity_check')->fetchAll(PDO::FETCH_COLUMN) !== ['ok']
             || $copy->query('PRAGMA foreign_key_check')->fetchColumn() !== false) {
             throw new RuntimeException(self::FAILURE);

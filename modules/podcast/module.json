@@ -1,0 +1,23 @@
+{
+    "schema": 1,
+    "id": "podcast",
+    "package": "liquidstack/podcast",
+    "requires": [
+        "webadmin"
+    ],
+    "resources": [],
+    "providers": {
+        "routes": [
+            "App\\Core\\Modules\\Podcast\\PodcastProvider"
+        ],
+        "middleware": [],
+        "services": [],
+        "navigation": [
+            "App\\Core\\Modules\\Podcast\\PodcastProvider"
+        ],
+        "capabilities": [],
+        "migrations": [],
+        "sitemap": []
+    },
+    "project_files": []
+}

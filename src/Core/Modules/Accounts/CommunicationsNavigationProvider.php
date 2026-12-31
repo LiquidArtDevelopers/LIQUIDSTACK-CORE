@@ -22,7 +22,7 @@ final class CommunicationsNavigationProvider implements ModuleProjectProviderInt
     public function webAdminNavigationItem(): WebAdminNavigationItem
     {
         return new WebAdminNavigationItem(
-            'accounts', 'Comunicados', '/communications', AccountsAdminAccess::MANAGE, capabilityOwner: 'webadmin'
+            'accounts', 'Comunicaciones', '/communications', AccountsAdminAccess::MANAGE, capabilityOwner: 'webadmin'
         );
     }
 }

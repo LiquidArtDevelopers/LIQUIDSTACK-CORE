@@ -13,15 +13,36 @@ use SensitiveParameter;
 /** The preview travels as form data. Confirmations bind it to a session and an exact audience. */
 final class CampaignDraft
 {
+    public static function isDeskAction(mixed $action): bool
+    {
+        return in_array($action, ['save','delete','save-post','delete-post','upload','signature','check-mail','queue-mail'],true);
+    }
+
     public static function accepts(Request $request): bool
     {
-        if (!$request->isValid() || $request->bodySize() > 160000 || $request->uploadedFiles() || $request->isMultipartFormData()) {
+        if (!$request->isValid()) return false;
+        if ($request->method()==='POST' && !$request->queryParams() && self::isDeskAction($request->form('action'))) {
+            $input = $request->formParams();
+            foreach ($input as $key=>$value) {
+                if (!is_string($value) || !in_array($key,['csrf','action','payload','id','revision','kind','filename','confirm','test','enabled'],true)
+                    || strlen($value)>($key==='payload'?524288:512)) return false;
+            }
+            if (!isset($input['csrf'])) return false;
+            if ($input['action']==='upload') {
+                return $request->isMultipartFormData() && $request->bodySize() <= MailFiles::LIMIT+65536
+                    && array_keys($request->uploadedFiles()) === ['file'] && !isset($input['payload']);
+            }
+            return !$request->uploadedFiles() && $request->bodySize() <= 1600000
+                && ($request->isMultipartFormData()
+                    || strtolower(trim(explode(';',$request->header('content-type') ?? '')[0])) === 'application/x-www-form-urlencoded');
+        }
+        if ( $request->bodySize() > 160000 || $request->uploadedFiles() || $request->isMultipartFormData()) {
             return false;
         }
         if (in_array($request->method(), ['GET', 'HEAD'], true)) {
             if ($request->formParams() || $request->body() !== '') return false;
             foreach ($request->queryParams() as $key => $value) {
-                if (!is_string($value) || !in_array($key, ['view','id','reuse','queued','saved'], true) || strlen($value) > 24) return false;
+                if (!is_string($value) || !in_array($key, ['view','id','reuse','queued','saved'], true) || strlen($value) > ($key === 'id' ? 32 : 24)) return false;
             }
             return true;
         }

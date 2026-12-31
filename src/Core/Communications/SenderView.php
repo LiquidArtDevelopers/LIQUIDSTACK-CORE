@@ -40,8 +40,8 @@ final class SenderView
             . '></label>';
         $html = '<header class="waComms-line"><h1 id="waComms-title">' . Ui::text('Cuenta remitente', 'Bidaltzailearen kontua') . '</h1>'
             . WebAdminContextHelp::steps(Ui::text('Ayuda del remitente', 'Bidaltzaileari buruzko laguntza'), [
-                Ui::text('Usa una dirección autorizada por tu proveedor. Se mostrará a las familias junto al nombre del centro.',
-                    'Erabili hornitzaileak baimendutako helbide bat. Familiek ikastetxearen izenaren ondoan ikusiko dute.'),
+                Ui::text('Usa una dirección autorizada por tu proveedor. Se mostrará a los destinatarios junto al nombre elegido.',
+                    'Erabili hornitzaileak baimendutako helbide bat. Hartzaileek aukeratutako izenaren ondoan ikusiko dute.'),
                 Ui::text('Si quieres recibir las respuestas en otro buzón, indica esa dirección en «Responder a».',
                     'Erantzunak beste postontzi batean jaso nahi badituzu, adierazi helbidea «Erantzun helbide honetara» eremuan.'),
                 Ui::text('Al cambiar de cuenta SMTP se comprueba la conexión antes de guardar. La entrega de cada mensaje se consulta en el historial.',

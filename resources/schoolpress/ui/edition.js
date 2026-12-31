@@ -1,4 +1,4 @@
-import {L,h,icon,brand,kindLabel,picture,storyImage,message,paperLanguage,locale} from './text.js';
+import {L,h,icon,brand,kindLabel,kindArt,picture,storyImage,message,paperLanguage,locale} from './text.js';
 import {storyDialog} from './desk.js';
 import {widgets,widgetHTML,bindWidgets} from './widgets.js';
 import {sudokuOptions} from './pastimes.js';
@@ -6,7 +6,9 @@ import {isNextScene} from './challenges.js';
 import {sky} from './forecast.js';
 import {printIssue} from './print.js';
 import {folio,pageArrow,turns} from './folio.js';
+import {mountTrays,rail} from './trays.js';
 import {issueBar,issueActions,issueHint,bindIssues} from './issues.js';
+import {turnBar,followTurn} from './layout-turn.js';
 
 const MAX_PAGES = 24;
 const MAX_GAMES = 12;
@@ -34,10 +36,14 @@ export function edition(ctx,position) {
   const {main}=ctx;
   const {issue}=ctx.data;
   const publicView=!!ctx.publicView, teacher=ctx.teacher();
-  const locked=publicView || issue.status!=='draft';
+  const shared=!publicView && issue.status==='draft';
+  let tab=position?.tab;
+  let turnState=ctx.data.turn, live;
+  let locked=!shared || !turnState?.mine;
+  let stock=ctx.data.approvedStamp;
   const reviewedPages=teacher && !publicView && issue.status==='review'?new Set():null;
   const lang=paperLanguage(ctx.data);
-  const stories=publicView?ctx.data.stories:ctx.data.stories.filter(s=>s.status==='approved');
+  let stories=publicView?ctx.data.stories:ctx.data.stories.filter(s=>s.status==='approved');
   const extras=new Map(widgets(lang).map(w=>[w.id,w]));
   const get=id=>{
     const widget=extras.get(baseId(id));
@@ -48,7 +54,7 @@ export function edition(ctx,position) {
   let pages=ctx.data.pages, version=ctx.data.layoutVersion;
   let current=Math.min(position?.page ?? 0,pages.length-1);
   const seeds=new Set(pages.flat().filter(isGame).map(id=>id.split(':')[1]));
-  let unmount, unbind, releaseShelf, saving, timeout, failure;
+  let unmount, unbind, releaseShelf, trays, saving, timeout, failure;
   let destroyed=false, preview=locked, ink=false, shelfOpen='';
   const available=()=>{
     const placed=new Set(pages.flat());
@@ -61,7 +67,7 @@ export function edition(ctx,position) {
   let saved=JSON.stringify(pages);
   const changed=()=>JSON.stringify(pages)!==saved;
   const dirty=()=>!!saving || changed();
-  const blocked=()=>failure && ['conflict','layout','forbidden','csrf'].includes(failure.message);
+  const blocked=()=>failure && ['conflict','layout','forbidden','csrf','turn'].includes(failure.message);
   function status() {
     if(destroyed || locked)return;
     $('.saved').classList.toggle('unsaved',!!failure);
@@ -83,7 +89,7 @@ export function edition(ctx,position) {
   async function persist() {
     while(!destroyed && changed()){
       const snapshot=pages;
-      const result=await ctx.request({action:'layout',issueId:issue.id,pages:snapshot,layoutVersion:version});
+      const result=await ctx.request({action:'layout',issueId:issue.id,pages:snapshot,layoutVersion:version,tab});
       version=result.layoutVersion;
       saved=JSON.stringify(snapshot);
     }
@@ -133,13 +139,13 @@ export function edition(ctx,position) {
   function thumbnail(s) {
     if(s.kind==='widget')return drawing(baseId(s.id));
     const img=storyImage(s.image,ctx,lang,'thumb');
-    const fallback=s.kind==='interview'?'mikroa.svg':'notebook.svg';
+    const fallback=kindArt(s.kind);
     return `<img class="thumb ${img?'':'no-photo'}" ${img?.media?'data-school-photo ':''}src="${h(img?.src || '/assets/egunkaria/art/'+fallback)}" alt="" draggable="false">`;
   }
   function workCard(s) {
-    return `<button data-story-add="${h(s.id)}" title="${h(s.title)}">
+    return `<button data-story-add="${h(s.id)}" title="${h(s.bookTitle?s.bookTitle+' · '+s.title:s.title)}">
       <span class="work-photo">${thumbnail(s)}</span>
-      <span><small>${kindLabel(s.kind)}</small><strong>${h(s.title)}</strong></span>
+      <span><small>${kindLabel(s.kind)}${s.bookTitle?' · '+h(s.bookTitle):''}</small><strong>${h(s.title)}</strong></span>
       ${icon('plus')}
     </button>`;
   }
@@ -189,16 +195,18 @@ export function edition(ctx,position) {
           ${sky(1)}<span>${L('Eguraldia','El tiempo')}${weatherIndex<0?'':`<small>${pageName(weatherIndex)}</small>`}</span>
         </button>
       </div>
+      <div class="shelf-fold">
       <section id="work-shelf" class="work-shelf" aria-labelledby="work-heading" ${shelfOpen==='work'?'':'hidden'}>
         ${heading('work',L('Onartutako lanak','Trabajos aprobados'))}
-        ${free.length?`<div class="work-items">${free.map(workCard).join('')}</div>`:emptyShelf()}
+        ${free.length?rail('work',free.map(workCard).join('')):emptyShelf()}
       </section>
       <section id="widget-shelf" class="widget-shelf" aria-labelledby="widget-heading" ${shelfOpen==='widget'?'':'hidden'}>
         ${heading('widget',L('Denbora-pasak','Pasatiempos'))}
-        <div class="shelf-items">${games.map(w=>`<button data-widget-add="${w.id}" ${disabled(n>=MAX_GAMES)}>
-          ${drawing(w.id)}<span>${h(w.title)}</span></button>`).join('')}</div>
+        ${rail('widget',games.map(w=>`<button data-widget-add="${w.id}" ${disabled(n>=MAX_GAMES)}>
+          ${drawing(w.id)}<span>${h(w.title)}</span></button>`).join(''))}
         ${n>=MAX_GAMES?`<p>${L('Kendu joko bat beste bat gehitzeko.','Quita un juego para añadir otro.')}</p>`:''}
       </section>
+      </div>
     </div>`;
   }
   function addPiece(base,index=pages[current].length) {
@@ -211,9 +219,14 @@ export function edition(ctx,position) {
     }else if(!available().some(s=>s.id===id))return;
     const next=pages.map(list=>[...list]);
     next[current].splice(index,0,id);
+    // Guardar y pintar la pieza inmediatamente. Al plegar se conserva la altura
+    // de partida incluso si acabamos de colocar el último trabajo disponible.
+    const departing=trays.snapshot();
+    change(next,current,null);
+    render();
     shelfOpen='';
-    change(next);
-    reveal(id);
+    // Medir la nueva posición de la ficha solo al terminar de plegar.
+    trays.show('',departing,()=>reveal(id));
   }
   function regenerate(id,size) {
     if(blocked() || !isGame(id))return;
@@ -227,7 +240,7 @@ export function edition(ctx,position) {
     const rect=$(`.${shelfOpen}-shelf`).getBoundingClientRect();
     // Dejar también un trozo de la hoja a la vista para soltar una ficha.
     if(rect.top<$('.add-strip').offsetHeight || rect.bottom+125>innerHeight){
-      $('.page-bar').scrollIntoView({block:'start'});
+      $('.page-bar').scrollIntoView({block:'start',behavior:trays.scrollBehavior});
     }
   }
   function toggleShelf(name,close=false) {
@@ -235,19 +248,16 @@ export function edition(ctx,position) {
     const tray=$(`.${name}-shelf`);
     const visible=tray.getBoundingClientRect().bottom>$('.add-strip').getBoundingClientRect().bottom+40;
     shelfOpen=close || (shelfOpen===name && visible)?'':name;
-    for(const key of ['work','widget']){
-      $(`.${key}-shelf`).hidden=key!==shelfOpen;
-      $(`[aria-controls="${key}-shelf"]`).setAttribute('aria-expanded',String(key===shelfOpen));
-    }
-    if(!shelfOpen)return trigger.focus();
-    const target=tray.querySelector('[data-story-add]:enabled,[data-widget-add]:enabled') || tray.querySelector('.close-shelf');
+    trays.show(shelfOpen);
+    if(!shelfOpen)return trigger.focus({preventScroll:true});
+    const target=trays.first(tray) || tray.querySelector('.close-shelf');
     target.focus({preventScroll:true});
     showShelf();
   }
   function reveal(id) {
     const card=Array.from(main.querySelectorAll('[data-piece]')).find(el=>el.dataset.piece===id);
     card.querySelector('[data-transfer], [data-regenerate], [data-widget-remove], .read').focus({preventScroll:true});
-    card.scrollIntoView({block:'start'});
+    card.scrollIntoView({block:'nearest',behavior:trays.scrollBehavior});
   }
   function transfer(id,target) {
     if(blocked() || !pages[target])return;
@@ -302,7 +312,7 @@ export function edition(ctx,position) {
     <div class="clipping">
       ${s.kind==='widget'?widgetHTML(s.id,lang):`${picture(s,lang,ctx)}
       <div>
-        <span class="kicker">${kindLabel(s.kind,lang)}</span>
+        <span class="kicker">${['chapter','culture'].includes(s.kind)?`<img class="kind-art" alt="" src="/assets/egunkaria/art/${kindArt(s.kind)}">`:''}${kindLabel(s.kind,lang)}${s.bookTitle?' · '+h(s.bookTitle):''}</span>
         <h2><button class="read" data-story="${h(s.id)}">${h(s.title)}</button></h2>
         ${s.lead?`<p>${h(s.lead)}</p>`:''}
       </div>`}
@@ -363,7 +373,7 @@ export function edition(ctx,position) {
     main.innerHTML=`${ctx.backToReview?`<div class="example-heading">
       <button class="example-back">${icon('back')}${L('Berrikuspenera itzuli','Volver a revisión')}</button>
       <strong>${L('Adibide pribatua · Irakasleentzat bakarrik','Ejemplo privado · Solo para docentes')}</strong>
-    </div>`:''}${publicView?'':issueBar(issue,teacher)}<div class="edit-bar">
+    </div>`:''}${publicView?'':issueBar(issue,teacher,!locked)}${shared?turnBar(turnState):''}<div class="edit-bar">
       <div class="arrange">
         ${preview?`${locked?'':`<button class="primary toggle">${icon('pen')}${L('Maketatu','Maquetar')}</button>`}
           <button class="secondary ink" aria-pressed="${ink}">${icon('ink')}${L('Zuri-beltzean','Blanco y negro')}</button>
@@ -373,7 +383,7 @@ export function edition(ctx,position) {
           <button class="primary save">${icon('save')}${L('Gorde','Guardar')}</button>`}
         ${locked?'':`<span class="saved" role="status"></span>
           <button class="retry text-btn" hidden>${L('Berriro','Reintentar')}</button>`}
-        ${publicView?'':issueActions(issue,teacher)}
+        ${publicView || shared && locked?'':issueActions(issue,teacher)}
       </div>
       ${locked?'':`<div class="issue-alert" hidden role="alert">
         <p></p><button class="reload text-btn">${L('Kargatu berriro','Volver a cargar')}</button>
@@ -384,7 +394,7 @@ export function edition(ctx,position) {
         L('Arrastatu lanak edo sakatu geziak ordena aldatzeko. Lehen lana izango da orriko nagusia.',
           'Arrastra las piezas o pulsa las flechas para ordenarlas. La primera abre la página.')}</p>
       </div>
-      ${!locked && issue.note?`<aside class="note issue-note"><b>${L('Taldearentzako oharra','Nota para el equipo')}</b><p>${h(issue.note)}</p></aside>`:''}
+      ${shared && issue.note?`<aside class="note issue-note"><b>${L('Taldearentzako oharra','Nota para el equipo')}</b><p>${h(issue.note)}</p></aside>`:''}
       ${reviewedPages && pages.length>1?`<div class="review-count" role="status">${icon('eye')}
         ${L(`Irekitako orriak · ${reviewedPages.size} / ${pages.length}`,`Páginas abiertas · ${reviewedPages.size} / ${pages.length}`)}</div>`:''}
       ${preview && pages.length===1?'':pageBar()}
@@ -404,7 +414,7 @@ export function edition(ctx,position) {
         if(b.dataset.sudokuSize!==board.dataset.size)regenerate(board.closest('[data-piece]').dataset.piece,b.dataset.sudokuSize);
       });
     });
-    if(!publicView)bindIssues(ctx,issue,pages,flush,()=>version,reviewedPages);
+    if(!publicView)bindIssues(ctx,issue,pages,flush,()=>version,reviewedPages,tab);
     if(ctx.backToReview)$('.example-back').onclick=ctx.backToReview;
     if(!locked){
       $('.toggle').onclick=()=>{preview=!preview;shelfOpen=startShelf();render('.toggle');};
@@ -442,7 +452,11 @@ export function edition(ctx,position) {
       $('.piece-picker').onkeydown=e=>{
         if(e.key==='Escape' && shelfOpen && !$('.shelf-dragging'))toggleShelf(shelfOpen,true);
       };
-      if(!blocked())releaseShelf=window.SchoolPressPuzzle.mountShelf($('.piece-picker'),$('.newspaper'),addPiece);
+      if(!blocked()){
+        trays=mountTrays($('.piece-picker'));
+        const unbindShelf=window.SchoolPressPuzzle.mountShelf($('.piece-picker'),$('.newspaper'),addPiece,trays.slide);
+        releaseShelf=()=>{unbindShelf();trays.destroy();};
+      }
       $('.add-page').onclick=()=>change([...pages,[]],pages.length);
       if($('.remove-page'))$('.remove-page').onclick=()=>change(pages.filter((_,i)=>i!==current),Math.max(0,current-1));
       if($('.collect'))$('.collect').onclick=collect;
@@ -468,9 +482,44 @@ export function edition(ctx,position) {
   }
   shelfOpen=position?.showWorks?'work':startShelf();
   render();
+  if(shared)live=followTurn(ctx,issue,tab,{
+    setTab:key=>{tab=key;},
+    dirty,flush,turn:()=>turnState,stamp:()=>version+'-'+stock,
+    busy:()=>destroyed || dirty() || !!failure || !!document.querySelector('dialog[open],.shelf-dragging,.dragging') || !!main.querySelector(':active'),
+    update(next,result,focus=false){
+      const switched=turnState.mine!==next.mine;
+      const revision=result.issue?.version;
+      if(revision && revision<version)return;
+      turnState=next;
+      if(switched || revision && version!==revision)previous.length=0;
+      if(result.issue) {
+        Object.assign(issue,result.issue);
+        version=revision;
+        pages=result.pages;
+        saved=JSON.stringify(pages);
+        current=Math.min(current,pages.length-1);
+        for(const id of pages.flat().filter(isGame))seeds.add(id.split(':')[1]);
+        stories=result.stories;
+        ctx.data.stories=[...ctx.data.stories.filter(s=>s.status!=='approved' && !stories.some(t=>t.id===s.id)), ...stories];
+        for(const key of ['books','photos','album','photosRevision','photosUnavailable']) {
+          if(key in result)ctx.data[key]=result[key];
+        }
+        stock=result.stamp.slice(String(version).length+1);
+      }
+      locked=!next.mine;
+      if(switched){
+        preview=locked;
+        shelfOpen=startShelf();
+      }
+      const oldTop=window.scrollY;
+      render();
+      if(focus)main.querySelector('.layout-turn button')?.focus({preventScroll:true});
+      window.scrollTo(0,oldTop);
+    }
+  });
   return {
-    dirty,flush,issueId:issue.id,
+    dirty,flush,release:live?.release,issueId:issue.id,
     get position(){return {page:current,showWorks:shelfOpen==='work'};},
-    destroy(){destroyed=true;clearTimeout(timeout);unmount?.();releaseShelf?.();unbind?.();}
+    destroy(){destroyed=true;live?.destroy();clearTimeout(timeout);unmount?.();releaseShelf?.();unbind?.();}
   };
 }

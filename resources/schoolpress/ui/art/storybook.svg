@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 174 145" fill="none" stroke="#382f26" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+   <filter id="pencil" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence baseFrequency=".39" numOctaves="3" seed="12" result="grain"/>
+    <feDisplacementMap in="SourceGraphic" in2="grain" scale="2.3" xChannelSelector="R" yChannelSelector="G"/>
+   </filter>
+   <linearGradient id="warm">
+    <stop stop-color="#f8e9ba"/><stop offset=".25" stop-color="#fffcef"/><stop offset=".48" stop-color="#f6dea4"/>
+    <stop offset=".51" stop-color="#dbb977"/><stop offset=".71" stop-color="#fff2ce"/><stop offset="1" stop-color="#fffce9"/>
+   </linearGradient>
+   <path id="star" d="M0-10 3-3 10-1 4 3 6 10 0 6-7 9-5 2-10-3-3-3Z" fill="#ffc453" stroke-width="2"/>
+ </defs>
+ <g filter="url(#pencil)">
+   <path fill="#196864" d="M5 108 28 62 84 78 145 58 169 105 168 115 99 133Q90 145 77 134L6 119Z"/>
+   <path d="M9 112 78 127Q88 134 99 126L164 109M82 130 82 135M94 131 94 135" stroke="#a2cbb0" stroke-width="2"/>
+   <path fill="#f3d9a1" d="M14 109 18 98 29 66 83 77 139 62 160 108Q117 112 95 126L81 127Q58 115 14 109Z"/>
+   <path d="M26 104Q65 112 80 121M95 120Q116 108 151 105" stroke-width="1.5" stroke="#8f693f"/>
+   <path fill="url(#warm)" d="M16 100 33 53Q59 52 85 76 108 52 139 51L158 100Q121 94 87 121 54 100 16 100Z"/>
+   <path d="M85 76 87 120M32 55 18 97M95 113Q116 96 151 96M78 112Q61 100 24 97" stroke-width="1.3"/>
+   <path d="M31 85Q50 86 69 98M34 77Q53 80 66 88M112 88Q126 80 141 81M107 99Q123 89 144 88" stroke="#ab7f55" stroke-width="2"/>
+   <path fill="#d87649" d="M43 111 33 130 44 126 49 136 55 113Z" stroke-width="2"/>
+   <path d="M56 65Q65 56 74 66T92 65T110 63 126 64L116 76Q105 80 93 86T72 79L56 74Z" fill="#83bdd1" stroke="none"/>
+   <path d="M52 65Q61 56 72 64T91 65 109 63 126 63M49 73Q55 67 63 72M72 77Q81 83 90 76T106 74M115 73 121 70" stroke="#345268" stroke-width="2.8"/>
+   <path fill="#ffe5ae" d="M55 46 79 48 116 38 101 59 74 63Z"/>
+   <path fill="#fffdf3" d="M74 63 85 26 101 59 86 49Z"/>
+   <path d="M85 28 86 49M58 48 73 59M97 56 110 43" stroke-width="1.4"/>
+   <path d="M85 28Q63 30 55 20 50 12 61 12 67 13 61 20T40 23" stroke-dasharray="3 5" stroke-width="1.9"/>
+   <use href="#star" transform="translate(30 20) rotate(-17)"/>
+   <use href="#star" transform="translate(139 32) scale(.8)"/>
+   <use href="#star" transform="translate(108 13) rotate(9) scale(.68)"/>
+   <path d="M150 14 157 6M155 20 163 18M31 36 37 42M15 43 23 44M75 5 77 13" stroke="#aa612e" stroke-width="3"/>
+ </g>
+</svg>

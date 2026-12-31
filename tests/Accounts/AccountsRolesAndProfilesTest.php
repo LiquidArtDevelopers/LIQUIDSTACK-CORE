@@ -290,6 +290,31 @@ final class AccountsRolesAndProfilesTest extends TestCase
         $page=$this->roles->listAccounts('', '',1,1);self::assertSame(2,$page->total());self::assertCount(1,$page->items());self::assertSame(1,$page->page());self::assertSame(1,$page->perPage());
         self::assertArrayNotHasKey('password_hash',$page->items()[0]);self::assertSame(1,$this->roles->listAccounts('member@','active')->total());self::assertSame(1,$this->roles->listAccounts('','pending')->total());self::assertSame(0,$this->roles->listAccounts('%')->total());
     }
+    public function testStandaloneDistributionUsesOnlyAccountProfilesAndPreservesTheChosenLanguage(): void
+    {
+        $this->user(password: false);
+        $categories = new \App\Core\Accounts\AccountsCategories(new AccountsProfileRepository($this->pdo), ['Grupo A']);
+        $directory = static fn() => $categories->directory([self::ID]);
+        $guard = function (): void { self::assertTrue($this->pdo->inTransaction()); };
+        self::assertNull($directory()['catalog_revision']);
+        $categories->replace(self::ID, [], 'Teatro', 0, $guard, 'eu');
+        $entry = $directory()['accounts'][self::ID];
+        self::assertSame('eu', $entry['locale']);
+        $key = array_search('Teatro', $directory()['labels'], true);
+        self::assertIsString($key);
+        self::assertSame([$key], $entry['selected']);
+        $membership = $categories->memberships(self::ID)[$key];
+        $categories->replace(self::ID, [], '', $entry['revision'], $guard);
+        self::assertSame(['Grupo A'], array_values($directory()['labels']));
+        self::assertSame([], $categories->memberships(self::ID));
+        $inactive = $directory()['accounts'][self::ID];
+        self::assertSame('eu', $inactive['locale']);
+        $categories->replace(self::ID, [], 'Teatro', $inactive['revision'], $guard, 'es');
+        self::assertSame('es', $directory()['accounts'][self::ID]['locale']);
+        self::assertNotSame($membership, $categories->memberships(self::ID)[$key]);
+        self::assertSame([], $this->repo->permissions(self::ID));
+    }
+
     public function testProfileNamespacesCasAndExactStringDataDoNotAffectAuthentication():void
     {
         $this->user();$session=$this->login();self::assertNull($this->profiles->get(self::ID,'project.member'));

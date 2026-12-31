@@ -56,6 +56,7 @@ final class AccountsAdminHttpTest extends TestCase
     protected function setUp(): void
     {
         $this->pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]); $this->pdo->exec('PRAGMA foreign_keys=ON');
+        $this->pdo->exec('CREATE TABLE ls_webadmin_state (state_key TEXT PRIMARY KEY, value_text TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP)');
         foreach (AccountsMigrationProvider::migrations() as $migration) foreach ($migration->statementsFor('sqlite', MigrationScope::forTablePrefix('accounts', 'ls_accounts_')) as $sql) $this->pdo->exec($sql);
         $this->accounts = new AccountsRepository($this->pdo);
         $this->accounts->provision($this->id, 'member@example.invalid', 'Member <script>', null, [], time());
@@ -63,7 +64,7 @@ final class AccountsAdminHttpTest extends TestCase
         $this->roles = new AccountsRoleService(new AccountsRoleRepository($this->pdo), $catalog->codes());
         $this->access = new AccountsAdminTestAccess($this->pdo);
         $this->runtime = new AccountsAdminRuntime(WebAdminConfig::defaults(), new AccountsConfig(), $this->roles, $this->access, $catalog,
-            categories: new AccountsCategories(new AccountsProfileRepository($this->pdo), ['Grupo A', 'Grupo B']));
+            categories: new AccountsCategories(new AccountsProfileRepository($this->pdo, admin: \App\Core\WebAdmin\Persistence\WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_')), ['Grupo A', 'Grupo B']));
         $this->controller = new AccountsAdminController($this->runtime);
     }
     private function request(string $method, string $path, array $form = [], array $query = [], array $headers = [], ?array $cookies = null): Request
@@ -228,7 +229,7 @@ final class AccountsAdminHttpTest extends TestCase
     {
         $other = '22222222-2222-4222-8222-222222222222';
         $this->accounts->provision($other, 'other@example.invalid', 'Other', null, [], time());
-        $store = new AccountsProfileStore(new AccountsProfileRepository($this->pdo));
+        $store = new AccountsProfileStore(new AccountsProfileRepository($this->pdo, admin: \App\Core\WebAdmin\Persistence\WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_')));
         $store->put($this->id, 'consumer.profile', ['secret' => 'UNRELATED PROFILE'], 0);
         $service = $this->runtime->categories;
         [$group, $second] = array_keys($service->directory([])['labels']);
@@ -242,7 +243,7 @@ final class AccountsAdminHttpTest extends TestCase
         $result = $this->post('categories', $input);
         self::assertSame(303, $result->status());
         self::assertSame('/admin/accounts/user?id=' . $this->id . '&categories_saved=1', $result->headers()['Location']);
-        $fresh = new AccountsCategories(new AccountsProfileRepository($this->pdo));
+        $fresh = new AccountsCategories(new AccountsProfileRepository($this->pdo, admin: \App\Core\WebAdmin\Persistence\WebAdminTableNames::fromPdo($this->pdo, 'ls_webadmin_')));
         $members = $fresh->memberships($this->id);
         self::assertCount(2, $members);
         self::assertStringContainsString('Taller &amp; música', $detail());
@@ -278,6 +279,107 @@ final class AccountsAdminHttpTest extends TestCase
         ])->status());
         self::assertSame([], $fresh->memberships($this->id));
         self::assertCount(1, $fresh->memberships($other));
+    }
+
+    /** Submit just the page of accounts visible to an operator when the form opened. */
+    private function catalogForm(string $key, string $label, array $visible, array $checked): array
+    {
+        $directory = $this->runtime->categories->directory($visible);
+        $payload = ['category' => $key, 'label' => $label, 'revision' => (string)$directory['catalog_revision']];
+        foreach ($directory['accounts'] as $id => $row) $payload['versions'][$id] = (string)$row['revision'];
+        if ($checked) $payload['checked'] = $checked;
+        return $payload;
+    }
+
+    public function testCatalogPreservesMembershipAcrossPagesAndRenameButNeverRevivesRevokedDeliveries(): void
+    {
+        $other = '22222222-2222-4222-8222-222222222222';
+        $this->accounts->provision($other, 'other@example.invalid', 'Other', null, [], time());
+        $categories = $this->runtime->categories;
+        $before = $this->roles->accountRoles($this->id);
+        $all = [$this->id, $other];
+        $labels = static fn() => $categories->directory([])['labels'];
+        $initial = array_key_first($labels());
+        self::assertSame(303, $this->post('categories', [
+            'id' => $this->id, 'revision' => '0', 'new_category' => '', 'categories' => [$initial],
+        ])->status());
+        $unrelated = $categories->memberships($this->id);
+        $create = $this->catalogForm('', '  Taller   de  teatro  ', $all, $all);
+        self::assertSame(200, $this->post('catalog', $create, true)->status());
+        $key = array_search('Taller de teatro', $labels(), true);
+        self::assertIsString($key);
+        $first = $categories->memberships($this->id)[$key];
+        $second = $categories->memberships($other)[$key];
+        self::assertNotSame($first, $second);
+        self::assertSame(2, $this->roles->listAccounts(category: $key)->total());
+
+        $rename = $this->catalogForm($key, 'Teatro y danza', [$this->id], [$this->id]);
+        self::assertSame(303, $this->post('catalog', $rename)->status());
+        self::assertSame('Teatro y danza', $labels()[$key]);
+        self::assertSame($first, $categories->memberships($this->id)[$key]);
+        self::assertSame($second, $categories->memberships($other)[$key]);
+
+        $withdraw = $this->catalogForm($key, 'Teatro y danza', [$this->id], []);
+        self::assertSame(303, $this->post('catalog', $withdraw)->status());
+        self::assertSame($unrelated, $categories->memberships($this->id));
+        self::assertSame($second, $categories->memberships($other)[$key]);
+        $admit = $this->catalogForm($key, 'Teatro y danza', [$this->id], [$this->id]);
+        self::assertSame(303, $this->post('catalog', $admit)->status());
+        self::assertNotSame($first, $categories->memberships($this->id)[$key]);
+
+        $delete = $this->catalogForm($key, 'Teatro y danza', [$this->id], [$this->id]) + ['remove' => '1'];
+        self::assertSame(400, $this->post('catalog', $delete)->status());
+        self::assertSame(303, $this->post('catalog', $delete + ['confirm' => 'delete'])->status());
+        self::assertArrayNotHasKey($key, $labels());
+        self::assertSame($unrelated, $categories->memberships($this->id));
+        self::assertSame([], $categories->memberships($other));
+        self::assertSame(0, $this->roles->listAccounts(category: $key)->total());
+
+        $again = $this->catalogForm('', 'Taller de teatro', $all, [$other]);
+        self::assertSame(303, $this->post('catalog', $again)->status());
+        $replacement = array_search('Taller de teatro', $labels(), true);
+        self::assertIsString($replacement);
+        self::assertNotSame($key, $replacement);
+        self::assertNotSame($second, $categories->memberships($other)[$replacement]);
+        self::assertSame($before->authVersion(), $this->roles->accountRoles($this->id)->authVersion());
+        self::assertSame($before->effectivePermissions(), $this->roles->accountRoles($this->id)->effectivePermissions());
+    }
+
+    public function testCatalogRejectsDuplicatesStaleEditsAndUnauthorizedChangesAtomically(): void
+    {
+        $categories = $this->runtime->categories;
+        $ids = [$this->id];
+        $labels = static fn() => $categories->directory([])['labels'];
+        $create = $this->catalogForm('', 'Música', $ids, []);
+        self::assertSame(303, $this->post('catalog', $create)->status());
+        $key = array_search('Música', $labels(), true);
+        self::assertIsString($key);
+        $duplicate = $this->catalogForm('', ' MÚSICA ', $ids, $ids);
+        self::assertSame(422, $this->post('catalog', $duplicate, true)->status());
+        $rename = $this->catalogForm($key, 'Cine', $ids, $ids);
+        $this->access->mutationAllowed = false;
+        self::assertSame(403, $this->post('catalog', $rename)->status());
+        $this->access->mutationAllowed = true;
+        self::assertSame('Música', $labels()[$key]);
+        self::assertSame([], $categories->memberships($this->id));
+        self::assertSame(303, $this->post('catalog', $rename)->status());
+        $saved = $categories->memberships($this->id);
+        self::assertArrayHasKey($key, $saved);
+        $rename['label'] = 'Otra versión';
+        $stale = $this->post('catalog', $rename, true);
+        self::assertSame(409, $stale->status());
+        self::assertSame('/admin/accounts', json_decode($stale->body(), true, 8, JSON_THROW_ON_ERROR)['reload_url']);
+        self::assertSame('Cine', $labels()[$key]);
+        self::assertSame($saved, $categories->memberships($this->id));
+
+        $staleProfile = $this->catalogForm($key, 'Teatro', $ids, $ids);
+        $revision = $staleProfile['versions'][$this->id];
+        self::assertSame(303, $this->post('categories', [
+            'id' => $this->id, 'revision' => $revision, 'new_category' => '',
+        ])->status());
+        self::assertSame(409, $this->post('catalog', $staleProfile)->status());
+        self::assertSame('Cine', $labels()[$key]);
+        self::assertSame([], $categories->memberships($this->id));
     }
 
     public function testCategoryMutationsRequireStrictFieldsCsrfRevisionAndOperatorInsideTransaction(): void

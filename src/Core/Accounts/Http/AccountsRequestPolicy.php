@@ -8,6 +8,12 @@ final class AccountsRequestPolicy
     {
         if (!$request->isValid() || strlen($request->body()) > 16384 || $request->isMultipartFormData() || $request->uploadedFiles() !== []) return false;
         if ($operation === 'context') return in_array($request->method(), ['GET', 'HEAD'], true) && $request->queryParams() === [] && $request->formParams() === [] && $request->body() === '';
+        if ($operation === 'publication-image') {
+            $params = $request->queryParams();
+            return in_array($request->method(), ['GET', 'HEAD'], true) && !$request->formParams() && !$request->body()
+                && count($params) === 2 && is_string($params['entry'] ?? null) && is_string($params['file'] ?? null)
+                && preg_match('/\A[a-f0-9]{32}\z/', $params['entry']) && preg_match('/\A[a-f0-9]{32}\z/', $params['file']);
+        }
         if ($operation === 'file') return in_array($request->method(), ['GET', 'HEAD'], true) && $request->formParams() === [] && array_diff(array_keys($request->queryParams()), ['id']) === [] && is_string($request->queryParams()['id'] ?? null) && preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/', $request->queryParams()['id']) === 1;
         if ($request->method() !== 'POST' || $request->queryParams() !== [] || strtolower(trim(explode(';', $request->header('content-type') ?? '')[0])) !== 'application/x-www-form-urlencoded') return false;
         $allowed = match ($operation) {

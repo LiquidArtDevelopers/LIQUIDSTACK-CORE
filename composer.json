@@ -24,6 +24,7 @@
         "liquidstack/webadmin": "self.version",
         "liquidstack/blog": "self.version",
         "liquidstack/commerce": "self.version",
+        "liquidstack/podcast": "self.version",
         "liquidstack/accounts": "self.version"
     },
     "autoload": {

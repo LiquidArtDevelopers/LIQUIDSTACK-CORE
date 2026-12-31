@@ -27,8 +27,11 @@ final class AccountsRouteProvider implements ModuleRouteProviderInterface
         foreach (['GET', 'HEAD'] as $method) {
             $routes->add('accounts', $method, $prefix . '/logout-form', fn(Request $request): Response => $this->handle('logout-form', $request));
             $routes->add('accounts', $method, $prefix . '/context', fn(Request $request): Response => $this->handle('context', $request));
+            if (is_file($context->projectRoot() . '/App/config/communications.php')) {
+                $routes->add('accounts', $method, $prefix . '/publication-image', fn(Request $request): Response => $this->handle('publication-image', $request));
+            }
             $routes->add('accounts', $method, $prefix . '/file', fn(Request $request): Response => $this->handle('file', $request));
-            foreach (['accounts.js', 'accounts.css', 'standalone.js', 'auth02.js'] as $asset) $routes->add('accounts', $method, $prefix . '/assets/' . $asset, fn(Request $request): Response => $this->asset($asset, $request));
+            foreach (['accounts.js', 'accounts.css', 'publications.css', 'publications.js', 'standalone.js', 'auth02.js'] as $asset) $routes->add('accounts', $method, $prefix . '/assets/' . $asset, fn(Request $request): Response => $this->asset($asset, $request));
         }
     }
     public function notFound(Request $request): Response { return (new AccountsHttpResponseFactory())->plain(404, 'Not found'); }
@@ -56,6 +59,12 @@ final class AccountsRouteProvider implements ModuleRouteProviderInterface
             if (!is_string($token) || preg_match('/\A[A-Za-z0-9_-]{43}\z/', $token) !== 1) return $responses->json(200, ['authenticated' => false, 'permissions' => []]);
         }
         try {
+            if ($operation === 'publication-image') {
+                $valid = $this->runtimeFactory->create($this->context, $this->config);
+                $principal = $valid->service->sessionReadonly($request->cookie($this->config->cookieName()))?->principal();
+                $hub = $principal ? \App\Core\Communications\PrivateReader::forAccount($this->context, $principal) : null;
+                return $hub?->image($request->query('entry'), $request->query('file')) ?? $responses->plain(404, 'Not found');
+            }
             $this->controller ??= new AccountsHttpController($this->runtimeFactory->create($this->context, $this->config), $this->requestPolicy);
             $response = $this->controller->handle($operation, $request);
             return $response;

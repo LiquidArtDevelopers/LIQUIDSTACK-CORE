@@ -60,35 +60,75 @@ un esquema ausente o un rol desconocido hace fallar toda el alta.
 
 ## Categorías de distribución
 
-En **Usuarios web**, el enlace bajo cada correo lleva a las categorías de
-esa cuenta. Selecciona varias o escribe un nombre nuevo. Al pulsar **Guardar
-categorías**, el nombre queda disponible para las demás cuentas. Desmarca
-una categoría para quitarla de la cuenta. El filtro del listado se combina
-con la búsqueda, el estado y la paginación.
+Las categorías agrupan cuentas para comunicaciones y documentos privados.
+Cada proyecto define sus nombres. Usar nombres de grupos sin datos personales.
+Los roles y los permisos efectivos siguen determinando quién puede acceder
+al área privada y a cada recurso. Cambiar una categoría mantiene intactos
+roles, permisos, sesiones y datos de activación.
 
-Las categorías son internas. Agrupar cuentas deja intactos sus roles,
-permisos, sesiones y datos de activación. Evita nombres de personas y datos
-sensibles. Cada cuenta admite hasta 32 categorías de 60 caracteres cada una.
-Las categorías creadas en la ficha desaparecen del selector al retirar su
-última asignación. Para mantener sugerencias incluso sin cuentas asignadas,
-añade la clave opcional `categories` en `App/config/accounts-access.php` junto
-a `permissions` e `invitations`. Acepta una lista de hasta 100 nombres distintos.
-Si se vuelve a una versión del paquete anterior a esta función, retira primero
-la clave de configuración. El catálogo anterior rechaza claves desconocidas.
+### Administrar desde Usuarios web
 
-La integración nativa usa la migración existente
-`0002_accounts_roles_and_profiles` y reserva el perfil `accounts.distribution`.
-Al guardar en `POST /users/categories` bajo la ruta de Accounts en WebAdmin,
-se comprueban origen, CSRF, la revisión del perfil y la capacidad
-`webadmin.users.capabilities.manage` del operador en la misma transacción
-que protege la escritura. Un conflicto conserva los datos ya guardados.
+1. Abrir **Categorías** para consultar el catálogo, buscar o pasar de página.
+   La ventana muestra ocho nombres por página. **Nueva categoría** permite
+   guardar un nombre incluso sin cuentas asignadas. Usar nombres distintos
+   de hasta 60 caracteres en una línea. Cada cuenta admite hasta 32 categorías.
+2. Marcar las cuentas de la página actual y pulsar **Guardar**. Para incluir
+   más cuentas, abrir otra página de usuarios y editar la misma categoría.
+   El servidor conserva las asignaciones fuera de la página enviada. Se
+   pueden combinar búsqueda de usuarios, estado y filtro por categoría.
+3. Para editar una sola cuenta, abrir el enlace de categorías bajo su correo.
+   La ficha completa también permite crear una categoría al asignarla.
+   **Idioma de los comunicados** permite elegir entre los idiomas de las
+   rutas públicas de Accounts, como Euskara y Castellano. **Predeterminado**
+   deja la preferencia vacía. La lengua del panel se elige por separado.
+4. Renombrar una categoría conserva sus miembros y su identificador.
+   Desmarcar una cuenta la saca del grupo. **Eliminar categoría** requiere
+   confirmación y afecta a todas las páginas. Se pierde el acceso que
+   dependía de esa pertenencia. Comprobar antes qué entregas la utilizan.
+   Al borrar la categoría filtrada, el listado mantiene la búsqueda y el
+   estado y vuelve a la primera página sin ese filtro.
 
-`AccountsCategories::memberships()` devuelve el identificador de cada
-pertenencia vigente por código de categoría. El código se deriva del nombre
-normalizado. El identificador de pertenencia se genera de nuevo tras salir y
-volver a entrar. Una selección por categoría carece de valor de autorización.
-El consumidor sigue obligado a verificar la sesión y los permisos efectivos
-en cada acceso. Esta función no publica archivos ni genera envíos.
+### Persistencia y compatibilidad
+
+La migración `0002_accounts_roles_and_profiles` aporta los perfiles.
+`accounts.distribution` conserva por cuenta las pertenencias y el idioma
+opcional. `App/config/accounts-access.php` admite `categories` junto a
+`permissions` e `invitations` como lista opcional de hasta 100 nombres
+iniciales distintos. Al volver a un paquete anterior sin esa opción, retirar
+primero la clave porque el catálogo antiguo rechaza claves desconocidas.
+
+Con WebAdmin y Accounts en la misma conexión, `AccountsAdminRuntimeFactory`
+inyecta los nombres de tablas de WebAdmin en `AccountsProfileRepository`.
+El catálogo y su revisión se guardan en la tabla `state` de WebAdmin bajo
+la clave `accounts.distribution.v1`. Se reutiliza el esquema existente.
+La primera lectura combina las sugerencias del proyecto y las pertenencias
+previas. Las categorías renombradas mantienen su código y las retiradas
+conservan una marca para evitar que reaparezcan. Al hacer una copia, incluir
+el estado de WebAdmin y los perfiles de Accounts de forma coherente.
+
+En instalaciones de Accounts sin WebAdmin, el repositorio sigue admitiendo
+lectura de pertenencias y edición individual con `replace()`. En ese modo
+`directory()` devuelve `catalog_revision` nula. El listado combina los
+nombres iniciales y los perfiles actuales. Una categoría creada solo en una
+ficha desaparece al quitar su última asignación. Omitir el editor global
+del catálogo si el almacén de WebAdmin no está disponible.
+
+### Comprobaciones al guardar
+
+- Bajo la ruta de Accounts en WebAdmin, `POST /users/categories` actualiza
+  una cuenta y `POST /users/catalog` gestiona la categoría y sus miembros.
+  Comprobar el origen, el CSRF y las revisiones enviadas. La capacidad
+  `webadmin.users.capabilities.manage` se revalida en la transacción.
+  Si hay un conflicto, recargar la versión guardada antes de continuar.
+- `AccountsCategories::memberships()` devuelve por cada código de categoría
+  el identificador de pertenencia vigente. Usar el código devuelto por el
+  catálogo en vez de calcularlo a partir del nombre visible. Tras una baja y
+  una nueva alta cambia el identificador de pertenencia. Recrear una categoría
+  eliminada también genera un código distinto. Así se evita reactivar entregas
+  anteriores. Verificar siempre la sesión y los permisos en cada acceso.
+- Para reproducir las comprobaciones de alta, renombrado, baja, reasignación
+  y escrituras concurrentes, ejecutar
+  `php vendor/bin/phpunit --do-not-cache-result tests/Accounts/AccountsAdminHttpTest.php`.
 
 ## Eliminación definitiva de una cuenta web
 

@@ -28,7 +28,7 @@ function enhance(root) {
     const periods = Array.from(container.querySelectorAll(base + 'period'));
     const entries = Array.from(container.querySelectorAll(base + 'entry'));
     const items = Array.from(container.querySelectorAll(base + 'entry > ul > li'));
-    const size = 5;
+    const size = root.classList.contains('documentLibrary--personal') ? 8 : 5;
     if (items.length <= size) return;
     const bar = create('div', 'pager');
     const months = new Map(periods.map(node => [node, node.querySelector(':scope > :is(h3,h4,h5,h6)')?.textContent]));

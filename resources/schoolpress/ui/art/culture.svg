@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 112" fill="none" stroke="#322c25" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <pattern id="scratches" width="6" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <path d="M1 1v6m2-3v6" stroke-width=".7" opacity=".23"/>
+    </pattern>
+    <g id="hole" stroke-width="1.5">
+      <path d="M-5-14Q-9-20-4-23Q2-26 6-21Q8-15 3-13Q-2-11-5-14Z" fill="#343a33"/>
+      <path d="M-5-19Q-2-24 3-22" stroke="#958571" stroke-width="1"/>
+    </g>
+  </defs>
+  <path d="M12 95Q45 101 92 100L120 98L82 104L24 100M39 105L86 106" stroke="#b48b58" stroke-width="3" opacity=".32"/>
+  <g stroke-width="2.2">
+    <!-- Bobina de latón -->
+    <path d="M54 22Q66 3 91 8C112 7 125 28 120 48Q114 72 87 76C58 78 39 48 54 22Z" fill="#ba7228"/>
+    <path d="M52 30Q57 3 91 8C110 9 121 29 114 49Q108 68 85 72Q46 69 52 30Z" fill="#e69f39"/>
+    <path d="M56 19Q76-1 99 14C115 24 115 49 103 60C86 77 57 70 49 50Q42 35 56 19Z" fill="#f3c85d"/>
+    <path d="M51 34Q54 15 75 12M93 16Q105 22 107 34" stroke="#fff1b7" stroke-width="3"/>
+    <g transform="translate(79 39) rotate(-17)">
+      <path d="M-30-4Q-28-28-3-29Q23-30 28-5M29 2Q25 29 0 29Q-17 29-25 16" stroke="#946024" stroke-width="1.1"/>
+      <use href="#hole"/><use href="#hole" transform="rotate(60)"/><use href="#hole" transform="rotate(120)"/>
+      <use href="#hole" transform="rotate(180)"/><use href="#hole" transform="rotate(240)"/><use href="#hole" transform="rotate(300)"/>
+      <circle r="7" fill="#d4993d"/><circle r="3" fill="#494137" stroke-width="1"/>
+    </g>
+    <path d="M104 70L120 41Q116 64 104 70M56 55L67 66L88 71L74 76Z" fill="url(#scratches)" stroke="none"/>
+    <path d="M117 36L120 35M116 44L119 43M114 51L117 51M111 57L114 58M106 63L108 65" stroke-width="1.3"/>
+    <!-- Dos libros de tapas de tela y un marcapáginas -->
+    <path d="M17 63L54 52L91 79L91 94L38 100L11 87Q6 77 12 70Z" fill="#2c786c"/>
+    <path d="M39 83Q33 88 38 97L89 91Q85 85 89 78Z" fill="#fff1cb"/>
+    <path d="M42 86L81 81M48 91L85 86M40 95L62 92" stroke="#af8357" stroke-width="1"/>
+    <path d="M10 72L37 84L91 77L58 60L15 63Z" fill="#61a58a"/>
+    <path d="M14 75L30 83M13 85L31 94" stroke="#a8cf9a" stroke-width="1.7"/>
+    <path d="M20 78L19 87M27 81L26 90" stroke="#f8c54c"/>
+    <path d="M10 82L36 91L37 100L10 87Z" fill="url(#scratches)" stroke="none"/>
+    <path d="M6 48Q3 55 6 65L56 80L80 60L79 48L42 33Z" fill="#c85a38"/>
+    <path d="M10 51Q7 56 10 63L55 76Q52 70 56 65Z" fill="#fff2d5"/>
+    <path d="M14 55L49 66M19 61L51 71M27 66L37 69" stroke="#ac7745" stroke-width=".9"/>
+    <path d="M25 61L33 63L31 79L27 74L22 77Z" fill="#efa92c" stroke-width="1.4"/>
+    <path d="M6 48L32 32L79 46Q61 57 56 64Z" fill="#eb7850"/>
+    <path d="M14 48L32 36L69 47L54 58Z" stroke="#f6bc72" stroke-width="1.6"/>
+    <path d="M34 42L47 46M30 45L51 51" stroke-width="1.4"/>
+    <path d="M58 67L77 52M58 74L77 58" stroke="#fbc975" stroke-width="1.5"/>
+    <path d="M57 77L58 64L80 48L80 60Z" fill="url(#scratches)" stroke="none"/>
+    <!-- Película suelta -->
+    <path d="M124 92Q135 68 114 64Q94 59 91 78Q87 98 68 88L64 101Q87 113 99 98Q105 91 104 79Q110 69 117 86Z" fill="#38483e"/>
+    <path d="M70 93L77 95L76 101L68 99ZM81 95L87 93L90 99L82 101ZM91 91L94 84L100 87L96 95ZM96 80L98 73L103 75L101 81ZM105 68L112 67L111 73L105 74ZM116 68L123 72L119 77L115 74Z" fill="#eff3da" stroke="none"/>
+    <path d="M69 90Q87 99 93 79Q97 60 117 66M67 101Q93 111 101 91" stroke="#fcf1d4" stroke-dasharray="1 3.6" stroke-width="1.5"/>
+    <path d="M104 80Q115 72 124 92L116 99Q113 85 104 85Z" fill="#5c6e60" stroke-width="1.6"/>
+    <path d="M115 84L119 90L115 93L111 86Z" fill="#f8dfa2" stroke="none"/>
+    <path d="M17 20L20 26L26 27L21 30L20 36L16 31L10 31L15 26Z" fill="#f9bf43" stroke-width="1.5"/>
+    <path d="M32 16L35 25M42 16L41 23M8 38L11 39M123 20L128 15M125 27L132 25" stroke="#346758"/>
+    <path d="M28 9L29 10M6 94L7 95M130 53L131 52M40 19V17" stroke="#db7632"/>
+  </g>
+</svg>

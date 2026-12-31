@@ -1,3 +1,4 @@
+import {cp} from 'node:fs/promises';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -17,4 +18,9 @@ export async function buildSchoolPressEntries(build, outDir) {
             },
         });
     }
+    const spelling = fileURLToPath(new URL('./spell/', import.meta.url));
+    await cp(spelling, join(outDir, 'spell'), {
+        recursive: true,
+        filter: file => !file.endsWith('.gitattributes'),
+    });
 }

@@ -292,3 +292,14 @@
     .webadmin .accountsAdmin .accountsAdmin-search { grid-template-columns: minmax(0,1fr); }
     .webadmin .accountsAdmin .accountsAdmin-search button { width: 100%; }
 }
+
+.accountsAdmin-groups { width:min(38rem,94vw);max-height:88dvh;overflow:auto;scrollbar-width:none;border:0;border-radius:1rem;padding:1.5rem;color:inherit;background:white;margin:auto;box-shadow:0 12px 64px #162b5240 }
+.accountsAdmin-groups::backdrop {background:#142c5270;backdrop-filter:blur(4px)}
+.accountsAdmin-groups [hidden], [hidden][data-groups-open] {display:none!important}
+.accountsAdmin-groups .accountsAdmin-bar {margin-block:.5rem 1rem;flex-wrap:wrap;gap:.6rem;justify-content:space-between}
+.accountsAdmin-groups :is(input[type=search],select) {max-width:100%;border:1px solid #c9d6ec;padding:.6rem .8rem;border-radius:.5rem}
+.accountsAdmin-groupRows,.accountsAdmin-groupItems {display:grid;gap:.5rem;margin-block:1rem;max-height:43dvh;overflow:auto;overscroll-behavior:contain}
+.accountsAdmin-groupRows button {justify-content:flex-start;overflow-wrap:anywhere;white-space:normal;text-align:start}
+.accountsAdmin-groupItems label {overflow-wrap:anywhere}
+.accountsAdmin-groups summary {color:#963026;cursor:pointer}
+@media (prefers-reduced-motion:no-preference){.accountsAdmin-groups[open] {animation:account-enter .16s ease-out}@keyframes account-enter{from {opacity:0;transform:translateY(.5rem)}}}

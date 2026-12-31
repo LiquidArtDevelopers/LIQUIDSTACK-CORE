@@ -17,7 +17,7 @@ final class SchoolDocumentView
     public function render(WebAdminShellContext $shell, SchoolDocumentStore $store, string $csrf, int $year,
         int $current, bool $canPublish, string $message, bool $error, ?FamilyDocumentStore $families = null,
         ?string $view = null, int $page = 1, bool $canTarget = false, array $labels = [], array $input = [],
-        ?FamilyDocumentStore $library = null, ?int $civilYear = null): string
+        ?FamilyDocumentStore $library = null, ?int $civilYear = null, array $people = [], array $filter = []): string
     {
         $path = self::escape($shell->basePath() . '/school-documents');
         $title = Ui::text('Documentos', 'Dokumentuak');
@@ -103,7 +103,7 @@ final class SchoolDocumentView
                 . ($public ? $notice : Ui::text('Solo las cuentas autorizadas pueden abrir estos PDF.',
                     'Baimendutako kontuek soilik ireki ditzakete PDF hauek.')) . '</p></div>';
             $mode = $general ? 'document' : ($school ? 'timetable' : null);
-            $html .= (new FamilyDocumentView($public, $mode))->render($path, $common, $collection, $records,
+            $html .= (new FamilyDocumentView($public, $mode, $public ? [] : $people, $filter))->render($path, $common, $collection, $records,
                 $general ? ($civilYear ?? (int) (new DateTimeImmutable('now', new DateTimeZone('Europe/Madrid')))->format('Y')) : $year,
                 $page, $canPublish && ($public || !$collection->audience || $canTarget), $public ? [] : $labels, $input) . '</section>';
         }

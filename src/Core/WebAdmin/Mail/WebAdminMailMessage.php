@@ -20,6 +20,9 @@ final class WebAdminMailMessage
     private readonly OpaqueSecret $htmlBody;
     private readonly ?OpaqueSecret $replyTo;
 
+    /** @var list<array<string,OpaqueSecret>> */
+    private readonly array $attachments;
+
     public function __construct(
         #[SensitiveParameter]
         string $recipientEmail,
@@ -32,7 +35,8 @@ final class WebAdminMailMessage
         #[SensitiveParameter]
         string $htmlBody,
         #[SensitiveParameter]
-        ?string $replyTo = null
+        ?string $replyTo = null,
+        #[SensitiveParameter] array $attachments = []
     ) {
         if (EmailAddress::fromString($recipientEmail)->value() !== $recipientEmail) {
             throw new InvalidArgumentException('Invalid mail recipient.');
@@ -63,6 +67,22 @@ final class WebAdminMailMessage
             throw new InvalidArgumentException('Mail bodies cannot be empty.');
         }
 
+        $protected = [];
+        foreach ($attachments as $file) {
+            $name = $file['name'] ?? '';
+            $mime = $file['mime'] ?? '';
+            $bytes = $file['bytes'] ?? '';
+            $cid = $file['cid'] ?? '';
+            if (!is_string($name) || !is_string($bytes) || !is_string($cid) || $bytes === ''
+                || !preg_match('~\A[^\p{C}/\\\\]{1,200}\z~u', $name)
+                || !in_array($mime, ['application/pdf','image/jpeg','image/png'], true)
+                || ($cid !== '' && ($mime === 'application/pdf' || !preg_match('/\A[a-f0-9]{32}@inline\z/',$cid)))) {
+                throw new InvalidArgumentException('Invalid mail attachment.');
+            }
+            $protected[] = array_map(OpaqueSecret::fromString(...), compact('name','mime','bytes','cid'));
+        }
+        $this->attachments = $protected;
+
         // Message bodies may contain a one-time credential. Keeping every
         // field behind OpaqueSecret prevents accidental disclosure through
         // object casts and exports as well as through debug output.
@@ -74,6 +94,14 @@ final class WebAdminMailMessage
         $this->textBody = OpaqueSecret::fromString($textBody);
         $this->htmlBody = OpaqueSecret::fromString($htmlBody);
         $this->replyTo = $replyTo === null ? null : OpaqueSecret::fromString($replyTo);
+    }
+
+    /** @return list<array{name:string,mime:string,bytes:string,cid:string}> */
+    public function attachments(): array
+    {
+        return array_map(static fn(array $file): array => array_map(
+            static fn(OpaqueSecret $value): string => $value->reveal(), $file
+        ), $this->attachments);
     }
 
     public function recipientEmail(): string

@@ -21,7 +21,7 @@ final class AccountsAdminController
         if ($actor instanceof Response) return $request->method() === 'HEAD' ? $actor->withoutBody() : $actor;
         if ($operation === 'invite' && !$this->runtime->invitationLocales()) return $this->responses->plain(404, 'Not found');
         if ($operation === 'alias' && !$this->runtime->tracksActivation()) return $this->responses->plain(404, 'Not found');
-        if (($operation === 'categories' || $request->query('category', '') !== '') && !$this->runtime->categories) return $this->responses->plain(404, 'Not found');
+        if ((in_array($operation, ['categories','catalog'], true) || $request->query('category', '') !== '') && !$this->runtime->categories) return $this->responses->plain(404, 'Not found');
         if ($operation === 'invite' && !$this->runtime->tracksActivation() && $request->form('admin_alias') !== null) return $this->responses->plain(400, 'Bad request');
         if ($request->method() === 'HEAD') {
             try {
@@ -60,8 +60,15 @@ final class AccountsAdminController
                     $this->runtime->roles->setAdminAlias($input['id'], $input['admin_alias'], (int)$input['version'], $guard);
                     $redirect = $this->userPath($input['id']) . '&alias_saved=1';
                     break;
+                case 'catalog':
+                    $this->runtime->categories->edit($input['category'], $input['label'], (int)$input['revision'], $input['versions'] ?? [],
+                        $input['checked'] ?? [], isset($input['remove']), $guard);
+                    $redirect = $this->runtime->basePath();
+                    break;
                 case 'categories':
-                    $this->runtime->categories->replace($input['id'], $input['categories'] ?? [], $input['new_category'], (int)$input['revision'], $guard);
+                    $locale = $input['mail_locale'] ?? null;
+                    if ($locale !== null && $locale !== '' && !in_array($locale, $this->runtime->accounts->locales(), true)) throw new InvalidProfile();
+                    $this->runtime->categories->replace($input['id'], $input['categories'] ?? [], $input['new_category'], (int)$input['revision'], $guard, $locale);
                     $redirect = $this->userPath($input['id']) . '&categories_saved=1';
                     break;
                 case 'assign':
@@ -131,8 +138,8 @@ final class AccountsAdminController
                     'Beste norbaitek kategoriak aldatu ditu. Jarraitu aurretik, berrikusi gordetako bertsioa.'
                 )],
                 $error instanceof InvalidProfile => [422, WebAdminUi::text(
-                    'Revisa las categorías. Elige hasta 32 y usa nombres de hasta 60 caracteres en una línea.',
-                    'Egiaztatu kategoriak. Gehienez 32 aukera ditzakezu. Izen bakoitzak gehienez 60 karaktere izan ditzake lerro bakarrean.'
+                    'Usa nombres distintos de hasta 60 caracteres en una línea. Cada cuenta admite hasta 32 categorías.',
+                    'Erabili izen desberdinak, gehienez 60 karakterekoak eta lerro bakarrean. Kontu bakoitzak 32 kategoria izan ditzake gehienez.'
                 )],
                 $error instanceof RateLimitExceeded => [429, WebAdminUi::text(
                     'Se han enviado demasiadas invitaciones a esta dirección. Vuelve a intentarlo más tarde.',
@@ -203,9 +210,10 @@ final class AccountsAdminController
     {
         $roleOperation = in_array($operation, ['saveRole', 'deleteRole'], true);
         $reload = $roleOperation ? $this->runtime->basePath() . '/roles?' . http_build_query(['role' => (string)($input['code'] ?? '')]) : $this->userPath((string)($input['id'] ?? ''));
-        if ($operation === 'invite') $reload = $this->runtime->basePath();
+        if ($operation === 'invite' || $operation === 'catalog') $reload = $this->runtime->basePath();
         if ($this->policy->wantsJson($request)) return (new AccountsHttpResponseFactory())->json($status, ['ok' => false, 'message' => $message, 'csrf_token' => $actor->csrfToken(), 'reload_url' => $status === 409 ? $reload : null]);
         try {
+            if ($operation === 'catalog') return $this->html($status, $this->renderer->failure($this->runtime, $actor, $status, $message));
             if ($operation === 'invite') {
                 $page = $this->runtime->roles->listAccounts('', '', 1, 30);
                 $directory = $this->runtime->categories?->directory(array_column($page->items(), 'id'));

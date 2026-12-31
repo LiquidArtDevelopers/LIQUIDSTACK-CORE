@@ -27,7 +27,8 @@ final class AccountsAdminRequestPolicy
         $allowed = match ($operation) {
             'invite' => ['csrf', 'email', 'locale', 'admin_alias'],
             'alias' => ['csrf', 'id', 'version', 'admin_alias'],
-            'categories' => ['csrf', 'id', 'revision', 'categories', 'new_category'],
+            'categories' => ['csrf', 'id', 'revision', 'categories', 'new_category', 'mail_locale'],
+            'catalog' => ['csrf','revision','category','label','versions','checked','confirm','remove'],
             'assign' => ['csrf', 'id', 'version', 'roles'],
             'direct' => ['csrf', 'id', 'version', 'permissions'],
             'suspend', 'resume' => ['csrf', 'id', 'version'],
@@ -38,7 +39,13 @@ final class AccountsAdminRequestPolicy
         };
         if ($allowed === [] || array_diff(array_keys($request->formParams()), $allowed) !== []) return false;
         foreach ($request->formParams() as $key => $value) {
-            if ($key === 'categories') {
+            if ($operation === 'catalog' && $key === 'versions') {
+                if (!is_array($value) || count($value) > 100) return false;
+                foreach ($value as $id => $revision) if (!$this->uuid($id) || !$this->version($revision, true)) return false;
+            } elseif ($operation === 'catalog' && $key === 'checked') {
+                if (!is_array($value) || !array_is_list($value) || count($value) > 100) return false;
+                foreach ($value as $id) if (!$this->uuid($id)) return false;
+            } elseif ($key === 'categories') {
                 if (!is_array($value) || !array_is_list($value) || count($value) > AccountsCategories::LIMIT) return false;
                 foreach ($value as $item) if (!AccountsCategories::validKey($item)) return false;
             } elseif (in_array($key, ['roles', 'permissions'], true)) {
@@ -46,6 +53,9 @@ final class AccountsAdminRequestPolicy
                 foreach ($value as $item) if (!$this->code($item)) return false;
             } elseif (!is_string($value) || strlen($value) > match ($key) { 'email', 'confirm_email' => 254, 'label' => 160, 'admin_alias' => 480, 'new_category' => 240, default => 128 }) return false;
         }
+        if ($operation === 'catalog' && (!$this->version($request->form('revision'), true)
+            || $request->form('label') === null || ($request->form('category') !== '' && !AccountsCategories::validKey($request->form('category')))
+            || ($request->form('remove') !== null && ($request->form('remove') !== '1' || $request->form('confirm') !== 'delete')))) return false;
         if ($operation === 'alias' && $request->form('admin_alias') === null) return false;
         if ($operation === 'categories' && (!$this->uuid($request->form('id'))
             || !$this->version($request->form('revision'), true) || $request->form('new_category') === null)) return false;

@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use App\Core\Accounts\Domain\AccountPrincipal;
+use App\Core\Accounts\{AccountsCategories, AccountsRoleService};
+use App\Core\Accounts\Persistence\{AccountsRepository, AccountsRoleRepository, AccountsProfileRepository};
+use App\Core\Modules\Accounts\AccountsMigrationProvider;
+use App\Core\Modules\Migrations\MigrationScope;
 use App\Core\Accounts\Http\AccountsFileResponder;
 use App\Core\Accounts\Http\AccountsProjectLoader;
 use App\Core\Http\Request;
@@ -328,6 +332,64 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
             self::assertSame(404, $this->familyFile($rows[0]['open'], $denied)->status());
             self::assertSame(404, $this->familyFile($rows[0]['download'], $denied, true)->status());
         }
+    }
+
+    public function testIndividualAndGroupDeliveryAndRevocationSurviveReplacement(): void
+    {
+        $store = $this->enableGenericDocuments();
+        $pdo = new PDO('sqlite::memory:');
+        $pdo->exec('PRAGMA foreign_keys=ON');
+        foreach (AccountsMigrationProvider::migrations() as $migration) {
+            foreach ($migration->statementsFor('sqlite', MigrationScope::forTablePrefix('accounts', 'ls_accounts_')) as $sql) $pdo->exec($sql);
+        }
+        $accounts = new AccountsRepository($pdo);
+        $repo = new AccountsRoleRepository($pdo);
+        $roles = new AccountsRoleService($repo, ['portal']);
+        $roles->createRole('member', 'Member', ['portal']);
+        $categories = new AccountsCategories(new AccountsProfileRepository($pdo), ['Group', 'Staff']);
+        [$group,$staff] = array_keys($categories->directory([])['labels']);
+        foreach (['One','Two','Three'] as $i => $name) {
+            $id = '11111111-1111-4111-8111-11111111111'.$i;
+            $accounts->provision($id, $i.'@example.invalid', $name, 'fixture', [], time());
+            $roles->assignRoles($id, ['member'], $roles->accountRoles($id)->authVersion());
+            $people[] = new AccountPrincipal($id, $i.'@example.invalid', $name, ['portal'], ['member']);
+            $ids[] = $id;
+        }
+        $guard = static fn()=>true;
+        $categories->replace($ids[0], [$group,$staff], '', 0, $guard);
+        $categories->replace($ids[1], [$group], '', 0, $guard);
+        $audience = $store->audience;
+        foreach (['roles'=>$repo, 'categories'=>$categories, 'activation'=>false, 'acceptance'=>null] as $property=>$value) {
+            (new ReflectionProperty($audience, $property))->setValue($audience, $value);
+        }
+        $proof = implode(',', [$ids[0], $ids[2]]);
+        $data = $audience->snapshot([$group,$staff], [$ids[2]], 'all', $proof);
+        self::assertSame(2, $data['count']);
+        self::assertFalse($audience->permits($people[1], $data));
+        $form = ['title_es'=>'Acta', 'scope'=>'categories', 'categories'=>[$group],
+            'individual'=>[$ids[0],$ids[2]], 'reviewed'=>implode(',', $ids)] + $this->familyForm('general', 'document');
+        $upload = fn()=>UploadedFile::fromTestInput($this->upload($this->pdf()));
+        self::assertTrue($store->publish($form, 1, $upload()));
+        $old = $store->records()[0];
+        self::assertSame(3, $old['audience']['count']);
+        self::assertSame([$group, 'individual'], $audience->reasons($ids[0], $old));
+        $ref = static fn($row) => array_intersect_key($row, array_flip(['id','level','type','year','version']));
+        self::assertTrue($store->publish(['scope'=>'revoke', 'revoke'=>$ids[0]] + $ref($old), 1, null, true));
+        $revoked = $store->records()[0];
+        self::assertNotSame($old['version'], $revoked['version']);
+        self::assertFalse($store->visibleTo($people[0], $revoked));
+        self::assertTrue($store->publish(['scope'=>'keep'] + $ref($revoked), 1, $upload()));
+        $row = $store->records()[0];
+        self::assertFalse($store->visibleTo($people[0], $row));
+        self::assertTrue($store->visibleTo($people[1], $row));
+        self::assertTrue($store->visibleTo($people[2], $row));
+        $categories->replace($ids[1], [], '', 1, $guard);
+        $categories->replace($ids[1], [$group], '', 2, $guard);
+        self::assertFalse($store->visibleTo($people[1], $row));
+        self::assertTrue($store->publish(['scope'=>'all','reviewed'=>implode(',',array_slice($ids,1))]+$ref($row), 1, null, true));
+        self::assertFalse($store->visibleTo($people[0], $store->records()[0]));
+        $this->expectException(InvalidArgumentException::class);
+        $audience->snapshot([$group], [], 'any', $ids[0]);
     }
 
     public function testGenericDocumentsRejectInvalidAudiencesBeforeWriting(): void

@@ -231,3 +231,14 @@ node tests/WebAdmin/Documents/browser/library.cjs
 ```
 
 La prueba de navegador necesita `playwright-core` y Chrome. Admite `CHROME_BIN` para indicar la ruta del ejecutable. En una instalación nueva y en otra con catálogo propio, comprueba los permisos del directorio privado, la navegación con teclado y móvil, la apertura y la descarga de PDF. Cambia la ubicación de un documento restringido y verifica que una cuenta sin acceso sigue sin poder abrirlo, incluso por enlace directo.
+
+## Destinatarios de un PDF privado
+
+Con Accounts y la opción `audiences`, el permiso de portal y el rol configurado siguen siendo obligatorios. Las categorías de contenido filtran la presentación en cada URL. Las categorías de cuenta y las entregas individuales deciden quién puede leer el archivo.
+
+- **Todas las cuentas** incluye las futuras altas autorizadas.
+- **Categorías y cuentas concretas** fija la lista de personas y sus pertenencias al confirmar. Se puede exigir una o todas las categorías y sumar cuentas concretas. El acceso directo es independiente. Salir y volver a entrar en una categoría no recupera una entrega antigua.
+- **Ver accesos** permite consultar el motivo y retirar el acceso individual. Una revocación prevalece sobre todas las vías, incluso tras sustituir el PDF o cambiar su alcance. Los enlaces anteriores dejan de funcionar al cambiar de versión.
+- **Ver biblioteca como…** agrupa los títulos visibles para cada persona sin iniciar sesión en su nombre. Cada descarga vuelve a comprobar al usuario conectado y la versión del PDF.
+
+La vista privada puede activar la separación de envíos personales, documentos de consulta y archivo anual con `DocumentLibrary::render($files, $locale, 'documents', viewer: true, personal: true)`. Pásale exclusivamente los registros ya autorizados y filtrados. El visor se integra desde el consumidor y los enlaces mantienen la apertura independiente y la descarga.

@@ -12,7 +12,7 @@ use PDO;
  */
 final class Issues
 {
-    public function __construct(private readonly PDO $db, private readonly PhotoAlbum $photos)
+    public function __construct(private readonly PDO $db, private readonly PhotoAlbum $photos, private readonly Books $books)
     {
     }
 
@@ -191,6 +191,7 @@ final class Issues
                 $stories = $this->approvedStories($issue['layout']);
                 if ($status === 'published') {
                     $this->photos->publish($id, $stories);
+                    $this->books->publish($id, $stories);
                     // La cabecera del colegio se consulta al leer, fuera de la instantánea del número.
                     $issue = self::summary($issue);
                     $issue['status'] = $status;
@@ -199,6 +200,7 @@ final class Issues
                         JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
                 }
             }
+            if ($action === 'withdrawIssue') $this->books->withdraw($id);
             $this->db->prepare('UPDATE issue SET status=?, snapshot=?, version=version+1 WHERE id=?')
                 ->execute([$status, $snapshot, $id]);
         }
@@ -210,8 +212,9 @@ final class Issues
     {
         $stories = [];
         $stmt = $this->db->prepare(
-            "SELECT id, kind, title, lead, body, image, fastener, pairs, guest, farewell, owner AS reporter
-             FROM stories WHERE id=? AND status='approved'"
+            "SELECT s.id, s.kind, s.title, lead, body, image, fastener, pairs, guest, farewell, owner AS reporter,
+                    s.inlineImages, s.bookId, b.title AS bookTitle
+             FROM stories s LEFT JOIN books b ON b.id=s.bookId WHERE s.id=? AND status='approved'"
         );
         foreach ($layout as $id) {
             if ($id === 'widget-weather' || self::game($id) || in_array($id, ['widget-sudoku', 'widget-maze'], true)) {
@@ -222,12 +225,7 @@ final class Issues
             if (!$story) {
                 throw new RequestError('layout');
             }
-            if ($story['kind'] === 'interview') {
-                $story['pairs'] = Interview::read($story);
-            } else {
-                unset($story['pairs'], $story['guest'], $story['farewell'], $story['reporter']);
-            }
-            $stories[] = $story;
+            $stories[] = StoryContent::read($story);
         }
         return $stories;
     }

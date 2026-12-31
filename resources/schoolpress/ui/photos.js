@@ -36,7 +36,9 @@ export function photoDesk(ctx,adminBase){
     <div class="photo-heading"><img src="/assets/egunkaria/art/camera.svg" alt="" width="90">
       <div><h1>${L('Egunkariko argazkiak','Fotos del periódico')}</h1>
       <p>${L('Aukeratu ikasleek erabil ditzaketen argazkiak. Egiaztatu argitaratzeko baimena duzula eta berrikusi deskribapenak.',
-        'Elige las fotos que podrá usar el alumnado. Comprueba que tienes permiso para publicarlas y revisa sus descripciones.')}</p></div>
+        'Elige las fotos que podrá usar el alumnado. Comprueba que tienes permiso para publicarlas y revisa sus descripciones.')}</p>
+        <button type="button" class="secondary" data-topics>${icon('pen')}${L('Gaiak eta argazkiak','Categorías de las fotos')}</button>
+      </div>
       <a class="text-btn" data-media-upload href="${h(adminBase)}/media" target="_blank" rel="noopener" hidden>
       ${icon('plus')}${L('Igo argazkiak Media atalera','Subir fotos a Media')} ↗</a></div>
     <div class="photo-controls">
@@ -57,6 +59,7 @@ export function photoDesk(ctx,adminBase){
     <p class="form-error" role="alert"></p>
     <div class="photo-grid"></div>
   </section>`;
+  $('[data-topics]').onclick=()=>ctx.go('album',null,{refresh:true});
   const grid=$('.photo-grid'),filter=$('[data-selected-only]'),save=$('[data-save-photos]');
   const info=$('[role=status]'),error=$('[role=alert]'),pager=$('.photo-pagination');
   function controls(){

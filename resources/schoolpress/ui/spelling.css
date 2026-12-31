@@ -1,0 +1,37 @@
+/* Trazo sobre el cuaderno. El texto y el cursor permanecen en el control original. */
+.sheet label:has(>.spell-mirror){position:relative}
+.spell-mirror{
+  position:absolute;display:block;box-sizing:border-box;overflow:hidden;pointer-events:none;
+  color:transparent;user-select:none;forced-color-adjust:none;background:none;z-index:1
+}
+.spell-line{ text-decoration:underline wavy #af432a 1.6px;text-underline-offset:.19em;text-decoration-skip-ink:none }
+::highlight(azm-spell){text-decoration:underline wavy #af432a 1.6px}
+[data-spelling],.spell-card div,.spell-card button{
+  display:flex;align-items:center;gap:.45rem;color:var(--green)
+}
+[data-spelling]{
+  margin:.6rem 0 0;padding:.3rem .6rem;min-height:44px;
+  font:700 1.38rem/1.1 var(--hand);border-radius:1rem
+}
+[data-spelling] b{
+  display:grid;place-items:center;min-width:1.55em;min-height:1.55em;
+  font:800 .95rem/1 Nunito,sans-serif;background:#fbe2a2;border-radius:49% 45% 51% 47%
+}
+.spell-card{
+  position:fixed;z-index:30;width:max-content;max-width:min(23rem,100vw - 16px);
+  padding:.55rem .85rem .5rem;overflow:auto;overscroll-behavior:contain;
+  background:var(--sheet);border:1.5px solid #75634870;border-radius:.75rem .45rem .6rem .5rem;
+  box-shadow:0 .4rem 1.75rem #523e292e,0 2px 6px #523e291c
+}
+.spell-card strong{
+  color:var(--ink);font:800 1.12rem/1.35 Nunito,sans-serif;overflow-wrap:anywhere;
+  text-decoration:underline wavy #af432a 1.4px;text-underline-offset:.19em
+}
+.spell-card .icon{width:1.45em;height:1.45em}
+.spell-card button{min-height:44px;border-radius:2rem;padding:.28rem .65rem}
+.spell-card [data-spell-close]{min-width:44px;justify-content:center;margin-left:auto}
+.spell-card .spell-choices{flex-wrap:wrap;margin:.35rem 0 .25rem;padding-top:.45rem;border-top:1px dashed #75634870;color:var(--muted)}
+.spell-card [data-spell-choice]{background:#e2edda;justify-content:center;padding-inline:.9rem}
+.spell-card [data-spell-ignore]{font-size:.92rem;margin-inline:auto}
+.spell-card button:hover,[data-spelling]:hover{background:#ffedbb}
+@media print{.spell-mirror,.spell-card,[data-spelling]{display:none}::highlight(azm-spell){text-decoration:none}}

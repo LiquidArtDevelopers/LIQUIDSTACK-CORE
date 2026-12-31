@@ -1,6 +1,8 @@
 import {L,h,locale,applyLanguage,languagesFor,languageNames,animals,animal,face,icon,brand,markLogo,applyIdentity,message,watchPhotos} from './text.js';
 import {photoDesk} from './photos.js';
 import {customize} from './identity.js';
+import {useAlbum} from './text.js';
+let albumTeacher;
 import {desk, editStory, profiles, storyDialog} from './desk.js';
 import {edition} from './edition.js';
 import {createExpiryTimer} from './expiry.js';
@@ -65,15 +67,15 @@ function notify(text, error = false) {
   notice.className = text ? (error ? 'show error' : 'show') : '';
   timer = setTimeout(()=> notice.className='', error ? 7200 : 3200);
 }
-async function request(payload, {refreshState=true,entry=false}={}) {
+async function request(payload, {refreshState=true,entry=false,watch,keepalive=false}={}) {
   const options = payload ? {
     method:'POST', headers:{'Content-Type':'application/json','X-CSRF':state.csrf},body:JSON.stringify(payload)
   } : {};
   if(teacherDesk && state?.issue?.id)options.headers={...options.headers,'X-Issue':String(state.issue.id)};
-  const endpoint=apiPath+(!teacherDesk && entry?'?entry=1':'');
+  const endpoint=apiPath+(watch?'?'+new URLSearchParams(watch):!teacherDesk && entry?'?entry=1':'');
   let response,result;
   try {
-    response = await fetch(endpoint, { ...options,cache:'no-store',signal:session.signal });
+    response = await fetch(endpoint, { ...options,cache:'no-store',signal:session.signal,keepalive });
     result = await response.json();
   } catch(error) {
     if(session.signal.aborted || (response && !response.ok) ||
@@ -89,6 +91,7 @@ async function request(payload, {refreshState=true,entry=false}={}) {
   if (!response.ok || result.error) throw Object.assign(new Error(result.error || 'network'),{
     rejected:response.status>=400 && response.status<500
   });
+  if(watch || keepalive || payload?.mode==='release')return result;
   if(refreshState)state = result;
   expiry.reset(result.idleSeconds);
   if (payload && ['login','logout'].includes(payload.action)) profilesChannel?.postMessage('changed');
@@ -138,6 +141,7 @@ async function go(next = 'home', args = null, options = {}) {
   try {
     if(life?.leave && !await life.leave())return;
     if (life?.flush && !options.discard) await life.flush();
+    if (life?.release) await life.release();
     if (next === 'logout') {
       if(teacherDesk) {
         const form=document.createElement('form');
@@ -154,12 +158,25 @@ async function go(next = 'home', args = null, options = {}) {
     const cycle = next === 'language';
     if (cycle) { next=view; args=detail; }
     if (options.refresh || cycle) await request(null,{entry:!logged()});
+    if (next==='podcast') {
+      if (logged() && state.podcast) {
+        location.assign('/podcast/studio?mode='+state.role+'&lang='+locale);
+        return;
+      }
+      next='home';
+    }
     if (!logged() || next==='edition' && !state.layoutVersion || next==='profiles' && !teacher()) next='home';
     if (next==='example' && (!teacher() || !example)) next='home';
-    if (next==='photos' && !canManagePhotos()) next='home';
+    if (['photos','album'].includes(next) && !canManagePhotos()) next='home';
     if (cycle && next==='example') args=life?.position;
+    if (next==='album') ({albumTeacher}=await import('./album-teacher.js'));
     // Al consultar nuevas aprobaciones, mantener la hoja que se está maquetando.
     if(next==='edition' && view===next && !args && life?.issueId===state.issue?.id) args=life.position;
+    if(next==='edition' && state.issue.status==='draft'){
+      const tab=crypto.randomUUID().replaceAll('-','');
+      await request({action:'layoutTurn',mode:'take',issueId:state.issue.id,tab});
+      args={...args,tab};
+    }
     popup.close();
     if(view==='example')popup.replaceChildren();
     life?.destroy?.();
@@ -170,9 +187,10 @@ async function go(next = 'home', args = null, options = {}) {
   } catch(e) { notify(message(e.message),true); }
   finally { navigating=false;main.inert=false; }
 }
-const ctx = { celebrate,get data(){return state;},teacher,main,modal,request,notify,go,onForm,read:s=>storyDialog(ctx,s),
+const ctx = { celebrate,get data(){return state;},teacher,main,modal,request,notify,go,onForm,clearDesk,read:s=>storyDialog(ctx,s),
   hasExample:!!example,apiPath,
   customize:()=>{if(teacher())customize(ctx,()=>life?.flush?.());} };
+useAlbum(ctx);
 function header() {
   const home = view === 'home';
   const allowed = languagesFor(state);
@@ -189,18 +207,19 @@ function header() {
       ${logged()? `<button class="link" data-do="logout">${icon('exit')}${L('Irten','Salir')}</button>` : ''}
     </div></div>`;
   if (!logged()) bar.querySelector('.top').append(...siteMenu);
-  if (logged()) bar.innerHTML += `<nav aria-label="${L('Erredakzioa','Redacción')}">
+  if (logged()) bar.innerHTML += `<nav aria-label="${L('Erredakzioa','Redacción')}"${state.podcast?` data-studio="${state.role}"`:''}>
     <strong>${teacher()?icon('pen'):face(state.actor)} ${teacher()?L('Irakaslea','Docente'):animal(state.actor)}</strong>
     <button data-do="home" ${home?'aria-current="page"':''}>${icon('pen')}${teacher()?L('Berrikusi','Revisar'):L('Nire lanak','Mis textos')}</button>
     ${state.layoutVersion ? `<button data-do="edition" ${view==='edition'?'aria-current="page"':''}>${icon('page')}${L('Egunkaria','Periódico')}</button>`:''}
-    ${canManagePhotos()?`<button data-do="photos" ${view==='photos'?'aria-current="page"':''}><img src="/assets/egunkaria/art/camera.svg" width="32" alt="">${L('Argazkiak','Fotos')}</button>`:''}
+    ${state.podcast?`<button data-do="podcast"><img class="icon" src="/assets/egunkaria/art/mikroa.svg" width="28" height="34" alt="">${L('Podcasta','Podcast')}</button>`:''}
+    ${canManagePhotos()?`<button data-do="photos" ${['photos','album'].includes(view)?'aria-current="page"':''}><img src="/assets/egunkaria/art/camera.svg" width="32" alt="">${L('Argazkiak','Fotos')}</button>`:''}
     ${teacher()?`<button data-do="profiles" ${view==='profiles'?'aria-current="page"':''}>${icon('team')}${L('Taldea','Equipo')}</button>`:''}
   </nav>`;
 }
 function how() {
   const steps = [
     ['pencil', L('Aukeratu zure animalia eta idatzi lau zenbakiko gakoa.','Elige tu animal y escribe tu clave de cuatro cifras.')],
-    ['notebook', L('Idatzi albiste bat edo egin elkarrizketa bat. Elkarrizketan, aukeratu nork erantzungo duen.','Escribe una noticia o haz una entrevista. En la entrevista, elige quién va a responder.')],
+    ['notebook', L('Aukeratu lana. Albiste bat idatzi, elkarrizketa bat egin, liburu edo film bati buruzko iritzia eman edo ipuin bat jarraitu dezakezu.','Elige qué hacer. Puedes escribir una noticia, entrevistar a alguien, comentar un libro o una película, o continuar un relato.')],
     ['plane', L('Bidali irakasleari. Itzultzen badizu, irakurri oharra eta saiatu berriro.','Envíala al profe. Si te la devuelve, lee su nota y vuelve a intentarlo.')]
   ];
   modal(`<h2 id="modal-heading">${L('Nola hasi?','¿Cómo empiezo?')}</h2>
@@ -280,7 +299,7 @@ function render(cycle=false) {
     main,modal,notify,publicView:true,teacher:()=>false,backToReview:()=>go('home'),
     data:{...example,identity:state.identity},
   },detail):view==='edition'?edition(ctx,detail):view==='profiles'?profiles(ctx):
-    view==='photos'?photoDesk(ctx,adminBase):view==='edit'?editStory(ctx,detail):desk(ctx);
+    view==='album'?albumTeacher(ctx):view==='photos'?photoDesk(ctx,adminBase):view==='edit'?editStory(ctx,detail):desk(ctx);
   if (logged() && !reduced.matches && window.gsap) {
     const entrants=main.querySelectorAll('.choices button, .welcome .portrait, .roster .row, .sheet');
     if(entrants.length) gsap.from(entrants,{y:13,opacity:0,duration:.32,stagger:.045,ease:'power2.out',clearProps:'opacity,transform'});
@@ -293,7 +312,7 @@ byId('press').addEventListener('click',e=>{
   if(action==='help') how();
   else if(action==='lang') go('language');
   else if(action==='logout') go('logout');
-  else if(['home','edition','profiles','photos'].includes(action)) go(action,null,{refresh:true});
+  else if(['home','edition','profiles','photos','album','podcast'].includes(action)) go(action,null,{refresh:true});
   const reporter=e.target.closest('.reporter');
   if(reporter) login(reporter.dataset.id);
 });
@@ -301,7 +320,14 @@ window.addEventListener('beforeunload',event=>{
   if(life?.dirty?.()) {event.preventDefault();event.returnValue=true;}
 });
 window.addEventListener('pageshow',e=>{ if(e.persisted && !session.signal.aborted) location.reload(); });
-request(null,{entry:!teacherDesk}).then(()=>{
+let resumePodcast=false;
+try {
+  const url=new URL(location.href);
+  resumePodcast=url.searchParams.get('resume')==='podcast' && sessionStorage.getItem('schoolpress-podcast-return')==='1';
+  sessionStorage.removeItem('schoolpress-podcast-return');
+  if(url.searchParams.has('resume')) {url.searchParams.delete('resume'); history.replaceState(null,'',url);}
+} catch { /* En un navegador sin almacenamiento, conservar el acceso normal por PIN. */ }
+request(null,{entry:!teacherDesk && !resumePodcast}).then(()=>{
   render();
 }).catch(()=>{
   if(session.signal.aborted)return;

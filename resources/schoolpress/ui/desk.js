@@ -1,18 +1,22 @@
-import {L,h,icon,animal,face,picture,storyImage,mounts,stateBadge,kindLabel,message,languageNames,languagesFor,locale,paperLanguage} from './text.js';
+import {L,h,icon,animal,face,picture,mounts,stateBadge,kindLabel,kindArt,message,languageNames,languagesFor,locale,paperLanguage} from './text.js';
+import {album,bindAlbum} from './album.js';
+import {cultureEditor,bindCulture,cultureBody} from './culture.js';
+import {chapterText,openLibrary,openBook} from './books.js';
 import {bindGuest,bindInterview,conversation,emptyPair,guestButton,missingTurn} from './interview.js';
 import {bindPad,writingPad} from './pad.js';
 import {storySteps} from './steps.js';
 
 const title = s => h(s.title.trim() || L('Izenbururik gabe','Sin título'));
 const note = s => s.note ? `<aside class="note"><b>${L('Irakaslearen oharra','Nota del profe')}</b><p>${h(s.note)}</p></aside>` : '';
-export const storyText = (s,lang=locale,ctx) => `<h2>${title(s)}</h2>
+export const storyText = (s,lang=locale,ctx) => s.kind==='chapter'?chapterText(s,lang):`<h2>${title(s)}</h2>
   ${s.lead?`<p class="lead">${h(s.lead)}</p>`:''}${picture(s,lang,ctx)}
-  ${s.kind==='interview'?conversation(s,false,lang):`<div class="prose">${h(s.body)}</div>`}`;
+  ${s.kind==='interview'?conversation(s,false,lang):s.kind==='culture'?cultureBody(s,lang):`<div class="prose">${h(s.body)}</div>`}`;
 
 export function storyDialog(ctx,s,reading = false) {
   const teacher = !reading && ctx.teacher();
   const review = teacher && s.status === 'sent';
   const lang=reading?paperLanguage(ctx.data):locale;
+  const book=s.kind==='chapter' && ctx.data.books?.find(b=>b.id===s.bookId && b.chapters.some(c=>c.id===s.id));
   const d = ctx.modal(`<article class="story" lang="${lang}">
     <div class="kicker">${kindLabel(s.kind,lang)} ${reading?'':stateBadge(s)}
       ${teacher?`<button type="button" class="delete-story" aria-haspopup="dialog">${icon('close')}${L('Testua ezabatu','Eliminar texto')}</button>`:''}
@@ -20,6 +24,7 @@ export function storyDialog(ctx,s,reading = false) {
     ${storyText(s,lang,ctx)}
     ${reading?'':note(s)}
     </article>
+    ${book?`<button class="primary whole-book">${icon('page')} ${L('Liburu osoa irakurri','Leer el libro completo',lang)}</button>`:''}
     ${review?`<form class="review">
       <label>${L('Egilearentzako oharra','Nota para quien ha escrito el texto')}
         <small>${L('Lana itzultzeko, azaldu zer zuzendu behar den.','Para devolverlo, indica qué debe corregir.')}</small>
@@ -32,6 +37,7 @@ export function storyDialog(ctx,s,reading = false) {
     </form>`:''}`,'article-dialog');
   d.querySelector('.story h2').id='modal-heading';
   if(teacher)d.querySelector('.delete-story').onclick=()=>confirmStoryDeletion(ctx,s,d.querySelector('[name=note]')?.value);
+  if(book)d.querySelector('.whole-book').onclick=()=>openBook(ctx,book,s.id,()=>storyDialog(ctx,s,reading));
   if (review) ctx.onForm(d, async(data,button)=>{
     const approve = button?.value==='approve';
     await ctx.request({action:'review',id:s.id,version:s.version,note:data.get('note'),approve});
@@ -132,6 +138,7 @@ function reviewDesk(data,stories,row,hasExample) {
   return `<div class="review-heading"><img src="/assets/egunkaria/art/notebook.svg" alt="">
     <h1>${L('Berrikusteko','Por revisar')}</h1>
     ${hasExample?`<button class="example-open">${icon('eye')}${L('Adibidea ikusi','Ver ejemplo')}</button>`:''}
+    ${data.books?.length?`<button class="text-btn" data-books aria-haspopup="dialog"><img src="/assets/egunkaria/art/storybook.svg" alt="">${L('Liburuak','Libros')}</button>`:''}
     <button class="audit-open" aria-haspopup="dialog">${icon('save')}${L('Historia','Historial')}</button></div>
     <div class="review-inbox">
       <section><h2>${icon('pen')}${L('Testuak','Textos')} <b>${sent.length}</b></h2>
@@ -154,8 +161,8 @@ export function desk(ctx) {
   const priority = teacher()?['sent','approved','returned','draft']:['returned','draft','sent','approved'];
   stories.sort((a,b)=>priority.indexOf(a.status)-priority.indexOf(b.status));
   const row=s=>`<button class="row" data-story="${s.id}">
-    ${teacher()?face(s.owner):`<img src="/assets/egunkaria/art/${s.kind==='news'?'notebook':'mikroa'}.svg" alt="">`}
-    <span><small>${teacher()?animal(s.owner)+' · ':''}${kindLabel(s.kind)}</small>
+    ${teacher()?face(s.owner):`<img src="/assets/egunkaria/art/${kindArt(s.kind)}" alt="">`}
+    <span><small>${teacher()?animal(s.owner)+' · ':''}${kindLabel(s.kind)}${s.bookTitle?' · '+h(s.bookTitle):''}</small>
     <strong>${title(s)}</strong></span>${stateBadge(s)}${icon('arrow')}
   </button>`;
   main.innerHTML=teacher()?`<section class="dashboard review-desk">${reviewDesk(data,stories,row,ctx.hasExample)}</section>`:`<section class="dashboard">
@@ -167,6 +174,8 @@ export function desk(ctx) {
     <div class="choices">
       <button data-new="news"><img alt="" src="/assets/egunkaria/art/pencil.svg">${L('Albistea idatzi','Escribir una noticia')} ${icon('arrow')}</button>
       <button data-new="interview"><img alt="" src="/assets/egunkaria/art/mikroa.svg">${L('Elkarrizketa egin','Hacer una entrevista')} ${icon('arrow')}</button>
+      <button data-new="culture"><img alt="" src="/assets/egunkaria/art/culture.svg">${L('Kultura-kritika egin','Escribir una crítica cultural')} ${icon('arrow')}</button>
+      <button data-new="chapter" aria-haspopup="dialog"><img alt="" src="/assets/egunkaria/art/storybook.svg">${L('Ipuina idatzi','Escribir un relato')} ${icon('arrow')}</button>
     </div>
     <h2 class="section-title">${L('Nire lanak','Mis textos')}</h2>
     <div class="stories">${stories.length ? stories.map(row).join(''):`<p>${L('Zure lehen lana hemen agertuko da.','Aquí verás tu primer texto.')}</p>`}</div>
@@ -175,7 +184,8 @@ export function desk(ctx) {
     `<p class="note" role="status">${L('Argazkiak ez daude erabilgarri une honetan. Saiatu geroago.','Las fotos no están disponibles en este momento. Inténtalo más tarde.')}</p>`);
   if(teacher())main.querySelector('.audit-open').onclick=()=>historyDialog(ctx);
   if(teacher() && ctx.hasExample)main.querySelector('.example-open').onclick=()=>ctx.go('example');
-  main.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>ctx.go('edit',{kind:b.dataset.new}));
+  main.querySelectorAll('[data-new],[data-books]').forEach(b=>b.onclick=()=>b.hasAttribute('data-books') || b.dataset.new==='chapter'
+    ?openLibrary(ctx):ctx.go('edit',{kind:b.dataset.new}));
   main.querySelectorAll('[data-review-issue]').forEach(b=>b.onclick=async()=>{
     b.disabled=true;
     try {
@@ -203,6 +213,29 @@ export function profiles(ctx) {
       <p id="access-hint">${L('Irekitzean, aktibo dagoen animalia eta PINa beharko dituzte. Ixtean, saio guztiak amaituko dira.',
         'Para entrar hace falta un animal activo y su PIN. Al cerrar, se cierran también las sesiones del alumnado.')}</p></div>
       <button type="button" role="switch" aria-checked="${data.accessOpen}" aria-labelledby="class-access" aria-describedby="access-hint">
+        <svg class="press-machine" viewBox="0 0 124 90" aria-hidden="true" fill="#faf6e9" stroke="#283e37"
+          stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <g class="press-paper">
+            <path d="M37 34 31 9 88 6l4 24Z"/>
+            <path d="m41 15 37-2m-36 8 21-1" stroke-width="2"/>
+          </g>
+          <path d="M17 37q1-10 9-10l71-4q10-1 11 8l3 24q0 7-7 8l-82 3q-7 1-7-8Z" fill="#8fc7af"/>
+          <path d="M20 31q38-2 82-5" stroke="#d7f0db" stroke-width="1.7"/>
+          <path d="m24 37 2 5m5-5 2 5m4-5 2 5m5-6 2 5M24 55l74-3" stroke-width="2"/>
+          <g class="press-wheel" fill="#e1ae50">
+            <circle cx="98" cy="42" r="13"/>
+            <path d="m97 33 2 18m8-10-18 2" stroke-width="2"/>
+            <circle cx="98" cy="42" r="4" fill="#fff1d2"/>
+          </g>
+          <g class="press-page">
+            <path d="m39 55 54-2q2 15-6 27l-60 3q10-12 12-28Z"/>
+            <path d="m45 61 39-2m-40 8 18-1m-20 7 19-1" stroke-width="2"/>
+            <path d="m68 65 15-1-2 9-16 1Z" fill="#d59262" stroke-width="1.7"/>
+          </g>
+          <g class="press-sound" fill="none" stroke="#276653">
+            <path d="m11 28-7-6m9 1-3-7m99 5 5-7m-1 14 8-4"/>
+          </g>
+        </svg>
         <span aria-hidden="true"></span><b>${data.accessOpen?L('Irekita','Abierto'):L('Itxita','Cerrado')}</b>
       </button>
     </div>
@@ -212,11 +245,15 @@ export function profiles(ctx) {
         <p>${L('Aukeratu ikasleek sarreran, erredakzioan eta egunkarian erabil ditzaketen hizkuntzak.',
           'Elige los idiomas disponibles en el acceso, la redacción y el periódico del alumnado.')}</p>
         <div class="language-options">
-          <label><input type="checkbox" checked disabled>${languageNames[primary]} · ${L('nagusia','principal')}</label>
-          ${additional.map(code=>`<label><input name="extra" type="checkbox" value="${code}" ${enabled.includes(code)?'checked':''}>${languageNames[code]}</label>`).join('')}
-          <button type="submit" class="primary" disabled>${icon('tick')} ${L('Hizkuntzak gorde','Guardar idiomas')}</button>
+          ${[primary,...additional].map(code=>`<div class="language-row">
+            <label><input type="checkbox" ${code===primary?'checked disabled':`name="extra" value="${code}" ${enabled.includes(code)?'checked':''}`}>
+              ${languageNames[code]}${code===primary?' · '+L('nagusia','principal'):''}</label>
+            <label class="spelling-option"><input name="spelling" type="checkbox" value="${code}" aria-label="${L('Ortografia-zuzentzailea','Corrector ortográfico')} · ${languageNames[code]}"
+              ${data.spellingLanguages?.includes(code)?'checked':''}>${L('Ortografia-zuzentzailea','Corrector ortográfico')}</label>
+          </div>`).join('')}
+          <div class="language-controls"><p class="language-status" role="status"></p>
+            <button type="submit" class="primary" disabled>${icon('tick')} ${L('Hizkuntzak gorde','Guardar idiomas')}</button></div>
         </div>
-        <p class="language-status" role="status"></p>
       </fieldset>
     </form>
     <p>${L('Aukeratu animalia bat. Eman gakoa kazetariari aurrez aurre.','Elige un animal. Entrega la clave en persona a quien vaya a usarlo.')}</p>
@@ -250,9 +287,15 @@ export function profiles(ctx) {
   const saveButton=settings.querySelector('button');
   const status=settings.querySelector('[role=status]');
   const selected=()=>[primary,...new FormData(settings).getAll('extra')];
+  const spelling=()=>new FormData(settings).getAll('spelling');
   const update=()=>{
     const active=ctx.data.studentLanguages ?? [primary];
-    saveButton.disabled=selected().join()===active.join();
+    const choices=selected();
+    settings.querySelectorAll('[name=spelling]').forEach(input=>{
+      input.disabled=!choices.includes(input.value);
+      input.closest('label').hidden=input.disabled;
+    });
+    saveButton.disabled=choices.join()===active.join() && spelling().join()===(ctx.data.spellingLanguages??[]).join();
     status.textContent=saveButton.disabled?
       L('Indarrean dagoen aukera','Selección activa')+' · '+active.map(code=>languageNames[code]).join(' + '):
       L('Aldaketak gorde gabe','Hay cambios sin guardar');
@@ -265,7 +308,7 @@ export function profiles(ctx) {
     saveButton.disabled=true;
     settings.inert=true;
     try {
-      await ctx.request({action:'languages',studentLanguages});
+      await ctx.request({action:'languages',studentLanguages,spellingLanguages:spelling()});
       update();
       status.textContent+=L(' · Gordeta',' · Guardado');
     } catch (e) {
@@ -305,26 +348,13 @@ export function profiles(ctx) {
   });
 }
 
-// El buscador del alumnado filtra la selección del docente sin consultar la biblioteca privada.
-function album(ctx,s) {
-  const photos=ctx.data.photos ?? [];
-  if(ctx.data.photosUnavailable)return `<p class="hint">${L('Oraingoz ezin dira argazkiak ikusi. Saiatu geroago.','Ahora no se pueden ver las fotos. Prueba más tarde.')}</p>`;
-  if(!photos.length)return `<p class="hint">${L('Irakasleak aukeratutako argazkiak hemen agertuko dira. Irudirik gabe ere jarrai dezakezu.',
-    'Aquí aparecerán las fotos que elija tu profe. Puedes continuar sin imagen.')}</p>`;
-  return `<label class="album-search">${L('Bilatu argazki bat','Busca una foto')}
-    <input type="search" maxlength="120" autocomplete="off"></label>
-    <div class="album">${photos.map(p=>{
-      const img=storyImage(p.key,ctx,locale,'thumb');
-      return img?`<button data-image="${h(p.key)}" aria-pressed="${s.image===p.key}">
-        <img data-school-photo loading="lazy" src="${h(img.src)}" alt="${h(img.alt)}"><span>${h(p.title)}</span></button>`:'';
-    }).join('')}</div>
-    <p class="hint album-empty" role="status" hidden>${L('Ez dugu argazkirik aurkitu. Saiatu beste hitz batekin.','No hemos encontrado fotos. Prueba con otra palabra.')}</p>`;
-}
-
 // El texto se guarda en el idioma en que escribe el alumnado. Cambiar la interfaz conserva el borrador.
 export function editStory(ctx,s) {
   const {main} = ctx;
   const interview = s.kind==='interview';
+  const chapter=s.kind==='chapter', culture=s.kind==='culture';
+  const illustrated=chapter || culture;
+  if(illustrated)s.inlineImages=s.inlineImages?.map(img=>({...img})) ?? [];
   if(!('id' in s)) Object.assign(s,{id:'',version:0,title:'',lead:'',body:'',image:'',fastener:'tape'});
   if(interview){
     s.owner ??= ctx.data.actor;
@@ -333,7 +363,7 @@ export function editStory(ctx,s) {
     s.showFarewell ??= !!s.farewell.trim();
     s.pairs=s.pairs?.map(pair=>({...pair})) ?? [emptyPair()];
   }
-  let changed=false, saving=null, timeout, generation=0, closing=false, pending=null;
+  let changed=false, saving=null, timeout, generation=0, closing=false, pending=null,stopSpelling;
   let step = s.step ?? 0;
   const saved = () => s.id ? icon('tick')+L(' Gordeta',' Guardado'):'';
   const unsaved = () => L('Gorde gabe','Sin guardar');
@@ -352,7 +382,10 @@ export function editStory(ctx,s) {
     if(!pending) {
       const {id,version,kind,title,lead,image,fastener}=s;
       const content=interview?{pairs:s.pairs.map(pair=>({...pair})),guest:s.guest,farewell:s.farewell}:{body:s.body};
+      if(illustrated)content.inlineImages=s.inlineImages.map(item=>({...item}));
+      if(chapter)Object.assign(content,{bookId:s.bookId,bookTitle:s.bookTitle});
       const story={id,version,kind,title,lead,...content,image,fastener};
+      if(id && illustrated && !story.inlineImages.length && ctx.data.photosUnavailable)story.keepInline=true;
       if(id && !image && ctx.data.photosUnavailable)story.keepPhoto=true;
       if(!id)story.createId=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
       pending={seq:generation,story};
@@ -365,9 +398,19 @@ export function editStory(ctx,s) {
         try {result=await ctx.request({action:'save',story});}
         catch(error) {
           // Solo ante una retirada inequívoca. Una caída de Media conserva la foto y el reintento original.
-          if(!error.rejected || error.message!=='photos' || !story.image.startsWith('media:'))throw error;
-          if(s.image===story.image)s.image='';
-          story.image='';
+          if(!error.rejected || error.message!=='photos')throw error;
+          const state=await ctx.request(null);
+          if(state.photosUnavailable)throw error;
+          const available=id=>state.photos.some(p=>p.key===id);
+          const allowed=item=>available(item.image);
+          if(story.image.startsWith('media:') && !available(story.image)) {
+            if(s.image===story.image)s.image='';
+            story.image='';
+          }
+          if(illustrated) {
+            s.inlineImages=s.inlineImages.filter(allowed);
+            story.inlineImages=story.inlineImages.filter(allowed);
+          }
           removed=true;
           result=await ctx.request({action:'save',story});
         }
@@ -376,10 +419,19 @@ export function editStory(ctx,s) {
         s.version=newStory.version;
         if(story.keepPhoto && !s.image && newStory.image)s.image=newStory.image;
         pending=null;
+        if(chapter){
+          s.bookId=newStory.bookId;
+          if(!s.bookTitle.trim() && seq===generation) {
+            s.bookTitle=newStory.bookTitle;
+            const field=main.querySelector('[name=bookTitle]');
+            if(field)field.value=s.bookTitle;
+          }
+        }
         changed=seq!==generation;
         status(changed?unsaved():saved());
-        if(removed || story.keepPhoto && !result.photosUnavailable){
-          if(step>=2)paint();
+        if(story.keepInline && seq===generation && !result.photosUnavailable)s.inlineImages=newStory.inlineImages;
+        if(removed || (story.keepPhoto || story.keepInline) && !result.photosUnavailable){
+          if(step>=2 || illustrated && step===1)paint();
           if(removed)ctx.notify(L('Argazkia jada ezin da erabili. Testua gordeta dago.','La foto ya no está disponible. Tu texto está guardado.'));
         }
       } catch(e) {
@@ -400,29 +452,40 @@ export function editStory(ctx,s) {
     timeout=setTimeout(()=>flush().catch(e=>ctx.notify(message(e.message),true)),850);
   }
   const padSizes={};
+  const albumView={};
   function sheet() {
     if(step===0) {
-      const prompt=interview?L('Nori egin diozu elkarrizketa?','¿A quién has entrevistado?'):L('Zer gertatu da?','¿Qué ha pasado?');
-      return (interview?guestButton(s.guest):'')+`<label>${L('Eman izenburua','Ponle un título')}
+      const prompt=interview?L('Nori egin diozu elkarrizketa?','¿A quién has entrevistado?'):
+        chapter?L('Nola deituko diozu kapitulu honi?','¿Cómo se llama este capítulo?'):
+        culture?L('Zer liburu, film edo ikuskizun aukeratu duzu?','¿Qué libro, película o espectáculo has elegido?'):L('Zer gertatu da?','¿Qué ha pasado?');
+      const rename=chapter && (!s.bookId || ctx.data.books?.find(b=>b.id===s.bookId)?.canRename);
+      const intro=chapter?`<div class="book-ribbon"><img class="book-art" src="/assets/egunkaria/art/storybook.svg" alt="">
+        ${rename?`<label>${L('Liburuaren izenburua','Título del libro')}<input name="bookTitle" maxlength="140" required value="${h(s.bookTitle)}"></label>`:`<strong>${h(s.bookTitle)}</strong>`}</div>`:'';
+      return (interview?guestButton(s.guest):intro)+`<label>${chapter?L('Kapituluaren izenburua','Título del capítulo'):L('Eman izenburua','Ponle un título')}
         <input name="title" maxlength="140" placeholder="${prompt}" value="${h(s.title)}"></label>`+
-        writingPad('lead',s.lead,L('Sarrera laburra','Entradilla'),L('Azaldu ideia nagusia bi esalditan.','Cuenta lo más importante en dos frases.'),500,5);
+        writingPad('lead',s.lead,L('Sarrera laburra','Entradilla'),chapter||culture?L('Piztu jakin-mina, amaiera kontatu gabe!','¡Despierta la curiosidad sin contar el final!'):L('Azaldu ideia nagusia bi esalditan.','Cuenta lo más importante en dos frases.'),500,5);
     }
     if(step===1) {
       if(interview) return conversation(s,true);
+      if(illustrated)return cultureEditor(s);
       return writingPad('body',s.body,L('Kontatu gertatutakoa','Cuenta lo que ha pasado'),
         L('Non eta noiz izan da? Zer gertatu da gero?','¿Dónde y cuándo ha sido? ¿Qué pasó después?'),6000,10);
     }
-    if(step===2) return `<div class="collage">
-      <div><h2>${L('Aukeratu irudia','Elige una imagen')}</h2>
-      ${album(ctx,s)}
-      <button data-image="" class="text-btn" aria-pressed="${!s.image}">${icon(!s.image?'tick':'close')}${L('Irudirik gabe','Sin imagen')}</button>
+    if(step===2) return `<div class="cover-picker">
+      <h2>${L('Aukeratu irudia','Elige una imagen')}</h2>
+      ${ctx.data.photosUnavailable?`<p class="hint">${L('Oraingoz ezin dira argazkiak ikusi. Saiatu geroago.','Ahora no se pueden ver las fotos. Prueba más tarde.')}</p>`:
+        !ctx.data.photos.length?`<p class="hint">${L('Irakasleak aukeratutako argazkiak hemen agertuko dira. Irudirik gabe ere jarrai dezakezu.',
+        'Aquí aparecerán las fotos que elija tu profe. Puedes continuar sin imagen.')}</p>`:album()}
+      <div class="cover-options">
+      <div class="mount-preview">${picture(s)||`<img src="/assets/egunkaria/art/camera.svg" width="72" alt="">`}</div>
+      <div><button data-image="" class="text-btn" aria-pressed="${!s.image}">${icon(!s.image?'tick':'close')}${L('Irudirik gabe','Sin imagen')}</button>
       <div class="mounts">${Object.entries(mounts()).map(([k,label])=>`<button data-mount="${k}" aria-pressed="${!!s.image && s.fastener===k}" ${!s.image?'disabled':''}>
         <img src="/assets/egunkaria/art/${k}.svg" alt="">${label}</button>`).join('')}</div></div>
-      <div class="mount-preview">${preview()}</div></div>`;
+      </div></div>`;
     return `<article class="story">${storyText(s,locale,ctx)}</article>`;
   }
-  const preview=()=>picture(s,locale,ctx)||'<img src="/assets/egunkaria/art/camera.svg" width="120" alt="">';
   function paint(focus=false) {
+    stopSpelling?.();
     main.innerHTML=`<section class="editor">
       <div class="editor-head"><h1>${kindLabel(s.kind)}</h1></div>
       ${storySteps(interview,step)}
@@ -439,38 +502,35 @@ export function editStory(ctx,s) {
       <div class="sheet">${sheet()}</div>
     </section>`;
     const content=main.querySelector('.sheet');
+    content.spellcheck=false;
     if(interview && step<2) bindGuest(content,s,mark,ctx);
     if(step===1 && interview) bindInterview(content,s,mark,ctx);
+    else if(step===1 && illustrated) bindCulture(content,s,mark,ctx);
     else if(step<2) {
       bindPad(content,padSizes);
       content.oninput=e=>{s[e.target.name]=e.target.value;mark();};
     }
-    const search=content.querySelector('.album-search input');
-    if(search)search.oninput=()=>{
-      const normalize=text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-      const query=normalize(search.value);
-      const choices=content.querySelector('.album');
-      for(const b of choices.children)b.hidden=!normalize(b.textContent+' '+b.querySelector('img').alt).includes(query);
-      choices.scrollTop=0;
-      content.querySelector('.album-empty').hidden=!!choices.querySelector('button:not([hidden])');
-    };
-    content.querySelectorAll('[data-image],[data-mount]').forEach(b=>b.onclick=()=>{
-      if(b.hasAttribute('data-image')) s.image=b.dataset.image;
-      else s.fastener=b.dataset.mount;
-      mark();
-      content.querySelectorAll('[data-image]').forEach(option=>option.setAttribute('aria-pressed',String(option.dataset.image===s.image)));
-      content.querySelectorAll('[data-mount]').forEach(option=>{
-        option.disabled=!s.image;
-        option.setAttribute('aria-pressed',String(!!s.image && option.dataset.mount===s.fastener));
-      });
-      content.querySelector('.mount-preview').innerHTML=preview();
-      content.querySelector('.text-btn[data-image]').innerHTML=icon(s.image?'close':'tick')+L('Irudirik gabe','Sin imagen');
+    function selectPhoto(image,mount) {
+      if(mount)s.fastener=mount;
+      else s.image=image;
+      mark();paint();
       const clipped=main.querySelector('.mount-preview .print');
       if (clipped && window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         gsap.from(clipped, {rotation:-8,scale:.94,duration:.38,ease:'back.out(1.7)',clearProps:'transform'});
       }
-      b.focus({preventScroll:true});
-    });
+      main.querySelector(mount?`[data-mount="${mount}"]`:`[data-image="${image}"]`)?.focus({preventScroll:true});
+    }
+    if(step===2) {
+      if(content.querySelector(".picture-picker"))bindAlbum(content,albumView,s.image,'cover',image=>selectPhoto(image));
+      content.querySelector('[data-image=""]').onclick=()=>selectPhoto('');
+      content.querySelectorAll('[data-mount]').forEach(b=>b.onclick=()=>selectPhoto(null,b.dataset.mount));
+    }
+    if(step<2 && ctx.data.spellingLanguages?.includes(locale)){
+      const code=locale;
+      import('./spelling.js').then(({bindSpelling})=>{
+        if(content.isConnected)stopSpelling=bindSpelling(content,code);
+      }).catch(()=>{if(content.isConnected)ctx.notify(L('Ezin da ortografia egiaztatu.','No se puede comprobar la ortografía.'),true);});
+    }
     main.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>move(+b.dataset.step));
     main.querySelector('.prev').onclick=()=>step?move(step-1):ctx.go();
     if(step<3) {
@@ -490,6 +550,11 @@ export function editStory(ctx,s) {
   }
   function move(i) {step=s.step=i;paint(true);}
   function send() {
+    if(chapter && !s.bookTitle.trim()){
+      move(0);
+      ctx.notify(L('Idatzi liburuaren izenburua.','Escribe el título del libro.'),true);
+      return;
+    }
     if(!s.title.trim() || (!interview && !s.body.trim())) {
       move(s.title.trim()?1:0);
       ctx.notify(message('incomplete'),true);
@@ -520,5 +585,5 @@ export function editStory(ctx,s) {
     });
   }
   paint();
-  return {flush,dirty:()=>changed || !!saving,destroy:()=>clearTimeout(timeout)};
+  return {flush,dirty:()=>changed || !!saving,destroy:()=>{clearTimeout(timeout);stopSpelling?.();}};
 }
