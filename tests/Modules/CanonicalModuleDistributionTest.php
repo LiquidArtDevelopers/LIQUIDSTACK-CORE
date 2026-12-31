@@ -270,6 +270,17 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/webadmin/published/assets/webadmin-social.js',
             'modules/webadmin/published/assets/webadmin-calendar.css',
             'modules/webadmin/published/assets/webadmin-calendar.js',
+            'modules/webadmin/published/assets/communications/audience.css',
+            'modules/webadmin/published/assets/communications/audience.js',
+            'modules/webadmin/published/assets/communications/compose.js',
+            'modules/webadmin/published/assets/communications/composer.css',
+            'modules/webadmin/published/assets/communications/desk.css',
+            'modules/webadmin/published/assets/communications/desk.js',
+            'modules/webadmin/published/assets/communications/dialog-motion.js',
+            'modules/webadmin/published/assets/communications/dialog-water.js',
+            'modules/webadmin/published/assets/communications/editor.js',
+            'modules/webadmin/published/assets/communications/hero05-water.js',
+            'modules/webadmin/published/assets/communications/library.js',
             'modules/webadmin/published/assets/forms-admin.css',
             'modules/webadmin/published/assets/forms-admin.js',
             'modules/webadmin/published/assets/imagotipo-l17s-white.svg',
@@ -294,6 +305,17 @@ final class CanonicalModuleDistributionTest extends TestCase
         // The sign-in artwork and Forms belong to WebAdmin's published directory.
         // Neither requires the consumer to install an additional module.
         self::assertSame([
+            'modules/webadmin/published/assets/communications/audience.css',
+            'modules/webadmin/published/assets/communications/audience.js',
+            'modules/webadmin/published/assets/communications/compose.js',
+            'modules/webadmin/published/assets/communications/composer.css',
+            'modules/webadmin/published/assets/communications/desk.css',
+            'modules/webadmin/published/assets/communications/desk.js',
+            'modules/webadmin/published/assets/communications/dialog-motion.js',
+            'modules/webadmin/published/assets/communications/dialog-water.js',
+            'modules/webadmin/published/assets/communications/editor.js',
+            'modules/webadmin/published/assets/communications/hero05-water.js',
+            'modules/webadmin/published/assets/communications/library.js',
             'modules/webadmin/published/assets/forms-admin.css',
             'modules/webadmin/published/assets/forms-admin.js',
             'modules/webadmin/published/assets/imagotipo-l17s-white.svg',
@@ -332,6 +354,6 @@ final class CanonicalModuleDistributionTest extends TestCase
         ] as $asset) {
             self::assertContains('modules/blog/published/assets/' . $asset, $published);
         }
-        self::assertCount(216, $published);
+        self::assertCount(227, $published);
     }
 }
