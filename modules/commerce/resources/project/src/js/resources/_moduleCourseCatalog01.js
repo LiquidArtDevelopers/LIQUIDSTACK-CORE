@@ -88,7 +88,7 @@ function connect(endpoint, roots) {
     for(const mount of mounts) {
       if(!Object.hasOwn(config.channels,mount.channel)) throw Error('channel');
       mount.view=initCourseCatalog({root:mount.root,config:{...config,catalogView:mount.viewDefault,catalogHeadingLevel:mount.level},
-        t,perform,canReserve,go:()=>location.assign(endpoint)});
+        t,perform,canReserve,go:tab=>location.assign(endpoint+(tab==='mine'?'#mine':''))});
     }
     await refresh();
     if(!active()) return;

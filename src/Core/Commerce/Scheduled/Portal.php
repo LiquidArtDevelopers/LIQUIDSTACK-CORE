@@ -81,6 +81,7 @@ final class Portal
             $view=array_intersect_key($this->state(),array_flip(['now','sales','groups','member','bookings','hold']));
             $view['bookings']=array_map(static fn(array $b)=>[
                 'group_id'=>$b['group_id'],'status'=>$b['status'],
+                ...($b['status']==='paid' && !empty($b['destination']) ? ['destination'=>(int)$b['destination']] : []),
             ],array_values(array_filter($view['bookings'],static fn(array $b)=>
                 in_array($b['status'],['paid','capturing','refunding'],true))));
             if ($view['hold']) $view['hold']=['group_id'=>$view['hold']['group_id']];

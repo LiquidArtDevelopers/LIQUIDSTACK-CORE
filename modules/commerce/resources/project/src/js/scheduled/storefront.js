@@ -103,6 +103,8 @@ export function storefront({root,config,t,perform,go,canReserve}) {
       status='pending'; label=t('Confirmando pago','Ordainketa egiaztatzen');
     } else if(booking?.status==='refunding') {
       status='pending'; label=t('Devolución en curso','Itzulketa abian');
+    } else if(booking?.status==='offered') {
+      status='pending'; label=t('Traslado pendiente','Talde aldaketa zain');
     } else if(booking) {
       status='enrolled'; label=t('Inscrito','Izena emanda');
     } else if(held) {
@@ -130,7 +132,12 @@ export function storefront({root,config,t,perform,go,canReserve}) {
       spot.append(usage,node('small','sc-usage__text',detail));
       if(booking||held) spot.append(node('small','sc-spot__remaining',freeLabel));
     }
-    if(current.sales&&status==='open'&&current.canAdd) {
+    if(booking?.status==='offered'&&typeof go==='function') {
+      const review=button(t('Ver propuesta','Ikusi proposamena'),()=>go('mine'),'sc-reserve');
+      review.dataset.focus='group-'+g.id;
+      review.setAttribute('aria-label',review.textContent+' · '+name(g)+' · '+g.label);
+      spot.append(review);
+    } else if(current.sales&&status==='open'&&current.canAdd) {
       const reserve=button(current.cartEnabled?t('Añadir al carrito','Gehitu saskira'):t('Reservar','Erreserbatu'),
         ()=>perform('hold',{group:Number(g.id)}),'sc-reserve');
       reserve.disabled=!canReserve();
@@ -193,7 +200,12 @@ export function storefront({root,config,t,perform,go,canReserve}) {
     if(sections.size&&!current.sales) fragment.append(node('p','sc-note',t('Consulta de horarios. La inscripción online todavía no está habilitada.','Ordutegiak kontsultatzeko. Oraindik ezin da izena eman sarean.')));
     if(current.sales&&current.cartFull) fragment.append(node('p','sc-note',t('El carrito está lleno. Finaliza la compra o quita un curso para añadir otro.','Saskia beteta dago. Amaitu erosketa edo kendu ikastaro bat beste bat gehitzeko.')));
     const reservations=new Map(current.cart.map(h=>[Number(h.group_id),h]));
-    const memberships=new Map(current.bookings.filter(b=>['paid','capturing','refunding'].includes(b.status)).map(b=>[Number(b.group_id),b]));
+    const memberships=new Map();
+    for(const b of current.bookings) {
+      if(['paid','capturing','refunding'].includes(b.status)) memberships.set(Number(b.group_id),b);
+      // The target seat is already held for this person until they answer the transfer.
+      if(b.status==='paid'&&b.destination) memberships.set(Number(b.destination),{status:'offered'});
+    }
     for(const [categoryName,rows] of sections) {
       const lastDay=Math.max(5,...rows.flatMap(g=>g.slots.map(s=>s.day)));
       const weekdays=days.slice(0,lastDay).map((label,i)=>week?label+' '+week[i].slice(-2):label);

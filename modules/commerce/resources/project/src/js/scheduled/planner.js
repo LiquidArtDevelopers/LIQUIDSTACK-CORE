@@ -11,6 +11,7 @@ const shortDate = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'sho
 const local = value => String(value ?? '').toLocaleLowerCase('es').normalize('NFD').replace(/\p{M}/gu, '');
 const date = value => shortDate.format(new Date(value + 'T12:00:00Z'));
 const tally = g => Number(g.paid) + Number(g.held) + Number(g.offered) + Number(g.retained ?? 0);
+const committedLabel = used => used + (used === 1 ? ' plaza comprometida' : ' plazas comprometidas');
 const groupName = g => [g.title, g.label, g.room || g.venue].filter(Boolean).join(' · ');
 // Keep the schedule name, but never silently propose a second group with the same label.
 function nextGroupLabel(source, groups) {
@@ -240,8 +241,11 @@ class Planner {
                 || !this.session.destinationValid())) {
                 warning.textContent = 'Han cambiado los grupos o las inscripciones. Vuelve a abrir la propuesta para revisar los datos.';
                 this.session.submit.disabled = true;
-            } else if (real && tally(current) !== tally(source)) {
-                warning.textContent = 'La ocupación ha cambiado. Ahora hay ' + tally(current) + ' plazas comprometidas.';
+            } else if (this.session.capacity) {
+                const used = tally(current);
+                this.session.capacity.min = String(Math.max(1, used));
+                const message = used === tally(source) ? '' : 'La ocupación ha cambiado. Ahora hay ' + committedLabel(used) + '.';
+                if (this.session.occupancy.textContent !== message) this.session.occupancy.textContent = message;
             }
         }
     }
@@ -335,8 +339,8 @@ class Planner {
         const countLabel = Number(g.paid) === 1 ? '1 inscripción' : g.paid + ' inscripciones';
         const used = tally(g);
         const occupancy = node('td', { class: 'scp-count', 'data-availability': availabilityLevel(g) },
-            node('strong', {}, g.paid + ' / ' + g.capacity),
-            node('progress', { max: g.capacity, value: used, 'aria-label': used + ' plazas comprometidas de ' + g.capacity }),
+            node('strong', {}, used + ' / ' + g.capacity),
+            node('progress', { max: g.capacity, value: used, 'aria-label': committedLabel(used) + ' de ' + g.capacity }),
             note(countLabel),
             Number(g.retained) ? note(g.retained + (Number(g.retained) === 1 ? ' plaza retenida' : ' plazas retenidas')) : null,
             Number(g.held) ? note(g.held + ' en pago') : null,
@@ -368,6 +372,7 @@ class Planner {
         this.anchor = document.activeElement;
         this.dialog.setAttribute('aria-label', title);
         const warning = node('p', { role: 'alert', class: 'scp-warning' });
+        const occupancy = flags.capacity && node('p', { role: 'status', class: 'scp-notice' });
         const submit = button(action, null, { type: 'submit', class: flags.danger ? 'scp-main scp-danger' : 'scp-main' });
         const cancel = button('Cancelar', () => this.dismiss());
         const discard = button('Descartar cambios', () => this.dialog.close());
@@ -377,8 +382,8 @@ class Planner {
         const controls = node('fieldset', { class: 'scp-scroll-form' }, content);
         const form = node('form', {},
             block('top', node('h3', {}, title), cancel), controls,
-            block('bottom', warning, discardBox, submit));
-        this.session = { source, warning, submit, resume, discardBox, dirty: false, busy: false, ...flags };
+            block('bottom', occupancy, warning, discardBox, submit));
+        this.session = { source, warning, occupancy, submit, resume, discardBox, dirty: false, busy: false, ...flags };
         form.addEventListener('input', () => {
             this.session.dirty = true;
             if (!submit.disabled && warning.dataset.validation === 'true') warning.textContent = '';
@@ -728,7 +733,7 @@ class Planner {
             return this.api('save', { group });
         };
         this.open(source, original ? 'Editar grupo' : copy ? 'Duplicar grupo o curso' : 'Nuevo curso y grupo',
-            original ? 'Guardar cambios' : 'Crear grupo', content, save, { real: !!original, copy });
+            original ? 'Guardar cambios' : 'Crear grupo', content, save, { real: !!original, copy, capacity: original && capacity });
         if (copy) product.focus();
         else if (original) groupLabel.focus();
     }
