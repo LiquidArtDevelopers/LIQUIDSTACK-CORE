@@ -25911,7 +25911,9 @@
                 'Artikulu honek aukera aurreratuak ditu. Jatorrizko diseinua mantentzeko, editore klasikoa erabiliko duzu.'
             )));
         };
-        const converter = bridge?.codec({generateUuid,defaultPresentation,media:context.media});
+        const converter = bridge?.codec({
+            generateUuid,defaultPresentation,media:context.media,parseTextFlow:richParseTextFlowHtml
+        });
         if (!converter) { fallback(); return; }
         const frame = element('iframe','blogEditor__redaction');
         const state = {frame,api:null,error:false};

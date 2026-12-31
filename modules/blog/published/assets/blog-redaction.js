@@ -92,7 +92,46 @@
             : {type:'heading',level:Number(line.type.slice(1)),content:inline};
     }
 
-    function codec({generateUuid, defaultPresentation, media}) {
+    // Only project a closed, strictly balanced subset of older advanced text.
+    // Reject attributes, URLs in markup and unknown tags *before* DOMParser.
+    // Do not pass HTML to the iframe, or infer a new document on a no-op save.
+    function simpleText(module, parseTextFlow) {
+        check(keys(module,['id','type','html','css','presentation']) && module.css === ''
+            && typeof module.html === 'string' && typeof parseTextFlow === 'function');
+        const source = module.html;
+        const tokens = /[^<]+|<blockquote(?: class="wp-block-quote")?>[ \t\r\n]*<p>|<\/p>[ \t\r\n]*<\/blockquote>|<br ?\/?>|<\/?(?:p|h[2-6]|strong|em|u)>/uy;
+        const stack = [], parts = [];
+        while (tokens.lastIndex < source.length) {
+            const match = tokens.exec(source);
+            check(match);
+            const tag = match[0];
+            if (tag[0] !== '<') {
+                check(stack.length || !/[^ \t\r\n]/u.test(tag));
+                // In HTML a line break in a text node is whitespace, not a br.
+                if (stack.length) parts.push(tag.replace(/[ \t\r\n]+/gu,' '));
+                continue;
+            }
+            if (tag.startsWith('<br')) {
+                check(stack.length);
+                parts.push('<br>');
+                continue;
+            }
+            const closing = tag[1] === '/';
+            const name = tag.includes('blockquote') ? 'blockquote' : tag.slice(closing ? 2 : 1,-1);
+            if (closing) {
+                check(stack.pop() === name);
+            } else {
+                const inline = ['strong','em','u'].includes(name);
+                check(inline === (stack.length > 0) && stack.length < 32);
+                stack.push(name);
+            }
+            parts.push(closing ? '</'+name+'>' : '<'+name+'>');
+        }
+        check(!stack.length && parts.length);
+        return parseTextFlow(parts.join('')).map(readLine);
+    }
+
+    function codec({generateUuid, defaultPresentation, media, parseTextFlow}) {
         // Keep identifiers stable during typing, sorting, undo and repeated saves.
         const ids = new Map();
         let originalFlow;
@@ -130,6 +169,7 @@
             originals.clear();
             protectedModules.clear();
             const legacy = !meta && sections.length > 0;
+            let hasAdvancedText = false;
             const hasLayout = sections.some(s => s.children.some(m => m.layout));
             const sectionNodes = sections.flatMap(s => s.children);
             // Inline media may be narrower than the surrounding reading column.
@@ -187,6 +227,11 @@
                         check(richTypes.includes(module.type));
                         if (module.type === 'image') {
                             try { return [{type:'photo',attrs:{key:photo(module)}}]; }
+                            catch { return [preserved(module)]; }
+                        }
+                        if (legacy && single && module.type === 'paragraph' && Object.hasOwn(module,'html')) {
+                            hasAdvancedText = true;
+                            try { return simpleText(module,parseTextFlow); }
                             catch { return [preserved(module)]; }
                         }
                         if (module.type !== 'paragraph' || !Array.isArray(module.content)) return [preserved(module)];
@@ -250,7 +295,7 @@
                 items:[cell({id:generateUuid(),children:[]},'rich')]});
             const document = {title,toc:doc.show_index !== false,
                 width:meta?.width ?? (oldWidth || 900),tocWidth:meta?.toc_width ?? 225,sections:[{id:'owner',rows}]};
-            if (legacy && (hasLayout || sections.some(s => s.presentation
+            if (legacy && (hasAdvancedText || hasLayout || sections.some(s => s.presentation
                 || s.children.some(m => m.presentation?.align === 'center'
                     || (mediaBlock(m) && m.presentation?.width && m.presentation.width !== 'full'))))) {
                 originalFlow = {shape:shape(document),sections};

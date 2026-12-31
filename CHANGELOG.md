@@ -4,6 +4,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.61.3] - 2026-12-31
+
+- Blog reconoce títulos con numeración de autor en el índice para evitar dos números seguidos. Mantiene los textos, los identificadores y los enlaces existentes.
+- Redacción abre como texto editable los bloques HTML sencillos de archivos antiguos, incluidas las citas de un solo párrafo. Conserva el original al abrir y guardar sin editar. Los formatos avanzados y los bloques con CSS propio permanecen protegidos.
+- Actualización mediante Composer y compilación habitual del proyecto. No se requieren cambios en las tablas ni volver a publicar los artículos.
+
 ## [1.61.2] - 2026-12-31
 
 - Blog recupera la columna de lectura en artículos con fotos o vídeos de otro ancho y en artículos anteriores de una sola columna. Respeta las composiciones explícitas, el ancho de párrafos mezclados y las preferencias de índice. El editor conserva las fotos y los enlaces con atributos avanzados al abrir un borrador anterior.

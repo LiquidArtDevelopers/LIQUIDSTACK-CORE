@@ -149,3 +149,86 @@ test('intro with a later heading and external target keeps the link and cannot l
     assert.deepEqual(saved,result);
     assert.equal(saved.blocks[0].children[2].layout.columns[0].children[0].content[0].content[1].target,'new');
 });
+
+const advancedDocument = (html,css='') => {
+    const doc = editor.legacyDocumentToV2(documentV1(image('cover'),heading(),image('content')));
+    const [module,photo] = doc.blocks[1].children;
+    delete module.content;
+    Object.assign(module,{html,css});
+    Object.assign(module.presentation,{align:'center',width:'60'});
+    Object.assign(photo.presentation,{align:'center',width:'40'});
+    return doc;
+};
+const readAdvanced = (doc, parseTextFlow) => {
+    const adapter = sandbox.BlogRedactionBridge.codec({...editor,media,parseTextFlow});
+    const draft = adapter.read(doc,'H1');
+    draft.document = validateComposition(draft.document);
+    return {adapter,draft,lines:draft.document.sections[0].rows[0].items[0].value.content};
+};
+
+test('simple legacy quotes are projected as editable lines; untouched text and undo recover the original HTML', () => {
+    const html = '<h2>Izenburua</h2>\n\n<p>Testu\nbat</p>\n<blockquote class="wp-block-quote">' +
+        '<p>Hau <strong>bai</strong></p></blockquote>\n<blockquote>\n<p><em>Bestea</em></p>\n</blockquote>';
+    const doc = advancedDocument(html);
+    const original = structuredClone(doc);
+    let parsed;
+    const text = (value,...marks) => ({type:'text',text:value,marks});
+    const {adapter,draft,lines} = readAdvanced(doc,source => {
+        parsed = source;
+        return [
+            {type:'heading',level:2,content:[text('Izenburua')]},
+            {type:'paragraph',content:[text('Testu bat')]},
+            {type:'quote',content:[text('Hau '),text('bai','strong')]},
+            {type:'quote',content:[text('Bestea','em')]}
+        ];
+    });
+    assert.equal(parsed,'<h2>Izenburua</h2><p>Testu bat</p><blockquote>Hau <strong>bai</strong></blockquote>' +
+        '<blockquote><em>Bestea</em></blockquote>');
+    assert.deepEqual(lines.map(line=>line.type),['h2','p','quote','quote']);
+    assert.ok(!JSON.stringify(draft).includes('wp-block-quote'));
+    assert.deepEqual(adapter.write(doc,draft),original);
+    lines[2].content[1].text = 'ez';
+    const changed = adapter.write(doc,draft);
+    assert.ok(editor.validV2Document(changed));
+    assert.deepEqual(changed.blocks[0],original.blocks[0]);
+    const [updated,photo] = changed.blocks[1].children;
+    assert.deepEqual(photo,original.blocks[1].children[1]);
+    assert.equal(updated.id,original.blocks[1].children[0].id);
+    assert.deepEqual(updated.presentation,original.blocks[1].children[0].presentation);
+    assert.ok(!('html' in updated) && !('css' in updated));
+    assert.deepEqual(updated.content[2].content[1],text('ez','strong'));
+    assert.deepEqual(updated.content[3].content[0],text('Bestea','em'));
+    const reopened = readAdvanced(changed);
+    assert.deepEqual(reopened.lines,lines);
+    assert.deepEqual(reopened.adapter.write(changed,reopened.draft),changed);
+    lines[2].content[1].text = 'bai';
+    assert.deepEqual(adapter.write(changed,draft),original);
+    assert.deepEqual(doc,original);
+});
+
+test('unsupported advanced HTML stays in the host without entering the parser or iframe', () => {
+    const quote = '<blockquote><p>Text</p></blockquote>';
+    let calls = 0;
+    for (const [html,css] of [
+        [quote,'p { color: red }'], ['<blockquote><p>A</p><p>B</p></blockquote>'],
+        ['<blockquote class="extra"><p>Text</p></blockquote>'], ['<blockquote><p id="a">A</p></blockquote>'],
+        ['<blockquote>A</blockquote>'], ['<blockquote><p>Before</p><span>After</span></blockquote>'],
+        ['<p>Text<img src="https://example.test/a"></p>'], ['<p><script>1</script></p>'],
+        ['<p><a href="/news" target="_blank">Help</a></p>'], ['<p><strong title="a">A</strong></p>'],
+        ['<p><em>X</p></em>'], ['<p><h2>X</h2></p>'], ['<p>X</p><!-- note -->'], ['<h1>X</h1>'],
+        ['<p>Text</p>dangling'], ['<p>Unclosed'], ['<p><br onerror="bad()"></p>']
+    ]) {
+        const doc = advancedDocument(html,css);
+        const {adapter,draft,lines} = readAdvanced(doc,() => { calls++; throw new Error(); });
+        assert.equal(lines[0].type,'preserved');
+        assert.ok(!JSON.stringify(draft).includes(html));
+        assert.deepEqual(adapter.write(doc,draft),doc);
+    }
+    assert.equal(calls,0);
+    for (const parse of [undefined,() => { throw new Error('Rejected by host'); }]) {
+        const doc = advancedDocument(quote);
+        const {adapter,draft,lines} = readAdvanced(doc,parse);
+        assert.equal(lines[0].type,'preserved');
+        assert.deepEqual(adapter.write(doc,draft),doc);
+    }
+});
