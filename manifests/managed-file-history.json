@@ -87,6 +87,7 @@
             "sha256:b6415394eef011279f5f717330e798f61ec6e37dbf65d704a0b8e0edfa0db71c",
             "sha256:bce2008a1a9b08939e9ef2538b523a3943f6d654ce83aea383e8ca157a7ff941",
             "sha256:bd9ee382cdf36bd096aed424bd7166a5a37b4ff9332e0fc1719368c7701d769b",
+            "sha256:cb087227705427ee076458852aec88c327a20d6704fc5f5036cfabc7aaf3c179",
             "sha256:d82a596b8114f7257f4663e37ee4b71cad88c90322229401535b693f939d9c84",
             "sha256:e651074e12aa4742170dccdeca2092f384b38d958182fbcb513d59565fcc1ac2"
         ],
@@ -101,6 +102,7 @@
             "sha256:a823b104c4775a69c0ee7eb89ed5b720823487480eecb7f72840d0af04484394",
             "sha256:af4e43bf33fc453ec61812415bfbfbfc513331f76d607a58a1331a63c9ad6bec",
             "sha256:b6319de54947243fa8c02c094d78a63ea1fef30ae54cbceda002cd506f77302f",
+            "sha256:b6ce565a5f1d0b3ce7a5ec9d189700cdd08bd1474be1d3ff9b7c879ea0fb1c38",
             "sha256:c4406c85d35479fc7ba0b77bb2f98d5cc7c427b43fd19bb57eabbc6eff2ad55b",
             "sha256:e1e7fcdf1bd76e7831a0afbcc7b78732d4bce0883ec57b6c43e03ed7ee57d90a",
             "sha256:e68a9b139449306976a1945a1ee004bac59a8b49078e3c9b46445e8fdd2f60f4"
@@ -110,11 +112,13 @@
             "sha256:10d04095925dafdc845eb4380d8480a1dbc5c5c364f6013411dc4afc613c7518",
             "sha256:b35a2ca59c777833e5af6e20a09a2700ddedf425ca0ef776301d17690e60a2f4",
             "sha256:d12f5a86f938f851d2bc56f6faf5ef95a2397185b72c82d748a321fc411cf372",
-            "sha256:dd8571eb476dcde05e8e79bead852b4c943331df0a84bcc593534aaa40149d6a"
+            "sha256:dd8571eb476dcde05e8e79bead852b4c943331df0a84bcc593534aaa40149d6a",
+            "sha256:e86663fcb1be33d8f4936085e98e6033ba41dc965860f85401ece4fd3edf901a"
         ],
         "modules/blog/published/assets/blog-redaction.js": [
             "sha256:18273a6448670e0300de3896c34efb7ba240439a0edc6084498b0c79134512c9",
-            "sha256:75651ca3508154c1caa204212256d95ef78b4c1c00c68b3a4c476df953f0c8cd"
+            "sha256:75651ca3508154c1caa204212256d95ef78b4c1c00c68b3a4c476df953f0c8cd",
+            "sha256:f775d9186d82adee475fb71d8b0fb8f31caa41b0816b71d96a15681e514e3b3e"
         ],
         "modules/blog/published/assets/flags/LICENSE.flag-icons.txt": [
             "sha256:b6aada829d8622b282611e41985bf17a0cb0035a06bdf20934444279522f1c56",
@@ -365,6 +369,7 @@
             "sha256:961ff478b3adafd119576e71196004b74348704601d1cad298732fd9decfef16",
             "sha256:9f178d4020b6650f71f75e4e4a1b3985b9eda9808c3255c61218b562ed0be591",
             "sha256:bf751d2cfe40bf1144dbb5458171e3bcb75a5768fc86af512425224819579328",
+            "sha256:db395d889e2fb572d809fdc842d777a2fb7295abe397407a5e59ebbe3e6277f2",
             "sha256:efca379d2822c9220dfd4b378a525045a04e6c5cfbd9cdecfbf0b98684cb3659"
         ],
         "modules/blog/resources/project/src/scss/resources/_moduleBlogArchive01.scss": [
@@ -591,6 +596,7 @@
             "sha256:6f4c1a37454bd6f63ed9b37708a9cb78d4b0b36b841b03e8977bb0ad2c8b2877"
         ],
         "modules/commerce/resources/project/src/js/resources/_moduleCourseCatalog01.js": [
+            "sha256:2e96189154de50312f4a57850352b6fe8ba02a62f83207d36cafc8677e8e49c8",
             "sha256:65f3fa824053b88a9a417011f4ae92dbc2dc7a2749f4a9784e515d14b281e485"
         ],
         "modules/commerce/resources/project/src/js/resources/_sectionCommerceSlider01.js": [
@@ -621,7 +627,8 @@
             "sha256:6cb9930569f3a08d0099066ebc85d2687d22b362caed55b76752cbb683937afb"
         ],
         "modules/commerce/resources/project/src/js/scheduled/planner.js": [
-            "sha256:2b1787bf9563fc27b01149e5eac89c843133636eaf855ec3de4cf2b1bb7aa4d4"
+            "sha256:2b1787bf9563fc27b01149e5eac89c843133636eaf855ec3de4cf2b1bb7aa4d4",
+            "sha256:8099ba0d4bee04fd0c7b57c7e16084442cd93efb16943c7771889fd23c2facb5"
         ],
         "modules/commerce/resources/project/src/js/scheduled/realtime.js": [
             "sha256:589a118fb4df9eadbdb1b8a7c2aa6a1b2ba7fb00e51d05dcfcd76f999d2ee7b9"
@@ -630,6 +637,7 @@
             "sha256:862ce65cb464fe79ae76cce3281e24c94cf3da8338df145a1692a153e8682815"
         ],
         "modules/commerce/resources/project/src/js/scheduled/storefront.js": [
+            "sha256:c5c27923c4f62a2d9af739ea2879b2541096cf685700609f78f40c76bf333ad2",
             "sha256:ce49f2ad5b2e71faf27b947dd351dd5597c3ca1a82a7289606b4009bd8163550"
         ],
         "modules/commerce/resources/project/src/js/showroom/commerce.js": [
