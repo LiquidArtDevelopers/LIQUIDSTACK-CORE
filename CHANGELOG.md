@@ -4,6 +4,11 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.61.1] - 2026-12-31
+
+- Los documentos privados y los comunicados comparten el criterio de activación de Accounts. El directorio admite las cuentas activadas bajo una versión previa de las condiciones. Se mantienen los requisitos de permiso, rol, aceptación registrada y revocación individual. No se modifican las cuentas ni el esquema.
+
+
 ## [1.61.0] - 2026-12-31
 
 - WebAdmin incorpora avisos y noticias privadas, redacción bilingüe de correo, adjuntos, firma gráfica, borradores y reutilización de envíos. Véase [Comunicaciones](docs/communications.md).

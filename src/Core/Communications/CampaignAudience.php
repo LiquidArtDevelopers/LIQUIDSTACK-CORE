@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Communications;
 
 use App\Core\Accounts\Http\Admin\AccountsAdminRuntime;
+use App\Core\Accounts\DirectoryEligibility;
 use RuntimeException;
 
 final class CampaignAudience
@@ -18,12 +19,7 @@ final class CampaignAudience
 
     private function eligible(array $row): bool
     {
-        $acceptance = $this->runtime->accounts->acceptanceVersion();
-        return $row['status'] === 'active'
-            && (!$this->runtime->tracksActivation() || $row['password_set_at'] !== null)
-            // Accounts applies a new acceptance version to pending activations only.
-            // Keep the original record of existing accounts, including its version.
-            && ($acceptance === null || ($row['accepted_at'] !== null && ($row['accepted_version'] ?? '') !== ''))
+        return DirectoryEligibility::active($row, $this->runtime->tracksActivation(), $this->runtime->accounts->acceptanceVersion())
             && in_array($this->permission, $this->runtime->roles->accountRoles($row['id'])->effectivePermissions(), true);
     }
 

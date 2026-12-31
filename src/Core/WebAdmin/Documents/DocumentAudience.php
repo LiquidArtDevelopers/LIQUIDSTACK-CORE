@@ -16,6 +16,7 @@ use App\Core\Modules\ModuleRegistry;
 use App\Core\WebAdmin\Http\WebAdminUi as Ui;
 use App\Core\WebAdmin\Configuration\WebAdminConfigLoader;
 use App\Core\WebAdmin\Persistence\WebAdminTableNames;
+use App\Core\Accounts\DirectoryEligibility;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -87,8 +88,7 @@ final class DocumentAudience
         do {
             $rows = $this->roles->listAccounts('', 'active', $page, 100);
             foreach ($rows->items() as $row) {
-                if ($row['status'] !== 'active' || ($this->activation && $row['password_set_at'] === null)
-                    || ($this->acceptance && ($row['accepted_at'] === null || ($row['accepted_version'] ?? null) !== $this->acceptance))) continue;
+                if (!DirectoryEligibility::active($row, $this->activation, $this->acceptance)) continue;
                 $id = $row['id'];
                 if (isset($denied[self::person($id)])) continue;
                 $state = $this->roles->accountRoles($id);

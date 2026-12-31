@@ -359,9 +359,17 @@ final class SchoolDocumentsTest extends TestCase implements WebAdminHttpRuntimeF
         $categories->replace($ids[0], [$group,$staff], '', 0, $guard);
         $categories->replace($ids[1], [$group], '', 0, $guard);
         $audience = $store->audience;
-        foreach (['roles'=>$repo, 'categories'=>$categories, 'activation'=>false, 'acceptance'=>null] as $property=>$value) {
+        $repo->requireActivationSchema();
+        foreach (['roles'=>$repo, 'categories'=>$categories, 'activation'=>true, 'acceptance'=>'current'] as $property=>$value) {
             (new ReflectionProperty($audience, $property))->setValue($audience, $value);
         }
+        self::assertSame([], $audience->people());
+        foreach ($ids as $i => $id) {
+            $pdo->prepare("INSERT INTO ls_accounts_activation (account_id,admin_alias,accepted_at,accepted_version) VALUES (?,'',?,?)")
+                ->execute([$id, time(), $i === 0 ? 'prior' : 'current']);
+        }
+        self::assertCount(3, $audience->people());
+        self::assertSame('prior', $pdo->query("SELECT accepted_version FROM ls_accounts_activation ORDER BY account_id")->fetchColumn());
         $proof = implode(',', [$ids[0], $ids[2]]);
         $data = $audience->snapshot([$group,$staff], [$ids[2]], 'all', $proof);
         self::assertSame(2, $data['count']);
