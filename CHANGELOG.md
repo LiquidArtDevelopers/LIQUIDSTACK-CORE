@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.61.5] - 2026-12-31
+
+- En móvil, el índice del Blog ofrece una zona táctil mayor y las acciones de Redacción dejan visible el final del texto. Se ajustan los filtros del Blog, los márgenes de Calendar y los controles de WebAdmin.
+- Se mejora la legibilidad de los campos de acceso y la posición de la casilla de aceptación. Los enlaces de contacto y los botones son más fáciles de pulsar en pantallas táctiles.
+- En Cursos se puede desplazar el formulario de planificación desde los huecos entre campos, manteniendo el bloqueo de los controles durante el guardado.
+- Para actualizar, ejecutar `composer update liquidstack/core`, revisar la sincronización de los módulos instalados y compilar juntos los estilos y el JavaScript. No se requieren migraciones de datos.
+
 ## [1.61.4] - 2026-12-31
 
 - Cursos evita consultar las referencias de una opción antes de asignarle un identificador. Se elimina el aviso de PHP 8.5 al crear categorías, ubicaciones, salas y tipos de curso. Se mantienen los controles sobre las opciones ya utilizadas. La actualización por Composer no requiere migraciones ni cambios en los recursos públicos.
