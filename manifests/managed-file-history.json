@@ -161,7 +161,8 @@
         "modules/blog/resources/project/App/app/_moduleBlogPublicArticle.php": [
             "sha256:1aa92444b484a0e0061b3e6acaedfdf564d70784195ea808f82362360c57b86f",
             "sha256:5fa8a22e45f4112805f03414d94ea999c619cf57e67d5b49c3992331718abbc8",
-            "sha256:7b89f11eecfe49aa65139c30ee9c3b088754ddc4fbf8d729564f9f21caad657e"
+            "sha256:7b89f11eecfe49aa65139c30ee9c3b088754ddc4fbf8d729564f9f21caad657e",
+            "sha256:e921033a5e2afdb6ecd13a46b89c04cf47cc622db53c3ef963a9f5532273375c"
         ],
         "modules/blog/resources/project/App/app/_moduleBlogPublicCollections.php": [
             "sha256:18814fe5b41c88cb0b54e8230c9e946d0d5de8e80f5fa1c9a303f8d7dec85a65"

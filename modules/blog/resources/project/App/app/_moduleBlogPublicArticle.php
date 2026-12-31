@@ -211,6 +211,9 @@ if (!is_file(Paths::publicPath() . $blogPublicRuntimeUrl)) {
     throw new RuntimeException('The public Blog runtime is unavailable.');
 }
 
+// Keep the filesystem check above independent of the public cache key.
+$blogPublicRuntimeUrl = $blogArticleShell::versionedAssetUrl($blogPublicRuntimeUrl);
+
 $articleBlogConfiguration = (new \App\Core\Blog\Configuration\BlogConfigLoader())->load(
     $projectRoot, require Paths::appPath() . '/config/langs.php', $environment->values()
 );

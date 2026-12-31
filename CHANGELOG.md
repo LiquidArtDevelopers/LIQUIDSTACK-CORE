@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.61.2] - 2026-12-31
+
+- Blog recupera la columna de lectura en artículos con fotos o vídeos de otro ancho y en artículos anteriores de una sola columna. Respeta las composiciones explícitas, el ancho de párrafos mezclados y las preferencias de índice. El editor conserva las fotos y los enlaces con atributos avanzados al abrir un borrador anterior.
+- El índice se actualiza en el mismo fotograma que ScrollSmoother. La URL del script público incluye una huella de su contenido para renovar la caché al cambiar de versión. Se mejora el contraste del índice, de la cabecera Hero00 y de la firma sobre fotografías, así como la resolución de portada en vertical.
+- Cursos actualiza la ocupación mientras se modifica el aforo y muestra la propuesta de traslado al alumno que ya tiene una plaza reservada en el destino.
+- Para actualizar, ejecutar `composer update liquidstack/core`, comprobar la sincronización de los módulos instalados y recompilar los recursos. Se conservan las URL y los documentos publicados. No requiere regrabar artículos ni migrar datos.
+
 ## [1.61.1] - 2026-12-31
 
 - Los documentos privados y los comunicados comparten el criterio de activación de Accounts. El directorio admite las cuentas activadas bajo una versión previa de las condiciones. Se mantienen los requisitos de permiso, rol, aceptación registrada y revocación individual. No se modifican las cuentas ni el esquema.

@@ -26,6 +26,19 @@ final class BlogPublicArticleShellContext
         return self::PUBLIC_RUNTIME_URL;
     }
 
+    /** Keep publicRuntimeUrl() a path for existing is_file() checks. Only
+     * fingerprint assets distributed by Blog after resolving the local path. */
+    public static function versionedAssetUrl(string $path): string
+    {
+        if (!in_array($path, [self::PUBLIC_RUNTIME_URL, '/assets/modules/blog/blog-public.css'], true)) {
+            return $path;
+        }
+        $file = dirname(__DIR__, 4) . '/modules/blog/published/assets/' . basename($path);
+        $digest = is_readable($file) ? hash_file('sha256', $file) : false;
+
+        return $digest === false ? $path : $path . '?v=' . substr($digest, 0, 12);
+    }
+
     /**
      * Resolve the project catalog after the article adapter has loaded it.
      * The view and adapter can be updated independently by Composer.

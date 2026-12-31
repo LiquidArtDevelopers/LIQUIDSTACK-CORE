@@ -13,6 +13,7 @@ use App\Core\Blog\StructuredContent\Document\BlogDocumentTemplateRegistry;
 use App\Core\Blog\StructuredContent\Presentation\BlogHeaderSelection;
 use App\Core\Blog\StructuredContent\Persistence\BlogStructuredRevisionRecord;
 use App\Core\Blog\Preview\BlogPreviewAssetSet;
+use App\Core\Blog\Http\BlogPublicArticleShellContext;
 use App\Core\Blog\Http\BlogPublicArticleTaxonomyRenderer;
 use App\Core\Blog\Http\BlogPublicationDateFormatter;
 use App\Core\WebAdmin\Profile\WebAdminPublicProfile;
@@ -334,28 +335,18 @@ final class BlogStructuredPrivateHtmlRenderer
         $html = '';
         foreach ($assets->stylesheets() as $url) {
             $html .= '<link rel="stylesheet" href="'
-                . $this->escape($this->previewResourceUrl($url)) . '">';
+                . $this->escape(BlogPublicArticleShellContext::versionedAssetUrl($url)) . '">';
         }
         foreach ($assets->moduleScripts() as $url) {
             $html .= '<script type="module" src="'
                 . $this->escape($url) . '"></script>';
         }
         foreach ($assets->deferredScripts() as $url) {
-            $html .= '<script src="' . $this->escape($this->previewResourceUrl($url))
+            $html .= '<script src="' . $this->escape(BlogPublicArticleShellContext::versionedAssetUrl($url))
                 . '" defer></script>';
         }
 
         return $html;
-    }
-
-    private function previewResourceUrl(string $url): string
-    {
-        if (!in_array($url, ['/assets/modules/blog/blog-public.css', '/assets/modules/blog/blog-public.js'], true)) {
-            return $url;
-        }
-        $file = dirname(__DIR__, 5) . '/modules/blog/published/assets/' . basename($url);
-        $digest = is_readable($file) ? hash_file('sha256', $file) : false;
-        return $digest === false ? $url : $url . '?v=' . substr($digest, 0, 12);
     }
 
     private function isValidCspNonce(string $nonce): bool

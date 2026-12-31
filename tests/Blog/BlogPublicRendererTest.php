@@ -106,7 +106,8 @@ PHP);
         );
         self::assertStringContainsString('<p>Second &amp; final</p>', $html);
         self::assertStringContainsString(
-            '<script src="/assets/modules/blog/blog-public.js" defer></script>',
+            '<script src="/assets/modules/blog/blog-public.js?v=' . substr(hash_file('sha256', dirname(__DIR__, 2)
+                . '/modules/blog/published/assets/blog-public.js'), 0, 12) . '" defer></script>',
             $html
         );
         self::assertSame(1, substr_count($html, '<h1'));
@@ -145,7 +146,8 @@ PHP);
         self::assertStringNotContainsString('property="og:image"', $html);
         self::assertStringNotContainsString('name="twitter:image"', $html);
         self::assertStringContainsString(
-            '<link rel="stylesheet" href="/assets/modules/blog/blog-public.css">',
+            '<link rel="stylesheet" href="/assets/modules/blog/blog-public.css?v=' . substr(hash_file('sha256', dirname(__DIR__, 2)
+                . '/modules/blog/published/assets/blog-public.css'), 0, 12) . '">',
             $html
         );
     }

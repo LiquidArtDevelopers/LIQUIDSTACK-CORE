@@ -147,7 +147,8 @@ final class BlogPublicHttpControllerTest extends TestCase
             $article->body()
         );
         self::assertStringContainsString(
-            '<script src="/assets/modules/blog/blog-public.js" defer></script>',
+            '<script src="/assets/modules/blog/blog-public.js?v=' . substr(hash_file('sha256', dirname(__DIR__, 2)
+                . '/modules/blog/published/assets/blog-public.js'), 0, 12) . '" defer></script>',
             $article->body()
         );
         self::assertStringContainsString(

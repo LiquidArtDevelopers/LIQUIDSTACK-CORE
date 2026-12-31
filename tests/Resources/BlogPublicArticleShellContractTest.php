@@ -119,6 +119,23 @@ final class BlogPublicArticleShellContractTest extends TestCase
         self::assertSame(2, substr_count($view, '$escape($articleNavigationLabels[\'index\'])'));
     }
 
+    public function testRuntimeUsesAContentDigestOnlyAfterTheFilesystemCheck(): void
+    {
+        $path = '/assets/modules/blog/blog-public.js';
+        $digest = hash_file('sha256', dirname(__DIR__, 2) . '/modules/blog/published/assets/blog-public.js');
+        $url = $path . '?v=' . substr($digest, 0, 12);
+        self::assertSame($url, BlogPublicArticleShellContext::versionedAssetUrl($path));
+        foreach ([$url, '/assets/js/blogArticle-a1b2.js', 'https://example.test/blog-public.js'] as $other) {
+            self::assertSame($other, BlogPublicArticleShellContext::versionedAssetUrl($other));
+        }
+        $source = $this->source('App/app/_moduleBlogPublicArticle.php');
+        $check = strpos($source, 'is_file(Paths::publicPath() . $blogPublicRuntimeUrl)');
+        $version = strpos($source, '$blogArticleShell::versionedAssetUrl($blogPublicRuntimeUrl)');
+        self::assertIsInt($check);
+        self::assertIsInt($version);
+        self::assertGreaterThan($check, $version);
+    }
+
     public function testJavascriptEntryOwnsGlobalAndLanguageRuntimes(): void
     {
         $source = $this->source('src/js/blogArticle.js');

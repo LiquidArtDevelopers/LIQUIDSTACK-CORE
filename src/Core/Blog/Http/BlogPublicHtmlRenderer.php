@@ -479,9 +479,9 @@ final class BlogPublicHtmlRenderer
                 : '<meta name="twitter:image" content="'
                     . $this->escape($article->coverImageUrl()) . '">')
             . '<link rel="stylesheet" href="'
-            . self::STANDALONE_STYLESHEET . '">'
+            . BlogPublicArticleShellContext::versionedAssetUrl(self::STANDALONE_STYLESHEET) . '">'
             . $customStyle
-            . '<script src="' . self::STANDALONE_SCRIPT
+            . '<script src="' . BlogPublicArticleShellContext::versionedAssetUrl(self::STANDALONE_SCRIPT)
             . '" defer></script>'
             . '</head><body>' . $header
             . '<main>' . $this->taxonomyRenderer->render($article)
