@@ -200,14 +200,15 @@ class Planner {
         this.room.disabled = this.room.options.length === 1;
     }
 
-    update({ groups, api, refresh, channels, options: catalogs, canPublish = true, mailEnabled }) {
+    update({ groups, api, refresh, channels, options: catalogs, canPublish = true, mailEnabled, stripeTest }) {
         this.groups = groups;
         this.catalogs = catalogs;
         this.api = api;
         this.refresh = refresh;
         this.channels = channels;
         this.canPublish = canPublish === true;
-        this.mailEnabled = mailEnabled === true;
+        this.stripeTest = stripeTest === true;
+        this.mailEnabled = !this.stripeTest && mailEnabled === true;
         this.add.hidden = !this.canPublish;
         this.manager.update();
         this.el.querySelector('.scp-heading small').textContent = this.canPublish
@@ -310,7 +311,7 @@ class Planner {
         const action = (name, title, fn, attrs = {}) => button(title, fn, {
             'data-row-action': name + '-' + g.id, 'aria-label': title + ' · ' + groupName(g), ...attrs
         });
-        const canMerge = !Number(g.held) && !Number(g.offered) && Number(g.paid) && this.targets(g).length;
+        const canMerge = !this.stripeTest && !Number(g.held) && !Number(g.offered) && Number(g.paid) && this.targets(g).length;
         const next = g.state === 'standby' && this.groups.find(p => Number(p.id) === Number(g.predecessor));
         const first = node('th', { scope: 'row' },
             node('span', { class: 'scp-state', 'data-state': g.active ? availabilityLevel(g) : g.state }, status(g)),

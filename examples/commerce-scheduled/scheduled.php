@@ -15,6 +15,12 @@ return [
     'admin_login' => '/admin/login',
     'catalog_view' => 'week',
     'embedded_views' => [],
+    // Optional. Requires an isolated Stripe test workspace. Never list these paths in navigation or sitemaps.
+    'stripe_test' => [
+        'admin' => '/admin/cursos/stripe-test',
+        'paths' => ['es' => '/pruebas/cursos-stripe/'],
+        'public_open_by_default' => false,
+    ],
     'simulation' => [
         'admin' => '/admin/cursos/pruebas',
         'paths' => ['es' => '/admin/cursos/pruebas/alumno/'],

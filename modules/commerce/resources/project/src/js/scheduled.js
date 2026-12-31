@@ -15,6 +15,8 @@ if(main) init(main);
 function init(main) {
   const config=JSON.parse(main.dataset.scheduled);
   const {locale,admin}=config;
+  const stripeTest=config.stripeTest===true;
+  const trialProfile=!admin&&(config.publicPractice||stripeTest);
   const firstChannel=Object.keys(config.channels)[0];
   const t=(es,eu)=>locale==='eu'?eu:es;
   const panel=main.querySelector('[data-panel]');
@@ -24,7 +26,7 @@ function init(main) {
   const hold=main.querySelector('[data-hold]');
   const language=document.querySelector('[data-language]');
   const section=()=>location.hash.slice(1);
-  let code=!config.publicPractice&&section().startsWith('verify=')?section().slice(7):'';
+  let code=!trialProfile&&section().startsWith('verify=')?section().slice(7):'';
   if(code) history.replaceState(null,'',location.pathname+'#mine');
   if(admin && new URLSearchParams(location.search).has('stripe')) history.replaceState(null,'',location.pathname+'#stripe');
   let mode=code?'verify':'login', state, page='', online=false, pending=false, seq=0, syncTime=0;
@@ -36,11 +38,19 @@ function init(main) {
   let cart;
   const sessionChanges=['login','verify','logout','practice-login'];
   const share=main.querySelector('[data-practice-share]');
+  // A slow payment provider must never block the live roster or closing the test link.
+  let testReady=null, statusRevision=0;
+  const accessOpen=()=>stripeTest?state?.testOpen===true:state?.practiceOpen===true;
+  const canPay=()=>!stripeTest||state?.testPayments===true;
+  const testNotice=main.querySelector('[data-test-payments]');
+  const reservationOnly=t('La pasarela de prueba aún no está activa. Puedes probar la reserva durante cinco minutos.',
+    'Probako ordainketa-pasabidea ez dago aktibo oraindik. Bost minutuz proba dezakezu erreserba.');
   const alias=main.querySelector('[data-practice-name]');
   const memberHome=main.querySelector('[data-member-home]');
   const schedule=initCourseCatalog({root:panel,config,t,perform,go,canReserve});
   const errors={
     practice_closed:t('La simulación de inscripciones está cerrada.','Izen-emateen simulazioa itxita dago.'),
+    stripe_test_closed:t('La prueba de Stripe está cerrada.','Stripe-ren proba itxita dago.'),
     RateLimitExceeded:t('Has alcanzado el límite de intentos. Prueba más tarde.','Saiakera muga gainditu duzu. Saiatu geroago.'),
     simulation_email:t('Utiliza un correo ficticio que termine en @example.test.','Erabili @example.test amaiera duen fikziozko helbidea.'),
     invalid:t('Comprueba los datos introducidos.','Egiaztatu sartutako datuak.'),
@@ -75,14 +85,26 @@ function init(main) {
       try { await navigator.clipboard.writeText(url); feedback.textContent='Enlace copiado. Ábrelo en otro dispositivo.'; }
       catch { feedback.textContent=url; }
     };
+    const activate=share.querySelector('[data-activate-test-payments]');
+    if(stripeTest&&activate) activate.onclick=async()=>{
+      if(!state?.settings||pending||!accessOpen()||!testReady||canPay()) return;
+      feedback.hidden=true;
+      await perform('stripe-test-access',{open:true,payments:true});
+    };
     share.querySelector('[data-toggle-trial]').onclick=async()=>{
       if(!state?.settings||pending) return;
-      if(state.practiceOpen&&!window.confirm('Se cerrará la prueba en todos los dispositivos. Las reservas temporales caducarán en su plazo habitual. ¿Continuar?')) return;
+      const open=accessOpen();
+      if(open&&!window.confirm('Se cerrará la prueba en todos los dispositivos. Las reservas temporales caducarán en su plazo habitual. ¿Continuar?')) return;
       feedback.hidden=true;
-      await perform('practice-access',{open:!state.practiceOpen});
+      await perform(stripeTest?'stripe-test-access':'practice-access',{open:!open});
     };
   }
   function showAccess() {
+    if(testNotice) {
+      testNotice.hidden=false;
+      testNotice.textContent=canPay()?t('Para pagar, utiliza solo tarjetas de prueba de Stripe.','Ordaintzeko, erabili Stripe-ren probako txartelak soilik.'):
+        t('Solo se pueden probar las reservas, sin pago.','Erreserbak soilik proba daitezke, ordaindu gabe.');
+    }
     if(memberHome) {
       memberHome.hidden=!state.memberHome;
       if(state.memberHome) memberHome.href=state.memberHome;
@@ -93,7 +115,19 @@ function init(main) {
       alias.textContent=state.profile?.name||'';
     }
     if(!share) return;
-    const open=state.practiceOpen===true;
+    if(stripeTest&&!state.settings) { share.hidden=true;return; }
+    const open=accessOpen();
+    if(stripeTest) {
+      const ready=testReady===true;
+      const status=share.querySelector('[data-test-status]');
+      if(testReady===null) status.textContent='Comprobando Stripe… Puedes gestionar las reservas mientras tanto.';
+      else if(!ready) status.textContent='Stripe aún no está listo. Puedes probar reservas de cinco minutos sin pago mientras completas la configuración.';
+      else if(!open) status.textContent='Stripe está listo. Abre el enlace y después activa los pagos de prueba.';
+      else status.textContent=canPay()?'Reservas y pagos de prueba activos. Cada navegador usa un perfil ficticio.':
+        'El enlace solo permite reservar. Ya puedes activar los pagos de prueba sin cambiar el enlace.';
+      share.querySelector('[data-test-setup]').hidden=ready;
+      share.querySelector('[data-activate-test-payments]').hidden=!open||!ready||canPay();
+    }
     const label=share.querySelector('[data-access-label]');
     label.textContent=open?'Enlace activo':'Enlace cerrado';
     label.dataset.open=String(open);
@@ -147,12 +181,13 @@ function init(main) {
     state=null; code=''; mounted=''; lastHold=''; mode='login'; verifiedDeadline=null;
     nav.replaceChildren(); hold.replaceChildren(); hold.hidden=true;
     panel.replaceChildren(); panel.className=''; live.textContent='';
+    if(stripeTest) nav.hidden=panel.hidden=false;
     if(share) share.hidden=true;
     if(memberHome) {memberHome.hidden=true;memberHome.removeAttribute('href');}
     if(alias) {alias.textContent='';alias.hidden=true;}
     alert('');
     resumeView();
-    if(!admin&&!config.simulation) void Promise.resolve().then(()=>navigator.clearAppBadge?.()).catch(()=>{});
+    if(!admin&&!config.simulation&&!stripeTest) void Promise.resolve().then(()=>navigator.clearAppBadge?.()).catch(()=>{});
   }
   function lock(message) {
     if(locked) return;
@@ -166,7 +201,7 @@ function init(main) {
   // Only announce that the session changed, never its cookie or request token.
   try {
     if(!admin && window.BroadcastChannel) {
-      channel=new BroadcastChannel(config.publicPractice?'scheduled-practice-guest':config.simulation?'scheduled-simulation-account':'scheduled-account');
+      channel=new BroadcastChannel(stripeTest?'scheduled-stripe-test':config.publicPractice?'scheduled-practice-guest':config.simulation?'scheduled-simulation-account':'scheduled-account');
       channel.onmessage=()=>lock('csrf');
     }
   } catch { /* Restricted browser. Revalidate on focus and every API call. */ }
@@ -178,8 +213,8 @@ function init(main) {
       headers:{'Content-Type':'application/json','Accept':'application/json','X-Scheduled-Csrf':config.csrf},
       body:JSON.stringify({...data,action})});
     if(requestIdentity!==identity) throw new Error('stale');
-    if(response.status===404 && config.publicPractice) {
-      lock('practice_closed');
+    if(response.status===404 && trialProfile) {
+      lock(stripeTest?'stripe_test_closed':'practice_closed');
       throw new Error('stale');
     }
     if(response.status===401||response.status===403) {
@@ -190,6 +225,20 @@ function init(main) {
     if(requestIdentity!==identity) throw new Error('stale');
     if(!response.ok||result.ok!==true) throw new Error(result.error||'service');
     return result.result;
+  }
+  async function connectApi(action,data) {
+    if(!stripeTest||action!=='connect-status') return api(action,data);
+    const revision=++statusRevision;
+    let result;
+    try {
+      result=await api(action,data);
+      return result;
+    } finally {
+      if(revision===statusRevision&&!locked&&state?.settings) {
+        testReady=result?.ready===true&&result.mode==='test'&&result.inventory_mode==='test';
+        showAccess();
+      }
+    }
   }
   function updateReservations() {
     cart?.sync();
@@ -230,12 +279,15 @@ function init(main) {
       resumeView();
     }
     state=next;
+    if(!previous&&stripeTest&&admin&&state.settings&&section()!=='stripe') {
+      void connectApi('connect-status',{}).catch(()=>{ /* The link and roster stay available. */ });
+    }
     syncTime=performance.now();
     if(previous?.hold&&!next.hold) {
       const booking=next.bookings.find(b=>b.id===previous.hold.id);
       if(booking?.status==='paid') {
         alert(previous.cart?.length>1?t('Inscripciones de prueba confirmadas.','Probako izen-emateak baieztatuta.'):
-          config.publicPractice?t('Inscripción de prueba confirmada.','Probako izen-ematea baieztatuta.'):t('Inscripción confirmada.','Izen-ematea baieztatuta.'),'success');
+          trialProfile?t('Inscripción de prueba confirmada.','Probako izen-ematea baieztatuta.'):t('Inscripción confirmada.','Izen-ematea baieztatuta.'),'success');
         history.replaceState(null,'','#mine');
       } else if(previous.hold.expires_at<=next.now) alert(errors.expired);
       else if(changedElsewhere) alert(t('Tu carrito está vacío.','Saskia hutsik dago.'));
@@ -324,7 +376,7 @@ function init(main) {
     // The guest hold still carries the public tariff until the server claims
     // it for the new member profile. Never calculate a price in the browser.
     const memberPending=state.authenticated&&state.member&&!state.userId;
-    const key=h?[h.id,h.status,h.amount,state.userId,memberPending].join('.'):'';
+    const key=h?[h.id,h.status,h.amount,state.userId,memberPending,canPay()].join('.'):'';
     if(key!==lastHold) {
       clearInterval(timer); paymentClean?.(); paymentClean=null;
       hold.replaceChildren(); hold.hidden=!h; lastHold=key;
@@ -355,7 +407,11 @@ function init(main) {
         timer=setInterval(tick,250);
         tick();
       }
-      if(state.userId) paymentClean=renderPayment(pay,{api,locale,refresh,hold:h,config:{...config,remaining:remaining()}});
+      if(!canPay()) {
+        const note=node('p','sc-reservation-only',reservationOnly);
+        note.setAttribute('role','status');
+        pay.append(note);
+      } else if(state.userId) paymentClean=renderPayment(pay,{api,locale,refresh,hold:h,config:{...config,remaining:remaining()}});
     }
   }
   function render() {
@@ -363,7 +419,10 @@ function init(main) {
     showAccess();
     // Keep an unfinished sign-in or verification form intact. Its only tab is
     // the current step until the user signs in or releases the seat.
-    const signingIn=!admin && !state.userId && ((!usesCart()&&state.hold)||code);
+    const signingIn=!admin && !state.userId && ((!usesCart()&&state.hold&&canPay())||code);
+    // Keep the profile choice and Payment Element in the same step, beside the seat timer.
+    const inlineProfile=stripeTest&&signingIn&&!!state.hold;
+    if(stripeTest) nav.hidden=panel.hidden=inlineProfile;
     const tabs=admin?{plan:'Planificación',roster:'Inscripciones',chat:'Mensajes',...(state.settings&&!config.simulation?{stripe:'Stripe'}:{})}:
       signingIn?{mine:state.authenticated?t('Datos de contacto','Harremanetarako datuak'):t('Acceder','Sartu')}:
       {...config.channels,mine:state.authenticated?t('Mis cursos','Nire ikastaroak'):t('Acceder','Sartu'),...(state.userId&&!config.publicPractice?{chat:t('Mensajes','Mezuak')}:{})};
@@ -396,8 +455,9 @@ function init(main) {
     }
     // Stripe Elements belongs to the hold, independently of the visible tab.
     reservation();
-    const authNeeded=!admin&&((!usesCart()&&state.hold)||page==='mine'||code)&&!state.userId;
-    const id=authNeeded?'auth-'+(config.publicPractice?(state.hold?.id||'guest'):state.authenticated?'profile':mode):page;
+    const authNeeded=signingIn||(!admin&&page==='mine'&&!state.userId);
+    const authStep=trialProfile?(state.hold?.id||'guest')+(stripeTest&&canPay()?'-payments':''):state.authenticated?'profile':mode;
+    const id=authNeeded?'auth-'+authStep:page;
     const changed=id!==mounted;
     if(changed) {
       cleanup?.(); cleanup=null;
@@ -414,10 +474,11 @@ function init(main) {
         cart.open();
       }
     } else if(authNeeded) {
-      if(changed) account({el:panel,config,t,state,perform,mode:state.authenticated?'profile':mode,code,
+      const el=inlineProfile?hold.querySelector('.sc-pay'):panel;
+      if(changed||(inlineProfile&&!el.childElementCount)) account({el,config,t,state,perform,mode:state.authenticated?'profile':mode,code,
         change:(m,token='')=>{mode=m;code=config.simulation?token:'';alert('');render();}});
     } else if(id==='chat') cleanup=renderChat(panel,{admin,locale,api,refresh,config:options});
-    else if(id==='stripe') { if(changed) cleanup=renderConnect(panel,{api}); }
+    else if(id==='stripe') { if(changed) cleanup=renderConnect(panel,{api:connectApi,stripeTest,refresh}); }
     else if(id==='plan'||id==='roster') {
       if(changed) panel.replaceChildren(node('div',''));
       (id==='plan'?renderPlanner:renderRoster)(panel.firstElementChild,options);

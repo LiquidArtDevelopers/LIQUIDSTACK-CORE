@@ -51,12 +51,21 @@ final class Kernel
             && $this->s->scalar("SELECT value FROM sc_settings WHERE name='simulation_workspace'")==='scheduled-simulation-v1'
             && $this->inventoryMode()==='test';
     }
+    public function stripeTest(): bool {
+        return ($this->env['SCHEDULED_STRIPE_TEST']??'')==='1'
+            && ($this->env['SCHEDULED_SIMULATION']??'')!=='1'
+            && ($this->env['SCHEDULED_PLATFORM_MODE']??'')==='test'
+            && $this->db->getAttribute(PDO::ATTR_DRIVER_NAME)==='sqlite'
+            && $this->s->scalar("SELECT value FROM sc_settings WHERE name='stripe_test_workspace'")==='scheduled-stripe-test-v1'
+            && $this->inventoryMode()==='test';
+    }
     public function remote(): bool {
         foreach (array_keys($this->env) as $key) if (str_starts_with((string)$key,'SCHEDULED_PLATFORM_')) return true;
         return false;
     }
     public function configured(bool $requiresWebhook=true): bool {
         if (($this->env['SCHEDULED_SIMULATION']??'')==='1') return $this->simulation();
+        if (($this->env['SCHEDULED_STRIPE_TEST']??'')==='1' && !$this->stripeTest()) return false;
         if ($this->remote()) return RemoteGateway::configured($this->env);
         return !empty($this->env['SCHEDULED_STRIPE_SECRET_KEY']) && !empty($this->env['SCHEDULED_STRIPE_PUBLISHABLE_KEY'])
             && (!$requiresWebhook || !empty($this->env['SCHEDULED_STRIPE_WEBHOOK_SECRET']));
@@ -75,6 +84,9 @@ final class Kernel
         if (($this->env['SCHEDULED_SIMULATION']??'')==='1') {
             if (!$this->simulation()) throw new \DomainException('inventory_mode');
             return new SimulatorGateway($this->db);
+        }
+        if (($this->env['SCHEDULED_STRIPE_TEST']??'')==='1' && !$this->stripeTest()) {
+            throw new \DomainException('inventory_mode');
         }
         $env=['SCHEDULED_STRIPE_ACCOUNT_ID'=>$this->accountId()]+$this->env;
         return $this->remote()?RemoteGateway::fromEnvironment($env,$this->db):StripeConnect::fromEnvironment($env);

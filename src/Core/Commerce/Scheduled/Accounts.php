@@ -33,7 +33,8 @@ final class Accounts
         $this->memberHome=$cfg->publicPath($locale,'home');
         $context=new AccountsProviderContext($root,$env,$cfg);
         $loader=new AccountsProjectLoader();
-        $this->practice=($env['SCHEDULED_SIMULATION']??'')==='1'?new Practice():null;
+        $this->practice=(($env['SCHEDULED_SIMULATION']??'')==='1'
+            || ($env['SCHEDULED_STRIPE_TEST']??'')==='1')?new Practice():null;
         if ($this->practice && $db->getAttribute(PDO::ATTR_DRIVER_NAME)!=='sqlite') throw new DomainException('inventory_mode');
         $bindings=$this->practice?new AccountsProviderSet($this->practice,$this->practice):$loader->providers($root)->create($context);
         $this->cookie=$this->practice?($local?'':'__Host-').'sc_practice_'.($config['actor_scope']??throw new DomainException('admin')):$cfg->cookieName();

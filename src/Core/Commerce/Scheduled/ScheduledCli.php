@@ -19,6 +19,7 @@ final class ScheduledCli
         'bind-inventory --mode=test|live --plan-sha256=...',
         'reconcile', 'sockets-restore', 'mail [--seconds=50]', 'push [--pipe]',
         'simulation-install', 'simulation-upgrade', 'simulation-check', 'simulation-reconcile',
+        ...Console::STRIPE_TEST_COMMANDS,
     ];
 
     private Store $store;

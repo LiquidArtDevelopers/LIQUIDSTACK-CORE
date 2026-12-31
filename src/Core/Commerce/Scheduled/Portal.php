@@ -14,6 +14,7 @@ final class Portal
     public function __construct(private readonly Kernel $k, private readonly ?Accounts $auth,
         private readonly ?AdminGate $admin,private readonly string $owner,private readonly string $origin,
         #[\SensitiveParameter] private array $env,private readonly bool $publicPractice=false) {
+        if (($env['SCHEDULED_STRIPE_TEST']??'')==='1' && (!$k->stripeTest() || $publicPractice)) throw new DomainException('disabled');
         if ($publicPractice && ($admin || !$auth || !$k->simulation())) throw new DomainException('disabled');
         $this->dir=new Directory($k->s,$k->recipients,$k->comm,$k->notify);
         $this->profile=$auth?->id()?$k->s->one('SELECT id,name,phone FROM sc_users WHERE account_id=?',[$auth->id()]):null;
@@ -21,7 +22,7 @@ final class Portal
     }
     private function sales(): bool {
         return ($this->env['SCHEDULED_SALES_ENABLED']??'')==='1' && $this->k->hub->enabled()
-            && $this->k->acceptsPayments();
+            && ($this->k->stripeTest() || $this->k->acceptsPayments());
     }
     public function state(): array {
         $k=$this->k;
@@ -32,7 +33,11 @@ final class Portal
             'unread'=>($this->admin||$this->user)?$k->comm->unread($this->user,$this->admin?->id):0,
             'userId'=>$this->user,'groups'=>$groups,'bookings'=>($this->admin||$this->user)?$this->dir->bookings($this->user):[],
             'pushKey'=>($this->env['SCHEDULED_PUSH_ENABLED']??'')==='1'?($this->env['SCHEDULED_PUSH_PUBLIC_KEY']??''):''];
+        if ($k->stripeTest()) $state['testPayments']=StripeTestPortal::payments($k);
         if ($this->admin) {
+            if ($k->stripeTest()) {
+                $state['testOpen']=StripeTestPortal::isOpen($k->db,$k->config);
+            }
             if ($k->simulation()) $state['practiceOpen']=PublicAccess::isOpen($k->db,$k->config['simulation']);
             $revisions=Transfers::revisions($groups,$state['bookings']);
             $drafts=$k->plan->removableDrafts();
@@ -60,6 +65,7 @@ final class Portal
             }
         }
         $fields=['id','amount','group_id','currency','expires_at','status'];
+        if ($k->stripeTest()) $fields[]='member_amount';
         if ($cart!==null) {
             $fields[]='member_amount';
             $state['cartEnabled']=true;
@@ -74,6 +80,7 @@ final class Portal
     }
     public function action(string $action,#[\SensitiveParameter] array $data): array {
         $k=$this->k;
+        if ($k->stripeTest() && !$this->admin && !StripeTestPortal::allows($action)) throw new DomainException('disabled');
         if ($this->publicPractice && !PublicAccess::allows($action)) throw new DomainException('disabled');
         if ($action==='state') return $this->state();
         if ($action==='catalog' && !$this->admin && !$k->simulation()) {
@@ -92,10 +99,17 @@ final class Portal
         if ($action==='chat.subscribe' && ($this->env['SCHEDULED_PUSH_ENABLED']??'')!=='1') throw new DomainException('push_disabled');
         if (str_starts_with($action,'chat.')) return $this->dir->chat($action,$data,$this->user,$this->admin?->id,$k->push);
         if ($this->admin) return $this->staff($action,$data);
-        if ($action==='practice-login' && $this->publicPractice) {
+        if ($action==='practice-login' && ($this->publicPractice || $k->stripeTest())) {
             if (!is_bool($data['member']??null) || count($data)!==1) throw new DomainException('invalid');
             $name=$this->auth->practiceLogin($this->owner,$data['member']);
             return ['id'=>$k->seats->customer($this->auth->id(),$name,'000000000')];
+        }
+        if ($action==='logout' && $k->stripeTest()) {
+            $active=$k->seats->active($this->owner,$this->user);
+            if ($active && $active['status']==='held') {
+                $k->seats->release($active['id'],$this->owner,$this->user);
+                if ($active['intent_id']) $this->settle($k->seats->get($active['id']));
+            }
         }
         if ($action==='logout' && $this->publicPractice) {
             foreach ((new Cart($k))->clear($this->owner,$this->user) as $cancelled) $this->settle($cancelled);
@@ -128,7 +142,13 @@ final class Portal
         }
         if ($this->publicPractice && $action==='intent'
             && array_column($k->seats->cart($this->owner,$this->user),'id')!==[$id]) throw new DomainException('cart_changed');
-        if ($action==='intent'&&$this->sales()) return $k->billing()->start($id,$this->owner,$this->user,$this->auth->member());
+        if ($action==='intent'&&$this->sales()) {
+            if ($k->stripeTest() && !StripeTestPortal::payments($k)) throw new DomainException('disabled');
+            $intent=$k->billing()->start($id,$this->owner,$this->user,$this->auth->member());
+            if ($k->stripeTest() && (!str_starts_with($intent['publishable_key']??'','pk_test_')
+                || ($intent['account_id']??null)!==$k->accountId())) throw new DomainException('inventory_mode');
+            return $intent;
+        }
         if ($action==='simulate' && $k->simulation() && $this->sales()) {
             if ($this->publicPractice) {
                 return (new Cart($k))->pay($this->owner,$this->user,$this->auth->member(),[$id],$data['scenario']??'');
@@ -159,6 +179,13 @@ final class Portal
     }
     private function staff(string $action,array $data): array {
         $k=$this->k;$actor=$this->admin->id;
+        if ($action==='stripe-test-access' && $this->admin->settings && $k->stripeTest()) {
+            if (!is_bool($data['open']??null)) throw new DomainException('invalid');
+            $payments=$data['payments']??false;
+            if (!is_bool($payments)) throw new DomainException('invalid');
+            StripeTestPortal::change($k,$actor,$data['open'],$payments);
+            return ['testOpen'=>$data['open'],'testPayments'=>StripeTestPortal::payments($k)];
+        }
         if ($action==='practice-access' && $k->simulation() && $this->admin->settings) {
             if (!is_bool($data['open']??null)) throw new DomainException('invalid');
             PublicAccess::change($k,$actor,$data['open']);
@@ -200,7 +227,7 @@ final class Portal
             $review=[$from=>$data['from_revision']??null,$to=>$data['to_revision']??null];
             $moves=(new Transfers($k->s,$k->plan,$k->comm))->propose($from,$to,$actor,$review,
                 function(array $moves,array $source,array $dest) use ($k,$actor) {
-            $paths=$k->simulation()?$k->config['simulation']['paths']:$k->config['paths'];
+            $paths=$k->stripeTest()?$k->config['stripe_test']['paths']:($k->simulation()?$k->config['simulation']['paths']:$k->config['paths']);
             $bilingual=isset($paths['eu']);
             $subject='Propuesta de cambio de grupo'.($bilingual?' · Talde aldaketa':'');
             $text=$source['title'].' · '.$source['label'].' → '.$dest['label'].' · '.$dest['venue'].' · '.$dest['room']."\n\n".
@@ -246,7 +273,9 @@ final class Portal
         }
         if ($action==='connect-session') {
             $k->s->transaction(static fn()=>true);
-            return $k->stripe()->managementSession();
+            $session=$k->stripe()->managementSession();
+            if ($k->stripeTest() && !str_starts_with($session['publishable_key']??'','pk_test_')) throw new DomainException('inventory_mode');
+            return $session;
         }
         throw new DomainException('action');
     }

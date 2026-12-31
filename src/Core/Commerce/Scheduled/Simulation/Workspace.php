@@ -19,15 +19,17 @@ final class Workspace
 {
     private const FILE = 'workspace.sqlite';
     private const MARKER = 'scheduled-simulation-v1';
+    private const TEST_FILE = 'stripe-test.sqlite';
+    private const TEST_MARKER = 'scheduled-stripe-test-v1';
 
-    public static function install(string $root, #[\SensitiveParameter] array $env, string $directory): void
+    public static function install(string $root, #[\SensitiveParameter] array $env, string $directory, bool $stripeTest = false): void
     {
         if (PHP_SAPI !== 'cli') {
             throw new RuntimeException('simulation.cli');
         }
         $mask = umask(0077);
         try {
-            $file = self::path($root, $directory, true);
+            $file = self::path($root, $directory, true, $stripeTest);
             // Exclusive creation also guards against a second installer racing this one.
             $handle = @fopen($file, 'xb');
             if ($handle === false) {
@@ -35,7 +37,7 @@ final class Workspace
             }
             fclose($handle);
             try {
-                self::populate(self::connect($file), $root, $env);
+                self::populate(self::connect($file), $root, $env, $stripeTest);
             } catch (\Throwable $failure) {
                 // Only this invocation's new, incomplete file can reach this branch.
                 @unlink($file);
@@ -65,19 +67,20 @@ final class Workspace
         }
     }
 
-    public static function open(string $root, #[\SensitiveParameter] array $env, string $directory): PDO
+    public static function open(string $root, #[\SensitiveParameter] array $env, string $directory, bool $stripeTest = false): PDO
     {
-        $db = self::connect(self::path($root, $directory, false));
-        $check = $db->prepare("SELECT COUNT(*) FROM sc_settings
-            WHERE (name='simulation_workspace' AND value=?) OR (name='inventory_mode' AND value='test')");
-        $check->execute([self::MARKER]);
-        if ((int)$check->fetchColumn() !== 2) {
+        $db = self::connect(self::path($root, $directory, false, $stripeTest));
+        $settings = $db->query("SELECT name,value FROM sc_settings
+            WHERE name IN ('simulation_workspace','stripe_test_workspace','inventory_mode')")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $key = $stripeTest ? 'stripe_test_workspace' : 'simulation_workspace';
+        if (count($settings) !== 2 || ($settings['inventory_mode'] ?? null) !== 'test'
+            || ($settings[$key] ?? null) !== ($stripeTest ? self::TEST_MARKER : self::MARKER)) {
             throw new RuntimeException('simulation.invalid');
         }
         return $db;
     }
 
-    private static function path(string $root, string $directory, bool $create): string
+    private static function path(string $root, string $directory, bool $create, bool $stripeTest): string
     {
         $project = realpath($root);
         $windows = DIRECTORY_SEPARATOR === '\\';
@@ -104,7 +107,7 @@ final class Workspace
             || (!$windows && (fileperms($resolved) & 0077) !== 0)) {
             throw new RuntimeException('simulation.directory');
         }
-        return $resolved.DIRECTORY_SEPARATOR.self::FILE;
+        return $resolved.DIRECTORY_SEPARATOR.($stripeTest ? self::TEST_FILE : self::FILE);
     }
 
     private static function connect(string $file): PDO
@@ -126,7 +129,7 @@ final class Workspace
         return $db;
     }
 
-    private static function populate(PDO $db, string $root, #[\SensitiveParameter] array $env): void
+    private static function populate(PDO $db, string $root, #[\SensitiveParameter] array $env, bool $stripeTest): void
     {
         // No real payment keys, mail, DB, push credentials or socket broadcasts during seeding.
         $env = array_intersect_key($env, array_flip(['RAIZ', 'DEV_MODE', 'LIQUIDSTACK_DEV_PROJECT_ID']));
@@ -151,12 +154,16 @@ final class Workspace
             }
         }
         $kernel = new Kernel($db, $root, $env);
-        foreach ([...$kernel->schema(), ...SimulatorGateway::schema()] as $sql) {
+        $schema = $kernel->schema();
+        if (!$stripeTest) {
+            $schema = [...$schema, ...SimulatorGateway::schema()];
+        }
+        foreach ($schema as $sql) {
             $db->exec($sql);
         }
         $kernel->bindInventory('test');
-        // A newly installed simulator starts empty unless the project supplies a fixture.
-        $seed = $kernel->config['simulation']['seed'] ?? null;
+        // Fixtures must be explicitly opted in for the selected workspace.
+        $seed = $kernel->config[$stripeTest ? 'stripe_test' : 'simulation']['seed'] ?? null;
         if ($seed !== null) {
             if (!$seed instanceof \Closure) {
                 throw new RuntimeException('simulation.seed');
@@ -164,6 +171,7 @@ final class Workspace
             $seed($kernel, new Catalog($db, $root, $env));
         }
         // Publish the marker last. A request can never open a partially installed workspace.
-        $kernel->s->run("INSERT INTO sc_settings(name,value) VALUES ('simulation_workspace',?)", [self::MARKER]);
+        $kernel->s->run('INSERT INTO sc_settings(name,value) VALUES (?,?)', $stripeTest
+            ? ['stripe_test_workspace', self::TEST_MARKER] : ['simulation_workspace', self::MARKER]);
     }
 }

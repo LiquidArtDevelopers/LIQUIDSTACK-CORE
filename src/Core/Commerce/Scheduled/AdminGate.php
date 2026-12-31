@@ -49,7 +49,7 @@ final class AdminGate
         $this->settings=$permissions->hasCapability($this->sid,Cap::SETTINGS_MANAGE);
         $this->canPublish=$permissions->hasCapability($this->sid,Cap::PRODUCTS_PUBLISH);
         if (in_array($action,['save','delete-draft','options.save','options.delete','merge','withdraw'],true)) $this->required[]=Cap::PRODUCTS_PUBLISH;
-        if (str_starts_with($action,'connect-')||in_array($action,['refund','cancel-enrolment','practice-access'],true)) $this->required[]=Cap::SETTINGS_MANAGE;
+        if (str_starts_with($action,'connect-')||in_array($action,['refund','cancel-enrolment','practice-access','stripe-test-access'],true)) $this->required[]=Cap::SETTINGS_MANAGE;
         foreach ($this->required as $cap) if (!$permissions->hasCapability($this->sid,$cap)) throw new DomainException('admin');
         $this->gate=new WebAdminMutationActorGate($db,$tables,$conf,$key);
     }

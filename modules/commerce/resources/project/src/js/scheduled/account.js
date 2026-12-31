@@ -6,7 +6,11 @@ function practiceGuest({el,config,perform,t,state}) {
   status.setAttribute('role','status');
   const panel=node('section','sc-practice-guest',
     node('h2','',t('Elige un perfil de prueba','Aukeratu probako profil bat')),
-    node('p','',t(
+    node('p','',config.stripeTest&&state.testPayments!==true?t(
+      'Usarás una cuenta ficticia. Puedes probar las reservas sin pagar.',
+      'Fikziozko kontu bat erabiliko duzu. Erreserbak ordaindu gabe proba ditzakezu.'):config.stripeTest?t(
+      'Usarás una cuenta ficticia. Para pagar, utiliza solo una tarjeta de prueba de Stripe.',
+      'Fikziozko kontu bat erabiliko duzu. Erabili Stripe-ren probako txartela soilik.'):t(
       'No necesitas correo ni tarjeta. No se hará ningún cobro.',
       'Ez duzu helbide elektronikorik edo txartelik behar. Ez zaizu ezer kobratuko.')),
     choices,status);
@@ -43,7 +47,7 @@ function practiceGuest({el,config,perform,t,state}) {
 }
 
 export function account({el,config,perform,t,state,mode,change,code}) {
-  if(config.publicPractice) return practiceGuest({el,config,perform,t,state});
+  if(config.publicPractice||config.stripeTest) return practiceGuest({el,config,perform,t,state});
   const title={
     verify:t('Crea tu contraseña','Sortu pasahitza'),
     register:t('Registro o recuperación','Izen-ematea edo berreskuratzea'),

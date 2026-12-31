@@ -16,7 +16,7 @@ use Throwable;
 final class Endpoint
 {
     public static function matches(array $config,string $path): bool {
-        return self::isPractice($config,$path) || $path===($config['admin']??null) || (is_array($config['paths']??null)&&in_array($path,$config['paths'],true))
+        return StripeTestPortal::matches($config,$path) || self::isPractice($config,$path) || $path===($config['admin']??null) || (is_array($config['paths']??null)&&in_array($path,$config['paths'],true))
             || $path===PlatformProtocol::EVENT_PATH;
     }
 
@@ -71,9 +71,12 @@ final class Endpoint
         $loaded=(new ProjectEnvironmentLoader())->load($root);
         $env=$loaded->values();
         if (!$loaded->isUsable()) return;
-        if (self::isPractice($config,$path)) {
+        $test=StripeTestPortal::available($config,$env);
+        if (StripeTestPortal::matches($config,$path)) {
+            if (!$test) return;
+        } elseif (self::isPractice($config,$path)) {
             if (($env['SCHEDULED_ADMIN_ENABLED']??'')!=='1'||empty($env['SCHEDULED_SIMULATION_DIR'])) return;
-        } elseif (($env['SCHEDULED_ENABLED']??'')!=='1') {
+        } elseif (($env['SCHEDULED_ENABLED']??'')!=='1' && !($test && $path===PlatformProtocol::EVENT_PATH)) {
             // Staged rollout. Course management is accessible only through native
             // WebAdmin authentication. Pre-existing public routes remain untouched.
             if (($env['SCHEDULED_ADMIN_ENABLED']??'')!=='1' || $path!==$config['admin']) return;
@@ -100,13 +103,19 @@ final class Endpoint
                 || ($local && ($env['LIQUIDSTACK_SHARED_PRODUCTION']??'')==='1')) self::error('origin',403);
             $config??=require $root.'/App/config/scheduled.php';
             // The simulation flag is internal. It cannot be set by a request or a production dotenv.
-            unset($env['SCHEDULED_SIMULATION'],$config['public_practice']);
+            unset($env['SCHEDULED_SIMULATION'],$env['SCHEDULED_STRIPE_TEST'],$config['public_practice'],$config['stripe_test_admin']);
+            $trialEnabled=StripeTestPortal::available($config,$env);
+            $stripeTest=StripeTestPortal::matches($config,$path) || ($webhook && $trialEnabled);
+            if ($stripeTest) {
+                if (!$trialEnabled) self::error('disabled',404);
+                $config=StripeTestPortal::routes($config);
+            }
             $practice=self::isPractice($config,$path);
             // Staging with an installed simulator must not create even draft courses
             // in the site's ordinary Commerce inventory. Validate WebAdmin first.
             $labOnly=($env['SCHEDULED_ENABLED']??'')!=='1'
                 && ($env['SCHEDULED_ADMIN_ENABLED']??'')==='1';
-            if ($labOnly && $path===$config['admin']) {
+            if (!$stripeTest && $labOnly && $path===$config['admin']) {
                 (new AdminGate($connection(),$root,$env,'shell'))->verify();
                 if ($post) self::error('disabled',403);
                 if (empty($env['SCHEDULED_SIMULATION_DIR'])) self::error('disabled',404);
@@ -129,13 +138,14 @@ final class Endpoint
                 $config['paths']=$public?$publicRoutes:$routes['paths'];
                 $config['admin']=$routes['admin'];
                 if ($publicRoutes && !$public) self::validatePortal(['paths'=>$publicRoutes]+$config);
+                if ($trialEnabled && !$public) $config['stripe_test_admin']=$config['stripe_test']['admin'];
             }
             if (!$webhook) self::validatePortal($config);
             $staff=$path===$config['admin'];
             $locale=array_search($path,$config['paths'],true);
             if ($locale===false && !$staff && !$webhook) self::error('path',404);
             $locale=$locale?:'es';
-            $head=$public && ($_SERVER['REQUEST_METHOD']??'')==='HEAD';
+            $head=($public || ($stripeTest && !$staff)) && ($_SERVER['REQUEST_METHOD']??'')==='HEAD';
             if (!$post && !$head && ($_SERVER['REQUEST_METHOD']!=='GET'||$webhook)) self::error('method',405);
             if ((int)($_SERVER['CONTENT_LENGTH']??0)>($webhook?1048576:65536)) self::error('size',413);
             $action='shell';
@@ -144,7 +154,11 @@ final class Endpoint
                 if (!$request->isValid() || !str_starts_with(strtolower($request->header('content-type')??''),'application/json')) self::error('json',400);
                 if ($webhook) {
                     if ($local) self::error('disabled',404);
-                    $kernel=new Kernel($connection(),$root,$env);
+                    if ($stripeTest) {
+                        $env=StripeTest::environment($env);
+                        $db=StripeTest::open($root,$env);
+                    }
+                    $kernel=new Kernel($db??$connection(),$root,$env);
                     if (!$kernel->acceptsPayments()) self::error('disabled',404);
                     $header=$kernel->remote()?'x-scheduled-signature':'stripe-signature';
                     $kernel->billing()->webhook($request->body(),$request->header($header)??'');
@@ -158,7 +172,19 @@ final class Endpoint
                 unset($data['action']);
             }
             $access=null;
-            if ($practice) {
+            if ($stripeTest) {
+                if ($staff) {
+                    $access=new AdminGate($connection(),$root,$env,$action);
+                    $access->verify();
+                } elseif (!StripeTestPortal::allows($action)) {
+                    self::error('disabled',403);
+                }
+                $config['actor_scope']=substr(hash('sha256',$origin.'-stripe-test'),0,16);
+                $config['public_practice']=!$staff;
+                $env=StripeTest::environment($env);
+                $db=StripeTest::open($root,$env);
+                if (!$staff && !StripeTestPortal::isOpen($db,$config)) self::error('stripe_test_closed',404);
+            } elseif ($practice) {
                 if ($public) {
                     if (!PublicAccess::allows($action)) self::error('disabled',403);
                 } else {
@@ -178,7 +204,7 @@ final class Endpoint
                     exit($locale==='eu'?'Izen-emateen simulazioa itxita dago.':'La simulación de inscripciones está cerrada.');
                 }
             }
-            $cookie=($local?'':'__Host-').'scheduled_'.($practice?$config['actor_scope']:substr(hash('sha256',$origin),0,10));
+            $cookie=($local?'':'__Host-').'scheduled_'.(($practice||$stripeTest)?$config['actor_scope']:substr(hash('sha256',$origin),0,10));
             $token=$_COOKIE[$cookie]??'';
             if (!is_string($token)||!preg_match('/\A[a-f0-9]{64}\z/',$token)) {
                 if ($post) self::error('csrf',403);
@@ -200,7 +226,8 @@ final class Endpoint
                 self::shell($root,$config,$staff,$locale,$csrf,$env,$local);
                 exit;
             }
-            $k=new Kernel($db,$root,$env,static function() use ($admin,$auth,$access,$public,$db,$config):void {
+            $k=new Kernel($db,$root,$env,static function() use ($admin,$auth,$access,$public,$db,$config,$stripeTest):void {
+                if ($stripeTest && !$admin && !StripeTestPortal::isOpen($db,$config)) throw new DomainException('stripe_test_closed');
                 if ($public && !PublicAccess::isOpen($db,$config['simulation'])) throw new DomainException('practice_closed');
                 ($admin??$auth)->verify();
                 if ($access && !$admin) $access->verify();
@@ -214,7 +241,7 @@ final class Endpoint
             self::error('invalid',400);
         } catch (DomainException $e) {
             $code=$e->getMessage();
-            if ($code==='practice_closed') self::error($code,404);
+            if ($code==='practice_closed' || $code==='stripe_test_closed') self::error($code,404);
             if ($code==='admin'&&!$post) {
                 header('Location: '.$config['admin_login'],true,303);
                 exit;
@@ -268,9 +295,10 @@ final class Endpoint
         header('Content-Type: text/html; charset=utf-8');
         $client=['paths'=>$config['paths'],'channels'=>self::channels($config,$locale),'privacy'=>$config['privacy'][$locale],
             'timeZone'=>$config['timezone'],'locale'=>$locale,'admin'=>$admin,'csrf'=>$csrf,'simulation'=>$practice,
+            'stripeTest'=>($env['SCHEDULED_STRIPE_TEST']??'')==='1',
             'catalogView'=>($config['catalog_view']??'week')==='cards'?'cards':'week',
             'publicPractice'=>$practice && !empty($config['public_practice'])];
-        if (!$admin && !$practice && ($_SERVER['HTTP_X_SCHEDULED_CATALOG']??'')==='1') {
+        if (!$admin && !$practice && !$client['stripeTest'] && ($_SERVER['HTTP_X_SCHEDULED_CATALOG']??'')==='1') {
             // CSRF and session information belong only to this private, no-store response.
             self::json(['ok'=>true,'result'=>$client]);
         }

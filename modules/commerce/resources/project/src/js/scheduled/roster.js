@@ -278,7 +278,7 @@ class Roster {
         const stale = this.awaitingRefresh.has(row.id);
         const manage = !stale && canManage(row, this.config);
         return node('tr', {},
-            node('th', {scope:'row'}, node('strong', {}, name), user?.email && user.email !== name ? note(user.email) : null),
+            node('th', {scope:'row'}, node('strong', {}, name), !this.config.stripeTest && user?.email && user.email !== name ? note(user.email) : null),
             cell('Grupo', group && node('span',{class:'scr-sr'},group.title + ' · '),
                 group?.label || 'Grupo no disponible', note([group?.room,group?.venue].filter(Boolean).join(' · '))),
             cell('Estado', badge(row, stale), row.status === 'withdrawn' && note(seatLabel(row)),
@@ -308,18 +308,20 @@ class Roster {
         const name = personName(person,id);
         const close = button('Cerrar', () => this.dialog.close());
         const phone = person?.phone?.replace(/[\s().-]/g,'');
+        const external = !this.config.simulation && !this.config.stripeTest;
         const guest = this.config.simulation && /^(alumno|socio)\.demo\.[a-f0-9]{24}@example\.test$/.test(person?.email);
         const contacts = guest ? [note('Perfil ficticio de la prueba pública. Sin datos de contacto ni mensajería.')] : person ? [
-            node('p',{},[person.email,person.phone].filter(Boolean).join(' · ')),
+            this.config.stripeTest ? note('Perfil ficticio de Stripe TEST. Solo se puede usar el chat interno.') :
+                node('p',{},[person.email,person.phone].filter(Boolean).join(' · ')),
             block('actions',
                 typeof this.config.openChat === 'function' && button('Abrir chat', () => {
                     this.dialog.close();
                     this.anchor = null;
                     this.config.openChat(id);
                 }, { class:'scr-primary' }),
-                !this.config.simulation && person.email && !/[\r\n]/.test(person.email) ? link('Correo','mailto:' + encodeURIComponent(person.email).replace('%40','@')) : null,
-                !this.config.simulation && /^\+?\d{7,15}$/.test(phone) ? link('Llamar','tel:' + phone) : null,
-                !this.config.simulation && /^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(person.whatsapp) ? link('WhatsApp',person.whatsapp) : null
+                external && person.email && !/[\r\n]/.test(person.email) ? link('Correo','mailto:' + encodeURIComponent(person.email).replace('%40','@')) : null,
+                external && /^\+?\d{7,15}$/.test(phone) ? link('Llamar','tel:' + phone) : null,
+                external && /^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(person.whatsapp) ? link('WhatsApp',person.whatsapp) : null
             )
         ] : [note('El perfil no está activo. Se conserva el historial de operaciones.')];
         this.dialog.setAttribute('aria-label','Ficha de ' + name);
@@ -452,7 +454,7 @@ class Roster {
         this.dialog.setAttribute('aria-label','Dar de baja sin reembolso');
         this.dialog.replaceChildren(node('h3',{tabindex:'-1',autofocus:true},'Dar de baja sin reembolso'),
             block('summary',node('strong',{},name),group,
-                note((this.config.simulation ? 'Pago simulado' : 'Pago') + ' · ' + amount + ' · ' + this.time(row.paid_at))),
+                note((this.config.simulation ? 'Pago simulado' : this.config.stripeTest ? 'Pago de prueba' : 'Pago') + ' · ' + amount + ' · ' + this.time(row.paid_at))),
             node('p',{},'La persona dejará de estar inscrita. Se mantiene el cobro de ',node('strong',{},amount),'. No se devolverá dinero.'),
             ...(row.move_id ? [note('También se retirará la propuesta de traslado y se liberará la plaza del grupo de destino.')] : []),
             choices,this.warning,block('actions',back,this.confirm));
@@ -476,7 +478,7 @@ class Roster {
             try {
                 const result = await this.config.api('refund',{ id:row.id });
                 this.alert.textContent = result?.status === 'refunded'
-                    ? (this.config.simulation ? 'Reembolso simulado. ' : 'Reembolso confirmado. ') + 'Se ha liberado la plaza de ' + name + '.'
+                    ? (this.config.simulation ? 'Reembolso simulado. ' : this.config.stripeTest ? 'Reembolso de prueba confirmado. ' : 'Reembolso confirmado. ') + 'Se ha liberado la plaza de ' + name + '.'
                     : 'Solicitud registrada. La plaza se liberará cuando se confirme la devolución.';
             } catch {
                 await this.refreshBooking(row.id);
@@ -493,7 +495,9 @@ class Roster {
         this.dialog.setAttribute('aria-label','Reembolso completo');
         this.dialog.replaceChildren(node('h3',{},'Reembolso completo'),
             block('summary', node('strong',{},name),group,note(this.time(row.paid_at)),node('strong',{},amount)),
-            node('p',{},this.config.simulation
+            node('p',{},this.config.stripeTest
+                ? 'Se solicitará a Stripe un reembolso de prueba. La plaza se libera cuando se confirma la devolución.'
+                : this.config.simulation
                 ? 'Se simulará el reembolso íntegro sin mover dinero real. La plaza de prueba se libera al confirmar la devolución.'
                 : 'Se devolverá el importe íntegro al método de pago original. La plaza se libera cuando se confirma la devolución.'),
             ...(row.move_id ? [note('Se retirará también la propuesta de traslado pendiente.')] : []),

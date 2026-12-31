@@ -139,6 +139,37 @@
     }
     output { flex-basis: 100%; color: var(--sc-brand); overflow-wrap: anywhere; }
 }
+.scheduled--stripe-test {
+    .sc-practice, .sc-share {
+        overflow-wrap: anywhere;
+        p { max-inline-size: 80ch; }
+    }
+    .sc-reservation-only {
+        margin: 0;
+        background: var(--sc-soft);
+        border-radius: .75rem;
+        padding: 1.25rem;
+        text-wrap: pretty;
+    }
+    .sc-practice [data-practice-name][hidden] { display: none; }
+    .sc-held {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        align-self: start;
+        gap: .95rem .6rem;
+        overflow-wrap: anywhere;
+        .sc-group, p { grid-column: 1 / -1; margin: 0; }
+        .sc-clock, .sc-btn--remove { justify-self: end; margin: 0; }
+    }
+    .sc-pay:not(:empty) { inline-size: 100%; }
+    @media (min-width: 56rem) {
+        [data-hold]:has(.sc-pay:not(:empty)) {
+            grid-template-columns: minmax(0, 25rem) minmax(0, 38rem);
+            justify-content: center;
+        }
+    }
+}
 .sc-reconnect {
     width: min(91%, 28rem);
     color: var(--sc-ink);

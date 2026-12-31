@@ -225,7 +225,9 @@ export function storefront({root,config,t,perform,go,canReserve}) {
       }
       for(const g of rows) body.append(renderGroup(g,weekdays,reservations.get(Number(g.id)),memberships.get(Number(g.id))));
     }
-    if(current.sales&&sections.size&&!current.cart.length) fragment.append(node('p','sc-note',current.cartEnabled
+    if(current.sales&&sections.size&&!current.cart.length) fragment.append(node('p','sc-note',current.reservationOnly
+      ? t('Puedes reservar una plaza durante cinco minutos y quitarla cuando quieras.','Bost minutuz lekua gorde dezakezu eta nahi duzunean askatu.')
+      : current.cartEnabled
       ? t('Tienes 5 minutos desde que añades el primer curso para completar el pago.','Lehen ikastaroa saskira gehitu ondoren, 5 minutu dituzu ordainketa egiteko.')
       : t('Al reservar tendrás 5 minutos para identificarte y pagar. La inscripción se confirma con el pago.','Erreserba egin ondoren 5 minutu dituzu saioa hasi eta ordaintzeko. Ordainketak izen-ematea baieztatuko du.')));
     results.replaceChildren(fragment);
@@ -243,7 +245,8 @@ export function storefront({root,config,t,perform,go,canReserve}) {
     const cart=cartEnabled&&Array.isArray(state.cart)?state.cart:state.hold?[state.hold]:[];
     const cartFull=cartEnabled&&state.cartLimit>0&&cart.length>=state.cartLimit;
     const canAdd=cartEnabled?!cartFull&&!cart.some(h=>h.status==='capturing'):!state.hold;
-    current={program,now:state.now,sales:state.sales,member:state.member,cartEnabled,cart,cartFull,canAdd,bookings:state.bookings||[]};
+    current={program,now:state.now,sales:state.sales,member:state.member,cartEnabled,cart,cartFull,canAdd,bookings:state.bookings||[],
+      reservationOnly:config.stripeTest&&state.testPayments!==true};
     const key=JSON.stringify([today,last,channel,categories]);
     if(key!==controlsKey||!root.contains(results||null)) {
       controlsKey=key;
@@ -259,7 +262,9 @@ export function storefront({root,config,t,perform,go,canReserve}) {
       refunded:t('Reembolsado','Itzulita'),refunding:t('Devolución en curso','Itzulketa abian'),late_refund:t('Devolución en curso','Itzulketa abian')
     };
     const content=document.createDocumentFragment();
-    if(!items.length) content.append(node('p','sc-empty',state.hold
+    if(!items.length) content.append(node('p','sc-empty',state.hold&&config.stripeTest&&state.testPayments!==true
+      ? t('Tienes una reserva de prueba. La plaza se liberará al terminar el plazo.','Probako erreserba bat duzu. Epea amaitzean lekua libre geratuko da.')
+      : state.hold
       ? t('Tu inscripción se confirmará al completar el pago.','Ordainketa amaitutakoan baieztatuko da izen-ematea.')
       : t('Aún no tienes inscripciones.','Oraindik ez duzu izen-ematerik.')));
     for(const next of [true,false]) {

@@ -136,7 +136,7 @@ class Chat {
     if (this.admin) this.mountAdmin();
     else {
       this.details.append(node('strong','title', t('Administración','Administrazioa')));
-      this.mountPush();
+      if (!this.options.config.stripeTest) this.mountPush();
       root.append(this.conversation);
     }
   }
@@ -147,7 +147,7 @@ class Chat {
     this.mailTab = action(t('Correo por grupos','Posta taldeka'), () => this.tab(true), 'tab');
     this.search = node('input', 'input');
     this.search.type = 'search';
-    this.search.placeholder = t('Nombre o correo','Izena edo helbide elektronikoa');
+    this.search.placeholder = this.options.config.stripeTest ? t('Nombre','Izena') : t('Nombre o correo','Izena edo helbide elektronikoa');
     this.search.setAttribute('aria-label', t('Buscar persona','Bilatu pertsona'));
     this.search.oninput = () => this.showPeople();
     this.onlyNew = node('input');
@@ -168,11 +168,13 @@ class Chat {
     this.conversation.hidden = true;
     this.chatBox = node('div','box', this.choose, this.blank, this.conversation);
     this.mail = node('div','mail');
-    this.root.append(node('div','tabs', this.talkTab, this.mailTab), this.chatBox, this.mail);
+    if (!this.options.config.stripeTest) this.root.append(node('div','tabs', this.talkTab, this.mailTab));
+    this.root.append(this.chatBox, this.mail);
     this.tab(false);
   }
 
   tab(mail) {
+    if (mail && this.options.config.stripeTest) return;
     this.mail.hidden = !mail;
     this.chatBox.hidden = mail;
     this.talkTab.setAttribute('aria-pressed', String(!mail));
@@ -231,7 +233,7 @@ class Chat {
       const name = node('strong','name', userTitle(person));
       if (person.unread) name.append(node('span','count', String(person.unread)));
       const item = action('', () => this.select(person.id, true), 'contact');
-      item.append(name, node('span','excerpt', person.body || person.email || t('Sin mensajes','Mezurik gabe')));
+      item.append(name, node('span','excerpt', person.body || (!this.options.config.stripeTest && person.email) || t('Sin mensajes','Mezurik gabe')));
       item.dataset.contact = String(person.id);
       item.setAttribute('aria-pressed', String(this.active === person.id));
       choices.push(item);
@@ -272,14 +274,14 @@ class Chat {
     const back = action(t('Volver','Itzuli'), () => this.select(null), 'back');
     this.details.replaceChildren(back, node('strong', 'title', userTitle(p)));
     const links = node('div','links');
-    if (!this.options.config.simulation && /^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(p.whatsapp)) {
+    if (!this.options.config.simulation && !this.options.config.stripeTest && /^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(p.whatsapp)) {
       const link = node('a','small',brandIcon('whatsapp'), 'WhatsApp');
       link.href = p.whatsapp;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       links.append(link);
     }
-    if (p.email) {
+    if (p.email && !this.options.config.stripeTest) {
       const mail = action(t('Correo','Posta'), () => {
         this.tab(true);
         this.campaign.contact(p);
@@ -394,7 +396,7 @@ class Chat {
     try {
       const {unread} = await this.api('read', {...this.identity(), through});
       if (!this.alive) return;
-      if (!this.admin) void updateBadge(unread);
+      if (!this.admin && !this.options.config.stripeTest) void updateBadge(unread);
       Promise.resolve(this.options.refresh?.()).catch(() => {});
     } catch {
       if (this.readTo.get(id) === through) this.readTo.set(id, before);

@@ -4,6 +4,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.62.0] - 2026-12-31
+
+- Cursos incorpora un catálogo opcional para ensayar Stripe Connect en modo de prueba con inventario independiente, perfiles ficticios, reservas y avisos en directo. El simulador sin tarjeta sigue disponible por separado.
+- Solo el superadministrador del sistema puede administrarlo. Puede abrir las reservas antes de completar la configuración y habilitar pagos de prueba cuando la plataforma confirme la cuenta. El cierre conserva la conciliación de operaciones pendientes.
+- Para actualizar, ejecutar `composer update liquidstack/core`, sincronizar los recursos de Commerce y compilar los activos. Las instalaciones existentes mantienen su comportamiento. Para habilitar el ensayo seguir la guía `liquidstack-scheduled-courses` y provisionar un directorio privado nuevo. No se migran datos comerciales.
+
 ## [1.61.5] - 2026-12-31
 
 - En móvil, el índice del Blog ofrece una zona táctil mayor y las acciones de Redacción dejan visible el final del texto. Se ajustan los filtros del Blog, los márgenes de Calendar y los controles de WebAdmin.

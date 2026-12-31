@@ -573,7 +573,8 @@
             "sha256:8a590f2672ac3fe01e940284793fec49059f161b033449967a2211eb13a9d3b6"
         ],
         "modules/commerce/resources/project/App/views/scheduled/portal.php": [
-            "sha256:28b59d9f655a1b3673b99092e359e233676c7a66ce8c6f352ce36cd26603dc39"
+            "sha256:28b59d9f655a1b3673b99092e359e233676c7a66ce8c6f352ce36cd26603dc39",
+            "sha256:707109b355ba880804688156c5291e319aa43e58ffb92914f8e24c42e81f1882"
         ],
         "modules/commerce/resources/project/App/views/showroom/_commerce.php": [
             "sha256:2faf9bb9331ab9bb77bdfcf490a3b145561b6489314141940afb596940468621",
@@ -616,10 +617,12 @@
             "sha256:f8ab67fa51d712714e985263132c90b950f03dbd17c9800f093dcbc678eff633"
         ],
         "modules/commerce/resources/project/src/js/scheduled.js": [
+            "sha256:beae890e89dd04aed2e576ed2311bdce7b1fc8232506a73fc5a0333133d422ec",
             "sha256:fb99a99ead3aff1b647df446c2a949277ee8e948e4fe273a61388998fe73707e"
         ],
         "modules/commerce/resources/project/src/js/scheduled/account.js": [
-            "sha256:ab41ff52c82261a2deb3516414738698aa12b7dce651393a11edb3931ea787d1"
+            "sha256:ab41ff52c82261a2deb3516414738698aa12b7dce651393a11edb3931ea787d1",
+            "sha256:d416d26a0a972cbf388236bec0e2bd172a46b9da7a1ffc85d7409c62776a5ed3"
         ],
         "modules/commerce/resources/project/src/js/scheduled/availability.js": [
             "sha256:93e557ff201025bb435897a3c3aab91c447d9c1ced125c63764d687d0102767c"
@@ -628,16 +631,19 @@
             "sha256:b3c3f6868d43fbbe3b62c33f8b08e438619c203ea77965158f04550157565d4c"
         ],
         "modules/commerce/resources/project/src/js/scheduled/chat.js": [
-            "sha256:032084b95b04aca5b65a4fd95e84c4e8ec95bd485c8e17eb6e737c59b258f7b0"
+            "sha256:032084b95b04aca5b65a4fd95e84c4e8ec95bd485c8e17eb6e737c59b258f7b0",
+            "sha256:f59e89f48353245cea9084337b48ba45dee413223e2480f86b22b39aabecf37b"
         ],
         "modules/commerce/resources/project/src/js/scheduled/courseOptions.js": [
             "sha256:3372d6f87351ade65ff4055f534dcccb93140999116cbde50c39818c403d722d"
         ],
         "modules/commerce/resources/project/src/js/scheduled/payment.js": [
+            "sha256:23964941605c260344d43c0cde262138f4cacaf90ca55dc58b61b75bc0efff7a",
             "sha256:6cb9930569f3a08d0099066ebc85d2687d22b362caed55b76752cbb683937afb"
         ],
         "modules/commerce/resources/project/src/js/scheduled/planner.js": [
             "sha256:077263fe38fb9a34c2d2910f0c76469391c0a671972447332495193cb316465b",
+            "sha256:09fb34542f041f0ff72580a977ac8e321c1932cebe2d559bc369ce4ce344fdb6",
             "sha256:2b1787bf9563fc27b01149e5eac89c843133636eaf855ec3de4cf2b1bb7aa4d4",
             "sha256:8099ba0d4bee04fd0c7b57c7e16084442cd93efb16943c7771889fd23c2facb5"
         ],
@@ -645,11 +651,13 @@
             "sha256:589a118fb4df9eadbdb1b8a7c2aa6a1b2ba7fb00e51d05dcfcd76f999d2ee7b9"
         ],
         "modules/commerce/resources/project/src/js/scheduled/roster.js": [
+            "sha256:3aa03e7598cf4a7bf5d8df32c130dbec84f550909301a2c9404ded3b16708e68",
             "sha256:862ce65cb464fe79ae76cce3281e24c94cf3da8338df145a1692a153e8682815"
         ],
         "modules/commerce/resources/project/src/js/scheduled/storefront.js": [
             "sha256:c5c27923c4f62a2d9af739ea2879b2541096cf685700609f78f40c76bf333ad2",
-            "sha256:ce49f2ad5b2e71faf27b947dd351dd5597c3ca1a82a7289606b4009bd8163550"
+            "sha256:ce49f2ad5b2e71faf27b947dd351dd5597c3ca1a82a7289606b4009bd8163550",
+            "sha256:d3c913965a15f19fc8c279b39ac8c806896bb78210c434a748770ab7e9c55f91"
         ],
         "modules/commerce/resources/project/src/js/showroom/commerce.js": [
             "sha256:120d80920ec11916382b08e269bbdf68faf2399388bb1248a6af65322f53eebb",
@@ -693,6 +701,7 @@
         ],
         "modules/commerce/resources/project/src/scss/scheduled.scss": [
             "sha256:615dd06ecf88c2471319d38828171f5f5a8c59f6ce71e80c319a50ec015da463",
+            "sha256:b8e760abbe6bb95f65ba87cd22ef08cb3a38a0b4f39335c4c2fcbd8f4595f2e9",
             "sha256:e4a4b1ee8bd6151ae3a8deaf3f55a5130d29d1023bd265ec9fe1266db8107739"
         ],
         "modules/commerce/resources/project/src/scss/scheduled/_cart.scss": [

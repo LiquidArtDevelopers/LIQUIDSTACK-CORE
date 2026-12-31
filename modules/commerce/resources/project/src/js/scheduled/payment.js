@@ -86,8 +86,16 @@ function action(text, handler) {
 export function renderPayment(el, {api, locale, refresh, hold, config}) {
   const lang = locale === 'eu' ? 'eu' : 'es';
   const simulation = config?.simulation === true;
+  const stripeTest = config?.stripeTest === true;
   const cart = simulation && config.publicPractice && Array.isArray(config.cartIds) && config.cartIds.length > 0;
-  const msg = simulation ? {...messages[lang],
+  const msg = stripeTest ? {...messages[lang],
+    title: lang === 'eu' ? 'Probako ordainketa · Stripe' : 'Pago de prueba · Stripe',
+    info: lang === 'eu' ? 'Erabili Stripe-ren probako txartela soilik. Ez sartu benetako daturik.' : 'Usa solo una tarjeta de prueba de Stripe. No introduzcas datos reales.',
+    pay: lang === 'eu' ? 'Probako ordainketa egin' : 'Probar pago',
+    paying: lang === 'eu' ? 'Stripe-ren baieztapenaren zain…' : 'Esperando la confirmación de Stripe…',
+    declined: lang === 'eu' ? 'Probako ordainketa ukatu da. Saiatu berriro.' : 'Pago de prueba rechazado. Puedes reintentarlo.',
+    paid: lang === 'eu' ? 'Probako izen-ematea baieztatuta.' : 'Inscripción de prueba confirmada.',
+  } : simulation ? {...messages[lang],
     title: lang === 'eu' ? 'Ordainketa simulatua' : 'Pago simulado',
     declined: lang === 'eu' ? 'Probako ordainketa ukatu da. Saiatu berriro.' : 'Pago de prueba rechazado. Puedes reintentarlo.',
     paying: lang === 'eu' ? 'Simulazioa prozesatzen…' : 'Procesando la simulación…',
@@ -191,9 +199,12 @@ export function renderPayment(el, {api, locale, refresh, hold, config}) {
     retry.hidden = check.hidden = true;
     show(msg.loading);
     try {
+      if (stripeTest && simulation) throw new Error('test_mode');
       // The cart creates all simulated intents in the same transaction on submit.
       const intent = cart ? null : await api('intent', {id: hold.id});
       if (!valid()) return;
+      if (stripeTest && (typeof intent?.publishable_key !== 'string' || !intent.publishable_key.startsWith('pk_test_')
+          || !intent.account_id || !intent.client_secret || intent.simulation)) throw new Error('test_mode');
       if (simulation) {
         if (!cart && (!intent.simulation || intent.client_secret)) throw new Error('simulation');
         if (expired()) return finish();
@@ -289,11 +300,11 @@ export function renderPayment(el, {api, locale, refresh, hold, config}) {
 }
 
 /** Only the authenticated server status can confirm a merchant after embedded onboarding. */
-export function renderConnect(el, {api}) {
+export function renderConnect(el, {api, stripeTest = false, refresh}) {
   const box = document.createElement('section');
   box.className = 'scheduledPayment scheduledPayment--admin';
   box.setAttribute('aria-label', 'Cuenta de cobro');
-  const heading = node('strong', 'title', 'Cobros con Stripe');
+  const heading = node('strong', 'title', stripeTest ? 'Stripe · Entorno de pruebas' : 'Cobros con Stripe');
   const status = node('p', 'status');
   status.setAttribute('role', 'status');
   const details = node('ul', 'requirements');
@@ -340,7 +351,12 @@ export function renderConnect(el, {api}) {
         const linked = await api('connect-status', {});
         if (disposed) return;
         if (!linked.account_id || linked.account_id !== created.account_id ||
+            (stripeTest && (linked.mode !== 'test' || linked.inventory_mode !== 'test')) ||
             (linked.mode && state.mode !== linked.mode)) throw new Error('stripe_unlinked');
+        if (stripeTest) {
+          await refresh?.();
+          if (disposed) return;
+        }
         if (linked.ready || (linked.details_submitted && !linked.due?.length)) return showStatus(linked);
         state = linked;
       }
@@ -351,6 +367,7 @@ export function renderConnect(el, {api}) {
       if (disposed) return;
       const publishableKey = first.publishable_key;
       if (!publishableKey || !first.client_secret || first.account_id !== accountId ||
+          (stripeTest && !publishableKey.startsWith('pk_test_')) ||
           (state.mode && !publishableKey.startsWith('pk_' + state.mode + '_'))) throw new Error('stripe_account_changed');
       const generation = managerGeneration;
       const instance = StripeConnect.init({
@@ -386,11 +403,18 @@ export function renderConnect(el, {api}) {
   }
 
   function showStatus(state) {
-    heading.textContent = state.mode === 'test' ? 'Stripe · Entorno de pruebas' : 'Cobros con Stripe';
+    heading.textContent = stripeTest || state.mode === 'test' ? 'Stripe · Entorno de pruebas' : 'Cobros con Stripe';
+    if (stripeTest && state.configured !== false && (state.mode !== 'test' || state.inventory_mode !== 'test')) {
+      status.classList.add('is-error');
+      status.textContent = 'La cuenta y las plazas deben estar en modo de prueba. Se ha bloqueado la gestión de Stripe.';
+      actions.append(action('Comprobar estado', inspect));
+      return;
+    }
     if (state.configured === false) {
       status.textContent = 'Falta configurar la pasarela en el servidor. Los cobros permanecen desactivados.';
     } else if (!state.account_id) {
-      status.textContent = 'Configura los datos de la entidad, la persona representante y la cuenta bancaria desde este panel.';
+      status.textContent = stripeTest ? 'Conecta una cuenta de prueba. Usa solo datos ficticios en Stripe.' :
+        'Configura los datos de la entidad, la persona representante y la cuenta bancaria desde este panel.';
       actions.append(action('Conectar con Stripe', () => manage(state, true)));
     } else {
       status.textContent = state.ready ? 'Stripe ha verificado la cuenta. La apertura de inscripciones se gestiona por separado.' :
@@ -417,7 +441,7 @@ export function renderConnect(el, {api}) {
         actions.append(action('Continuar verificación', () => manage(state, true)));
       }
       if (state.details_submitted) {
-        actions.append(action('Gestionar cuenta bancaria', () => manage(state)));
+        actions.append(action(stripeTest ? 'Gestionar cuenta de prueba' : 'Gestionar cuenta bancaria', () => manage(state)));
       }
     }
     if (state.mode && state.inventory_mode !== state.mode) {
@@ -431,6 +455,7 @@ export function renderConnect(el, {api}) {
   function inspect() {
     void run(async () => {
       const state = await api('connect-status', {});
+      if (stripeTest && !disposed) await refresh?.();
       if (!disposed) showStatus(state);
     }, 'Consultando el estado de la cuenta…');
   }
