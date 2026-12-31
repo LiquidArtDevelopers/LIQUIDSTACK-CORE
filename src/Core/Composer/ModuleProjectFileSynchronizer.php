@@ -25,12 +25,22 @@ final class ModuleProjectFileSynchronizer
     ): void {
         $preparedModules = [];
         $selectionIsValid = true;
+        // A course installation explicitly supplies its own config. Composer
+        // never executes that PHP or reads the project's environment here.
+        $publishCourses = $includeStandardResources
+            && $selection->isEnabled('commerce')
+            && $selection->isEnabled('accounts')
+            && !$this->hasUnsafeTargetComponent('App/config/scheduled.php')
+            && is_file($this->projectRoot . '/App/config/scheduled.php');
 
         foreach ($selection->enabledDefinitions() as $definition) {
             $prepared = [];
             $moduleIsValid = true;
 
             foreach ($definition->projectFiles() as $entry) {
+                if ($entry['group'] === 'module:commerce:commerce-scheduled' && !$publishCourses) {
+                    continue;
+                }
                 if (
                     !$includeStandardResources
                     && !$this->isNamespacedModuleAsset(

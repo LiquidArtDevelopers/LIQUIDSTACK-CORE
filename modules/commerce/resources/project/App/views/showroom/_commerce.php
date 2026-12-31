@@ -665,6 +665,23 @@ if (!isset($commerceShowroomBasePathOverride)) {
         'catalog_path' => $commerceShowroomBasePath . '#sectionCommerceCatalog01-00',
         'item_path' => $commerceShowroomBasePath . '#showroom-commerce-item',
     ]);
+
+    // moduleCourseCatalog01 · @use '../resources/moduleCourseCatalog01'.
+    // En vistas públicas, usar el include con el canal y el idioma de la ruta.
+    // El showroom solo presenta datos de ejemplo, sin sesión ni reservas.
+    if (is_file(dirname(__DIR__, 2) . '/config/scheduled.php')
+        && is_file(dirname(__DIR__, 2) . '/controllers/moduleCourseCatalog01.php')) {
+        $catalogLocale = $commerceShowroomLanguage === 'eu' ? 'eu' : 'es';
+        echo '<section data-course-catalog-demo lang="' . $catalogLocale . '">';
+        echo '<h2>moduleCourseCatalog01 · ' . ($catalogLocale === 'eu' ? 'Ordutegiak' : 'Horarios') . '</h2>';
+        echo controller('moduleCourseCatalog01', 0, [
+            'portal' => true,
+            'locale' => $catalogLocale,
+            'header_level' => 3,
+            'view' => 'week',
+        ]);
+        echo '</section>';
+    }
 }
 
 echo controller('sectionCommerceSlider01', 0, [

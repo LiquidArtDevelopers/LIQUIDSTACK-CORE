@@ -1,0 +1,30 @@
+@forward '../scheduled/courseCatalog';
+
+.moduleCourseCatalog01[data-course-catalog01='embedded'] {
+  text-align: start;
+  min-inline-size: 0;
+  .sc-catalog__feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    color: var(--sc-muted, #455d6d);
+    font-size: .9rem;
+    margin-block-end: 1rem;
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 2.75rem;
+      padding: .5rem 1rem;
+      box-sizing: border-box;
+      font: inherit;
+      color: var(--sc-brand, #20648e);
+      border: 1px solid currentColor;
+      border-radius: .5rem;
+      background: #fff;
+      text-decoration: none;
+      &:hover { background: var(--sc-brand, #20648e); color: #fff; }
+    }
+  }
+}

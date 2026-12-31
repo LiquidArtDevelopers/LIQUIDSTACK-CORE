@@ -4,6 +4,13 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.60.0] - 2026-12-31
+
+- Commerce incorpora Cursos con planificación, catálogos de ubicaciones y tipologías, grupos, bloqueos de aforo, inscripciones, bajas, traslados, comunicaciones y simulación de pagos. La activación es opcional, con Commerce, Accounts, WebAdmin y configuración específica.
+- WebAdmin filtra la navegación por sesión y conserva las capacidades y roles protegidos del gestor. El perfil de laboratorio reserva Cursos al superadministrador de arranque. Los demás módulos conservan su navegación.
+- El catálogo semanal o en fichas se distribuye con las fuentes gestionadas y una muestra en el showroom. Reutilizar los ejemplos de instalación y la guía liquidstack-scheduled-courses. Las instalaciones sin configuración de Cursos no precisan base adicional, proxy ni Stripe.
+- Los ensayos anteriores deben respaldar SQLite y ejecutar simulation-upgrade antes de atender tráfico nuevo. El esquema ordinario de Cursos se prepara por consola. Los cambios de esta versión no ejecutan migraciones al visitar una página.
+
 ## [1.59.1] - 2026-12-30
 
 - WebAdmin conserva los archivos de Media al eliminar una cuenta suspendida. Muestra el número de archivos, verifica el conjunto al confirmar y registra el cambio de custodia en el historial sin modificar publicaciones. Si otro vínculo impide la baja, revierte la operación completa.

@@ -1,0 +1,50 @@
+// Private planner controls share the existing planner theme and dialog.
+.sc-planner {
+    .scp-tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .55rem;
+    }
+    .scp-options {
+        padding: var(--scp-space);
+        border: 1px solid var(--scp-line);
+        border-radius: .88rem;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+        &[hidden], [hidden] { display: none; }
+        .scp-options-fields {
+            display: grid;
+            align-items: end;
+            gap: .8rem;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+        }
+        .scp-options-list {
+            list-style: none;
+            margin: 0;
+            padding: 0 .25rem;
+            max-block-size: min(45dvh, 26rem);
+            overflow: auto;
+            overscroll-behavior: contain;
+            li {
+                display: flex;
+                gap: .55rem;
+                align-items: center;
+                flex-wrap: wrap;
+                padding-block: .8rem;
+                border-block-start: 1px solid var(--scp-line);
+            }
+            button { padding-inline: .8rem; }
+            .scp-option-name {
+                flex: 1 1 7rem;
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+        }
+    }
+    .scp-dialog button.scp-main.scp-danger {
+        background: var(--sc-danger, #b42636);
+        border-color: var(--sc-danger, #b42636);
+        &:enabled:hover { background: var(--sc-danger-hover, #8e1929); }
+    }
+}

@@ -1,0 +1,147 @@
+.scheduledPayment {
+  --scheduled-payment-primary: var(--sc-brand, #20648e);
+  display: grid;
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  inline-size: min(100%, 38rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  gap: clamp(.85rem, 2vw, 1.25rem);
+  border: 1px solid var(--sc-line, #d3e0e9);
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--sc-ink, #122b40);
+  text-align: left;
+  font: inherit;
+  overflow-wrap: anywhere;
+
+  &-header, &-row, &-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+  }
+
+  &-title, &-amount {
+    font-size: clamp(1.05rem, 1.4vw, 1.25rem);
+    line-height: 1.3;
+    font-weight: 700;
+  }
+
+  &-amount, .is-active > &-flag {
+    color: var(--scheduled-payment-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &-info, &-status {
+    margin: 0;
+    color: var(--sc-muted, #526878);
+    font: inherit;
+    font-size: .925rem;
+    text-align: start;
+  }
+
+  &-status {
+    padding: .8rem 1rem;
+    background: var(--sc-soft, #edf4f8);
+    color: var(--sc-ink, #122b40);
+    &.is-error {
+      color: var(--sc-danger-hover, #8e1929);
+      background: #ffeff1;
+      font-weight: 600;
+    }
+  }
+
+  &-card, &-manager {
+    min-inline-size: 0;
+    text-align: start;
+  }
+
+  &-requirements {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &-row {
+    padding-block: .75rem;
+    border-block-end: 1px solid var(--sc-line, #d3e0e9);
+    font-size: .875rem;
+  }
+
+  &-requirements > &-info { padding-top: 1rem; }
+  &-action.is-secondary { width: 100%; color: var(--scheduled-payment-primary); background: white; }
+  &-flag { font-size: .8125rem; }
+
+  &-action {
+    appearance: none;
+    cursor: pointer;
+    min-block-size: 2.875rem;
+    padding: .75rem 1.125rem;
+    border-radius: .55rem;
+    border: 1px solid var(--scheduled-payment-primary);
+    background: var(--scheduled-payment-primary);
+    color: #fff;
+    line-height: 1.35;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: .9375rem;
+    white-space: normal;
+
+    &:hover:not(:disabled) {
+      background: var(--sc-ink, #122b40);
+      border-color: var(--sc-ink, #122b40);
+      color: #fff;
+    }
+
+    &.is-approve {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .45rem;
+      background: var(--sc-confirm, #087252);
+      border-color: transparent;
+      &::before {
+        content: '';
+        flex: none;
+        inline-size: 1.15em;
+        block-size: 1.15em;
+        border-radius: 50%;
+        background: linear-gradient(var(--sc-confirm, #087252) 0 0) 37% 47% / 10% 29% no-repeat,
+          linear-gradient(var(--sc-confirm, #087252) 0 0) 64% 61% / 50% 10% no-repeat white;
+        transform: rotate(-45deg);
+      }
+      &:hover:not(:disabled) { background: #05543d; }
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--sc-ink, #122b40);
+      outline-offset: .2rem;
+    }
+
+    &:disabled {
+      cursor: wait;
+      opacity: .76;
+    }
+  }
+
+  &-actions { align-items: stretch; }
+
+  &-actions > &-action {
+    flex: 1 1 12rem;
+    &:last-child {
+      color: var(--scheduled-payment-primary);
+      background: #fff;
+    }
+  }
+
+  &-action[hidden], &-card[hidden], &-status:empty, &-requirements:empty, &-manager:empty { display: none; }
+
+  @media (min-width: 48rem) {
+    &--admin { inline-size: min(100%, 52rem); }
+  }
+}

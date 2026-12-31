@@ -236,6 +236,13 @@ final class CanonicalModuleDistributionTest extends TestCase
             'modules/blog/resources/project/src/scss/resources/_artBlogArticle01.scss',
             'modules/blog/resources/project/src/scss/showroom/blog.scss',
             'modules/commerce/resources/project/App/views/showroom/_commerce.php',
+            'modules/commerce/resources/project/App/controllers/moduleCourseCatalog01.php',
+            'modules/commerce/resources/project/App/includes/_moduleCourseCatalog01.php',
+            'modules/commerce/resources/project/App/templates/_moduleCourseCatalog01.html',
+            'modules/commerce/resources/project/App/views/scheduled/portal.php',
+            'modules/commerce/resources/project/src/js/resources/_moduleCourseCatalog01.js',
+            'modules/commerce/resources/project/src/scss/resources/_moduleCourseCatalog01.scss',
+            'modules/commerce/resources/project/public/assets/scheduled-push/sw.js',
             'modules/commerce/resources/project/App/app/commerce/CommerceStockCard.php',
             'modules/commerce/resources/project/App/controllers/sectionCommerceStock01.php',
             'modules/commerce/resources/project/App/templates/_sectionCommerceStock01.html',
@@ -325,6 +332,6 @@ final class CanonicalModuleDistributionTest extends TestCase
         ] as $asset) {
             self::assertContains('modules/blog/published/assets/' . $asset, $published);
         }
-        self::assertCount(189, $published);
+        self::assertCount(216, $published);
     }
 }

@@ -11,6 +11,7 @@ use App\Core\WebAdmin\Security\PasswordHasher;
 use App\Core\WebAdmin\Security\SecureTokenGenerator;
 use App\Core\WebAdmin\Support\ClockInterface;
 use App\Core\WebAdmin\Support\SystemClock;
+use App\Core\WebAdmin\UserManagement\UserManagementRepository;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -69,12 +70,29 @@ final class WebAdminAuthorizationService
         #[\SensitiveParameter] string $sessionToken,
         string $capability
     ): bool {
+        return $this->authorizedUserId($sessionToken, $capability) !== null;
+    }
+
+    /** Re-resolve the live session on every call, even when the catalog is reused. */
+    public function isSystemSuperadmin(#[\SensitiveParameter] string $sessionToken): bool
+    {
+        $id = $this->authorizedUserId($sessionToken, self::ACCESS_CAPABILITY);
+        return $id !== null && ProtectedAdminRole::isSystemSuperadmin(
+            new UserManagementRepository($this->pdo, $this->tables),
+            $id
+        );
+    }
+
+    private function authorizedUserId(
+        #[\SensitiveParameter] string $sessionToken,
+        string $capability
+    ): ?int {
         if (
             !$this->tokenGenerator->hasValidFormat($sessionToken)
             ||
             preg_match('/\A[a-z][a-z0-9_.-]{2,127}\z/', $capability) !== 1
         ) {
-            return false;
+            return null;
         }
 
         try {
@@ -120,20 +138,20 @@ final class WebAdminAuthorizationService
             }
             $row = $statement->fetch(PDO::FETCH_ASSOC);
             if ($row === false) {
-                return false;
+                return null;
             }
             if (!is_array($row)) {
                 throw new AuthorizationStorageException();
             }
             if (!$this->isCurrentContext($row)) {
-                return false;
+                return null;
             }
             $value = $row['has_capability'] ?? null;
             if (!in_array($value, [0, 1, '0', '1'], true)) {
                 throw new AuthorizationStorageException();
             }
 
-            return in_array($value, [1, '1'], true);
+            return in_array($value, [1, '1'], true) ? $this->positiveInteger($row['user_id']) : null;
         } catch (AuthorizationStorageException $exception) {
             throw $exception;
         } catch (Throwable) {

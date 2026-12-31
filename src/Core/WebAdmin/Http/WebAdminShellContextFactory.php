@@ -14,8 +14,8 @@ use App\Core\WebAdmin\Navigation\WebAdminNavigationCatalog;
  * Builds a shell context only from navigation the authenticated actor may see.
  *
  * Authentication and the broad `webadmin.access` gate remain the caller's
- * responsibility. This factory deliberately performs only capability-based
- * presentation filtering and never replaces endpoint authorization.
+ * responsibility. Capability and module-specific visibility filters never
+ * replace endpoint authorization.
  */
 final class WebAdminShellContextFactory
 {
@@ -40,10 +40,7 @@ final class WebAdminShellContextFactory
         $visible = [];
         $slots = ResourceSettings::manifest(Paths::projectRoot());
         foreach ($this->navigation->items() as $item) {
-            if ($this->authorization->hasCapability(
-                $sessionToken,
-                $item->requiredCapability()
-            )) {
+            if ($this->navigation->isVisibleFor($item, $this->authorization, $sessionToken)) {
                 $visible[] = $this->navigation->forAuthorizedViewer($item);
                 if ($item->suffix() === '/calendar' && !empty($slots['calendar'])) {
                     $visible[] = new WebAdminNavigationItem('webadmin', 'Calendarios en la web', '/display/calendar', 'webadmin.calendar.view');

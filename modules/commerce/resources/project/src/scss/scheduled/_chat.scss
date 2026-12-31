@@ -1,0 +1,238 @@
+// Private application view. Consume parent theme variables without importing the public reset.
+
+.scChat {
+  --chat-ink: var(--sc-ink, #122b40);
+  --chat-brand: var(--sc-brand, #24658e);
+  --chat-muted: var(--sc-muted, #526878);
+  --chat-soft: var(--sc-soft, #edf4f8);
+  --chat-line: var(--sc-line, #d3e0e9);
+  --chat-inset: clamp(.85rem, 2.2vw, 1.65rem);
+  display: grid;
+  gap: var(--chat-inset);
+  max-inline-size: 80rem;
+  margin-inline: auto;
+  color: var(--chat-ink);
+  font: 400 .94rem/1.5 'Scheduled Text', system-ui, sans-serif;
+  text-align: start;
+  overflow-wrap: anywhere;
+
+  &, * { box-sizing: border-box; min-inline-size: 0; }
+  [hidden], &-notice:empty, &-approval:empty, &-links:empty { display: none; }
+  :focus-visible { outline: 3px solid var(--chat-brand); outline-offset: 3px; }
+
+  &-tabs, &-details, &-links, &-historyTitle, &-delivery {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .55rem;
+  }
+
+  &-tabs {
+    inline-size: fit-content;
+    padding: .25rem;
+    gap: .25rem;
+    border-radius: .8rem;
+    background: #fff;
+    border: 1px solid var(--chat-line);
+  }
+
+  &-tab, &-back, &-action, &-primary, &-small, &-contact {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .45rem;
+    background: #fff;
+    color: var(--chat-brand);
+    border: 1px solid var(--chat-line);
+    border-radius: .6rem;
+    min-block-size: 2.75rem;
+    padding: .55rem .85rem;
+    font: inherit;
+    font-size: .88rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-transform: none;
+    text-decoration: none;
+    letter-spacing: normal;
+    white-space: normal;
+    cursor: pointer;
+    &:hover:not(:disabled) { color: var(--chat-ink); background: var(--chat-soft); }
+    &:disabled { cursor: not-allowed; opacity: .58; }
+  }
+
+  &-tab { flex: 1 1 auto; background: transparent; border: 0; }
+  &-tab[aria-pressed='true'], &-primary {
+    background: var(--chat-brand);
+    color: #fff;
+    border-color: var(--chat-brand);
+    &:hover:not(:disabled) { background: var(--chat-ink); color: #fff; }
+  }
+  &-small { padding-inline: .65rem; }
+  &-icon {
+    inline-size: 1.05rem;
+    block-size: 1.05rem;
+    object-fit: contain;
+    filter: brightness(.38);
+    &[src$="whatsapp.svg"] { filter: grayscale(1) brightness(.61) contrast(6); }
+  }
+
+  &-box, &-conversation, &-choose, &-writer {
+    display: grid;
+    align-content: start;
+    gap: .8rem;
+  }
+
+  &-box { gap: var(--chat-inset); }
+  &-box--open &-choose, &-box > &-placeholder { display: none; }
+  &-choose, &-conversation, &-audience, &-compose, &-approval {
+    padding: var(--chat-inset);
+    border: 1px solid var(--chat-line);
+    border-radius: 1rem;
+    background: #fff;
+    margin: 0;
+  }
+  & > &-conversation { inline-size: min(100%,52rem); justify-self: center; }
+
+  &-input {
+    appearance: none;
+    display: block;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: auto;
+    font: inherit;
+    font-size: 1rem;
+    line-height: 1.5;
+    letter-spacing: normal;
+    border-radius: .65rem;
+    background: #fff;
+    border: 1px solid #8397a7;
+    padding: .7rem .85rem;
+    color: var(--chat-ink);
+    resize: vertical;
+    box-shadow: none;
+    text-transform: none;
+    &::placeholder { color: var(--chat-muted); opacity: 1; }
+  }
+
+  &-check {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.45rem;
+    gap: .6rem;
+    font: inherit;
+    font-size: .88rem;
+    color: var(--chat-ink);
+    cursor: pointer;
+    input[type='checkbox'] {
+      appearance: auto;
+      flex: 0 0 1.15rem;
+      inline-size: 1.15rem;
+      block-size: 1.15rem;
+      margin: 0;
+      accent-color: var(--chat-brand);
+      cursor: pointer;
+    }
+  }
+
+  &-contacts, &-choices, &-log {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-behavior: auto;
+    scroll-padding-block: .5rem;
+    padding: .25rem;
+    scrollbar-width: thin;
+  }
+  &-contacts { max-block-size: min(60vh,31rem); }
+  &-contact {
+    display: grid;
+    justify-content: stretch;
+    text-align: start;
+    inline-size: 100%;
+    color: var(--chat-ink);
+    padding: .8rem .7rem;
+    gap: .35rem;
+    border-color: transparent;
+    &[aria-pressed='true'] {
+      color: var(--chat-ink);
+      background: var(--chat-soft);
+      font-weight: 600;
+    }
+  }
+  &-name { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  &-count {
+    flex-shrink: 0;
+    padding: .15rem .45rem;
+    color: #fff;
+    background: var(--chat-brand);
+    border-radius: 2rem;
+    font-size: .76rem;
+  }
+
+  &-notice, &-muted, &-excerpt, &-placeholder {
+    margin: 0;
+    padding: 0;
+    color: var(--chat-muted);
+    font: inherit;
+    font-size: .85rem;
+    line-height: 1.45;
+    text-align: start;
+  }
+  &-notice { color: var(--chat-ink); padding: .6rem .75rem; background: var(--chat-soft); }
+  &-excerpt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &-placeholder { place-self: center; padding: 1.25rem; }
+  &-title { font-size: clamp(1rem, 1.5vw, 1.15rem); font-weight: 700; color: var(--chat-ink); }
+  &-details, &-historyTitle { justify-content: space-between; }
+  &-details &-notice { flex-basis: 100%; }
+  &-log {
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+    block-size: clamp(14rem, 36vh, 30rem);
+    block-size: clamp(14rem, 36dvh, 30rem);
+    padding: clamp(.75rem, 1.8vw, 1.25rem);
+    background: var(--chat-soft);
+    border-radius: .8rem;
+  }
+  &-bubble {
+    flex-shrink: 0;
+    max-inline-size: min(92%,38rem);
+    padding: .7rem .95rem;
+    align-self: flex-start;
+    color: var(--chat-ink);
+    background: #fff;
+    border-radius: .85rem .85rem .85rem .12rem;
+    border: 1px solid var(--chat-line);
+    &--mine {
+      align-self: flex-end;
+      color: #fff;
+      background: var(--chat-brand);
+      border-radius: .85rem .85rem .12rem .85rem;
+    }
+  }
+  &-sender, &-sent { display: block; color: inherit; font-size: .75rem; }
+  &-sender { margin-block-end: .3rem; font-weight: 700; }
+  &-sent { margin-block-start: .45rem; }
+  &-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+  &-mail, &-approval { display: grid; align-items: start; gap: var(--chat-inset); }
+  &-field { display: grid; gap: .35rem; margin-block-end: 1rem; font: inherit; }
+  &-filter { padding-block: .75rem; border-block-end: 1px solid var(--chat-line); }
+  &-summary { font-weight: 600; cursor: pointer; color: var(--chat-ink); }
+  &-filter[open] &-summary, &-filter &-input { margin-block-end: .7rem; }
+  &-audience &-muted { margin-block-start: .8rem; }
+  &-choices { max-block-size: 13rem; }
+  &-recipient { padding-block: .3rem; font-size: .88rem; }
+  &-delivery { gap: .3rem 1rem; padding-block: 1rem; border-block-start: 1px solid var(--chat-line); }
+  &-delivery &-name { flex-basis: 100%; }
+  &-metric { color: var(--chat-brand); font-size: .85rem; font-weight: 600; }
+
+  @media (min-width: 50rem) {
+    &-log { block-size: clamp(15rem, 44vh, 30rem); }
+    &-box, &-mail { grid-template-columns: minmax(16rem, .8fr) minmax(0, 1.5fr); }
+    &-mail > :not(fieldset) { grid-column: 1 / -1; }
+    &-box--open &-choose, &-box > &-placeholder:not([hidden]) { display: grid; }
+    &-back { display: none; }
+    &-writer { grid-template-columns: 1fr auto; align-items: center; }
+    &-bubble { max-inline-size: min(83%,38rem); }
+    &-delivery &-name { flex: 1 1 13rem; }
+  }
+}

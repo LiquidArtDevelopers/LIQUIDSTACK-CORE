@@ -183,7 +183,10 @@ final class WebAdminShellRenderer
                 $item->suffix(),
                 $item->label(),
                 $activeSuffix,
-                $item->badge
+                $item->badge,
+                // Project-configured Commerce destinations share its workspace icon.
+                $item->module() === 'commerce' && !str_starts_with($item->suffix(), '/commerce/')
+                    ? '/commerce' : null
             );
         }
         $html = '<nav class="webadminShell-nav" aria-label="' . WebAdminUi::text('Administraci&oacute;n', 'Administrazioa') . '">';
@@ -313,7 +316,7 @@ final class WebAdminShellRenderer
             'Calendarios en la web' => 'Egutegiak webgunean', 'Categorías de documentos' => 'Dokumentuen kategoriak',
             'Documentos en la web' => 'Dokumentuak webgunean',
             'Periódico escolar' => 'Eskolako egunkaria', 'Biblioteca de medios' => 'Multimedia-liburutegia',
-            'Mi perfil' => 'Nire profila', 'Comercio' => 'Denda', 'Tarifas' => 'Tarifak',
+            'Mi perfil' => 'Nire profila', 'Comercio' => 'Denda', 'Tarifas' => 'Tarifak', 'Cursos' => 'Ikastaroak',
             default => $label,
         };
     }

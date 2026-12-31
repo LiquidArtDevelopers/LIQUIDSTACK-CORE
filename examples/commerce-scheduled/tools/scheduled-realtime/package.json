@@ -1,0 +1,17 @@
+{
+  "name": "liquidstack-scheduled-realtime",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^20.19.0 || >=22.12.0" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test realtime.test.mjs",
+    "test:browser": "node browser.test.mjs",
+    "test:proxy": "node proxy.test.mjs",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  }
+}

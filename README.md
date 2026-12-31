@@ -10,6 +10,10 @@ Centraliza:
 - Dependencias frontend minimas del core (`package.core.json`).
 - Configuracion y skills base para agentes (`.codex`).
 
+## Cursos de Commerce
+
+[Configuración y operación](.codex/skills/liquidstack-scheduled-courses/SKILL.md) · [Ejemplos de instalación](examples/commerce-scheduled). Se activa en el consumidor con Commerce, Accounts y configuración explícita. Los pagos de ensayo se mantienen aislados del inventario y los cobros reales.
+
 ## Novedades de 1.37
 
 [Guía de adopción](docs/adopcion-1.37.md) con los dieciocho recursos, el editor en línea, las rutas de Forms, las migraciones de WebAdmin y la selección independiente de Accounts.

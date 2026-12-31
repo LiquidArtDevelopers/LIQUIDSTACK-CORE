@@ -1,0 +1,8 @@
+{
+  "name": "liquidstack-scheduled-push",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20.19.0" },
+  "scripts": { "test": "node --test worker.test.mjs" },
+  "dependencies": { "web-push": "3.6.7" }
+}

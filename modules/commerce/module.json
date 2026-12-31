@@ -7,6 +7,7 @@
     ],
     "resources": [
         "artCommerceItem01",
+        "moduleCourseCatalog01",
         "sectionCommerceCatalog01",
         "sectionCommerceCatalog02",
         "sectionCommerceInquiry01",
@@ -26,7 +27,8 @@
         "navigation": [
             "App\\Core\\Modules\\Commerce\\CommerceWebAdminNavigationProvider",
             "App\\Core\\Modules\\Commerce\\CommerceTaxonomyWebAdminNavigationProvider",
-            "App\\Core\\Modules\\Commerce\\CommerceInquiryWebAdminNavigationProvider"
+            "App\\Core\\Modules\\Commerce\\CommerceInquiryWebAdminNavigationProvider",
+            "App\\Core\\Modules\\Commerce\\CommerceCoursesNavigationProvider"
         ],
         "capabilities": [],
         "migrations": [
@@ -35,6 +37,195 @@
         "sitemap": []
     },
     "project_files": [
+        {
+            "source": "resources/project/App/controllers/moduleCourseCatalog01.php",
+            "target": "App/controllers/moduleCourseCatalog01.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/App/includes/_moduleCourseCatalog01.php",
+            "target": "App/includes/_moduleCourseCatalog01.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/App/templates/_moduleCourseCatalog01.html",
+            "target": "App/templates/_moduleCourseCatalog01.html",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/App/views/scheduled/portal.php",
+            "target": "App/views/scheduled/portal.php",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/public/assets/scheduled-push/sw.js",
+            "target": "public/assets/scheduled-push/sw.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/resources/_moduleCourseCatalog01.js",
+            "target": "src/js/resources/_moduleCourseCatalog01.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled.js",
+            "target": "src/js/scheduled.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/account.js",
+            "target": "src/js/scheduled/account.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/availability.js",
+            "target": "src/js/scheduled/availability.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/cart.js",
+            "target": "src/js/scheduled/cart.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/chat.js",
+            "target": "src/js/scheduled/chat.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/courseOptions.js",
+            "target": "src/js/scheduled/courseOptions.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/payment.js",
+            "target": "src/js/scheduled/payment.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/planner.js",
+            "target": "src/js/scheduled/planner.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/realtime.js",
+            "target": "src/js/scheduled/realtime.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/roster.js",
+            "target": "src/js/scheduled/roster.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/js/scheduled/storefront.js",
+            "target": "src/js/scheduled/storefront.js",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/resources/_moduleCourseCatalog01.scss",
+            "target": "src/scss/resources/_moduleCourseCatalog01.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled.scss",
+            "target": "src/scss/scheduled.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled/_cart.scss",
+            "target": "src/scss/scheduled/_cart.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled/_chat.scss",
+            "target": "src/scss/scheduled/_chat.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled/_courseCatalog.scss",
+            "target": "src/scss/scheduled/_courseCatalog.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled/_courseOptions.scss",
+            "target": "src/scss/scheduled/_courseOptions.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled/_payment.scss",
+            "target": "src/scss/scheduled/_payment.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled/_planner.scss",
+            "target": "src/scss/scheduled/_planner.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled/_practiceGuest.scss",
+            "target": "src/scss/scheduled/_practiceGuest.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
+        {
+            "source": "resources/project/src/scss/scheduled/_roster.scss",
+            "target": "src/scss/scheduled/_roster.scss",
+            "type": "file",
+            "policy": "managed_hash",
+            "group": "commerce-scheduled"
+        },
         {
             "source": "published/assets",
             "target": "public/assets/modules/commerce",

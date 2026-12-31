@@ -480,6 +480,9 @@
         "modules/commerce/resources/project/App/controllers/artCommerceItem01.php": [
             "sha256:89b5bd1982021ad48dfa0afb21f0522d4dba5d11860584838132d78268822bef"
         ],
+        "modules/commerce/resources/project/App/controllers/moduleCourseCatalog01.php": [
+            "sha256:218f4214a7c8248d6394385be88f83eadfee2f00b942109c65859c0d1b1ea2d7"
+        ],
         "modules/commerce/resources/project/App/controllers/sectionCommerceCatalog01.php": [
             "sha256:2a9f585c21d61c65f1d5feb1a15d3558df002889e278a4efad6fd453f390ed90",
             "sha256:2fa820c7893647c07b1575d2f26dd3a11e19679f80ef11c45508a322d4d0e1ba",
@@ -500,8 +503,14 @@
         "modules/commerce/resources/project/App/controllers/sectionCommerceStock01.php": [
             "sha256:7f7cb5c859cba785f551fc50cfe501614360973572aa5657b42d17eb36c8f693"
         ],
+        "modules/commerce/resources/project/App/includes/_moduleCourseCatalog01.php": [
+            "sha256:69eb686c28ee6606a34edb259d21beee36d9272a0a58480a454c9c1560ea42e4"
+        ],
         "modules/commerce/resources/project/App/templates/_artCommerceItem01.html": [
             "sha256:8ee526db314f5a3c185a824c7cd6d344093b0515431148109f266097333e1f15"
+        ],
+        "modules/commerce/resources/project/App/templates/_moduleCourseCatalog01.html": [
+            "sha256:e8ef67d1f4adad8e8185c564bf5d92512f1f39b235afb218a0cc7cea47caf059"
         ],
         "modules/commerce/resources/project/App/templates/_sectionCommerceCatalog01.html": [
             "sha256:55288e7abfc88533d8b1c10b622172c9cb8e23f8a29c9dde51482777e435807f",
@@ -546,11 +555,18 @@
             "sha256:2fff6ed4daf055c9ac53f058db12021ed8fb44dbd7d039cc6d9f01dd651f2e91",
             "sha256:8a590f2672ac3fe01e940284793fec49059f161b033449967a2211eb13a9d3b6"
         ],
+        "modules/commerce/resources/project/App/views/scheduled/portal.php": [
+            "sha256:28b59d9f655a1b3673b99092e359e233676c7a66ce8c6f352ce36cd26603dc39"
+        ],
         "modules/commerce/resources/project/App/views/showroom/_commerce.php": [
             "sha256:2faf9bb9331ab9bb77bdfcf490a3b145561b6489314141940afb596940468621",
             "sha256:50418ef42455da550a15186cf5e8e2b2c66c3c4129a147ba3c0d31fc6f97a394",
             "sha256:5cceffc68b902699339e4b1c282148daea7a75ab9c91fad8c70614b0a02fac08",
+            "sha256:df05b00c4d0183aa19ec2ca852aeb1e6f27637d41448280b7e4c3aeebdccf01b",
             "sha256:fd73ab74a8cce58015cd666959b93c050528b437062f2c0acbe22837c842ac8a"
+        ],
+        "modules/commerce/resources/project/public/assets/scheduled-push/sw.js": [
+            "sha256:a20cab5cdf1eca0f364132a64aff783f4087b5e9b0a1580bf7668c3c4b9aa01e"
         ],
         "modules/commerce/resources/project/src/js/commerce.js": [
             "sha256:29b847f3202c6db5d0573ac43ac9b3c88063e9cd97672eb1f52ddd72473e99e9",
@@ -572,13 +588,50 @@
         "modules/commerce/resources/project/src/js/resources/_commerceBasket.js": [
             "sha256:6f4c1a37454bd6f63ed9b37708a9cb78d4b0b36b841b03e8977bb0ad2c8b2877"
         ],
+        "modules/commerce/resources/project/src/js/resources/_moduleCourseCatalog01.js": [
+            "sha256:65f3fa824053b88a9a417011f4ae92dbc2dc7a2749f4a9784e515d14b281e485"
+        ],
         "modules/commerce/resources/project/src/js/resources/_sectionCommerceSlider01.js": [
             "sha256:42cea6c126501b1447dcfdeaf30298cf6f7e9cad5e085521dee3765e22505ac5"
         ],
         "modules/commerce/resources/project/src/js/resources/_sectionCommerceStock01.js": [
             "sha256:f8ab67fa51d712714e985263132c90b950f03dbd17c9800f093dcbc678eff633"
         ],
+        "modules/commerce/resources/project/src/js/scheduled.js": [
+            "sha256:fb99a99ead3aff1b647df446c2a949277ee8e948e4fe273a61388998fe73707e"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/account.js": [
+            "sha256:ab41ff52c82261a2deb3516414738698aa12b7dce651393a11edb3931ea787d1"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/availability.js": [
+            "sha256:93e557ff201025bb435897a3c3aab91c447d9c1ced125c63764d687d0102767c"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/cart.js": [
+            "sha256:b3c3f6868d43fbbe3b62c33f8b08e438619c203ea77965158f04550157565d4c"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/chat.js": [
+            "sha256:032084b95b04aca5b65a4fd95e84c4e8ec95bd485c8e17eb6e737c59b258f7b0"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/courseOptions.js": [
+            "sha256:3372d6f87351ade65ff4055f534dcccb93140999116cbde50c39818c403d722d"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/payment.js": [
+            "sha256:6cb9930569f3a08d0099066ebc85d2687d22b362caed55b76752cbb683937afb"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/planner.js": [
+            "sha256:2b1787bf9563fc27b01149e5eac89c843133636eaf855ec3de4cf2b1bb7aa4d4"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/realtime.js": [
+            "sha256:589a118fb4df9eadbdb1b8a7c2aa6a1b2ba7fb00e51d05dcfcd76f999d2ee7b9"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/roster.js": [
+            "sha256:862ce65cb464fe79ae76cce3281e24c94cf3da8338df145a1692a153e8682815"
+        ],
+        "modules/commerce/resources/project/src/js/scheduled/storefront.js": [
+            "sha256:ce49f2ad5b2e71faf27b947dd351dd5597c3ca1a82a7289606b4009bd8163550"
+        ],
         "modules/commerce/resources/project/src/js/showroom/commerce.js": [
+            "sha256:2350f458fa37493b5da3bc4c8631d4daebbc7cfc5b6be9b320b018125ed494da",
             "sha256:2b443f8cdc804dd4913f9e4f30f8d4fe9f2938c238583500c582c29fb9a6804c",
             "sha256:6df9b4b82b31056caaf87e07bbc11498be67a915558bd3c656926f7557b85fb3",
             "sha256:d966709d722e3a8da3e75fb7e04aaf041ac19683f4cb44d05868ad15eecacb35"
@@ -597,6 +650,9 @@
             "sha256:5faf6d53acf7bf688aa81aa3c88b3252945c8779f1b7a03081b9cd7c4d69d708",
             "sha256:fc5761aeac64368e03b4e9aa4fd64845e561e983fbf5358541f1b8e4beefb12d"
         ],
+        "modules/commerce/resources/project/src/scss/resources/_moduleCourseCatalog01.scss": [
+            "sha256:7f2cd3d68f0aa64e3afd8b450206702f178b91267921f647ac5cbe6795fe0887"
+        ],
         "modules/commerce/resources/project/src/scss/resources/_sectionCommerceCatalog01.scss": [
             "sha256:4672e397329061ad01e7686422bea0d61411ef6016dd5a3133c043603f6e389a",
             "sha256:6ec5dd77d7a107d166a534329bc9a70c5ac3ebe5b898208852907c1b5df44a44"
@@ -613,6 +669,33 @@
         ],
         "modules/commerce/resources/project/src/scss/resources/_sectionCommerceStock01.scss": [
             "sha256:1e3a12bcfeccc288f12c55db8592b078772e01ba3171b2dd9a282fe8de03b179"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled.scss": [
+            "sha256:e4a4b1ee8bd6151ae3a8deaf3f55a5130d29d1023bd265ec9fe1266db8107739"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled/_cart.scss": [
+            "sha256:67047760bfde5f2437a836b580f136780f719c547045965f4bf2c576d509c1e2"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled/_chat.scss": [
+            "sha256:e382c21652f9c781b755597e607e0faf96273edf8658318c739344c6a5b93908"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled/_courseCatalog.scss": [
+            "sha256:88cda5ff6885b9b9ecfb3bb92b088e3af8697f014482c384200fc453e0d94bbd"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled/_courseOptions.scss": [
+            "sha256:3fb45e8bb4ce74f1d5b82aaf75afa3c6fadf80aaf0645d471f66012e48a1d07d"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled/_payment.scss": [
+            "sha256:809380d744c7a5b719c21426e16a4f626083319594dacd43c41a14cee59fdb84"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled/_planner.scss": [
+            "sha256:a00d28d4df0547b1f3e55a30b50d77ba4f3999880d38004a25769309640af92b"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled/_practiceGuest.scss": [
+            "sha256:3ee95c7bade6bc455f53b5e39918b32ba56abf9ca330b9d4a5a75fbedd0d0e9d"
+        ],
+        "modules/commerce/resources/project/src/scss/scheduled/_roster.scss": [
+            "sha256:d83db447c1adf685aeb5735835dbe417e1ed45aedbb268847c38e857cf53e6c7"
         ],
         "modules/commerce/resources/project/src/scss/showroom/commerce.scss": [
             "sha256:5722bd2b0807421450dba3c7b3d53a32839339e59b2f60d1ae3db44eda1d518d",

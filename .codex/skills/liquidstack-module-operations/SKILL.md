@@ -1605,3 +1605,8 @@ composer liquidstack:migrate --dry-run
   registro de migraciones.
 - Verificar selectores activos, salida de `doctor`, rutas públicas, `/admin`, ausencia de `Set-Cookie` legacy en la ruta neutral y suite/build propios del consumidor.
 - No publicar una etiqueta ni ejecutar deploy sin autorización expresa.
+
+
+## Cursos opcionales en Commerce
+
+Para ofrecer actividades con horario y aforo, usar también la skill liquidstack-scheduled-courses. Solo esas instalaciones necesitan Accounts, la configuración adicional y la conexión WebSocket de Cursos. Mantener el proxy compartido cuando sea viable. Diferenciar el inventario de ensayo de la apertura de venta real.

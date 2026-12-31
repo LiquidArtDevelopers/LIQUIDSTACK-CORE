@@ -9,6 +9,38 @@ use RuntimeException;
 final class ModuleDefinition
 {
     private const SCHEMA = 1;
+    // Optional Scheduled Commerce files form one managed set. Never allow
+    // arbitrary includes, JS entrypoints or worker scripts under its name.
+    private const SCHEDULED_TARGETS = [
+        'App/controllers/moduleCourseCatalog01.php',
+        'App/includes/_moduleCourseCatalog01.php',
+        'App/templates/_moduleCourseCatalog01.html',
+        'App/views/scheduled/portal.php',
+        'public/assets/scheduled-push/sw.js',
+        'src/js/resources/_moduleCourseCatalog01.js',
+        'src/js/scheduled.js',
+        'src/js/scheduled/account.js',
+        'src/js/scheduled/availability.js',
+        'src/js/scheduled/cart.js',
+        'src/js/scheduled/chat.js',
+        'src/js/scheduled/courseOptions.js',
+        'src/js/scheduled/payment.js',
+        'src/js/scheduled/planner.js',
+        'src/js/scheduled/realtime.js',
+        'src/js/scheduled/roster.js',
+        'src/js/scheduled/storefront.js',
+        'src/scss/resources/_moduleCourseCatalog01.scss',
+        'src/scss/scheduled.scss',
+        'src/scss/scheduled/_cart.scss',
+        'src/scss/scheduled/_chat.scss',
+        'src/scss/scheduled/_courseCatalog.scss',
+        'src/scss/scheduled/_courseOptions.scss',
+        'src/scss/scheduled/_payment.scss',
+        'src/scss/scheduled/_planner.scss',
+        'src/scss/scheduled/_practiceGuest.scss',
+        'src/scss/scheduled/_roster.scss',
+    ];
+
     private const PROVIDER_TYPES = [
         'routes',
         'middleware',
@@ -403,13 +435,24 @@ final class ModuleDefinition
                 ));
             }
 
-            self::assertNamespacedProjectTarget(
-                $target,
-                $id,
-                $manifestPath,
-                $type,
-                $resources
-            );
+            if ($id === 'commerce' && ($groupName === 'commerce-scheduled' || in_array($target, self::SCHEDULED_TARGETS, true))) {
+                if ($groupName !== 'commerce-scheduled' || $type !== 'file' || $policy !== 'managed_hash'
+                    || !$trackState || !in_array('moduleCourseCatalog01', $resources, true)
+                    || !in_array($target, self::SCHEDULED_TARGETS, true) || $source !== 'resources/project/' . $target) {
+                    throw new RuntimeException(sprintf(
+                        'Destino no admitido para Cursos de Commerce en %s: %s.',
+                        $manifestPath, $target
+                    ));
+                }
+            } else {
+                self::assertNamespacedProjectTarget(
+                    $target,
+                    $id,
+                    $manifestPath,
+                    $type,
+                    $resources
+                );
+            }
             self::assertUniqueProjectTarget(
                 $target,
                 $type,

@@ -64,6 +64,7 @@ final class CommerceResourceDistributionTest extends TestCase
 
         self::assertSame([
             'artCommerceItem01',
+            'moduleCourseCatalog01',
             'sectionCommerceCatalog01',
             'sectionCommerceCatalog02',
             'sectionCommerceInquiry01',
@@ -71,7 +72,15 @@ final class CommerceResourceDistributionTest extends TestCase
             'sectionCommerceStock01',
         ], $manifest['resources']);
         self::assertNotEmpty($manifest['project_files']);
-        self::assertCount(49, $manifest['project_files']);
+        self::assertCount(76, $manifest['project_files']);
+        $scheduled = array_filter(
+            $manifest['project_files'],
+            static fn (array $file): bool => ($file['group'] ?? '') === 'commerce-scheduled'
+        );
+        self::assertCount(27, $scheduled);
+        self::assertContains('App/includes/_moduleCourseCatalog01.php', array_column($scheduled, 'target'));
+        self::assertContains('src/js/scheduled.js', array_column($scheduled, 'target'));
+        self::assertNotContains('App/config/scheduled.php', array_column($manifest['project_files'], 'target'));
         self::assertContains([
             'source' => 'published/assets',
             'target' => 'public/assets/modules/commerce',

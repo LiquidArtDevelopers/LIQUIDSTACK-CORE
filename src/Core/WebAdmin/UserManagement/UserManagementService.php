@@ -6,6 +6,7 @@ namespace App\Core\WebAdmin\UserManagement;
 
 use App\Core\Modules\WebAdmin\WebAdminDelegatedAdminMigrationProvider as DelegatedAdmin;
 use App\Core\WebAdmin\Authentication\SessionSecrets;
+use App\Core\WebAdmin\Authorization\ProtectedAdminRole;
 use App\Core\WebAdmin\Configuration\WebAdminConfig;
 use App\Core\WebAdmin\Security\ConstantTime;
 use App\Core\WebAdmin\Security\EmailAddress;
@@ -1197,9 +1198,7 @@ final class UserManagementService
         if ($role['code'] === 'delegated_admin') {
             return $this->isZero($role['is_protected']) && $role['source'] === 'manual' ? 'delegated_admin' : null;
         }
-        return $this->isOne($role['is_protected']) && $role['source'] === 'bootstrap'
-            && $role['assigned_by_user_id'] === null
-            && in_array($role['code'], ['system_superadmin', 'site_admin'], true) ? $role['code'] : null;
+        return ProtectedAdminRole::code($role);
     }
 
     /** @param list<array<string, mixed>> $roles */

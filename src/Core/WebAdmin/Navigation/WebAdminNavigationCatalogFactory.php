@@ -6,6 +6,7 @@ namespace App\Core\WebAdmin\Navigation;
 
 use App\Core\Modules\ModuleRegistry;
 use App\Core\Modules\ModuleRuntimeContext;
+use App\Core\Modules\ModuleSessionNavigationProviderInterface;
 use App\Core\Modules\ModuleWebAdminNavigationBadgeProviderInterface;
 use App\Core\Modules\ModuleWebAdminNavigationProviderInterface;
 use RuntimeException;
@@ -19,6 +20,7 @@ final class WebAdminNavigationCatalogFactory
     ): WebAdminNavigationCatalog {
         $items = [];
         $badges = [];
+        $visibility = [];
 
         foreach ($registry->webAdminNavigationProviders() as $registered) {
             $className = $registered['class'];
@@ -29,6 +31,11 @@ final class WebAdminNavigationCatalogFactory
                 );
             }
 
+            if ($provider instanceof ModuleSessionNavigationProviderInterface) {
+                if (!$context?->environmentIsUsable() || !$provider->prepareNavigation($registry, $context)) {
+                    continue;
+                }
+            }
             $item = $provider->webAdminNavigationItem();
             if ($item->module() !== $registered['module']) {
                 throw new RuntimeException(
@@ -37,11 +44,14 @@ final class WebAdminNavigationCatalogFactory
             }
 
             $items[] = $item;
+            if ($provider instanceof ModuleSessionNavigationProviderInterface) {
+                $visibility[$item->suffix()] = $provider->isVisibleFor(...);
+            }
             if ($context?->environmentIsUsable() && $provider instanceof ModuleWebAdminNavigationBadgeProviderInterface) {
                 $badges[$item->suffix()] = static fn () => $provider->webAdminNavigationBadge($context);
             }
         }
 
-        return new WebAdminNavigationCatalog($items, $badges);
+        return new WebAdminNavigationCatalog($items, $badges, $visibility);
     }
 }
