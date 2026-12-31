@@ -110,6 +110,16 @@ try {
       assert.ok(m.before >= 12 && m.before <= 48 && m.after >= 4 && m.after <= 24, label);
       assert.ok(m.column >= Math.min(width - 48, 640), label);
       assert.deepEqual(m.overflow, [], label);
+      if (width < 992) {
+        const summary = page.locator('.artBlogArticle01-contents summary');
+        const rect = await summary.boundingBox();
+        assert.ok(rect && rect.height >= 44, label);
+        // Hit the bottom of the row, where the old padding did nothing.
+        await summary.click({ position: { x: 8, y: rect.height - 3 } });
+        assert.ok(await summary.evaluate(el => el.parentElement.open), label);
+        await summary.press('Enter');
+        assert.equal(await summary.evaluate(el => el.parentElement.open), false, label);
+      }
       const formats = await page.evaluate(() => {
         const backgrounds = selector => Array.from(document.querySelectorAll(selector), el => {
           const css = getComputedStyle(el);

@@ -2,6 +2,8 @@
 
 .moduleFormAuth02 {
     width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
     color: c.$color01;
 
     .moduleFormAuth02-form {
@@ -37,6 +39,8 @@
 
     .moduleFormAuth02-intro {
         max-width: 44rem;
+        font-size: 1rem;
+        line-height: 1.5;
     }
 
     .moduleFormAuth02-field {
@@ -54,8 +58,12 @@
 
         input {
             width: 100%;
+            min-width: 0;
             min-height: 3.25rem;
+            box-sizing: border-box;
             padding: 0.8rem 1rem;
+            // Keep the focused control legible without triggering mobile auto-zoom.
+            font-size: max(1rem, 16px);
             color: c.$color01;
             border: 1px solid c.$color01bis4;
             border-radius: 0.75rem;
@@ -84,7 +92,37 @@
         }
     }
 
+    .moduleFormAuth02-acceptance {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: start;
+        gap: 0.75rem;
+
+        input[type='checkbox'] {
+            width: 1.25rem;
+            height: 1.25rem;
+            min-height: 0;
+            margin: 0.1rem 0 0;
+            padding: 0;
+            accent-color: c.$color02;
+            cursor: pointer;
+        }
+
+        > label {
+            font-weight: 400;
+            line-height: 1.5;
+            cursor: pointer;
+        }
+
+        a {
+            color: c.$color02;
+            font: inherit;
+            text-decoration: underline;
+            text-underline-offset: 0.2em;
+        }
+    }
+
     .moduleFormAuth02-passwordControl {
+        min-width: 0;
         position: relative;
 
         input {
@@ -224,7 +262,9 @@
 
     .moduleFormAuth02-submit {
         min-height: 3.2rem;
+        max-width: 100%;
         padding: 0.8rem 1.4rem;
+        font: 600 1rem/1.4 c.$fuente02;
         color: c.$color00;
         border: 1px solid c.$color02;
         border-radius: 0.75rem;
@@ -265,6 +305,21 @@
         &:empty {
             display: none;
         }
+
+        // Leave the live region in the accessibility tree without an extra grid row.
+        &:has(> [data-accounts-feedback]:only-child:empty) {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+        }
+    }
+
+    .moduleFormAuth02-acceptance a:focus-visible,
+    .moduleFormAuth02-secondaryAction a:focus-visible {
+        outline: 0.18rem solid c.$color03;
+        outline-offset: 0.15rem;
     }
 
     .moduleFormAuth02-secondaryAction {
@@ -275,7 +330,13 @@
         }
 
         a {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 2.75rem;
+            max-width: 100%;
             color: c.$color02;
+            font-size: 0.95rem;
             font-weight: 700;
             text-underline-offset: 0.25em;
 

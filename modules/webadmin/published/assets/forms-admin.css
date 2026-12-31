@@ -63,6 +63,20 @@
     border-radius: var(--ls-webadmin-radius-sm);
 }
 .webadmin .formsAdmin-list h2 { font-size: 1rem; }
+
+@media (max-width: 40rem) {
+    .formsAdmin-start .formsAdmin-toolbar {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+        align-items: stretch;
+    }
+    .formsAdmin-start .formsAdmin-toolbar > button { width: 100%; }
+}
+.formsAdmin-editor details > summary {
+    min-height: 2.75rem;
+    padding-block: .625rem;
+    overflow-wrap: anywhere;
+}
 .formsAdmin-list :is(code, dt) {
     font-size: .8125rem;
     color: #53627a;

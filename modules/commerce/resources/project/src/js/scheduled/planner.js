@@ -379,9 +379,11 @@ class Planner {
         const resume = button('Seguir editando', () => { discardBox.hidden = true; cancel.focus(); });
         const discardBox = block('discard', node('strong', {}, 'Hay cambios sin guardar'), resume, discard);
         discardBox.hidden = true;
-        const controls = node('fieldset', { class: 'scp-scroll-form' }, content);
+        // A fieldset can swallow touches that start on its own padding and grid gaps.
+        // Keep native disabled semantics and let an ordinary box handle scrolling.
+        const controls = node('fieldset', { class: 'scp-form-fields' }, content);
         const form = node('form', {},
-            block('top', node('h3', {}, title), cancel), controls,
+            block('top', node('h3', {}, title), cancel), block('scroll-form', controls),
             block('bottom', occupancy, warning, discardBox, submit));
         this.session = { source, warning, occupancy, submit, resume, discardBox, dirty: false, busy: false, ...flags };
         form.addEventListener('input', () => {

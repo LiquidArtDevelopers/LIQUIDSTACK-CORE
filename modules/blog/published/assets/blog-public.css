@@ -2274,7 +2274,9 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero, > .hero
     color: var(--ls-blog-reading-ink);
 
     .artBlogArticle01-contents {
-        padding: .8rem 0;
+        // The entire collapsed row should toggle the contents on a phone.
+        padding: 0;
+        &[open] { padding-block-end: .8rem; }
         border-block: 1px solid color-mix(in srgb, currentColor 20%, transparent);
     }
 
@@ -2284,6 +2286,7 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero, > .hero
         text-align: start;
 
         summary {
+            min-block-size: 2.75rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -2381,7 +2384,10 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero, > .hero
 
         .artBlogArticle01-contents {
             border: 0;
-            padding: 0;
+            &, &[open] { padding: 0; }
+            @media (any-pointer: fine) and (hover: hover) {
+                summary { min-block-size: auto; }
+            }
         }
     }
 

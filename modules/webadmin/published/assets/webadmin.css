@@ -626,6 +626,13 @@ body.webadmin {
     box-shadow: 0 1px 2px rgb(24 34 53 / 2%);
 }
 
+/* Preserve the user's scale when focusing a form on touch screens. */
+@media (pointer: coarse), (max-width: 48rem) {
+    body.webadmin .webadminShell :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+        font-size: max(1rem, 16px);
+    }
+}
+
 .webadmin .webadminShell input[type="checkbox"],
 .webadmin .webadminShell input[type="radio"] {
     width: 1.125rem;

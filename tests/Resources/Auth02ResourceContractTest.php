@@ -319,6 +319,12 @@ final class Auth02ResourceContractTest extends TestCase
         self::assertStringContainsString('c.$colorOK', $sharedScss);
         self::assertStringContainsString('c.$colorERROR', $sharedScss);
         self::assertStringContainsString('prefers-reduced-motion: reduce', $sharedScss);
+        self::assertStringContainsString('font-size: max(1rem, 16px)', $sharedScss);
+        self::assertMatchesRegularExpression(
+            '/\.moduleFormAuth02-acceptance\s*\{[^}]*grid-template-columns:\s*auto minmax\(0, 1fr\);[^}]*input\[type=.checkbox.\]\s*\{[^}]*min-height:\s*0;/s',
+            $sharedScss
+        );
+        self::assertStringContainsString('> [data-accounts-feedback]:only-child:empty', $sharedScss);
 
         $articleScss = (string) file_get_contents(
             self::coreRoot() . '/resources/scss/_artAuth02.scss'

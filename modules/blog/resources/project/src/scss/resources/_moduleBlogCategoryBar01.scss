@@ -123,6 +123,8 @@
 
         select {
             width: 100%;
+            min-width: 0;
+            font-size: 1rem;
             border: 1px solid c.$color01bis4;
             color: c.$color01;
             background: c.$color00;

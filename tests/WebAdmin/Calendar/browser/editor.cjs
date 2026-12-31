@@ -44,6 +44,12 @@ const html = execFileSync(process.env.PHP_BINARY || 'php', [path.join(__dirname,
  const data=()=>f.evaluate(form=>Object.fromEntries(new FormData(form)));
  const fit=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),0);
  await fit();
+ if (width < 960) {
+   assert(await title.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)>=16),'Tactile event fields must not cause zoom on focus');
+   const summaries=f.locator(':is(.calendarAdmin-timezone,.calendarAdmin-contact) > summary');
+   assert(await summaries.count()>0);
+   assert(await summaries.evaluateAll(els=>els.every(e=>e.offsetHeight>=44)),'Event options need room for taps');
+ }
  const state = f.locator('[data-calendar-dirty-status]');
  const initial = await state.textContent();
  await full.check();

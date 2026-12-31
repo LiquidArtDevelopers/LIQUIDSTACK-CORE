@@ -35,11 +35,17 @@
         color: c.$color01;
         background: c.$color00;
         font-family: c.$fuente02;
+        font-size: 1rem;
 
         &:focus-visible {
             outline: 0.18rem solid c.$color02;
             outline-offset: 0.15rem;
         }
+    }
+
+    input::placeholder {
+        font-size: .875rem;
+        letter-spacing: normal;
     }
 
     .moduleBlogSearch01-actions {

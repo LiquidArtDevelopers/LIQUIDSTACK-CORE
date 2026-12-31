@@ -260,10 +260,14 @@
 .calendarAdmin .calendarAdmin-localeBody { display: grid; gap: 1.15rem; padding: 1.25rem; }
 .calendarAdmin .calendarAdmin-localeBody > p { margin: 0; }
 .calendarAdmin .calendarAdmin-locale textarea { min-height: 16rem; padding: 1rem; line-height: 1.75; }
-.calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact) { display: grid; gap: 1rem; min-width: 0; padding-top: .9rem; border-top: 1px solid var(--ls-webadmin-border, #dfe5ee); }
-.calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact) > summary { cursor: pointer; font-size: .8rem; font-weight: 650; color: var(--ls-webadmin-text, #182235); }
+.calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact) { display: grid; gap: 1rem; min-width: 0; padding-top: .25rem; border-top: 1px solid var(--ls-webadmin-border, #dfe5ee); }
+.calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact) > summary { cursor: pointer; min-height: 2.75rem; padding-block: .75rem; font-size: .8rem; font-weight: 650; color: var(--ls-webadmin-text, #182235); }
 .calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact) > summary span { display: inline; color: var(--ls-webadmin-muted, #68758b); font-weight: 400; margin-left: .35rem; font-size: .73rem; overflow-wrap: anywhere; }
 .calendarAdmin :is(.calendarAdmin-advanced,.calendarAdmin-timezone,.calendarAdmin-contact)[open] > summary { margin-bottom: .8rem; }
+@media (pointer: coarse), (max-width: 48rem) {
+    .calendarAdmin .calendarAdmin-search input[type="search"] { padding-inline: .65rem; line-height: 1.25; }
+    .calendarAdmin .calendarAdmin-search > button { min-height: 2.9rem; }
+}
 .calendarAdmin .calendarAdmin-check { display: flex; align-items: center; gap: .75rem; min-height: 4.75rem; padding: .75rem 1rem; border: 1px solid var(--ls-webadmin-border, #dfe5ee); border-radius: var(--ls-webadmin-radius-sm, .65rem); background: var(--ls-webadmin-surface-subtle, #f8fafc); }
 .calendarAdmin .calendarAdmin-check input { flex-shrink: 0; accent-color: var(--ls-webadmin-accent, #245eb4); }
 .calendarAdmin .calendarAdmin-check small { display: block; font-weight: 400; font-size: .74rem; margin-top: .2rem; }

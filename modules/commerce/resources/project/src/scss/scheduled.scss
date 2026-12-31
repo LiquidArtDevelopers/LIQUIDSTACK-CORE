@@ -36,6 +36,12 @@
     [hidden] { display: none; }
     :focus-visible { outline: 3px solid #d47821; outline-offset: 3px; }
     button, input, select, textarea { font: inherit; }
+    @media (pointer: coarse), (max-width: 48rem) {
+        // Keep focused controls readable without automatic viewport zoom on iOS.
+        :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+            font-size: max(1rem, 16px);
+        }
+    }
     :is(button, a) { touch-action: manipulation; }
     button:enabled { cursor: pointer; }
     a { color: var(--sc-brand); text-decoration: none; }
@@ -124,6 +130,13 @@
         &[data-open="true"] { background: #e3f5eb; color: #15583b; }
     }
     &__actions { display: flex; flex-wrap: wrap; gap: .55rem 1rem; align-items: center; }
+    @media (max-width: 38rem) {
+        &__actions {
+            width: 100%;
+            gap: .5rem;
+            .sc-btn { flex: 1 1 7rem; font-size: .85rem; padding-inline: .5rem; }
+        }
+    }
     output { flex-basis: 100%; color: var(--sc-brand); overflow-wrap: anywhere; }
 }
 .sc-reconnect {
@@ -154,11 +167,14 @@
         align-items: center;
         justify-content: space-between;
         gap: 1.25rem;
+        flex-wrap: wrap;
         padding-block: .8rem;
         font-size: .82rem;
     }
     a:last-child { white-space: nowrap; padding-inline: .75rem; }
     .sc-brand {
+        flex: 1 1 8rem;
+        overflow-wrap: anywhere;
         font-weight: bold;
         display: flex;
         align-items: center;
@@ -167,6 +183,12 @@
         text-decoration: none;
         line-height: 1.3;
         img { object-fit: contain; }
+    }
+    @media (max-width: 26rem) {
+        .sc-box { gap: .65rem; }
+        .sc-brand { gap: .4rem; }
+        .sc-brand img { width: 2rem; height: 2rem; }
+        .sc-btn:last-child { padding-inline: .5rem; font-size: .8rem; }
     }
 }
 .sc-heading, .sc-bottom {
