@@ -5422,6 +5422,9 @@
         if (!bridge || !validLegacyDocument(documentValue)) return null;
         var offset = templateHasCover(documentValue.template) ? 1 : 0;
         var body = documentValue.blocks.slice(offset);
+        // A later heading provides an editable section. Preserve an advanced
+        // linked paragraph as a movable block instead of dropping its target.
+        var hasHeading = body.some(function (block) { return block.type === 'heading'; });
         if (!body.length || body[0].type === 'heading' || !body.every(function (block) {
             if (block.type === 'image') {
                 return !block.decorative && block.display === 'content'
@@ -5432,7 +5435,8 @@
             return (block.type === 'paragraph'
                 || (block.type === 'heading' && [2, 3].includes(block.level)))
                 && block.content.every(function (node) {
-                    return node.type !== 'link' || (node.title === null && node.target === 'same'
+                    return node.type !== 'link' || (hasHeading && block.type === 'paragraph' && node.target === 'new')
+                        || (node.title === null && node.target === 'same'
                         && !node.href.startsWith('tel:') && !/\p{Cc}/u.test(node.href));
                 });
         })) return null;

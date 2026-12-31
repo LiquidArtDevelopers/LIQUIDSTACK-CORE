@@ -229,7 +229,7 @@ final class BlogArticleHeaderResourceRenderer
             return $this->resources->render('hero00', array_merge([
                 '{editor-attributes}' => '',
                 '{hero00-content}' => $content,
-            ], $this->mediaParameters($headerMedia)));
+            ], $this->mediaParameters($headerMedia, fullHeight: true)));
         }
 
         $hero = $preset === BlogHeaderPresetCatalog::HERO06
@@ -285,7 +285,7 @@ final class BlogArticleHeaderResourceRenderer
             return $this->resources->render($heroResource, array_merge([
                 '{editor-attributes}' => '',
                 '{hero00-content}' => $content,
-            ], $this->mediaParameters($headerMedia)));
+            ], $this->mediaParameters($headerMedia, fullHeight: true)));
         }
 
         return $this->resources->render($heroResource, array_merge([
@@ -482,15 +482,24 @@ final class BlogArticleHeaderResourceRenderer
 
     /** @return array<string, string> */
     private function mediaParameters(
-        BlogArticleHeaderMedia $headerMedia
+        BlogArticleHeaderMedia $headerMedia,
+        bool $fullHeight = false
     ): array {
+        $sizes = $headerMedia->sizes();
+        if ($fullHeight) {
+            // Hero00 crops its image to cover the viewport. In portrait a
+            // 100vw candidate often has too few pixels to fill the height.
+            $image = $headerMedia->image();
+            $vh = min(180, (int) ceil(100 * $image->width() / max(1, $image->height())));
+            $sizes = 'max(100vw, ' . $vh . 'vh)';
+        }
         return [
             '{img-dl}' => '',
             '{img-src}' => $this->escape(
                 $headerMedia->image()->sourceUrl()
             ),
             '{img-srcset}' => $this->srcset($headerMedia),
-            '{img-sizes}' => $this->escape($headerMedia->sizes()),
+            '{img-sizes}' => $this->escape($sizes),
             '{img-alt}' => $this->escape($headerMedia->alt()),
             '{img-title}' => $this->escape($headerMedia->title() ?? ''),
             '{img-width}' => (string) $headerMedia->image()->width(),

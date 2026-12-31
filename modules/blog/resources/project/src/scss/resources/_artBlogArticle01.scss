@@ -1688,9 +1688,53 @@
     }
 }
 
+/* Hero00 has no modifier slot. Scope the photo contrast and byline to
+   article headings so other uses of the same hero remain untouched. */
+.hero00:has(> .hero00-content > .blogArticleHero-heading) {
+    position: relative;
+    isolation: isolate;
+    padding-block: clamp(5rem, 10vw, 8rem);
+
+    > .hero00-picture::after {
+        position: absolute;
+        inset: 0;
+        content: "";
+        pointer-events: none;
+        background: rgb(0 0 0 / 62%);
+    }
+
+    > .hero00-content {
+        position: relative;
+        z-index: 1;
+    }
+
+    > .blogArticleHero-signature {
+        position: absolute;
+        inset: auto 0 1.5rem;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: .25rem .65rem;
+        margin: 0 auto;
+        padding-inline: 1.5rem;
+        color: white;
+        font-size: .9rem;
+        text-align: center;
+        line-height: 1.4;
+
+        > * {
+            color: inherit;
+            font: inherit;
+        }
+
+        .blogArticleHero-author { font-weight: 700; }
+    }
+}
+
 /* Reserve space once, on the same wrapper that a site uses for its header.
    The standalone preview and sites without this fixed menu need no offset. */
-body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
+body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero, > .hero00 > .hero00-content > .blogArticleHero-heading) {
     --ls-blog-menu-height: var(--site-navigation-height, var(--navMegamenu01-header-height, 3.25rem));
     padding-block-start: var(--ls-blog-menu-height);
     --ls-blog-sticky-top: calc(var(--ls-blog-menu-height) + 1rem);
@@ -1957,7 +2001,7 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
             align-items: center;
             cursor: pointer;
             font: 700 .8rem/1.5 var(--ls-blog-reading-font);
-            color: var(--ls-blog-reading-accent);
+            color: var(--ls-blog-reading-title);
             text-transform: uppercase;
             letter-spacing: .055em;
         }
@@ -2010,7 +2054,7 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
             }
 
             &[aria-current], &:hover {
-                color: var(--ls-blog-reading-accent);
+                color: var(--ls-blog-reading-title);
             }
 
             &[aria-current] {
@@ -2046,6 +2090,14 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
         .artBlogArticle01-contents {
             border: 0;
             padding: 0;
+        }
+    }
+
+    /* The reading frame already sets the legacy column width. */
+    &[data-blog-legacy-column] > .blogDocument .blogDocument__section {
+        > .blogDocument__layout--1.blogDocument__container--align-center,
+        > .blogDocument__module--align-center:is(.blogDocument__text, .blogDocument__paragraph, .blogDocument__heading, .blogDocument__list) {
+            width: 100%;
         }
     }
 
@@ -2269,9 +2321,12 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
             position: relative;
             display: block;
             min-width: 0;
-            width: 100%;
-            margin-inline: auto;
             padding: 0;
+
+            &:where(:not(.blogDocument__module), .blogDocument__module--width-full) {
+                width: 100%;
+                margin-inline: auto;
+            }
 
             &:where(:not(.blogDocument__module), .blogDocument__module--spacing-none-before) {
                 margin-top: 1.5rem;
@@ -2326,6 +2381,9 @@ body:has(> .navMegamenu01-shell) #smooth-content:has(> .blogArticleHero) {
             > figure.blogDocument__image:has(+ figure.blogDocument__image),
             > figure.blogDocument__image + figure.blogDocument__image {
                 grid-column: auto;
+                /* The gallery already split the row. Use the full cell. */
+                width: 100%;
+                padding-inline: 0;
                 margin-block: 1.25rem;
             }
         }

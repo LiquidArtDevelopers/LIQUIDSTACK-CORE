@@ -132,13 +132,20 @@
             const legacy = !meta && sections.length > 0;
             const hasLayout = sections.some(s => s.children.some(m => m.layout));
             const sectionNodes = sections.flatMap(s => s.children);
-            const widths = new Set(sectionNodes.map(m => m.presentation?.width ?? 'full'));
-            const uniform = legacy && widths.size === 1 && sectionNodes.every(m =>
+            // Inline media may be narrower than the surrounding reading column.
+            // Preserve their own presentation when the user edits only text.
+            const mediaBlock = m => m.type === 'image' || m.type === 'video';
+            const flow = sectionNodes.filter(m => !mediaBlock(m));
+            const measure = flow.length ? flow : sectionNodes;
+            const widths = new Set(measure.map(m => m.presentation?.width ?? 'full'));
+            const uniform = legacy && widths.size === 1 && measure.every(m =>
                 (m.presentation?.width ?? 'full') === 'full' || m.presentation?.align === 'center');
-            const oldWidth = uniform && ({'40':680,'60':680,'80':720})[sectionNodes[0]?.presentation?.width];
+            const oldWidth = uniform && ({'40':680,'60':680,'80':720})[measure[0]?.presentation?.width];
             const photos = new Map((meta?.photos || []).map(p => [p.id,p.width]));
             function photo(image) {
-                check(!image.decorative && image.display === 'content');
+                check(!image.decorative && image.display === 'content' && image.alt?.trim()
+                    && !/[<>]/u.test(image.alt + (image.title || ''))
+                    && !/[\p{Zl}\p{Zp}]/u.test(image.alt + (image.title || '') + (image.caption || '')));
                 const asset = image.media_asset_public_id;
                 const src = media.find(entry => entry.publicId === asset)?.thumbnailUrl;
                 const width = photos.get(asset) || Number(src && new URL(src,location.origin).searchParams.get('width'));
@@ -156,8 +163,9 @@
                     check(Object.entries(module.presentation || {}).every(([k,v]) =>
                         defaults[k] === v || (k === 'size' && v === 'default')
                         || (k === 'align' && v === 'center')
-                        || (k === 'width' && (oldWidth || (meta && module.presentation.align === 'center'
-                            && ['40','60','80'].includes(v))))
+                        || (k === 'width' && ['40','60','80'].includes(v)
+                            && (oldWidth || (legacy && mediaBlock(module))
+                                || (meta && module.presentation.align === 'center')))
                         || (hasLayout && ['spacing_before','spacing_after'].includes(k))
                         || preservedTypes.includes(module.type)));
                 });
@@ -165,7 +173,10 @@
                 if (type === 'img') {
                     try { value = photo(single); }
                     catch (error) {
-                        if (!hasLayout) throw error;
+                        // The host keeps the original module (including decorative
+                        // flags and imported alternative text) out of the editable HTML.
+                        if (!hasLayout && (!legacy || single.display !== 'content'
+                            || !media.some(entry => entry.publicId === single.media_asset_public_id))) throw error;
                         type='rich'; value={type:'doc',content:[preserved(single)]};
                     }
                 } else if (type === 'video') {
@@ -240,7 +251,8 @@
             const document = {title,toc:doc.show_index !== false,
                 width:meta?.width ?? (oldWidth || 900),tocWidth:meta?.toc_width ?? 225,sections:[{id:'owner',rows}]};
             if (legacy && (hasLayout || sections.some(s => s.presentation
-                || s.children.some(m => m.presentation?.align === 'center')))) {
+                || s.children.some(m => m.presentation?.align === 'center'
+                    || (mediaBlock(m) && m.presentation?.width && m.presentation.width !== 'full'))))) {
                 originalFlow = {shape:shape(document),sections};
             }
             return {schema:'liquidstack.blog.redaction',version:1,document};

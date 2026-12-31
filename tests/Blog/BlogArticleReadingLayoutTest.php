@@ -194,6 +194,35 @@ final class BlogArticleReadingLayoutTest extends TestCase
         self::assertStringContainsString('href="#deep-2"', $result);
     }
 
+    public function testReadingColumnSurvivesLegacyMediaWidthsAndSingleTrackArticles(): void
+    {
+        foreach ([
+            'figure' => 'blogDocument__image blogDocument__image--content blogDocument__module--width-40',
+            'div' => 'blogDocument__video blogDocument__module--width-60 blogDocument__module--align-center',
+            'article' => 'blogDocument__article blogDocument__layout--1 blogDocument__container--width-60 blogDocument__container--align-center',
+        ] as $tag => $classes) {
+            $main = '<div class="blogDocument blogDocument--layout"><section class="blogDocument__section">'
+                . '<h2 id="start">Start</h2><' . $tag . ' class="' . $classes . '"></' . $tag . '>'
+                . '<h3 id="end">End</h3></section></div>';
+            $html = (new BlogArticleReadingLayout($main, 'en'))->html();
+            self::assertStringContainsString('artBlogArticle01-reading', $html);
+            self::assertStringContainsString('href="#end"', $html);
+            self::assertStringContainsString($main, $html);
+        }
+    }
+
+    public function testScopedListsStayInReadingModeWithoutAdmittingUnknownScopesOrEmbeds(): void
+    {
+        $css = '[data-ls-blog-custom="list-1"]{& ul{row-gap:1rem}}';
+        $main = '<div class="blogDocument blogDocument--layout"><section class="blogDocument__section">'
+            . '<div data-ls-blog-custom="list-1" class="blogDocument__text blogDocument__text--custom">'
+            . '<ul><li>Apple</li></ul></div></section></div>';
+        self::assertStringContainsString('artBlogArticle01-reading', (new BlogArticleReadingLayout($main, 'en', $css))->html());
+        $embed = str_replace('blogDocument__text ', 'blogDocument__embed ', $main);
+        self::assertSame($embed, (new BlogArticleReadingLayout($embed, 'en', $css))->html());
+        self::assertSame($main, (new BlogArticleReadingLayout($main, 'en', $css . '[data-ls-blog-custom="other"]{}'))->html());
+    }
+
     public function testNarrowCenteredTextPreservesReadingColumnForWholeArticle(): void
     {
         foreach (['40', '60', '80', 'full'] as $width) {
@@ -207,6 +236,22 @@ final class BlogArticleReadingLayoutTest extends TestCase
             self::assertStringContainsString('class="artBlogArticle01-contents" open', $html);
             self::assertStringContainsString('Artikulu honetan', $html);
             self::assertStringContainsString($main, $html);
+        }
+    }
+
+    public function testOnlyUniformTopLevelTextGetsTheLegacyColumnAdjustment(): void
+    {
+        $start = '<div class="blogDocument blogDocument--layout"><section class="blogDocument__section">';
+        $end = '</section></div>';
+        $text = '<div class="blogDocument__text blogDocument__module--align-center blogDocument__module--width-60"></div>';
+        $photo = '<figure class="blogDocument__image blogDocument__module--width-40"></figure>';
+        $track = '<div class="blogDocument__layout--1 blogDocument__container--align-center blogDocument__container--width-60">'
+            . '<div class="blogDocument__text blogDocument__module--width-full"></div></div>';
+        $flow = $start . $text . $photo . $track;
+        self::assertStringContainsString('data-blog-legacy-column', (new BlogArticleReadingLayout($flow . $end, 'es'))->html());
+        foreach (['40', '80', 'full'] as $width) {
+            $mixed = $flow . str_replace('width-60', 'width-' . $width, $text) . $end;
+            self::assertStringNotContainsString('data-blog-legacy-column', (new BlogArticleReadingLayout($mixed, 'es'))->html());
         }
     }
 

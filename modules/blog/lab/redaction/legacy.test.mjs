@@ -103,3 +103,49 @@ test('unsupported material stays in the original editor without losing attribute
     assert.ok(editor.legacyDocumentToV2(withHeading));
     assert.equal(editor.legacyIntroToRedaction(withHeading, media), null);
 });
+
+test('mixed centred copy, images and videos keep the original widths on a text edit', () => {
+    const doc = editor.legacyDocumentToV2(documentV1(heading(),paragraph(),image('content'),video()));
+    const modules = doc.blocks[0].children;
+    for (const m of modules) {
+        m.presentation.align = 'center';
+        m.presentation.width = m.type === 'image' ? '40' : '60';
+    }
+    const adapter = codec();
+    const draft = adapter.read(doc,'Title');
+    draft.document = validateComposition(draft.document);
+    assert.equal(draft.document.width,680);
+    assert.deepEqual(adapter.write(doc,draft),doc);
+    const expected = structuredClone(doc);
+    draft.document.sections[0].rows[1].items[0].value.content[0].content[0].text = 'Gaur ';
+    expected.blocks[0].children[1].content[0].content[0].text = 'Gaur ';
+    assert.deepEqual(adapter.write(doc,draft),expected);
+});
+
+test('legacy image metadata outside editor grammar is preserved without interpreting HTML', () => {
+    for (const fields of [{decorative:true,alt:''},{alt:'Race<br />'}]) {
+        const original = editor.legacyDocumentToV2(documentV1(heading(),{...image('content'), ...fields}));
+        const adapter = codec();
+        const draft = adapter.read(original,'Title');
+        draft.document = validateComposition(draft.document);
+        const row = draft.document.sections[0].rows[1];
+        assert.equal(row.items[0].value.content[0].type,'preserved');
+        const saved = adapter.write(original,draft);
+        assert.ok(editor.validV2Document(saved));
+        const restored = saved.blocks[0].children[1].layout.columns[0].children[0];
+        assert.deepEqual(restored,original.blocks[0].children[1]);
+    }
+});
+
+test('intro with a later heading and external target keeps the link and cannot lose the destination', () => {
+    const copy = paragraph();
+    copy.content[1].target = 'new';
+    const result = editor.legacyIntroToRedaction(documentV1(image('content'),heading(),copy), media);
+    assert.ok(editor.validV2Document(result));
+    const adapter = codec();
+    const draft = adapter.read(result,'Intro');
+    draft.document = validateComposition(draft.document);
+    const saved = adapter.write(result,draft);
+    assert.deepEqual(saved,result);
+    assert.equal(saved.blocks[0].children[2].layout.columns[0].children[0].content[0].content[1].target,'new');
+});

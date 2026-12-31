@@ -196,6 +196,7 @@ final class BlogArticleHeaderResourceRendererTest extends TestCase
             $adapter->hero['{img-srcset}']
         );
         self::assertSame('top', $adapter->hero['{img-object-position-y}']);
+        self::assertSame('max(100vw, 158vh)', $adapter->hero['{img-sizes}']);
         self::assertArrayNotHasKey('{bg-fallback-style}', $adapter->hero);
     }
 

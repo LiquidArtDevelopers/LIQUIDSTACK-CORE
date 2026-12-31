@@ -27,6 +27,7 @@ final class BlogArticleReadingLayout
     private string $lead = '';
     private bool $enabled = false;
     private string $redactionId = '';
+    private bool $legacyColumn = false;
 
     public function __construct(
         private readonly string $main,
@@ -42,9 +43,7 @@ final class BlogArticleReadingLayout
             'de' => ['In diesem Artikel', 'Bild vergrößern', 'Bild schließen', 'Min. Lesezeit'],
             default => ['In this article', 'Enlarge image', 'Close image', 'min read'],
         };
-        // Generated photo dimensions also use scoped CSS. Only a text or
-        // embed stylesheet indicates a custom composition.
-        if (str_contains($scopedCss, '[data-ls-blog-custom=') || !str_starts_with($main, '<div class="blogDocument ')
+        if (!str_starts_with($main, '<div class="blogDocument ')
             || !class_exists(DOMDocument::class)) {
             return;
         }
@@ -60,21 +59,40 @@ final class BlogArticleReadingLayout
         }
         $query = new DOMXPath($tree);
         $this->redactionId = $tree->getElementsByTagName('div')->item(0)?->getAttribute('data-blog-redaction') ?? '';
-        // Text width and alignment are relative to the reading column. A single
-        // narrower paragraph must not expand the rest of the article to the viewport.
-        // Keep custom containers, media and multi-track compositions on their native canvas.
+        // Local styles on an identified text block (e.g. list spacing) are
+        // independent of the page layout. Leave embeds and unknown scopes alone.
+        if (str_contains($scopedCss, '[data-ls-blog-custom=')) {
+            $textIds = [];
+            foreach ($query->query('//*[@data-ls-blog-custom]') as $custom) {
+                if ($custom instanceof DOMElement
+                    && preg_match('/(?:^|\s)blogDocument__text(?:\s|$)/', $custom->getAttribute('class'))) {
+                    $textIds[] = $custom->getAttribute('data-ls-blog-custom');
+                }
+            }
+            preg_match_all('/\[data-ls-blog-custom="([^"]+)"\]/', $scopedCss, $scopes);
+            if (count($scopes[1]) !== substr_count($scopedCss, '[data-ls-blog-custom=')
+                || array_diff($scopes[1], $textIds) !== []) {
+                return;
+            }
+        }
+        // A foreground photo, video or a one-track flow must not force every
+        // paragraph onto a full-viewport canvas. Preserve deliberate compositions.
         // Redaction tracks are validated explicitly, including three-column rows.
         foreach ($this->redactionId === '' ? $tree->getElementsByTagName('*') : [] as $node) {
             $class = $node->getAttribute('class');
             if (preg_match(
                 '/\bblogDocument__(?:layout--(?![12](?:-|\b))|image--(?:wide|cover)\b'
-                . '|container--(?:background|text-|padding-(?!none))'
-                . '|container--(?:width-(?:40|60|80)|align-(?:center|end))\b)/',
+                . '|container--(?:background|text-|padding-(?!none)))/',
                 $class
-            ) || (preg_match('/\bblogDocument__module--(?:width-(?:40|60|80)|align-(?:center|end))\b/', $class)
-                && !preg_match('/(?:^|\s)blogDocument__(?:text|heading|paragraph|list)(?:\s|$)/', $class))) {
+            ) || (preg_match('/\bblogDocument__container--(?:width-(?:40|60|80)|align-(?:center|end))\b/', $class)
+                && !preg_match('/(?:^|\s)blogDocument__layout--1(?:\s|$)/', $class))
+                || (preg_match('/\bblogDocument__module--(?:width-(?:40|60|80)|align-(?:center|end))\b/', $class)
+                    && !preg_match('/(?:^|\s)blogDocument__(?:text|heading|paragraph|list|image|video)(?:\s|$)/', $class))) {
                 return;
             }
+        }
+        if ($this->redactionId === '') {
+            $this->legacyColumn = self::uniformTextColumn($query);
         }
         $this->enabled = true;
         $first = $tree->getElementsByTagName('p')->item(0);
@@ -111,6 +129,30 @@ final class BlogArticleReadingLayout
         }
     }
 
+    /** A uniform legacy text column was sized against the viewport. Mixed
+     * widths are intentional editor choices. Ignore media and nested tracks. */
+    private static function uniformTextColumn(DOMXPath $query): bool
+    {
+        $width = null;
+        foreach ($query->query('//*[contains(concat(" ", normalize-space(@class), " "), " blogDocument__section ")]/*') as $child) {
+            if (!$child instanceof DOMElement) {
+                continue;
+            }
+            $class = $child->getAttribute('class');
+            if (preg_match('/(?:^|\s)blogDocument__(?:image|video)(?:\s|$)/', $class)) {
+                continue;
+            }
+            if (!preg_match('/(?:^|\s)blogDocument__(?:text|paragraph|heading|list|layout--1)(?:\s|$)/', $class)
+                || !preg_match('/\bblogDocument__(?:container|module)--align-center\b/', $class)
+                || !preg_match('/\bblogDocument__(?:container|module)--width-(40|60|80)\b/', $class, $match)
+                || ($width !== null && $width !== $match[1])) {
+                return false;
+            }
+            $width = $match[1];
+        }
+        return $width !== null;
+    }
+
     public function html(): string
     {
         if (!$this->enabled) {
@@ -119,6 +161,7 @@ final class BlogArticleReadingLayout
         [$title, $enlarge, $close] = $this->labels;
         $html = '<div class="artBlogArticle01-reading"'
             . ($this->redactionId === '' ? '' : ' data-blog-redaction="' . self::escape($this->redactionId) . '"')
+            . ($this->legacyColumn ? ' data-blog-legacy-column' : '')
             . ' data-blog-enlarge="'
             . self::escape($enlarge) . '" data-blog-close="' . self::escape($close) . '">';
         if ($this->headings !== []) {

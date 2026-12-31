@@ -109,13 +109,17 @@
             // ScrollSmoother moves the content inside a fixed wrapper,
             // so native sticky has no scrolling ancestor to follow there.
             if (desktop.matches && fixedWrapper()) {
-                var previous = parseFloat(side.style.getPropertyValue(shift)) || 0;
-                var base = side.getBoundingClientRect().top - previous;
+                // Use the unshifted grid as our reference. Subtracting the previous
+                // translation from the painted sidebar accumulates rounding errors.
+                var bounds = reading.getBoundingClientRect();
                 var offset = Math.max(0, Math.min(
-                    top - base,
-                    reading.getBoundingClientRect().bottom - base - side.offsetHeight
+                    top - bounds.top,
+                    bounds.height - side.getBoundingClientRect().height
                 ));
-                side.style.setProperty(shift, offset + 'px');
+                var value = offset + 'px';
+                if (side.style.getPropertyValue(shift) !== value) {
+                    side.style.setProperty(shift, value);
+                }
             } else {
                 side.style.removeProperty(shift);
             }
@@ -178,7 +182,19 @@
         });
         windowRef.addEventListener('resize', schedule, listener);
         if (smooth && windowRef.MutationObserver) {
-            observer = new windowRef.MutationObserver(schedule);
+            // ScrollSmoother writes its transform in requestAnimationFrame.
+            // A second frame here would show the previous offset for one paint.
+            // MutationObserver batches those writes before that same paint.
+            observer = new windowRef.MutationObserver(function () {
+                if (!desktop.matches || !fixedWrapper()) {
+                    schedule();
+                    return;
+                }
+                if (frame) {
+                    windowRef.cancelAnimationFrame(frame);
+                }
+                update();
+            });
             observer.observe(smooth, { attributeFilter: ['style'] });
         }
         if (windowRef.ResizeObserver) {

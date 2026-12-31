@@ -160,5 +160,37 @@ assert.equal(window.scrollY, 1404);
 assert.equal(headings.second.focusIn.cancelBubble, true);
 headings.second.focus();
 assert.equal(headings.second.focusIn.cancelBubble, false);
+// A smoother transform must move the sidebar before the next paint, even if
+// a native scroll event has queued a frame already. Exercise fractional pixels.
+desktop.matches = true;
+let mutation;
+window.MutationObserver = class {
+  constructor(callback) { mutation = callback; }
+  observe() {}
+  disconnect() { mutation = null; }
+};
+let shift = '';
+side.style = {
+  setProperty(prop, value) { assert.equal(prop, '--ls-blog-side-shift'); shift = value; },
+  getPropertyValue() { return shift; },
+  removeProperty() { shift = ''; }
+};
+let y = 110;
+window.getComputedStyle = node => node === wrapper ? {position:'fixed'} : {top:'84px'};
+reading.getBoundingClientRect = () => ({ top: y, height: 880 });
+side.getBoundingClientRect = () => ({ top: y + (parseFloat(shift) || 0), height: 280.5 });
+init();
+for (const top of [104, 70.25, -25.875, -330.5, -660, -450.75, 96]) {
+  y = top;
+  window.dispatchEvent(new Event('scroll'));
+  mutation();
+  assert.equal(parseFloat(shift), Math.min(599.5, Math.max(0, 84 - top)));
+  assert.equal(frame, null);
+}
+desktop.matches = false;
+desktop.dispatchEvent(new Event('change'));
+frame();
+assert.equal(shift, '');
 window.LiquidStackBlogPublic.destroy();
+assert.equal(mutation, null);
 process.stdout.write('ok');
