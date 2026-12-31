@@ -1,10 +1,20 @@
 <?php
 declare(strict_types=1);
 namespace App\Core\WebAdmin\Calendar\Http;
+use App\Core\Http\Request;
 use App\Core\Http\Response;
 
 final class CalendarHttpResponseFactory
 {
+    /** A public page can ask if editing is available without disclosing any event or session data. */
+    public function anonymousInlineContext(Request $request, string $message): Response
+    {
+        if ($request->method() === 'GET' && $request->header('X-LiquidStack-Calendar-Probe') === '1') {
+            return $this->json(200, ['ok' => false, 'editable' => false]);
+        }
+        return $this->json(401, ['ok' => false, 'message' => $message]);
+    }
+
     private function headers(bool $html = false): array
     {
         return ['Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma' => 'no-cache',

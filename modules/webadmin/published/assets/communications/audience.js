@@ -16,12 +16,12 @@ window.proposalAudience = (writer, changed) => {
         if (text !== undefined) node.textContent = text;
         return node;
     };
-    const state = () => ({
-        mode: 0, tags: new Set(), match: 'any', manual: new Set(), additions: new Set(),
+    const state = (mode = 0) => ({
+        mode, tags: new Set(), match: 'any', manual: new Set(), additions: new Set(),
         excluded: new Set(), external: new Map(), pending: '', language:writer.closest('[data-proposal]').dataset.default, warning:'',
         editing:null, duplicates:0, missing:0, error:''
     });
-    const drafts = [state(), state()];
+    const drafts = [state(), state(3)];
     let active;
     let resolved = [];
     let recipients = [];
@@ -320,10 +320,14 @@ window.proposalAudience = (writer, changed) => {
         if (groups || individual) renderAccounts();
         renderOthers();
     }
-    function show(index) {
+    function show(index, restartTrial = false) {
+        // Una prueba nueva nunca hereda el directorio ni los contactos de otra prueba.
+        if (index === 1 && restartTrial) drafts[1] = state(3);
         if (active === drafts[index]) return;
         active = drafts[index];
         for (const search of root.querySelectorAll('input[type=search]')) search.value = '';
+        field('tags').replaceChildren();
+        field('accounts').replaceChildren();
         field('individuals').open = !!active.additions.size;
         field('extra-panel').open = !!(active.pending || active.missing || active.external.size);
         field('exclusions').open = false;

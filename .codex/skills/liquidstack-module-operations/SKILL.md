@@ -1543,6 +1543,19 @@ composer liquidstack:migrate --dry-run
 
 ## Cerrar herramientas funcionales de los módulos
 
+- En la prueba de correo, comprobar que Otras direcciones comienza vacía y
+  que la lista final coincide con los destinatarios autorizados para la prueba.
+  Distinguir la aceptación del servidor de la recepción en el buzón.
+- En Comunicaciones, abrir la vista previa desde Avisos y Noticias internas,
+  comprobar la segmentación, recargar y volver por pasos. Un estado de lectura
+  sin editor de origen debe volver a Comunicaciones sin alterar el borrador.
+- En Calendar, verificar la visita anónima y la edición autorizada por separado.
+  Solo la consulta inicial de disponibilidad admite una respuesta anónima 200
+  sin datos de edición. Las peticiones directas sin sesión deben seguir en 401.
+- En el Blog, ejecutar `php tools/sync-blog-reading-css.php --check` y probar
+  el índice móvil con la hoja pública independiente y con el recurso compilado.
+  El bloque compartido entre SCSS y CSS solo admite sintaxis CSS nativa.
+
 - Usar además `$test-functional-ui` al crear, cambiar, auditar o cerrar
   cualquier interfaz funcional de WebAdmin, Blog o Commerce. Seguir por completo sus dos
   capas obligatorias: validación técnica y exploración práctica de todos los

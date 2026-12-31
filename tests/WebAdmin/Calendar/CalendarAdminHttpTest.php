@@ -380,6 +380,10 @@ final class CalendarAdminHttpTest extends TestCase
         self::assertSame(200,$context->status());$data=json_decode($context->body(),true,512,JSON_THROW_ON_ERROR);
         self::assertTrue($data['editable']);self::assertSame('admin',$data['owner']);self::assertSame('<p>Descripción inicial</p>',$data['copy']['description']);self::assertSame(CalendarInlineCopyInput::fingerprint($before),$data['hash']);
         self::assertStringContainsString('no-store',$context->headers()['Cache-Control']);
+        $probe = $this->controller->inlineContext($this->request('GET', '/admin/calendar/inline/context', [],
+            ['id' => self::EVENT, 'locale' => 'es'], ['X-LiquidStack-Calendar-Probe' => '1']));
+        self::assertSame(200, $probe->status());
+        self::assertSame($data, json_decode($probe->body(), true, 512, JSON_THROW_ON_ERROR));
         $response=$this->controller->inline($this->request('POST','/admin/calendar/inline',$this->inlineForm('title','Título editado')));
         self::assertSame(200,$response->status());$result=json_decode($response->body(),true,512,JSON_THROW_ON_ERROR);self::assertSame(2,$result['revision']);self::assertSame('Título editado',$result['value']);
         $after=$this->repository->event(self::EVENT);
@@ -418,6 +422,8 @@ final class CalendarAdminHttpTest extends TestCase
         $bad=$this->inlineForm('title','No crear locale');$bad['locale']='eu';self::assertSame(422,$this->controller->inline($this->request('POST','/admin/calendar/inline',$bad))->status());
         $this->pdo->exec("DELETE FROM wa_role_capabilities WHERE capability_id=(SELECT id FROM wa_capabilities WHERE code='webadmin.calendar.publish')");
         self::assertSame(403,$this->controller->inlineContext($this->request('GET','/admin/calendar/inline/context',[],['id'=>self::EVENT,'locale'=>'es']))->status());
+        self::assertSame(403, $this->controller->inlineContext($this->request('GET', '/admin/calendar/inline/context', [],
+            ['id' => self::EVENT, 'locale' => 'es'], ['X-LiquidStack-Calendar-Probe' => '1']))->status());
         self::assertSame(403,$this->controller->inline($this->request('POST','/admin/calendar/inline',$this->inlineForm('title','No permitido')))->status());
         self::assertSame(2,$this->repository->event(self::EVENT)['lock_version']);
     }
@@ -425,6 +431,11 @@ final class CalendarAdminHttpTest extends TestCase
     {
         $anonymous=Request::fromInput(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>'/admin/calendar/inline/context'],['id'=>self::EVENT,'locale'=>'es']);
         self::assertSame(401,$this->controller->inlineContext($anonymous)->status());
+        $probe = Request::fromInput(['REQUEST_METHOD'=>'GET','REQUEST_URI'=>'/admin/calendar/inline/context'],
+            ['id'=>self::EVENT,'locale'=>'es'], [], ['LS_WEBADMIN_SID'=>str_repeat('a',43)], ['X-LiquidStack-Calendar-Probe'=>'1']);
+        $unavailable = $this->controller->inlineContext($probe);
+        self::assertSame(200, $unavailable->status());
+        self::assertSame(['ok'=>false,'editable'=>false], json_decode($unavailable->body(), true, 512, JSON_THROW_ON_ERROR));
         $before=(int)$this->pdo->query('SELECT total_changes()')->fetchColumn();
         $response=$this->controller->inlineContext($this->request('HEAD','/admin/calendar/inline/context',[],['id'=>self::EVENT,'locale'=>'es']));
         self::assertSame(200,$response->status());self::assertSame('[]',$response->body());self::assertSame($before,(int)$this->pdo->query('SELECT total_changes()')->fetchColumn());

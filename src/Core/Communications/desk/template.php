@@ -60,6 +60,9 @@ $richEditor = static function (string $label): void { ?>
         <div class="compose-document"></div>
     </div>
 <?php };
+$recipients = static fn(int $total): string => $total === 1
+    ? Ui::text('1 destinatario','Hartzaile bat')
+    : $total . ' ' . Ui::text('destinatarios','hartzaile');
 $latest = $history[0] ?? null;
 $pending = array_filter($history,static fn(array $item): bool => $item['pending']>0);
 ?>
@@ -86,7 +89,7 @@ $pending = array_filter($history,static fn(array $item): bool => $item['pending'
             <?php if ($latest): ?>
             <button class="cx-tile" data-go="detalle" data-campaign="<?= (int)$latest['id'] ?>"><span><?= Ui::text('Último envío','Azken bidalketa') ?></span>
                 <strong><?= self::escape($latest['subject']) ?></strong>
-                <span><?= (int)$latest['total'] ?> <?= Ui::text('destinatarios','hartzaile') ?> · <?= CommunicationsView::badge($latest['status']) ?></span></button>
+                <span><?= $recipients((int)$latest['total']) ?> · <?= CommunicationsView::badge($latest['status']) ?></span></button>
             <?php endif ?>
         </div>
         <?php if ($worker && $worker['state']!=='ready'): ?>
@@ -120,7 +123,7 @@ $pending = array_filter($history,static fn(array $item): bool => $item['pending'
                 <?php foreach ($history as $item): ?>
                     <button class="cx-history" data-go="detalle" data-campaign="<?= (int)$item['id'] ?>">
                         <?= self::escape($item['subject']) ?><span><?= gmdate('d/m/Y',strtotime($item['createdAt'])) ?>
-                        · <?= (int)$item['total'] ?> <?= Ui::text('destinatarios','hartzaile') ?> <?= CommunicationsView::badge($item['status']) ?> <?= $icon('next') ?></span>
+                        · <?= $recipients((int)$item['total']) ?> <?= CommunicationsView::badge($item['status']) ?> <?= $icon('next') ?></span>
                     </button>
                 <?php endforeach ?>
                 <button class="cx-report" data-go="registro" aria-haspopup="dialog"><?= Ui::text('Revisar el registro de entregas e incidencias','Begiratu bidalketen eta gorabeheren erregistroa') ?></button>

@@ -75,15 +75,17 @@ async function refreshEditorialProjection(result, context, startingUrl) {
   } finally { clearTimeout(timer); requests.delete(controller); }
 }
 
-async function readContext(root) {
+async function readContext(root, probeAccess) {
   const cycle = generation;
   const model = modelFor(root);
   const url = endpoint(model.context);
   if (!url || !endpoint(model.save) || typeof model.event_id !== 'string' || typeof model.locale !== 'string') return null;
   const controller = new AbortController(); requests.add(controller);
   try {
+    const headers = {Accept: 'application/json'};
+    if (probeAccess) headers['X-LiquidStack-Calendar-Probe'] = '1';
     const response = await fetch(url + '?' + new URLSearchParams({id: model.event_id, locale: model.locale}), {
-      credentials: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}, signal: controller.signal,
+      credentials: 'same-origin', cache: 'no-store', headers, signal: controller.signal,
     });
     if (!response.ok || response.redirected) return null;
     const context = await response.json();
@@ -99,17 +101,18 @@ async function contextFor(root, force = false) {
   const cycle = generation;
   const existing = contexts.get(root);
   if (!force && existing) return existing;
-  // One guest probe per lifecycle avoids one denied request per grid card.
+  // The admin cookie is HttpOnly and scoped to the admin path. Only the first
+  // read asks whether an editor is available for this page.
   if (access === false) return null;
-  const load = async () => {
+  const load = async (probeAccess = false) => {
     const model = modelFor(root), key = [model.event_id, model.locale, model.revision, model.hash].join(':');
     if (!force && reads.has(key)) {
       const context = await reads.get(key); if (context) contexts.set(root, context); return context;
     }
-    const result = readContext(root); reads.set(key, result); return result;
+    const result = readContext(root, probeAccess); reads.set(key, result); return result;
   };
   if (!probe) {
-    probe = load().then(context => { if (cycle !== generation) return null; access = !!context; return context; }).catch(() => { if (cycle === generation) access = false; return null; });
+    probe = load(true).then(context => { if (cycle !== generation) return null; access = !!context; return context; }).catch(() => { if (cycle === generation) access = false; return null; });
     return probe;
   }
   await probe;

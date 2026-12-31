@@ -46,6 +46,24 @@ final class CalendarAdminRouteProviderTest extends TestCase
             self::assertSame(400, $routes->dispatch($days(['plan'=>str_repeat('x', 262145)]))?->status());
             self::assertSame(400, $routes->dispatch($days(['user_id'=>'1']))?->status());
             self::assertSame(401,$routes->dispatch($guestRead)?->status());
+            // Same request and no session. The public editor probe is optional
+            // and must return before even constructing the database runtime.
+            $probeHeader = ['X-LiquidStack-Calendar-Probe' => '1'];
+            $read = static fn(array $query, array $headers, array $cookies = []): Request => Request::fromInput(
+                ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/admin/calendar/inline/context', 'HTTPS' => 'on'],
+                $query, [], $cookies, $headers + ['Host' => 'example.test']
+            );
+            $query = ['id' => $copy['id'], 'locale' => 'es'];
+            foreach ([[], ['LS_WEBADMIN_SID' => 'malformed']] as $cookies) {
+                $probe = $routes->dispatch($read($query, $probeHeader, $cookies));
+                self::assertSame(200, $probe?->status());
+                self::assertSame(['ok' => false, 'editable' => false], json_decode($probe->body(), true, 512, JSON_THROW_ON_ERROR));
+                self::assertStringContainsString('no-store', $probe->headers()['Cache-Control']);
+                self::assertArrayNotHasKey('Set-Cookie', $probe->headers());
+            }
+            self::assertSame(400, $routes->dispatch($read($query + ['extra' => 'bad'], $probeHeader))?->status());
+            self::assertSame(401, $routes->dispatch($read($query, ['X-LiquidStack-Calendar-Probe' => '0']))?->status());
+            self::assertSame(401, $routes->dispatch($inline($probeHeader))?->status());
         } finally {$fs->remove($root);}
     }
 }

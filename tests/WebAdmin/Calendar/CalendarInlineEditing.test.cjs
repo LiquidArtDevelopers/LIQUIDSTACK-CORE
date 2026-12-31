@@ -35,6 +35,7 @@ async function fixture({guest=false,stale=false,field='description',malicious=fa
                 if(deniedPost)return {ok:false,status:409,redirected:false,json:async()=>({ok:false,message:'La versión ha cambiado.'})};
                 const data=options.body;return {ok:true,status:200,redirected:false,json:async()=>({ok:true,owner:'admin',event_id:ID,locale:'es',field:data.get('field'),revision:2,hash:NEXT,value:data.get('value'),rendered_html:malicious?'<script>bad()</script>':'<h3>Programa nuevo</h3><table><tr><td>Seguro</td></tr></table>'})};
             }
+            if (guest === 'unavailable') return {ok:true,status:200,redirected:false,json:async()=>({ok:false,editable:false})};
             return {ok:!guest,status:guest?401:200,redirected:false,json:async()=>context};
         }};
     vm.runInNewContext(source,sandbox);sandbox.qa.init(document);
@@ -51,10 +52,22 @@ test('guest access performs only one probe for multiple cards and never enables 
     const view=await fixture({guest:true,count:5});assert.equal(view.requests.length,1);assert.equal(view.editors.length,0);assert.equal(view.provider.canEdit(view.roots[0].leaf),false);
     assert.equal(view.requests.some(request=>request.options.method==='POST'),false);
 });
+test('one optional same-origin probe leaves an anonymous calendar without editing or retries',async()=>{
+    const view=await fixture({guest:'unavailable',count:8});
+    assert.equal(view.requests.length,1);
+    const {options}=view.requests[0];
+    assert.equal(options.headers['X-LiquidStack-Calendar-Probe'],'1');
+    assert.equal(options.credentials,'same-origin');
+    assert.equal(options.cache,'no-store');
+    assert.equal(view.editors.length,0);
+    for (const root of view.roots) assert.equal(view.provider.canEdit(root.leaf),false);
+});
 test('copy save posts CAS and native CSRF only to the owner, then applies safe server projection and updates all instances',async()=>{
     const view=await fixture({count:2});const leaf=view.roots[0].leaf;
     await view.provider.resolve({element:leaf});await view.provider.save({element:leaf,values:{text:'<h2>Programa nuevo</h2>'}});
     const request=view.requests.find(request=>request.options.method==='POST');assert.equal(request.options.body.get('expected_revision'),'1');assert.equal(request.options.body.get('expected_hash'),HASH);assert.equal(request.options.body.get('csrf'),CSRF);
+    assert.equal(view.requests[0].options.headers['X-LiquidStack-Calendar-Probe'],'1');
+    assert.equal(view.requests.slice(1).some(r=>r.options.headers?.['X-LiquidStack-Calendar-Probe']),false);
     assert.equal(request.options.body.has('slug'),false);assert.equal(request.options.body.has('status'),false);
     for(const root of view.roots){assert.equal(root.model.revision,2);assert.equal(root.model.hash,NEXT);assert.match(root.leaf.innerHTML,/<h3>Programa nuevo<\/h3>/);assert.equal(JSON.stringify(root.model).includes(CSRF),false);}
 });

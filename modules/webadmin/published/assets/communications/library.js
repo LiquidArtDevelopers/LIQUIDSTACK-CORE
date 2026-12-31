@@ -221,10 +221,15 @@ window.proposalLibrary = (root, resume) => {
             }
             const names = {pending:commText('Pendiente','Zain'),sent:commText('Aceptado','Onartuta'),failed:commText('Fallido','Huts egin du'),uncertain:commText('Por comprobar','Egiaztatzeke'),
                 skipped:commText('Omitido','Baztertuta'),cancelled:commText('Cancelado','Bertan behera'),sending:commText('En curso','Martxan'),paused:commText('En pausa','Pausatuta')};
-            state.textContent = format.format(new Date(item.createdAt)) + ' · ' + item.sent + commText(' de ',' / ') + item.total + commText(' aceptados',' onartuta');
-            one('[data-detail-count]').textContent = item.total+commText(' destinatarios',' hartzaile');
+            state.textContent = format.format(new Date(item.createdAt)) + ' · ' + commText(
+                'El servidor ha aceptado '+item.sent+' de '+item.total,
+                'Zerbitzariak onartutakoak: '+item.sent+' / '+item.total);
+            one('[data-detail-count]').textContent = item.total === 1
+                ? commText('1 destinatario','Hartzaile bat') : item.total+commText(' destinatarios',' hartzaile');
             for (const person of item.recipients) {
-                list.append(create('p',person.email+' · '+names[person.status]+' · '+person.attempts+commText(' intentos',' saiakera')+(person.info ? ' · '+person.info : '')));
+                const attempts = person.attempts === 1
+                    ? commText('1 intento','Saiakera bat') : person.attempts+commText(' intentos',' saiakera');
+                list.append(create('p',person.email+' · '+names[person.status]+' · '+attempts+(person.info ? ' · '+person.info : '')));
             }
             controls.innerHTML = item.controls;
             for (const file of record.files.filter(file=>file.kind==='attachment')) {

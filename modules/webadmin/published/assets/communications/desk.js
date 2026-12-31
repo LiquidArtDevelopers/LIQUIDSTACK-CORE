@@ -17,7 +17,30 @@
     for (const body of all('dialog .cx-body')) scrollAreas.observe(body);
     const writer = dialogs.redactor;
     const motion = window.createDialogMotion(window.gsap);
-    const channelLink = () => ['avisos','noticias','correo'].find(name => location.hash === '#' + name);
+    const channels = ['avisos','noticias','correo'];
+    const channelLink = () => channels.find(name => location.hash === '#' + name);
+    // Los pasos del asistente comparten diálogo. La lectura siempre parte de un editor.
+    const nextLayers = new Map([
+        [undefined, channels],
+        ['avisos',['lectura']], ['noticias',['lectura']], ['lectura',['pieza']],
+        ['correo',['detalle','registro','ajustes','a']], ['detalle',['a']],
+        ['ajustes',['remitente','firma','a']], ['a',['b']], ['b',['c']]
+    ]);
+    function validPath(steps) {
+        if (!Array.isArray(steps)) return false;
+        let parent;
+        for (const step of steps) {
+            if (!nextLayers.get(parent)?.includes(step)) return false;
+            parent = step;
+        }
+        return true;
+    }
+    function historyPath(steps) {
+        if (validPath(steps)) return steps;
+        // Repara también la entrada guardada para que Recargar y Adelante sean seguros.
+        history.replaceState({commPreview:[]}, '', location.pathname + location.search);
+        return [];
+    }
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
     const show = (element, backwards = false) => {
         if (!reduce.matches) element.animate([
@@ -37,7 +60,12 @@
     const screen = () => one('[data-screen=inicio]');
     const active = () => isWizard(current()) ? writer : dialogs[current()];
     const isTest = () => path.includes('ajustes');
-    const state = () => ({ commPreview:path, campaignId, draft:library.current()?.id });
+    const skipped = () => {
+        const n = history.state?.skippedTestSteps;
+        return Number.isSafeInteger(n) && n > 0 && n < history.length ? n : 0;
+    };
+    const state = () => ({ commPreview:path, campaignId,
+        ...(isTest() ? {skippedTestSteps:skipped()} : {draft:library.current()?.id}) });
     const restore = (d, opener) => {
         const heading = one(d.tagName === 'DIALOG' ? 'h2' : 'h1', d);
         heading.tabIndex = -1;
@@ -57,7 +85,7 @@
         if (open && open !== dialog) open.close();
         document.querySelector('.compose-dialog[open]')?.close('cancel');
         if (current()!=='c') {ticket=null; generation++;}
-        if (dialog === writer) refreshWizard(open === writer);
+        if (dialog === writer) refreshWizard(open === writer && previous.includes('ajustes') === isTest());
         if (dialog === dialogs.detalle) library.detail(campaignId);
         if (dialog === dialogs.registro) activity();
         if (dialog === dialogs.lectura || dialog === dialogs.pieza) previewReader();
@@ -107,18 +135,25 @@
     }
     function enter(id, trigger, event) {
         const old = path;
+        const next = [...path, id];
+        if (!validPath(next)) return;
         triggers[path.length] = trigger;
-        path = [...path, id];
+        path = next;
         const url = id === 'lectura' || id === 'pieza' ? location.href : '#' + path.join('/');
         history.pushState(state(), '', url);
         render(old, contact(event));
+    }
+    function rewind(levels) {
+        // Al salir de la prueba saltar también los pasos invalidados por una recarga.
+        const extra = isTest() && isWizard(current()) && levels > stepNumber() ? skipped() : 0;
+        history.go(-(levels + extra));
     }
     function back(levels = 1, event) {
         if (!path.length || moving) return;
         if (isWizard(current()) && composer.busy()) return;
         moving = true;
         returnPoint = contact(event);
-        history.go(-Math.min(levels, path.length));
+        rewind(Math.min(levels, path.length));
     }
     function close(event) {
         back(isWizard(current()) ? path.length - path.indexOf('a') : 1, event);
@@ -143,7 +178,7 @@
         returnPoint = undefined;
         moving = false;
         const channel = channelLink();
-        path = e.state?.commPreview || (channel ? [channel] : []);
+        path = historyPath(e.state?.commPreview ?? (channel ? [channel] : []));
         campaignId = e.state?.campaignId ?? 0;
         if (isWizard(current()) && !isTest() && e.state?.draft && e.state.draft !== library.current()?.id) {
             if (!library.load(e.state.draft)) path = path.slice(0, path.indexOf('a') + 1);
@@ -345,7 +380,9 @@
             news.preview(content,block.dataset.version);
         }
     }
-    one('[data-reader]').onchange = previewReader;
+    one('[data-reader]').onchange = () => {
+        if (current() === 'lectura') previewReader();
+    };
     const header = {Accept:'application/json'};
     async function submit(data) {
         const params = new URLSearchParams(data);
@@ -451,7 +488,7 @@
             const result=await submit({...proof,action:'queue-mail',confirm:'1'});
             if (proof.test==='0') await library.markSent();
             queuedId=result.queued;
-            history.go(-path.length);
+            rewind(path.length);
         } catch (error) {
             checkInfo.textContent=error.message+' Comprueba el histórico antes de repetir.';
             sending=false;
@@ -508,11 +545,19 @@
     }
     function refreshWizard(inside) {
         if (!inside) edited = false;
-        const step = stepNumber();
         const entry = isTest() ? trial : library.current() || library.fresh();
         const data = entry.data;
-        audience.show(testIndex());
+        audience.show(testIndex(), !inside);
         if (!inside && !isTest()) audience.restore(data.audience);
+        // La selección de prueba solo existe en memoria. Nunca restaurar B/C sin ella.
+        if (isTest() && stepNumber() > 0 && audience.problem()) {
+            const skippedTestSteps = skipped() + stepNumber();
+            path = path.slice(0, path.indexOf('a') + 1);
+            history.replaceState({...state(), skippedTestSteps}, '', '#' + path.join('/'));
+            ticket = null;
+            generation++;
+        }
+        const step = stepNumber();
         composer.ensureDraft(testIndex(),entry);
         one('.cx-store').hidden = isTest();
         one('#cx-redactor').textContent = isTest() ? commText('Prueba de envío','Bidalketa-proba') : data.origin ? commText('Copia del comunicado','Jakinarazpenaren kopia') : commText('Comunicado','Jakinarazpena');
@@ -549,6 +594,7 @@
         const button = e.target.closest('button');
         if (!button || moving) return;
         const data = button.dataset;
+        if (data.go && (!(active() || screen()).contains(button) || !button.getClientRects().length)) return;
         if ('close' in data) return close(e);
         if ('back' in data || 'previous' in data) return back(1, e);
         if ('lang' in data) {
@@ -603,7 +649,7 @@
         enter('correo',one('[data-go=correo]'));
         enter('detalle',one('[data-go=detalle]'));
     } else if (history.state?.commPreview) {
-        path = history.state.commPreview;
+        path = historyPath(history.state.commPreview);
         campaignId = history.state.campaignId ?? 0;
         if (isWizard(current()) && !isTest() && !library.load(history.state.draft)) {
             path = path.slice(0,path.indexOf('a')+1);

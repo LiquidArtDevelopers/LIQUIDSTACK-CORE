@@ -141,7 +141,12 @@ final class CalendarHttpController
     private function publicationGate(Request $request,bool $mutation=false): array|Response
     {
         $context=$this->context($request,true,$mutation);
-        if($context instanceof Response)return $this->responses->json($context->status()===303?401:$context->status(),['ok'=>false,'message'=>$context->status()===303?WebAdminUi::text('Inicia sesión en Administración.', 'Hasi saioa administrazio-panelean.'):WebAdminUi::text('No tienes permiso o la sesión del formulario ha caducado.', 'Ez duzu baimenik edo inprimakiaren saioa iraungi da.')]);
+        if ($context instanceof Response) {
+            if ($context->status() === 303) {
+                return $this->responses->anonymousInlineContext($request, WebAdminUi::text('Inicia sesión en Administración.', 'Hasi saioa administrazio-panelean.'));
+            }
+            return $this->responses->json($context->status(), ['ok' => false, 'message' => WebAdminUi::text('No tienes permiso o la sesión del formulario ha caducado.', 'Ez duzu baimenik edo inprimakiaren saioa iraungi da.')]);
+        }
         if(!$this->can($context,'publish'))return $this->responses->json(403,['ok'=>false,'message'=>WebAdminUi::text('Necesitas permiso de publicación para esta acción.', 'Ekintza honetarako argitaratzeko baimena behar duzu.')]);
         return $context;
     }

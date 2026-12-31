@@ -58,7 +58,12 @@ final class WebAdminCalendarRouteProvider implements ModuleRouteProviderInterfac
             if (!$this->requestPolicy->sameOrigin($request,$origin)) return $json?$responses->json(400,['ok'=>false,'message'=>'Solicitud no válida.']):$responses->plain(400,'Bad request');
         }
         $sid=$request->cookie($this->config->cookieName());
-        if (!is_string($sid) || !(new SecureTokenGenerator())->hasValidFormat($sid)) return $json?$responses->json(401,['ok'=>false,'message'=>'Inicia sesión en Administración.']):$responses->redirect($this->config->basePath().'/login');
+        if (!is_string($sid) || !(new SecureTokenGenerator())->hasValidFormat($sid)) {
+            if ($operation === 'inlineContext') {
+                return $responses->anonymousInlineContext($request, 'Inicia sesión en Administración.');
+            }
+            return $json?$responses->json(401,['ok'=>false,'message'=>'Inicia sesión en Administración.']):$responses->redirect($this->config->basePath().'/login');
+        }
         try {
             $this->controller ??= new CalendarHttpController($this->runtimeFactory->create($this->context,$this->config),$this->requestPolicy);
             return $this->controller->{$operation}($request);

@@ -4,6 +4,14 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.62.1] - 2026-12-31
+
+- Las pruebas de correo de Comunicaciones empiezan sin destinatarios en Otras direcciones. La recarga sin selección vuelve al primer paso. La prueba mantiene su audiencia separada de la campaña y el historial indica cuántas entregas ha aceptado el servidor.
+- La vista previa de avisos y noticias internas valida la navegación al abrir, recargar y retroceder.
+- Calendar distingue la consulta inicial de disponibilidad de edición de las peticiones de edición. Una visita anónima recibe una respuesta mínima sin datos privados. El acceso directo sigue requiriendo sesión.
+- El CSS independiente del índice del Blog conserva el área táctil del recurso compilado.
+- Actualizar con `composer update liquidstack/core`, sincronizar los recursos y recompilar los activos. No se requieren migraciones, cambios de credenciales ni activación de módulos.
+
 ## [1.62.0] - 2026-12-31
 
 - Cursos incorpora un catálogo opcional para ensayar Stripe Connect en modo de prueba con inventario independiente, perfiles ficticios, reservas y avisos en directo. El simulador sin tarjeta sigue disponible por separado.

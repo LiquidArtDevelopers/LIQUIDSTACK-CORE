@@ -38,6 +38,8 @@ final class BlogPublicAssetContractTest extends TestCase
             . '/modules/blog/published/assets/blog-public.css';
         $css = file_get_contents($path);
         self::assertIsString($css);
+        // Browser stylesheets do not support Sass line comments.
+        self::assertDoesNotMatchRegularExpression('~^[\\t ]*//~m', $css);
 
         foreach ([
             'color-scheme: light dark',
