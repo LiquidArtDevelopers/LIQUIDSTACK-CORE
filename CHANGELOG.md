@@ -4,6 +4,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.62.2] - 2027-01-01
+
+- SchoolPress permite al profesorado volver a WebAdmin conservando la sesión y el idioma del panel. El alumnado mantiene su propia salida. El cierre de sesión de los docentes sigue en WebAdmin.
+- Podcast permite regresar al panel y, con el aula conectada, al periódico. El estudio protege las tomas pendientes y guarda los cambios antes de volver. La cabecera escolar incorpora accesos ilustrados y la apertura del estudio muestra un indicador centrado con reintento.
+- Para actualizar, instalar con Composer y recompilar los recursos de SchoolPress si está habilitado. No se necesitan migraciones.
+
 ## [1.62.1] - 2026-12-31
 
 - Las pruebas de correo de Comunicaciones empiezan sin destinatarios en Otras direcciones. La recarga sin selección vuelve al primer paso. La prueba mantiene su audiencia separada de la campaña y el historial indica cuántas entregas ha aceptado el servidor.

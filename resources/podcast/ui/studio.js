@@ -49,8 +49,9 @@ async function run(fn){
     try{await fn();}catch(e){warn(e);}
     finally{waiting=false;document.body.classList.remove('waiting');}
 }
-async function request(payload=null,blob=null,coversPage=1){
+async function request(payload=null,blob=null,coversPage=1,signal){
     const options={cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json'}};
+    if(signal)options.signal=signal;
     if(payload){
         options.method='POST';
         options.headers['X-CSRF']=state.csrf;
@@ -112,16 +113,41 @@ function newDraft(){
 }
 function header(){
     const schoolSkin=document.body.classList.contains('paper');
-    const link=schoolSkin?`<a href="${reader?'/egunkaria/':home}">${icon('back')} ${t('Egunkaria','Periódico')}</a>`:reader?`<a href="${h(base)}/podcast">${icon('mic')}${L.login}</a>`:`<a href="${h(base)}">${icon('back')} ${t('Panelera','Panel')}</a>`;
+    const links=[];
+    if(combined){
+        const paper=reader?'/egunkaria/':student?home:base+'/schoolpress?lang='+lang;
+        const label=t('Egunkarira itzuli','Volver al periódico');
+        links.push(`<a class="paper-return" data-do="paper" href="${h(paper)}" aria-label="${label}">
+            ${padArt('paper')}<span>${t('Egunkaria','Periódico')}</span></a>`);
+    }
+    if(!reader){
+        const radio=schoolSkin?padArt('studio'):icon('headphones');
+        links.push(btn('listen','',radio+t('Katalogoa','Catálogo'),'link catalogue'));
+        if(!student){
+            links.push(`<a class="panel-return" data-do="panel" href="${h(base)}">${teacher?padArt('panel'):icon('back')}
+                ${t('Panelera itzuli','Volver al panel')}</a>`);
+        }
+    }else if(!combined){
+        links.push(`<a href="${h(base)}/podcast">${icon('mic')}${L.login}</a>`);
+    }
     const user=student&&state?.animal?`<span class="identity"><span class="portrait ${h(state.animal)}"></span>${h(animalName(state.animal))}</span>`:'';
     bar.innerHTML=`<div class="topline"><div class="brand">${schoolSkin?'<img src="/assets/egunkaria/art/mikroa.svg" alt="">':icon('mic')}<span>${h(document.title)}</span></div>
-        <div class="links">${user}${link}${!reader?btn('listen','headphones',t('Katalogoa','Catálogo'),'link'):''}
-        ${mode==='admin'&&state?btn('logout','',t('Irten','Cerrar sesión'),'link'):''}</div></div>`;
+        <div class="links">${user}${links.join('')}</div></div>`;
 }
 bar.addEventListener('click',e=>{
-    if(student&&e.target.closest('a')?.getAttribute('href')===home){
-        try{sessionStorage.setItem('schoolpress-podcast-return','1');}catch{}
-    }
+    const link=e.target.closest('a[data-do]');
+    if(!link||reader||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+    e.preventDefault();
+    if(recording||pending||waiting)return;
+    run(async()=>{
+        if(dirty)await persist();
+        if(student&&link.dataset.do==='paper'){
+            try{sessionStorage.setItem('schoolpress-podcast-return','1');}catch{}
+        }
+        // El guardado ha terminado. beforeunload sigue protegiendo las tomas pendientes.
+        waiting=false;
+        location.assign(link.href);
+    });
 });
 function navigation(){
     if(reader)return '';
@@ -219,6 +245,10 @@ function quiet(){
     $$('[data-do=play].playing').forEach(btn=>{btn.classList.remove('playing');btn.querySelector('svg').outerHTML=icon('play');});
 }
 function controls(){
+    for(const link of $$('#bar a[data-do]')){
+        if(recording||pending)link.setAttribute('aria-disabled','true');
+        else link.removeAttribute('aria-disabled');
+    }
     document.body.classList.toggle("on-air",recording);
     document.body.classList.toggle('locked',recording||!!pending);
     for(const node of $$('#workspace button:not(.display button,.deck button),#bar button,#workspace select,#title,[data-do=enable]')){
@@ -380,19 +410,6 @@ async function act(button){
         return;
     }
     if(name==='close')return close();
-    if(name==='logout'){
-        if(dirty)await persist();
-        const form=document.createElement('form');
-        form.method='post';form.action=base+'/logout';
-        form.innerHTML=`<input type="hidden" name="csrf" value="${h(state.csrf)}">`;
-        if(typeof BroadcastChannel==='function'){
-            const channel=new BroadcastChannel('podcast-webadmin');
-            channel.postMessage('logout');channel.close();
-        }
-        quiet();engine.dispose();waiting=false;
-        document.body.replaceChildren(form);form.submit();
-        return;
-    }
     if(name==='confirm')return modalAction?.();
     if(name==='listen'){
         const res=await fetch('/podcast/feed',{cache:'no-store'});
@@ -489,15 +506,24 @@ window.addEventListener('beforeunload',event=>{
 window.addEventListener('pagehide',()=>{clearInterval(activityTimer);quiet();engine.dispose();});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 async function init(){
+    const opening=new AbortController();
+    const deadline=setTimeout(()=>opening.abort(),15000);
     try{
-        await request();
+        await request(null,null,1,opening.signal);
         if(!reader)current=newDraft();
         render();
     }catch(e){
         header();
+        const message=opening.signal.aborted
+            ? t('Konexioa motel doa.','La conexión está tardando demasiado.')
+            : errorText(e);
+        const retry=!['expired','disabled','forbidden'].includes(e.message);
+        content.innerHTML=`<section class="card blank">${padArt('studio')}<p role="alert">${h(message)}</p>
+          ${retry?`<button type="button" class="primary" data-reopen>${L.again}</button>`:''}</section>`;
+        content.querySelector('[data-reopen]')?.addEventListener('click',()=>location.reload());
         content.ariaBusy='false';
-        content.innerHTML=`<section class="card blank">${padArt('studio')}<p>${errorText(e)}</p>
-          ${!reader?`<a href="${home}">${student?t('Itzuli','Volver'):L.login}</a>`:''}</section>`;
+    }finally{
+        clearTimeout(deadline);
     }
 }
 init();

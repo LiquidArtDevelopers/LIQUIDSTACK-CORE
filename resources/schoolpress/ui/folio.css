@@ -69,6 +69,10 @@
   background:currentColor;mask:url('/assets/egunkaria/art/gezia.svg') center / contain no-repeat
 }
 .page-arrow-back{scale:-1 1}
+.top .link .page-arrow{width:clamp(34px,4vw,48px)}
+@media(max-width:550px){
+  .top .link[data-do=panel]{max-width:7rem;text-align:center;text-wrap:balance}
+}
 :is(.turns,.page-bar) button:disabled .page-arrow{color:var(--ink)}
 @media(forced-colors:active){
   .page-arrow{forced-color-adjust:none;background:ButtonText}
@@ -76,7 +80,7 @@
 }
 @media(prefers-reduced-motion:no-preference){
   .page-arrow{transition:translate .19s ease-out,rotate .19s ease-out}
-  :is(.turn-back,.prev-page):enabled:hover .page-arrow{translate:-4px;rotate:4deg}
+  :is(.turn-back,.prev-page):enabled:hover .page-arrow,.top .link:hover .page-arrow-back{translate:-4px;rotate:4deg}
   :is(.turn-next,.next-page):enabled:hover .page-arrow{translate:4px;rotate:-4deg}
 }
 .newspaper .turns{

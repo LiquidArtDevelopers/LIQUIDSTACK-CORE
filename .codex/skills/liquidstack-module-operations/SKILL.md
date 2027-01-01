@@ -571,6 +571,12 @@ composer liquidstack:migrate --dry-run
   del profesorado y su habilitación independiente para el alumnado. Probar
   la vuelta desde el estudio conservando la sesión vigente y la retirada
   de permisos de una foto utilizada como portada.
+- Desde SchoolPress docente y Podcast, «Volver al panel» lleva a la base
+  configurada de WebAdmin y conserva su idioma. El cierre de sesión se
+  realiza en el panel. El alumnado solo regresa a su redacción y conserva
+  su botón de salida. Verificar los dos recorridos con Chrome y Playwright
+  mediante `node tests/SchoolPress/navigation.cjs` y
+  `node tests/Podcast/loader.cjs` en CORE.
 
 ## Operar la biblioteca de medios WebAdmin
 

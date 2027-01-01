@@ -21,9 +21,13 @@ $schoolSkin = $school && $mode !== 'admin';
   <main>
     <div id="status" role="status" aria-live="polite"></div>
     <div id="workspace" aria-busy="true">
-      <p><?= $lang==='eu'?'Estudioa irekitzen…':'Abriendo el estudio…' ?></p>
-      <noscript><?= $lang==='eu'?'Aktibatu JavaScript estudioa erabiltzeko.':'Activa JavaScript para usar el estudio.' ?></noscript>
+      <div class="studio-loader" role="status">
+        <span><?= $mode==='public'
+            ? ($lang==='eu'?'Podcastak kargatzen…':'Cargando pódcasts…')
+            : ($lang==='eu'?'Estudioa irekitzen…':'Abriendo el estudio…') ?></span>
+      </div>
     </div>
+    <noscript><?= $lang==='eu'?'Aktibatu JavaScript podcastak erabiltzeko.':'Activa JavaScript para usar los pódcasts.' ?></noscript>
   </main>
   <dialog id="modal" aria-labelledby="modal-heading"></dialog>
 </body>

@@ -5,6 +5,7 @@ import {useAlbum} from './text.js';
 let albumTeacher;
 import {desk, editStory, profiles, storyDialog} from './desk.js';
 import {edition} from './edition.js';
+import {pageArrow} from './folio.js';
 import {createExpiryTimer} from './expiry.js';
 import {confirmsChange} from './confirmation.js';
 
@@ -142,16 +143,14 @@ async function go(next = 'home', args = null, options = {}) {
     if(life?.leave && !await life.leave())return;
     if (life?.flush && !options.discard) await life.flush();
     if (life?.release) await life.release();
-    if (next === 'logout') {
-      if(teacherDesk) {
-        const form=document.createElement('form');
-        form.action=adminBase+'/logout';
-        form.method='post';
-        form.innerHTML=`<input type="hidden" name="csrf" value="${h(state.csrf)}">`;
-        document.body.append(form);
-        form.submit();
-        return;
-      }
+    if (next === 'panel' && teacherDesk && teacher()) {
+      // WebAdmin conserva su propio idioma y su sesión. No trasladar parámetros del aula.
+      life?.destroy?.();
+      life=null;
+      location.assign(adminBase);
+      return;
+    }
+    if (next === 'logout' && !teacherDesk) {
       await request({action:'logout'});
       next='home';
     }
@@ -201,11 +200,12 @@ function header() {
   const i=state.identity;
   const logo = `${markLogo(i)}
     <span class="paper-id" lang="eu"><strong>${h(i.name)}</strong><span>${h(i.tagline||i.school)}</span></span>`;
+  const leave = teacherDesk && teacher()
+    ? `<a class="link" data-do="panel" href="${h(adminBase)}">${pageArrow('back')}${L('Panelera itzuli','Volver al panel')}</a>`
+    : logged() && !teacherDesk ? `<button class="link" data-do="logout">${icon('exit')}${L('Irten','Salir')}</button>` : '';
   bar.innerHTML = `<div class="top">
     ${logged()?`<button class="mark" data-do="home" aria-label="${h([i.shortName,i.name,i.tagline||i.school,L('Erredakzioa','Redacción')].join(' · '))}">${logo}</button>`:`<span class="mark">${logo}</span>`}
-    <div class="controls">${lang}
-      ${logged()? `<button class="link" data-do="logout">${icon('exit')}${L('Irten','Salir')}</button>` : ''}
-    </div></div>`;
+    <div class="controls">${lang}${leave}</div></div>`;
   if (!logged()) bar.querySelector('.top').append(...siteMenu);
   if (logged()) bar.innerHTML += `<nav aria-label="${L('Erredakzioa','Redacción')}"${state.podcast?` data-studio="${state.role}"`:''}>
     <strong>${teacher()?icon('pen'):face(state.actor)} ${teacher()?L('Irakaslea','Docente'):animal(state.actor)}</strong>
@@ -309,6 +309,11 @@ function render(cycle=false) {
 }
 byId('press').addEventListener('click',e=>{
   const action=e.target.closest('[data-do]')?.dataset.do;
+  if(action==='panel' && teacherDesk && teacher()){
+    if(e.button!==0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)return;
+    e.preventDefault();
+    return go('panel');
+  }
   if(action==='help') how();
   else if(action==='lang') go('language');
   else if(action==='logout') go('logout');

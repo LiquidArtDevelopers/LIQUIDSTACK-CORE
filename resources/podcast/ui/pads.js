@@ -13,6 +13,22 @@ const sparkle = (x, y, size, fill = ocre) =>
     `<g transform="translate(${x} ${y}) scale(${size})"><path d="M0-8Q1-1 6 0Q1 1 0 8Q-1 1-6 0Q-1-1 0-8Z" fill="${fill}" stroke-width="1.7"/></g>`;
 
 const drawings = {
+    paper: p => turn(-7,32,32,
+        p('#d7ba8a','M11 19L59 17L58 49Q58 55 52 54L11 55Z')+
+        p(papel,'M6 9L49 10L50 49Q50 54 54 54L11 55Q5 55 6 49Z')+
+        line('M54 23L54 49',cobre,1.8)+
+        line('M12 16L42 17',verde,4.2)+line('M11 22L43 22',tinta,1.8)+
+        p(menta,'M12 27L29 27L28 42L11 41Z',1.8)+
+        line('M12 39L18 33L22 37L26 34L28 37',verde,2.4)+spot(23,31,2,ocre)+
+        line('M34 28L44 28M34 34L43 34M34 40L42 40M12 47L42 47',tinta,2.2)),
+    panel: p => turn(4,32,32,
+        p(verde,'M7 12L55 10Q59 10 59 14L58 52Q58 56 54 56L9 56Q6 56 6 52Z')+
+        p(papel,'M5 10Q5 7 9 7L52 7Q56 7 56 11L55 49Q55 52 52 52L8 53Q5 53 5 49Z')+
+        line('M6 18L54 18',tinta,2)+spot(12,13,2,verde)+spot(19,13,2,cobre)+
+        p(menta,'M11 23L27 23L27 32L11 32Z',1.8)+
+        p(azul,'M33 23L49 23L49 32L33 32Z',1.8)+
+        p(azul,'M11 37L27 37L27 46L11 46Z',1.8)+
+        p(menta,'M33 37L49 37L49 46L33 46Z',1.8)),
     horn: p => turn(-29, 30, 34,
         p(barro, 'M23 30C18 22 5 24 4 34C4 44 16 48 23 39L27 38L27 31Z') +
         line('M8 32Q12 26 17 29', papel, 2.4) +

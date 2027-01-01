@@ -37,7 +37,41 @@ b{display:inline-grid;place-items:center;vertical-align:middle;background:var(--
 .brand img{width:72px;height:42px}
 .paper .brand span{font:700 2rem/1 var(--face);color:var(--accent)}
 .brand small{font-size:.68rem;letter-spacing:.08em;background:var(--soft);padding:3px 8px;border-radius:6px;color:var(--accent)}
-.links{gap:24px}
+.links{gap:20px;flex-wrap:wrap}
+.paper .links{gap:8px 18px}
+.paper .links :is(a,button){color:var(--ink);font-weight:850}
+.paper .links svg,.paper-return svg{width:34px;height:34px;flex:none}
+.paper-return{gap:7px;position:relative;isolation:isolate;padding:4px 14px 4px 10px}
+.paper-return::after{content:'';position:absolute;inset:1px 0;z-index:-1;background:var(--soft);border:1.6px solid var(--accent);border-radius:29px 21px 27px 19px/24px 23px 24px 22px;transform:rotate(-.9deg)}
+.paper-return::before{content:'';flex:none;width:38px;aspect-ratio:92/44;background:var(--accent);mask:url('/assets/egunkaria/art/gezia.svg') center/contain no-repeat;scale:-1 1}
+.paper-return:hover{text-decoration:none}
+.paper-return:hover::after{box-shadow:0 2px 0 var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+ .paper-return::before,.paper-return svg{transition:translate .18s ease-out,rotate .18s ease-out}
+ .paper-return:hover::before{translate:-3px;rotate:4deg}
+ .paper-return:hover svg{rotate:6deg}
+}
+@media(forced-colors:active){.paper-return::before{forced-color-adjust:none;background:LinkText}}
+.links a[aria-disabled=true]{opacity:.5;cursor:default}
+@media(max-width:980px){
+ .topline{flex-wrap:wrap}
+ .links{margin-left:auto;max-width:100%}
+}
+@media(max-width:660px){
+ .paper .links,.panel .links{justify-content:space-between;width:100%;gap:6px 10px}
+ .paper .links svg,.paper-return svg{width:30px;height:30px}
+ .paper-return{padding-inline:7px 10px;gap:4px}
+ .paper-return::before{width:27px}
+ .topline:has(.identity) .links{display:contents}
+ .topline:has(.identity) .brand{margin-right:auto}
+ .topline:has(.identity) .paper-return{margin-right:auto}
+ .topline:has(.paper-return):has(.panel-return){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px}
+ .topline:has(.paper-return):has(.panel-return) .links{display:contents}
+ .topline:has(.paper-return) .brand{justify-self:start;overflow-wrap:anywhere;min-width:0}
+ .topline:has(.paper-return) .panel-return{grid-area:1/2;justify-self:end;text-wrap:balance;max-width:40vw}
+ .topline:has(.panel-return) .paper-return{grid-area:2/1;justify-self:start}
+ .topline:has(.paper-return) .catalogue{justify-self:end}
+}
 .identity{gap:8px;font:700 1.65rem var(--face)}
 .portrait{display:block;position:relative;aspect-ratio:1;width:52px}
 .portrait:before{content:'';position:absolute;inset:2%;background:url('/assets/egunkaria/art/kazetariak.png') 0 -1.76% / 300% 200% no-repeat}
@@ -51,6 +85,13 @@ b{display:inline-grid;place-items:center;vertical-align:middle;background:var(--
 .portrait.bear:before{background-position:0 100%}
 .portrait.cat:before{background-position:100% 100%}
 main{padding-bottom:48px}
+/* moduleFormContact-spinner, con la paleta del estudio independiente. */
+.studio-loader{position:fixed;inset:0;margin:auto;width:3rem;height:3rem;pointer-events:none}
+.studio-loader::before{content:'';display:block;box-sizing:border-box;width:100%;height:100%;border:.3rem solid var(--rule);border-top-color:var(--accent);border-radius:50%}
+.studio-loader span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@keyframes studio-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:no-preference){.studio-loader::before{animation:studio-spin 800ms linear infinite}}
+@media(scripting:none){.studio-loader{display:none}}
 .heading{margin:20px 0 18px}
 .navrow{margin-top:20px;flex-wrap:wrap}
 nav{gap:4px;border-radius:var(--btn);background:var(--card);padding:4px;border:1px solid var(--rule)}
