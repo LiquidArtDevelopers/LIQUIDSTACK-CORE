@@ -120,6 +120,61 @@ PHP
         self::assertSame('noindex, follow', $catalog->headers()['X-Robots-Tag']);
     }
 
+    public function testInvalidItemPathsFallThroughToProject404WithoutOpeningCatalog(): void
+    {
+        $this->filesystem->dumpFile(
+            $this->root . '/composer.json',
+            '{"require":{"liquidstack/commerce":"*"}}'
+        );
+        $this->filesystem->dumpFile(
+            $this->root . '/App/config/langs.php',
+            "<?php return ['es', 'eu', 'en', 'fr'];"
+        );
+        $this->filesystem->dumpFile(
+            $this->root . '/App/config/modules/commerce.php',
+            <<<'PHP'
+<?php
+return [
+    'public' => ['enabled' => true],
+    'public_paths' => [
+        'es' => '/productos',
+        'eu' => '/eu/produktuak',
+        'en' => '/en/products',
+        'fr' => '/fr/produits',
+    ],
+];
+PHP
+        );
+        // A valid product lookup would fail closed in this fixture.
+        $dispatcher = ModulePublicRouteDispatcher::forProject(
+            $this->root,
+            ['DEV_MODE' => '0', 'RAIZ' => 'https://example.test'],
+            environmentUsable: false
+        );
+        foreach (['GET', 'HEAD'] as $method) {
+            foreach ([
+                '/productos/api/validate-key.php',
+                '/eu/produktuak/plataformak/api/validate-key.php',
+                '/en/products/tools/image.png',
+                '/fr/produits/ancien_slug',
+                '/productos/' . str_repeat('a', 1024),
+            ] as $path) {
+                $request = Request::fromServer([
+                    'REQUEST_METHOD' => $method,
+                    'REQUEST_URI' => $path,
+                ]);
+                self::assertTrue($dispatcher->claimsPublicRead($request));
+                self::assertNull($dispatcher->dispatch($request), $method . ' ' . $path);
+            }
+
+            $valid = Request::fromServer([
+                'REQUEST_METHOD' => $method,
+                'REQUEST_URI' => '/productos/mesas/mesa-modular',
+            ]);
+            self::assertSame(503, $dispatcher->dispatch($valid)?->status());
+        }
+    }
+
     public function testPublicMediaRouteIsFixedAndStrict(): void
     {
         $publicId = '99999999-9999-4999-8999-999999999999';

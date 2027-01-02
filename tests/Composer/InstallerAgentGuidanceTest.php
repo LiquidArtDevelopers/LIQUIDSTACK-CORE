@@ -84,10 +84,12 @@ final class InstallerAgentGuidanceTest extends TestCase
             $this->projectRoot
                 . '/.codex/skills/liquidstack-module-operations/SKILL.md'
         );
-        foreach (['HeadingAudit.php', 'check-headings.php'] as $script) {
+        foreach (['HeadingAudit.php', 'check-headings.php', 'public-resources.mjs'] as $script) {
             $relative = '/.codex/skills/seo-content/scripts/' . $script;
             self::assertFileEquals(dirname(__DIR__, 2) . $relative, $this->projectRoot . $relative);
         }
+        $guide = '/.codex/skills/seo-content/references/auditoria.md';
+        self::assertFileEquals(dirname(__DIR__, 2) . $guide, $this->projectRoot . $guide);
         $this->assertHostingGuidanceInstalled();
         self::assertFileEquals(
             dirname(__DIR__, 2)

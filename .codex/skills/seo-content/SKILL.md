@@ -5,6 +5,21 @@ description: "Redacción, revisión y planificación de contenido SEO en proyect
 
 # SEO Content
 
+## Auditoría obligatoria al preparar o publicar un sitio
+
+1. Antes de cambiar el contenido, realiza el [diagnóstico de acceso y rastreo](references/auditoria.md).
+   Registra el origen, fecha, revisión, inventario, incidencias reproducibles y
+   consultas disponibles. Si falta acceso a una propiedad, separa lo comprobado
+   de lo pendiente. No solicites indexación ni cambies infraestructura por una auditoría.
+2. Para cada familia de URL e idioma identifica qué intenta resolver el visitante,
+   con qué alternativas compara la oferta, qué prueba puede ver y qué acción le
+   permite avanzar. Contrasta búsquedas reales, competencia y consultas de clientes.
+   Distingue hipótesis editoriales de problemas de canibalización medidos.
+3. Antes de entregar, valida la escalada de encabezados del recorrido y los enlaces
+   de servicio, zona, proyecto y producto. Tras publicar, repite el rastreo de
+   las páginas afectadas, los mapas y las pruebas de red del navegador. Registra
+   la versión que se sirve y el próximo dato que permitirá evaluar el resultado.
+
 ## Fuentes y alcance
 
 1. Respetar las instrucciones aplicables y cargar las skills locales

@@ -5,6 +5,16 @@
 
 Todos los comandos se ejecutan desde la raíz del stack.
 
+## Revisión de páginas públicas
+
+La [guía de auditoría](.codex/skills/seo-content/references/auditoria.md)
+explica cómo comprobar acceso, recursos de terceros, indexación y contenido por
+idioma. Para revisar el HTML de todas las páginas de los mapas, usa
+`python vendor/liquidstack/core/tools/check-sitemaps.py https://example.com --pages`
+con tu origen HTTPS. Cada página añade una solicitud. El modo sin opciones
+conserva la comprobación rápida de los XML. En Commerce una ruta de producto
+con sintaxis inválida vuelve al enrutador de la web para que sirva su 404.
+
 ## Jornadas de Calendar y marca del correo
 
 Para usar **Calendario → Jornadas**, revisa el plan de migraciones de

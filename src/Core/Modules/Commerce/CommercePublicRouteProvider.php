@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Modules\Commerce;
 
+use App\Core\Commerce\CommerceInput;
+use App\Core\Commerce\CommerceValidationException;
 use App\Core\Commerce\Configuration\CommerceConfig;
 use App\Core\Commerce\Configuration\CommerceConfigLoader;
 use App\Core\Commerce\Http\CommerceBasketCookie;
@@ -190,6 +192,14 @@ final class CommercePublicRouteProvider implements
                 'noindex, follow',
                 ['Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0']
             );
+        }
+
+        // Only product paths can reach the catalog. Let the project's 404
+        // handle other descendants without hiding runtime or storage failures.
+        try {
+            CommerceInput::publicPath($path);
+        } catch (CommerceValidationException) {
+            return null;
         }
 
         return $this->controller()->item(

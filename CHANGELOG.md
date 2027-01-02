@@ -4,6 +4,12 @@ Todas las versiones de `liquidstack/core` siguen [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [1.62.3] - 2027-01-02
+
+- Commerce deja las rutas de producto con formato inválido al enrutador del sitio. El error 503 queda reservado para fallos reales de disponibilidad.
+- La skill seo-content incorpora un procedimiento de auditoría técnica y editorial, una comprobación de red para Playwright y criterios de seguimiento por mercado. El verificador de sitemaps admite revisar el HTML de las páginas con `--pages`.
+- Actualizar con Composer y verificar el 404 del proyecto, el catálogo y las fichas. Sin migraciones de datos.
+
 ## [1.62.2] - 2027-01-01
 
 - SchoolPress permite al profesorado volver a WebAdmin conservando la sesión y el idioma del panel. El alumnado mantiene su propia salida. El cierre de sesión de los docentes sigue en WebAdmin.

@@ -1,8 +1,11 @@
 """Read-only post-deployment check. Run from CI with a trusted literal HTTPS origin."""
 import argparse
+from html.parser import HTMLParser
 import re
+import time
 from pathlib import Path
 from urllib import request
+from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
 NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
@@ -14,13 +17,90 @@ class Direct(request.HTTPRedirectHandler):
         return None
 
 
-def read(url, method="GET"):
+def read(url, method="GET", *, page=False):
     req = request.Request(url, method=method, headers={"User-Agent": "LiquidStack-Sitemaps/1.0", "Cache-Control": "no-cache"})
     with request.build_opener(Direct).open(req, timeout=30) as resp:
         data = resp.read(MAX_BYTES + 1)
-        if resp.status != 200 or len(data) > MAX_BYTES or resp.headers.get("Set-Cookie"):
+        if resp.status != 200 or len(data) > MAX_BYTES or (not page and resp.headers.get("Set-Cookie")):
             raise ValueError(f"Unexpected {method} response on {url}")
+        if page:
+            if resp.headers.get_content_type() != "text/html":
+                raise ValueError(f"Expected HTML on {url}")
+            return data.decode(resp.headers.get_content_charset() or "utf-8"), resp.headers.get_all("X-Robots-Tag", [])
         return data
+
+
+class PageSignals(HTMLParser):
+    """Read the initial public document without executing scripts or loading linked resources."""
+
+    def __init__(self):
+        super().__init__()
+        self.canonicals = []
+        self.robots = []
+        self.alternates = {}
+        self.h1 = 0
+        self.ignored = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("template", "noscript"):
+            self.ignored += 1
+        if self.ignored:
+            return
+        a = {k: (v or "").strip() for k, v in attrs}
+        if tag == "h1":
+            self.h1 += 1
+        if tag == "meta" and a.get("name", "").lower() in ("robots", "googlebot"):
+            self.robots.append(a.get("content", ""))
+        if tag == "link":
+            rel = a.get("rel", "").lower().split()
+            if "canonical" in rel:
+                self.canonicals.append(a.get("href", ""))
+            if "alternate" in rel and "hreflang" in a:
+                lang = a["hreflang"].lower()
+                self.alternates.setdefault(lang, []).append(a.get("href", ""))
+
+    def handle_endtag(self, tag):
+        if tag in ("template", "noscript") and self.ignored:
+            self.ignored -= 1
+
+
+def verify_pages(urls, delay=0.3):
+    """Audit only URLs already admitted by verify(). External alternates are never fetched."""
+    alternate_sets = {}
+    errors = []
+    for i, url in enumerate(sorted(urls)):
+        if i:
+            time.sleep(delay)
+        document, headers = read(url, page=True)
+        page = PageSignals()
+        page.feed(document)
+        page.close()
+        if len(page.canonicals) != 1 or not page.canonicals[0] or urljoin(url, page.canonicals[0]) != url:
+            errors.append(f"{url} canonical")
+        if page.h1 != 1:
+            errors.append(f"{url} H1 x{page.h1}")
+        for directive in headers + page.robots:
+            if re.search(r"(?:^|[:,\s])(?:none|noindex|nofollow)(?=$|[\s,])", directive, re.I):
+                errors.append(f"{url} restrictive robots")
+                break
+        links = {}
+        for lang, targets in page.alternates.items():
+            if not lang or len(targets) != 1 or not targets[0]:
+                errors.append(f"{url} invalid hreflang {lang}")
+                continue
+            links[lang] = urljoin(url, targets[0])
+        alternate_sets[url] = links
+    for url, links in alternate_sets.items():
+        if links and not any(dest == url for lang, dest in links.items() if lang != "x-default"):
+            errors.append(f"{url} missing self hreflang")
+        for lang, dest in links.items():
+            if urlsplit(dest).netloc != urlsplit(url).netloc:
+                continue
+            if dest not in alternate_sets or url not in alternate_sets[dest].values():
+                errors.append(f"{url} hreflang {lang} missing destination or return link")
+    if errors:
+        raise ValueError(f"{len(errors)} page issue(s):\n" + "\n".join(errors[:30]))
+    print("HTML OK", len(urls))
 
 
 def locations(url, kind, entry, origin):
@@ -75,5 +155,11 @@ if __name__ == "__main__":
     cli.add_argument("--require", action="append", default=[],
                      help="Require a specific child, e.g. --require /sitemap.xml. Repeat as needed.")
     cli.add_argument("--baseline", help="UTF-8 file, one expected public URL per line")
+    cli.add_argument("--pages", action="store_true", help="Also check the initial HTML of every listed public page")
+    cli.add_argument("--delay", type=float, default=0.3, help="Seconds between page requests (default 0.3)")
     args = cli.parse_args()
-    verify(args.origin, args.index, args.require, args.baseline)
+    if not 0 <= args.delay <= 3600:
+        cli.error("--delay must be between 0 and 3600")
+    urls = verify(args.origin, args.index, args.require, args.baseline)
+    if args.pages:
+        verify_pages(urls, args.delay)
